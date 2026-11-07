@@ -243,9 +243,12 @@ public final class CosmeticManager implements Listener {
         if (mob instanceof Creeper cr) cr.setPowered(true);
         // the player sees their own animal (in F5), except the tall ones: their body would be round the player's
         // eyes, and the game would then send every click into it (no compass, no NPCs, no crate)
-        // the player sees their own animal too, the tall ones as well (clicks into it are passed on: onClickOwnMorph)
+        // the player sees their own animal (in F5), except the tall ones: from the first person their body would fill
+        // the view, and the server can't tell which view the player uses
+        if (mob.getHeight() >= 1.55) p.hideEntity(plugin, mob);
         p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, false, false));
         morphs.put(p.getUniqueId(), mob);
+        noPush(mob);
     }
 
     public void stopMorph(Player p) {
@@ -255,7 +258,33 @@ public final class CosmeticManager implements Listener {
         p.removePotionEffect(PotionEffectType.INVISIBILITY);
     }
 
+    /**
+     * The animal stands right where its player stands. The server has collisions off for it, but the players' game
+     * doesn't know that and kept pushing the player away from it (sliding, never standing still): a team on every
+     * player's scoreboard says "no collisions" for these animals.
+     */
+    private static final String NO_PUSH = "rl_morph_nopush";
+
+    private void noPush(LivingEntity mob) {
+        for (Player v : Bukkit.getOnlinePlayers()) noPush(v, mob);
+    }
+
+    private static void noPush(Player viewer, LivingEntity mob) {
+        org.bukkit.scoreboard.Scoreboard sb = Sidebar.board(viewer);
+        org.bukkit.scoreboard.Team t = sb.getTeam(NO_PUSH);
+        if (t == null) {
+            t = sb.registerNewTeam(NO_PUSH);
+            t.setOption(org.bukkit.scoreboard.Team.Option.COLLISION_RULE, org.bukkit.scoreboard.Team.OptionStatus.NEVER);
+        }
+        String entry = mob.getUniqueId().toString();
+        if (!t.hasEntry(entry)) t.addEntry(entry);
+    }
+
+    private int followTicks;
+
     private void followMorphs() {
+        // players who joined later (or changed scoreboards) learn about the animals too
+        if (++followTicks % 40 == 0) for (LivingEntity mob : morphs.values()) if (mob.isValid()) noPush(mob);
         for (var it = morphs.entrySet().iterator(); it.hasNext(); ) {
             var en = it.next();
             Player p = Bukkit.getPlayer(en.getKey());
