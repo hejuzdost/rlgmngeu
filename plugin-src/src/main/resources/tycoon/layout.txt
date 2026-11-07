@@ -1,0 +1,36 @@
+# Santa's Village: the decorations you can buy (plot 128 x 128, the road runs along z 60..64).
+# id  asset  x  z  price  needs  [button x,z] - x/z = where the asset's corner goes; the button goes in front of it unless given
+lantern1 lantern_1 12 54 300 m1
+lantern2 lantern_1 30 54 300 lantern1
+lantern3 lantern_1 48 54 300 lantern2
+snowman_small snowman_2 26 36 400 m1
+bear bear_2 117 40 500 m1
+gh_small gingerbread_house_3 63 4 900 m2
+tree_small tree_17 9 67 1200 m2
+cane1 candycane_12 30 66 1500 m2
+cane2 candycane_12 56 66 1500 cane1
+gh_cottage gingerbread_house_4 81 4 3000 m3
+lantern4 lantern_1 66 54 2000 m3,lantern3
+lantern5 lantern_1 84 54 2000 lantern4
+lantern6 lantern_1 102 54 2000 lantern5
+northpole north_pole_1 74 40 4000 m3
+penguin penguin_2 84 35 4500 m3
+snowglobe snowglobe_2 100 36 8000 m4
+nut1 nutcracker_1 110 65 9000 m4
+nut2 nutcracker_3 118 65 9000 nut1
+present present_3 9 82 10000 m4 22,90
+gh_house gingerbread_house_2 36 4 20000 m5
+tree_big tree_15 4 33 25000 m5
+santa santa_1 38 35 30000 m5
+cane3 candycane_12 82 66 22000 m5,cane2
+cane4 candycane_12 104 66 22000 cane3
+mrsclaus mrs.claus_1 56 36 50000 m6
+reindeer reindeer_3 110 76 60000 m6 107,90
+gh_bakery gingerbread_house_1 4 4 70000 m6
+icespike ice_spike_3 106 106 65000 m6
+presents presents_1 2 101 150000 m7 29,112
+snowman_big snowman_1 62 101 160000 m7
+train train_2 2 67 180000 m7 4,99
+gh_hall gingerbread_house_13 32 103 200000 m7
+gh_manor gingerbread_house_9 100 4 400000 m8
+tree_giant tree_5 80 103 500000 m8

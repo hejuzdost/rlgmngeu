@@ -1,0 +1,17 @@
+[Unit]
+Description=RLGMNG.eu Minecraft server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=forking
+User=mc
+WorkingDirectory=/home/mc/redline-server
+ExecStart=/usr/bin/tmux new-session -d -s mc /home/mc/redline-server/start.sh
+# "stop" in the console, then wait until the server has saved everything and closed
+ExecStop=/bin/bash -c '/usr/bin/tmux send-keys -t mc stop Enter; while /usr/bin/tmux has-session -t mc 2>/dev/null; do sleep 1; done'
+TimeoutStopSec=120
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

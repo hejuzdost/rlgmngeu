@@ -1,0 +1,251 @@
+name: RedlineCore
+version: 1.0.0
+main: eu.theredline.core.RedlineCore
+# downloaded by Paper from Maven Central on start (the Discord bot)
+libraries:
+  - net.dv8tion:JDA:6.7.0
+  # Bublina's AI chat (Bublina Survival)
+  - com.anthropic:anthropic-java:3.2.0
+api-version: '26.3'
+author: rlgmng.eu
+softdepend: [AuthMe, LuckPerms, packetevents]
+description: Lobby, coins, crates, cosmetics, fishing and minigames for rlgmng.eu
+commands:
+  coins:
+    description: Show or manage coins
+    aliases: [bal, balance]
+    usage: /coins [player] | /coins <give|take|set> <player> <amount>
+  ttt:
+    description: Murder Mystery
+    aliases: [mm, murder]
+    usage: /ttt <join|leave>
+  lobby:
+    description: Return to the lobby
+    aliases: [hub, l]
+  sledovat:
+    description: Follow a player unseen (team)
+    aliases: [watch]
+  afk:
+    description: Go to the AFK dungeon
+  survival:
+    description: Play survival
+    aliases: [smp]
+  bublina:
+    description: Bublina Survival and your talking ball
+    aliases: [bub, bubbles]
+  jobs:
+    description: Survival jobs
+    aliases: [job, prace]
+  res:
+    description: Land claims (rezidence)
+    aliases: [rezidence, claim, claims]
+  bw:
+    description: BedWars
+    aliases: [bedwars]
+    usage: /bw <join|leave>
+  novahra:
+    description: Leave the round you're out of and join the next one of the same game
+    aliases: [newgame, playagain]
+  speedbuilders:
+    description: Speed Builders
+    aliases: [spb, speedbuilder]
+    usage: /speedbuilders <join|leave>
+  pillars:
+    description: Pillars (Item Chaos)
+    aliases: [itemchaos, pil]
+    usage: /pillars <join|leave>
+  bridge:
+    description: The Bridge
+    aliases: [thebridge, br]
+    usage: /bridge <join|leave>
+  bb:
+    description: Build Battle
+    aliases: [buildbattle]
+    usage: /bb <join|leave>
+  duel:
+    description: Duels - 1v1 in eight modes, ranked and unranked; /duel <player> challenges
+    aliases: [pvp, duels]
+    usage: /duel [player|accept|deny|leave]
+  parkour:
+    description: Parkour courses
+    aliases: [pk]
+  unban:
+    description: Lifts a ban by name (console too)
+  katastrofa:
+    description: Katastrofy, join or leave
+    aliases: [katastrofy, disaster, disasters]
+  partygames:
+    description: Party Games queue
+    aliases: [pg, partyhry]
+  party:
+    description: Play together with friends
+    aliases: [parta]
+  pc:
+    description: Party chat
+  tutorial:
+    description: A tour of the lobby (1000 coins the first time)
+    aliases: [tour, prohlidka]
+  hlasovat:
+    description: Vote for the day / clear weather (survival, skyblock)
+    usage: /hlasovat ano|ne
+    aliases: [wvote, dayvote]
+  ukoly:
+    description: Daily and weekly quests
+    aliases: [quests, quest, ukol]
+  nabidka:
+    description: The daily cosmetics shop
+    aliases: [dailyshop, denninabidka]
+  blockparty:
+    description: Block Party queue
+    aliases: [bp]
+  region:
+    description: Pick the flag shown before your name
+    aliases: [vlajka, flag, zeme]
+  lang:
+    description: Change your language
+    aliases: [language, jazyk]
+  admin:
+    description: Open the admin menu
+    aliases: [staff]
+  redline:
+    description: Admin tools (/redline map saves a picture of the spawn)
+  rank:
+    description: Set a player's rank
+    usage: /rank <player> <rank> | /rank <player> vip|vip+ <days>
+  skin:
+    description: Wear another player's skin
+    usage: /skin <player|reset>
+  name:
+    description: Play under another name and skin (staff, YouTubers, streamers)
+    aliases: [nick]
+    usage: /name <name> [skin] | /name reset
+  start:
+    description: Founder, Management - start the game you are waiting for right now
+  vanish:
+    description: Staff - invisible to everyone (not even staff see you)
+    aliases: [v]
+  duty:
+    description: Staff on duty in survival
+    aliases: [staffmode]
+    usage: /duty [spec]
+  report:
+    description: Report a player
+    aliases: [nahlasit]
+    usage: /report <player> [reason]
+  reports:
+    description: Open reports (staff)
+  bug:
+    description: Report a bug (saves a picture of the area and the logs)
+    aliases: [bugreport, chyba]
+    usage: /bug [what happened]
+  daily:
+    description: The daily reward
+    aliases: [reward, odmena]
+  level:
+    description: Your network level and rewards
+    aliases: [lvl, levels, uroven]
+  odmena:
+    description: Reward a player with coins for a bug or player report or loyalty (staff)
+    aliases: [reward, odmenit]
+    usage: /odmena <player> [100-1000] [chyba|report|vernost]
+  darky:
+    description: The presents hidden around the spawn (admins - list, tp and move them)
+    aliases: [darek, gifts, presents]
+  boost:
+    description: Your double coins and XP boosts - switch one on in the lobby
+    aliases: [boosty, boosts, booster]
+  vip:
+    description: VIP and VIP+ perks and the weekly reward
+    aliases: [vipplus]
+    usage: /vip [claim]
+  fly:
+    description: Fly in the lobby (VIP)
+  turnaj:
+    description: Sign up for the Duels tournament
+    aliases: [tournament]
+  bugs:
+    description: Bug reports (staff)
+    usage: /bugs [list|all|tp <id>|done <id>|reopen <id>]
+  pravidla:
+    description: Server rules
+    aliases: [rules, rule]
+  discord:
+    description: Our Discord server
+    aliases: [dc]
+  tpa:
+    description: Ask to teleport to a player (survival)
+  tpahere:
+    description: Ask a player to teleport to you (survival)
+  tpaccept:
+    description: Accept a teleport request
+    aliases: [tpyes]
+  tpdeny:
+    description: Deny a teleport request
+    aliases: [tpno]
+  sethome:
+    description: Set a home (survival)
+  home:
+    description: Go to a home (survival)
+    aliases: [domov]
+  delhome:
+    description: Delete a home
+  homes:
+    description: Your homes
+  warp:
+    description: Warps (survival)
+    aliases: [warps]
+  setwarp:
+    description: Create a warp (admin)
+  delwarp:
+    description: Delete a warp (admin)
+  spawn:
+    description: Back to the survival spawn
+  rtp:
+    description: Random teleport (survival)
+    aliases: [wild, randomtp]
+  market:
+    description: Player marketplace (survival)
+    aliases: [ah, trh, auction]
+  is:
+    description: Skyblock island
+    aliases: [island, ostrov, skyblock, sb]
+  bl:
+    description: Block log - who broke or placed what
+    aliases: [blocklog]
+    usage: /bl inspect | near [radius] | player <name> [time] | rollback <name> <time> [radius]
+  tools:
+    description: The tools of the map you are editing
+    aliases: [nastroje]
+  buildmode:
+    description: Build new maps in worlds of their own with WorldEdit (Founder, Management, Admin, Builder)
+    aliases: [build, stavba, mapy]
+  devmode:
+    description: Founder and Management build mode (creative, any world)
+    aliases: [dev]
+  tycoon:
+    description: RedLine Factory tycoon
+    aliases: [tovarna, factory]
+  casino:
+    description: Go to the casino
+    aliases: [kasino]
+  shop:
+    description: Survival shop
+    aliases: [obchod]
+  sell:
+    description: Sell items in survival
+    aliases: [prodat]
+    usage: /sell <hand|all>
+  pay:
+    description: Send coins to another player
+    aliases: [zaplatit]
+    usage: /pay <player> <amount>
+  baltop:
+    description: The richest players
+    aliases: [topcoins]
+  wardrobe:
+    description: Open your cosmetics
+    aliases: [cosmetics]
+permissions:
+  redline.admin:
+    description: Admin commands
+    default: op

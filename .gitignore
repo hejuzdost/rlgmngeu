@@ -1,0 +1,24 @@
+# Only the code goes into Git: the plugin's source, the VPS scripts and the build tools.
+# Everything else (the server with its worlds, configs, passwords and tokens, the JDK, backups) stays out.
+/*
+!/.gitignore
+!/.gitattributes
+!/ROADMAP.md
+!/*.bat
+
+!/plugin-src/
+/plugin-src/build/
+
+!/deploy-vps/
+
+!/tools/
+/tools/*
+!/tools/*.ps1
+
+# never, wherever they turn up: server settings, tokens, password databases, keys
+config.yml
+server.properties
+*.db
+*.key
+*.pem
+.env

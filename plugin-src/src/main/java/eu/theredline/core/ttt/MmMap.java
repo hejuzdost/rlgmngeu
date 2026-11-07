@@ -1,0 +1,295 @@
+package eu.theredline.core.ttt;
+
+import eu.theredline.core.RedlineCore;
+import eu.theredline.core.Schematic;
+import org.bukkit.Bukkit;
+import org.bukkit.GameRules;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.WorldCreator;
+import org.bukkit.block.Block;
+
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+
+/**
+ * A Murder Mystery map: a world made from a template in the jar (region files copied in before the world
+ * loads, or a schematic pasted into a void world), plus every spot a player can stand on - found once by
+ * walking the map from a known start and cached in plugins/RedlineCore/cache.
+ */
+public final class MmMap {
+    /** One map. {@code (sx, sy, sz)} is a walkable spot in the middle of the playable area. */
+    public record Def(String key, String name, Material icon, boolean schematic, int sx, int sy, int sz) {}
+
+    public static final List<Def> ALL = List.of(
+            new Def("cloudtown", "Cloudtown", Material.WHITE_WOOL, false, -21, 96, 19),
+            new Def("excavation", "Excavation", Material.BRUSH, false, 62, 29, 19),
+            new Def("sakura", "Sakura", Material.CHERRY_SAPLING, false, 18, 36, 17),
+            new Def("dino", "Dino Park", Material.BONE_BLOCK, true, -4, 71, 3));
+
+    /** Bump to recopy the templates (and walk the maps again). */
+    private static final int VERSION = 1;
+    /** Bump to walk the maps again (the spot rules changed). */
+    private static final int SPOTS_VERSION = 2;
+    private static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+    public final Def def;
+    public final World world;
+    /** Standable spots packed as x, y, z. */
+    private int[] spots = new int[0];
+    private int voidY = -64;
+
+    private MmMap(Def def, World world) {
+        this.def = def;
+        this.world = world;
+    }
+
+    public static MmMap load(RedlineCore plugin, Def d, int id) {
+        String name = "ttt_" + d.key() + (id > 1 ? "_" + id : "");
+        eu.theredline.core.MapEdits.restore(name);
+        File dir = new File(levelFolder(), "dimensions/minecraft/" + name);
+        File marker = new File(dir, "redline-map.txt");
+        String stamp = d.key() + " v" + VERSION;
+        boolean fresh = !stamp.equals(read(marker));
+        if (fresh && !d.schematic()) copyRegions(plugin, d, dir);
+
+        World w = new WorldCreator(name).generator(new VoidGenerator()).generateStructures(false).createWorld();
+        w.setGameRule(GameRules.ADVANCE_TIME, false);
+        w.setGameRule(GameRules.ADVANCE_WEATHER, false);
+        w.setGameRule(GameRules.SPAWN_MOBS, false);
+        w.setGameRule(GameRules.SPAWN_MONSTERS, false);
+        w.setGameRule(GameRules.SPAWN_PATROLS, false);
+        w.setGameRule(GameRules.SPAWN_PHANTOMS, false);
+        w.setGameRule(GameRules.SPAWN_WANDERING_TRADERS, false);
+        w.setGameRule(GameRules.FALL_DAMAGE, false);
+        w.setGameRule(GameRules.FIRE_DAMAGE, false);
+        w.setGameRule(GameRules.DROWNING_DAMAGE, false);
+        w.setGameRule(GameRules.MOB_GRIEFING, false);
+        w.setGameRule(GameRules.PROJECTILES_CAN_BREAK_BLOCKS, false);
+        w.setGameRule(GameRules.RANDOM_TICK_SPEED, 0);
+        w.setGameRule(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, 0);
+        w.setGameRule(GameRules.KEEP_INVENTORY, true);
+        w.setGameRule(GameRules.IMMEDIATE_RESPAWN, true);
+        w.setGameRule(GameRules.SHOW_DEATH_MESSAGES, false);
+        w.setGameRule(GameRules.SHOW_ADVANCEMENT_MESSAGES, false);
+        w.setTime(6000);
+        w.setStorm(false);
+        w.setSpawnLocation(d.sx(), d.sy(), d.sz());
+
+        MmMap m = new MmMap(d, w);
+        Runnable ready = () -> {
+            m.findSpots(plugin);
+            write(marker, stamp);
+        };
+        if (fresh && d.schematic()) pasteSchematic(plugin, d, w, ready);
+        else ready.run();
+        return m;
+    }
+
+    // ---------------------------------------------------------------- templates
+
+    private static void copyRegions(RedlineCore plugin, Def d, File dir) {
+        File region = new File(dir, "region");
+        for (String sub : new String[]{"region", "entities", "poi"}) deleteDir(new File(dir, sub));
+        region.mkdirs();
+        for (int rx = -1; rx <= 0; rx++)
+            for (int rz = -1; rz <= 0; rz++) {
+                String file = "r." + rx + "." + rz + ".mca";
+                try (InputStream in = plugin.getResource("maps/ttt/" + d.key() + "/" + file)) {
+                    if (in != null) Files.copy(in, new File(region, file).toPath(), StandardCopyOption.REPLACE_EXISTING);
+                } catch (IOException e) {
+                    plugin.getLogger().warning("Could not copy the Murder Mystery map " + d.name() + ": " + e);
+                }
+            }
+    }
+
+    private static void pasteSchematic(RedlineCore plugin, Def d, World w, Runnable done) {
+        File f = plugin.cache("ttt_" + d.key() + ".schematic");
+        try (InputStream in = plugin.getResource("maps/ttt/" + d.key() + ".schematic")) {
+            if (in == null) throw new IOException("missing in the jar");
+            Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            Schematic sc = Schematic.load(f);
+            sc.paste(plugin, w, -sc.width / 2, 0, -sc.length / 2, false, done);
+        } catch (Exception e) {
+            plugin.getLogger().warning("Could not paste the Murder Mystery map " + d.name() + ": " + e);
+            done.run();
+        }
+    }
+
+    /** The main level's folder (level-name in server.properties), where every world keeps its dimension. */
+    private static File levelFolder() {
+        java.util.Properties p = new java.util.Properties();
+        try (InputStream in = new FileInputStream("server.properties")) {
+            p.load(in);
+        } catch (IOException ignored) {
+        }
+        return new File(Bukkit.getWorldContainer(), p.getProperty("level-name", "world"));
+    }
+
+    private static void deleteDir(File f) {
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) deleteDir(k);
+        f.delete();
+    }
+
+    private static String read(File f) {
+        try {
+            return f.exists() ? Files.readString(f.toPath()).trim() : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static void write(File f, String s) {
+        try {
+            f.getParentFile().mkdirs();
+            Files.writeString(f.toPath(), s);
+        } catch (IOException ignored) {
+        }
+    }
+
+    // ---------------------------------------------------------------- spots
+
+    /** Loads the cached spots, or walks the map from its start (every instance of a map is the same). */
+    private void findSpots(RedlineCore plugin) {
+        File cache = plugin.cache("ttt_" + def.key() + "_v" + VERSION + "." + SPOTS_VERSION + ".spots");
+        if (cache.exists()) {
+            try (DataInputStream in = new DataInputStream(new FileInputStream(cache))) {
+                int[] s = new int[in.readInt()];
+                for (int i = 0; i < s.length; i++) s[i] = in.readInt();
+                setSpots(s);
+                return;
+            } catch (IOException ignored) {
+            }
+        }
+        long t = System.currentTimeMillis();
+        int[] s = walk();
+        setSpots(s);
+        if (s.length > 0) {
+            try (DataOutputStream out = new DataOutputStream(new FileOutputStream(cache))) {
+                out.writeInt(s.length);
+                for (int v : s) out.writeInt(v);
+            } catch (IOException ignored) {
+            }
+        }
+        plugin.getLogger().info("Murder Mystery map " + def.name() + ": " + s.length / 3 + " spots in " + (System.currentTimeMillis() - t) + " ms");
+    }
+
+    private void setSpots(int[] s) {
+        spots = s;
+        int min = Integer.MAX_VALUE;
+        for (int i = 1; i < s.length; i += 3) min = Math.min(min, s[i]);
+        voidY = s.length == 0 ? def.sy() - 20 : min - 8;
+    }
+
+    /** Flood fill over standable blocks: walk sideways, step up one block or drop up to three. */
+    private int[] walk() {
+        int[] start = null;
+        search:
+        for (int r = 0; r < 8; r++)
+            for (int dy = -4; dy <= 4; dy++)
+                for (int dx = -r; dx <= r; dx++)
+                    for (int dz = -r; dz <= r; dz++)
+                        if (stand(def.sx() + dx, def.sy() + dy, def.sz() + dz)) {
+                            start = new int[]{def.sx() + dx, def.sy() + dy, def.sz() + dz};
+                            break search;
+                        }
+        if (start == null) return new int[0];
+        Set<Long> seen = new HashSet<>();
+        ArrayDeque<int[]> queue = new ArrayDeque<>();
+        List<int[]> found = new ArrayList<>();
+        queue.add(start);
+        seen.add(pack(start[0], start[1], start[2]));
+        while (!queue.isEmpty() && found.size() < 120_000) {
+            int[] c = queue.poll();
+            found.add(c);
+            for (int[] d : DIRS)
+                for (int dy = 1; dy >= -3; dy--) {
+                    int nx = c[0] + d[0], ny = c[1] + dy, nz = c[2] + d[1];
+                    if (dy == 1 && !clear(world.getBlockAt(c[0], c[1] + 2, c[2]))) continue;
+                    if (!stand(nx, ny, nz)) continue;
+                    if (seen.add(pack(nx, ny, nz))) queue.add(new int[]{nx, ny, nz});
+                    break;
+                }
+        }
+        int[] out = new int[found.size() * 3];
+        for (int i = 0; i < found.size(); i++) System.arraycopy(found.get(i), 0, out, i * 3, 3);
+        return out;
+    }
+
+    private static long pack(int x, int y, int z) {
+        return ((long) (x + 30_000) << 38) | ((long) (y + 512) << 26) | (z + 30_000);
+    }
+
+    private static boolean clear(Block b) {
+        Material m = b.getType();
+        return b.isPassable() && !b.isLiquid() && m != Material.COBWEB && m != Material.POWDER_SNOW && m != Material.FIRE && m != Material.LAVA;
+    }
+
+    /** Carpet, a bottom slab, snow layers...: you stand on top of it, inside its own block. */
+    private static boolean low(Block b) {
+        if (b.isLiquid() || b.isPassable()) return false;
+        var box = b.getBoundingBox();
+        return box.getHeight() > 0 && box.getMaxY() - b.getY() <= 0.5625;
+    }
+
+    private boolean stand(int x, int y, int z) {
+        Block feet = world.getBlockAt(x, y, z);
+        if (low(feet)) return clear(feet.getRelative(0, 1, 0)) && clear(feet.getRelative(0, 2, 0));
+        if (!clear(feet) || !clear(feet.getRelative(0, 1, 0))) return false;
+        Material b = feet.getRelative(0, -1, 0).getType();
+        String n = b.name();
+        return b.isSolid() && b != Material.BARRIER && !n.endsWith("LEAVES") && !n.endsWith("FENCE") && !n.endsWith("_WALL") && !n.endsWith("FENCE_GATE");
+    }
+
+    // ---------------------------------------------------------------- use
+
+    /** Below this a player has fallen off the map. */
+    public int voidY() {
+        return voidY;
+    }
+
+    /** A random standable spot anywhere on the map. */
+    public Location randomSpot(Random r) {
+        if (spots.length == 0) return new Location(world, def.sx() + 0.5, def.sy(), def.sz() + 0.5);
+        int i = r.nextInt(spots.length / 3) * 3;
+        Block feet = world.getBlockAt(spots[i], spots[i + 1], spots[i + 2]);
+        // on a carpet or slab the feet go on top of it
+        double y = spots[i + 1] + (low(feet) ? feet.getBoundingBox().getMaxY() - feet.getY() : 0);
+        return new Location(world, spots[i] + 0.5, y, spots[i + 2] + 0.5, r.nextFloat() * 360f, 0f);
+    }
+
+    /** n spots spread out as far as possible from each other. */
+    public List<Location> spawnPoints(int n, Random r) {
+        List<Location> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            Location best = null;
+            double bestD = -1;
+            for (int k = 0; k < 25; k++) {
+                Location c = randomSpot(r);
+                double d = Double.MAX_VALUE;
+                for (Location o : out) d = Math.min(d, o.distanceSquared(c));
+                if (d > bestD) {
+                    bestD = d;
+                    best = c;
+                }
+            }
+            out.add(best);
+        }
+        return out;
+    }
+}

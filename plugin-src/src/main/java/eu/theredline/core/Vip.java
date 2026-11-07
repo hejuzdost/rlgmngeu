@@ -1,0 +1,663 @@
+package eu.theredline.core;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * VIP and VIP+ perks. Tier 1 = VIP, tier 2 = VIP+ (YouTubers, streamers, builders and staff get the
+ * VIP+ perks too). Other classes ask {@link #tier}; this class handles /vip, /fly in the lobby,
+ * the weekly reward, chat colours, the join effect and the reserved slots on a full server.
+ *
+ * <pre>
+ *                         player   VIP     VIP+
+ * coins from games          -      +25 %   +50 %
+ * daily login bonus         x1     x1.5    x2
+ * weekly reward (/vip)      -      500     1500
+ * crate price               -      -10 %   -20 %
+ * gadget cooldown           -      -25 %   -50 %
+ * homes / market / claims   2/5/+0 4/8/+2500 6/12/+5000
+ * /fly in the lobby         -      yes     yes
+ * chat colours (&a, &l..)   -      colours colours + bold/italic/underline
+ * join a full server        -      yes     yes
+ * join effect in the lobby  -      -       yes
+ * </pre>
+ */
+public final class Vip implements Listener {
+    /** Coins and XP from every minigame: VIP x1.5, VIP+ x2. */
+    public static final double[] MULTIPLIER = {1, 1.5, 2};
+    public static final double[] DAILY_MULT = {1, 1.5, 2}, CRATE_DISCOUNT = {0, 0.10, 0.20}, GADGET_MULT = {1, 0.75, 0.5};
+    public static final int[] WEEKLY = {0, 500, 1500};
+    /** Kits and role passes: VIP -25 %, VIP+ -50 %. */
+    public static final double[] SHOP_DISCOUNT = {0, 0.25, 0.5};
+    /** VIPs are picked first when more players wait than a round takes (stable: same tier keeps queue order). */
+    public static final java.util.Comparator<Player> QUEUE = java.util.Comparator.comparingInt(p -> -tier(p));
+    private static final long WEEK_MS = 7L * 24 * 3600 * 1000;
+
+    private final RedlineCore plugin;
+    private final File file;
+    private final YamlConfiguration weekly;
+    private final Set<UUID> flying = new HashSet<>();
+
+    public Vip(RedlineCore plugin) {
+        this.plugin = plugin;
+        this.file = new File(plugin.getDataFolder(), "vip.yml");
+        this.weekly = YamlConfiguration.loadConfiguration(file);
+        for (String s : weekly.getStringList("lobby-fly")) flying.add(UUID.fromString(s));
+    }
+
+    /** 0 = no perks, 1 = VIP, 2 = VIP+. */
+    /** Cosmetics every VIP+ can wear while it lasts (anyone can still win them in crates for good). */
+    static final Set<String> PLUS_COSMETICS = Set.of("golden_crown", "wings_phoenix", "wa_redline", "ws_melody");
+    /** Free regular crates a month: nothing, VIP, VIP+. */
+    private static final int[] FREE_CRATES = {0, 1, 3};
+
+    /** Owns the cosmetic, or may wear it as VIP+. */
+    public static boolean owns(Player p, PlayerData d, String id) {
+        return d.owned.contains(id) || PLUS_COSMETICS.contains(id) && tier(p) == 2;
+    }
+
+    public static int tier(Player p) {
+        return tier(Rank.of(p), p.isOp());
+    }
+
+    static int tier(Rank r, boolean op) {
+        if (op || r.level >= Rank.BUILDER.level) return 2;
+        return switch (r) {
+            case VIP -> 1;
+            case VIP_PLUS, YOUTUBER, STREAMER -> 2;
+            default -> 0;
+        };
+    }
+
+    public static double multiplier(Player p) {
+        return MULTIPLIER[tier(p)];
+    }
+
+    public static int cratePrice(Player p, int price) {
+        return (int) Math.round(price * (1 - CRATE_DISCOUNT[tier(p)]));
+    }
+
+    public static long discount(Player p, long price) {
+        return Math.round(price * (1 - SHOP_DISCOUNT[tier(p)]));
+    }
+
+    /** Daily coin limits of the endless activities (jump run, fishing, skyblock, factory): +50 % / +100 %. */
+    public static long cap(Player p, long cap) {
+        return Math.round(cap * (1 + 0.5 * tier(p)));
+    }
+
+    /** How many full-size game rewards a day: +50 % / +100 %. */
+    public static int fullPerDay(Player p, int n) {
+        return (int) Math.round(n * (1 + 0.5 * tier(p)));
+    }
+
+    public static long gadgetCooldown(Player p, long ms) {
+        return Math.round(ms * GADGET_MULT[tier(p)]);
+    }
+
+    public static int dailyBonus(Player p, int coins) {
+        return (int) Math.round(coins * DAILY_MULT[tier(p)]);
+    }
+
+    private void save() {
+        List<String> f = flying.stream().map(UUID::toString).toList();
+        weekly.set("lobby-fly", f);
+        try {
+            weekly.save(file);
+        } catch (IOException e) {
+            plugin.getLogger().warning("Could not save vip.yml: " + e.getMessage());
+        }
+    }
+
+    // ---------------------------------------------------------------- /vip
+
+    public void command(Player p, String[] args) {
+        if (args.length > 0 && args[0].equalsIgnoreCase("claim")) {
+            claim(p);
+            return;
+        }
+        if (args.length > 0 && (args[0].equalsIgnoreCase("zprava") || args[0].equalsIgnoreCase("message"))) {
+            joinMessage(p, String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)).trim());
+            return;
+        }
+        overview(p);
+    }
+
+    /** "@key" is a language key, anything else is shown as it is (numbers, names of games). */
+    private static String text(Player p, String s) {
+        return s.startsWith("@") ? Lang.t(p, s.substring(1)) : s;
+    }
+
+    /** One perk: language key (vip.perk.KEY), icon, what VIP and VIP+ get. */
+    private record Perk(String key, Material icon, String vip, String plus) {}
+
+    /** A minigame or mode in the VIP menu and its perks. */
+    private record Game(String name, Material icon, List<Perk> perks) {}
+
+    private static final Perk COINS = new Perk("coins", Material.SUNFLOWER, "1,5×", "2×"),
+            REWARDS = new Perk("rewards", Material.GOLD_INGOT, "+50 %", "+100 %"),
+            PRIORITY = new Perk("priority", Material.IRON_DOOR, "✔", "@vip.value.beforevip"),
+            VOTES = new Perk("votes", Material.FILLED_MAP, "2×", "3×"),
+            STYLES = new Perk("styles", Material.BLUE_ICE, "3", "6");
+
+    private static List<Game> games() {
+        return List.of(
+                new Game("@menu.vip.bubble", Material.HEART_OF_THE_SEA, List.of(COINS, new Perk("aimsg", Material.WRITABLE_BOOK, "100", "200"),
+                        new Perk("bubskin", Material.RAW_GOLD_BLOCK, "✘", "✔"), new Perk("rename", Material.NAME_TAG, "✘", "✔"))),
+                new Game("<dark_red><bold>Katastrofy", Material.TNT, List.of(COINS, REWARDS,
+                        new Perk("disleap", Material.FEATHER, "✔", "✔"), new Perk("disballoon", Material.RED_DYE, "✘", "✔"))),
+                new Game("<red><bold>Redline Factory", Material.REDSTONE_BLOCK, List.of(COINS, new Perk("idlecap", Material.CLOCK, "450", "600"))),
+                new Game("<yellow><bold>BedWars", Material.RED_BED, List.of(COINS, REWARDS, PRIORITY, VOTES,
+                        new Perk("teamwish", Material.WHITE_WOOL, "✔", "@vip.value.beforevip"))),
+                new Game("<red><bold>Murder Mystery", Material.IRON_SWORD, List.of(COINS, REWARDS, PRIORITY, VOTES,
+                        new Perk("pass", Material.NAME_TAG, "-25 %", "-50 %"))),
+                new Game("<light_purple><bold>Pillars", Material.BEDROCK, List.of(COINS, REWARDS, PRIORITY, VOTES,
+                        new Perk("plmod", Material.NETHER_STAR, "1 hlas", "2 hlasy"))),
+                new Game("<red><bold>The <blue><bold>Bridge", Material.RED_TERRACOTTA, List.of(COINS, REWARDS, PRIORITY, VOTES)),
+                new Game("<light_purple><bold>Build Battle", Material.BRICKS, List.of(COINS, REWARDS, PRIORITY, STYLES)),
+                new Game("<aqua><bold>Speed Builders", Material.SEA_LANTERN, List.of(COINS, REWARDS, PRIORITY, STYLES)),
+                new Game("<gradient:#ff5fd2:#ffd36a><bold>Party Games", Material.FIREWORK_ROCKET, List.of(COINS, REWARDS, PRIORITY)),
+                new Game("<gradient:#ff5fd2:#5fd2ff><bold>Block Party", Material.MUSIC_DISC_CAT, List.of(COINS, REWARDS)),
+                new Game("<gold><bold>Duels", Material.DIAMOND_SWORD, List.of(COINS, REWARDS)),
+                new Game("<green><bold>Parkour", Material.LIGHT_WEIGHTED_PRESSURE_PLATE, List.of(COINS, REWARDS,
+                        new Perk("jumprun", Material.GOLD_BLOCK, "225", "300"))),
+                new Game("@menu.fishing.name", Material.FISHING_ROD, List.of(COINS, new Perk("fishcap", Material.COD, "900", "1200"))),
+                new Game("<green><bold>Survival", Material.GRASS_BLOCK, List.of(COINS, new Perk("homes", Material.RED_BED, "4", "6"),
+                        new Perk("market", Material.EMERALD, "8", "12"), new Perk("claims", Material.GOLDEN_SHOVEL, "+2500", "+5000"))),
+                new Game("<aqua><bold>Skyblock", Material.OAK_SAPLING, List.of(COINS, new Perk("idlecap", Material.CLOCK, "450", "600"))));
+    }
+
+    /** Perks that count everywhere (lobby, chat, crates...). */
+    private List<Perk> everywhere(Player p) {
+        return List.of(COINS, new Perk("daily", Material.CLOCK, "1,5×", "2×"), new Perk("weekly", Material.CHEST, "500", "1500"),
+                new Perk("crates", Material.ENDER_CHEST, "-10 %", "-20 %"), new Perk("gadgets", Material.BLAZE_ROD, "-25 %", "-50 %"),
+                new Perk("fly", Material.FEATHER, "✔", "✔"), new Perk("rerolls", Material.BOOK, "2", "3"), new Perk("skin", Material.PLAYER_HEAD, "✔", "✔"), new Perk("chat", Material.NAME_TAG, Lang.t(p, "vip.chat.vip"), Lang.t(p, "vip.chat.plus")),
+                new Perk("full", Material.OAK_DOOR, "✔", "✔"), new Perk("join", Material.FIREWORK_ROCKET, "✘", "✔"),
+                new Perk("badge", Material.NETHER_STAR, "<green>VIP", "<gold>VIP+"),
+                new Perk("freecrates", Material.ENDER_CHEST, "1", "3"), new Perk("pluscosmetics", Material.GOLDEN_HELMET, "✘", "4"),
+                new Perk("gradient", Material.ORANGE_DYE, "✘", "✔"), new Perk("joinmsg", Material.OAK_SIGN, "✘", "✔"),
+                new Perk("party", Material.CAKE, "8", "12"));
+    }
+
+    private static org.bukkit.inventory.ItemStack perkItem(Player p, Perk k) {
+        return Items.make(k.icon(), "<white>" + Lang.t(p, "vip.perk." + k.key()),
+                List.of(Lang.t(p, "vip.perk." + k.key() + ".lore"), "", "<green>VIP<dark_gray>: <white>" + text(p, k.vip()), "<gold>VIP+<dark_gray>: <white>" + text(p, k.plus())));
+    }
+
+    /** /vip: your status, the perks everywhere, one button per minigame, the weekly reward and how to buy. */
+    public void menu(Player p) {
+        int t = tier(p);
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 6, Lang.t(p, "vip.title"));
+        m.set(4, Items.make(t == 2 ? Material.GOLD_INGOT : t == 1 ? Material.EMERALD : Material.IRON_INGOT,
+                Lang.t(p, "vip.you", t == 0 ? Lang.t(p, "vip.none") : Rank.of(p).tag), Lang.lines(p, t == 0 ? "vip.you.none" : "vip.you.lore")));
+        m.set(13, Items.glow(Items.make(Material.NETHER_STAR, Lang.t(p, "vip.everywhere"), Lang.lines(p, "vip.everywhere.lore"))),
+                e -> perks(p, Lang.t(p, "vip.everywhere"), everywhere(p)));
+        List<Game> games = games();
+        int[] slots = {19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 39, 41};
+        for (int i = 0; i < games.size() && i < slots.length; i++) {
+            Game g = games.get(i);
+            m.set(slots[i], Items.make(g.icon(), text(p, g.name()), Lang.lines(p, "vip.game.lore", g.perks().size())), e -> perks(p, text(p, g.name()), g.perks()));
+        }
+        long left = weeklyLeft(p);
+        m.set(48, Items.make(left == 0 && t > 0 ? Material.CHEST_MINECART : Material.MINECART, Lang.t(p, "vip.claim.name"),
+                Lang.lines(p, t == 0 ? "vip.claim.novip" : left == 0 ? "vip.claim.ready" : "vip.claim.wait", WEEKLY[Math.max(1, t)], hours(left))), e -> claim(p));
+        m.set(50, Items.glow(Items.make(Material.GOLD_BLOCK, Lang.t(p, "vip.buy.name"), Lang.lines(p, "vip.buy.lore"))), e -> buy(p));
+        m.fill(Material.PURPLE_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    /** The perks of one minigame (or the ones that count everywhere). */
+    private void perks(Player p, String title, List<Perk> perks) {
+        Sfx.play(p, Sfx.CLICK);
+        int rows = perks.size() > 14 ? 5 : 4;
+        Menu m = Menu.themed(PackArt.Theme.CRATE, rows, Lang.t(p, "vip.title") + " <dark_gray>- " + title.replaceAll("<[^>]+>", ""));
+        int[] slots = perks.size() <= 5 ? new int[]{11, 12, 13, 14, 15} : perks.size() <= 14 ? new int[]{10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25}
+                : new int[]{10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34};
+        if (perks.size() == 4) slots = new int[]{10, 12, 14, 16};
+        for (int i = 0; i < perks.size() && i < slots.length; i++) m.set(slots[i], perkItem(p, perks.get(i)));
+        m.set(rows * 9 - 6, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> menu(p));
+        m.set(rows * 9 - 4, Items.glow(Items.make(Material.GOLD_BLOCK, Lang.t(p, "vip.buy.name"), Lang.lines(p, "vip.buy.lore"))), e -> buy(p));
+        m.fill(Material.PURPLE_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    /** "Koupit VIP" in the perk menus: the overview with prices and how to pay. */
+    private void buy(Player p) {
+        Sfx.play(p, Sfx.CLICK);
+        overview(p);
+    }
+
+    /** Where VIP is bought (paying by card is 20 % cheaper there). */
+    static final String SHOP_URL = "https://www.crew.sk/vip/market/buy/123559";
+
+    /**
+     * The gold ingot in the lobby: VIP and VIP+ side by side with their price and main perks, every perk by game,
+     * paying by card, how VIP gets switched on and the terms.
+     */
+    public void overview(Player p) {
+        int t = tier(p);
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 5, Lang.t(p, "vip.info.title"));
+        m.set(4, Items.make(t == 2 ? Material.GOLD_INGOT : t == 1 ? Material.EMERALD : Material.IRON_INGOT,
+                Lang.t(p, "vip.you", t == 0 ? Lang.t(p, "vip.none") : Rank.of(p).tag),
+                Lang.lines(p, t == 0 ? "vip.info.you.none" : "vip.info.you.has", t > 0 ? left(plugin.data(p).vipUntil) : "")));
+        m.set(20, Items.make(Material.EMERALD_BLOCK, Lang.t(p, "vip.info.vip.name"), Lang.lines(p, "vip.info.vip.lore")), e -> howToPay(p, false));
+        m.set(24, Items.glow(Items.make(Material.GOLD_BLOCK, Lang.t(p, "vip.info.plus.name"), Lang.lines(p, "vip.info.plus.lore"))), e -> howToPay(p, true));
+        m.set(22, Items.make(Material.NETHER_STAR, Lang.t(p, "vip.info.all.name"), Lang.lines(p, "vip.info.all.lore")), e -> menu(p));
+        m.set(38, Items.make(Material.PAPER, Lang.t(p, "vip.info.card.name"), Lang.lines(p, "vip.info.card.lore")), e -> {
+            p.closeInventory();
+            Lang.msg(p, "vip.info.card.chat", SHOP_URL);
+        });
+        m.set(40, Items.make(Material.WRITABLE_BOOK, Lang.t(p, "vip.info.activate.name"), Lang.lines(p, "vip.info.activate.lore")), e -> {
+            p.closeInventory();
+            Lang.msg(p, "vip.info.activate.chat");
+        });
+        m.set(42, Items.make(Material.BOOK, Lang.t(p, "vip.info.terms.name"), Lang.lines(p, "vip.info.terms.lore")), e -> {
+            p.closeInventory();
+            Lang.msg(p, "vip.info.terms.chat", SHOP_URL);
+        });
+        m.fill(Material.PURPLE_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    /** The SMS for this player, nick filled in (a click copies it), the web shop and what to do after paying. */
+    private void howToPay(Player p, boolean plus) {
+        p.closeInventory();
+        Sfx.play(p, Sfx.CONFIRM);
+        String nick = p.getName();
+        String cz = plus ? "GSP 123559 199 PRO " + nick : "GSP 123559 60 PRO " + nick;
+        String sk = plus ? "SERVER PRO 123559 8 " + nick : "SERVER PRO 123559 2.5 " + nick;
+        Lang.msg(p, plus ? "vip.pay.head.plus" : "vip.pay.head.vip");
+        p.sendMessage(Text.mm(Lang.t(p, "vip.pay.sms", "CZ", cz, "90210", plus ? "199 Kč" : "60 Kč")));
+        p.sendMessage(Text.mm(Lang.t(p, "vip.pay.sms", "SK", sk, "8866", plus ? "8 €" : "2,5 €")));
+        p.sendMessage(Text.mm(Lang.t(p, "vip.pay.card", SHOP_URL)));
+        p.sendMessage(Text.mm(Lang.t(p, "vip.pay.after")));
+    }
+
+    private long weeklyLeft(Player p) {
+        long last = weekly.getLong("weekly." + p.getUniqueId(), 0);
+        return Math.max(0, last + WEEK_MS - System.currentTimeMillis());
+    }
+
+    private static long hours(long ms) {
+        return (ms + 3_599_999) / 3_600_000;
+    }
+
+    private void claim(Player p) {
+        int t = tier(p);
+        if (t == 0) {
+            Lang.msg(p, "vip.only");
+            Sfx.play(p, Sfx.ERROR);
+            return;
+        }
+        long left = weeklyLeft(p);
+        if (left > 0) {
+            Lang.msg(p, "vip.claim.later", hours(left));
+            Sfx.play(p, Sfx.ERROR);
+            return;
+        }
+        weekly.set("weekly." + p.getUniqueId(), System.currentTimeMillis());
+        save();
+        plugin.addCoins(p, WEEKLY[t], Lang.t(p, "vip.claim.reason"));
+        Sfx.play(p, Sfx.CONFIRM);
+        Lang.msg(p, "vip.claim.done", WEEKLY[t]);
+        if (p.getOpenInventory().getTopInventory().getHolder() instanceof Menu) menu(p);
+    }
+
+    // ---------------------------------------------------------------- /fly in the lobby
+
+    public void fly(Player p) {
+        if (tier(p) == 0) {
+            Lang.msg(p, "vip.only");
+            return;
+        }
+        if (!plugin.lobby().isLobby(p.getWorld())) {
+            Lang.msg(p, "vip.fly.lobby");
+            return;
+        }
+        boolean on = flying.add(p.getUniqueId());
+        if (!on) flying.remove(p.getUniqueId());
+        save();
+        apply(p);
+        Lang.msg(p, on ? "vip.fly.on" : "vip.fly.off");
+    }
+
+    /** Flight as it should be where the player is now (same world, other place: hub and game lobby). */
+    public void refresh(Player p) {
+        if (Rank.level(p) < Rank.STAFF && (flying.contains(p.getUniqueId()) || p.getAllowFlight())) apply(p);
+    }
+
+    private void apply(Player p) {
+        if (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR) return;
+        // the hub only: not on the waiting island of the game lobby
+        boolean allow = flying.contains(p.getUniqueId()) && tier(p) > 0 && plugin.lobby().isLobby(p.getWorld()) && !plugin.gameLobby().inside(p.getLocation()) && !plugin.busy(p);
+        p.setAllowFlight(allow);
+        if (!allow) p.setFlying(false);
+    }
+
+    @EventHandler
+    public void onWorld(PlayerChangedWorldEvent e) {
+        Player p = e.getPlayer();
+        if (flying.contains(p.getUniqueId())) Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) apply(p); }, 5L);
+        else if (!plugin.lobby().isLobby(p.getWorld()) && p.getAllowFlight() && p.getGameMode() == GameMode.ADVENTURE && Rank.level(p) < Rank.STAFF) p.setAllowFlight(false);
+    }
+
+    // ---------------------------------------------------------------- timed VIP (admin panel)
+
+    private static final java.time.format.DateTimeFormatter WHEN = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+
+    /** "25.10.2026 18:30" for an end time. */
+    public static String until(long ms) {
+        return java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).format(WHEN);
+    }
+
+    /** "6 d 4 h" left. */
+    public static String left(long ms) {
+        long m = Math.max(0, ms - System.currentTimeMillis()) / 60_000;
+        return m >= 1440 ? (m / 1440) + " d " + (m % 1440) / 60 + " h" : (m / 60) + " h " + (m % 60) + " min";
+    }
+
+    /**
+     * Adds {@code days} (negative takes them away) of VIP or VIP+ to the player. Granting or extending shows them
+     * a big title and tells the whole server ({@code bought}: "bought" instead of "received").
+     */
+    public void addDays(String by, Player t, Rank tier, int days, boolean bought) {
+        PlayerData d = plugin.data(t);
+        long now = System.currentTimeMillis();
+        boolean active = Rank.timedVip(d) != Rank.DEFAULT;
+        if (days < 0 && !active) return;
+        String was = d.vipRank;
+        d.vipRank = tier.name();
+        long base = active && tier.name().equals(was) ? d.vipUntil : now;
+        d.vipUntil = base + days * 86_400_000L;
+        if (d.vipUntil <= now) {
+            take(by, t);
+            return;
+        }
+        plugin.dataStore().markDirty();
+        plugin.perms().sync(t.getUniqueId(), Rank.of(t));
+        plugin.names().refreshTarget(t);
+        plugin.lobby().refreshSidebar(t);
+        String rank = "<" + tier.color + "><bold>" + (tier == Rank.VIP_PLUS ? "VIP+" : "VIP") + "</bold>";
+        plugin.punishments().staff("staff.vip", l -> new Object[]{by, t.getName(), rank, (days > 0 ? "+" : "") + days, until(d.vipUntil)});
+        if (days <= 0) return;
+        t.showTitle(net.kyori.adventure.title.Title.title(Text.mm(rank),
+                Text.mm(Lang.t(t, bought ? "vip.got.bought" : "vip.got.gift", days, until(d.vipUntil))),
+                net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(400), java.time.Duration.ofSeconds(5), java.time.Duration.ofSeconds(1))));
+        Sfx.play(t, Sfx.ACHIEVEMENT, 1f, 1f);
+        joinEffect(t);
+        plugin.discord().vip(t.getName(), tier, days, bought);
+        plugin.discord().sync(d);
+        for (Player o : Bukkit.getOnlinePlayers()) {
+            Lang.msg(o, bought ? "vip.announce.bought" : "vip.announce.gift", t.getName(), rank, days);
+            if (o != t) Sfx.play(o, Sfx.LEVELUP, 0.5f, 1.4f);
+        }
+    }
+
+    /** Ends the timed VIP now. */
+    public void take(String by, Player t) {
+        PlayerData d = plugin.data(t);
+        d.vipUntil = 0;
+        d.vipRank = null;
+        plugin.dataStore().markDirty();
+        plugin.perms().sync(t.getUniqueId(), Rank.of(t));
+        plugin.names().refreshTarget(t);
+        plugin.lobby().refreshSidebar(t);
+        Lang.msg(t, "vip.removed");
+        plugin.discord().sync(d);
+        plugin.punishments().staff("staff.vip.removed", l -> new Object[]{by, t.getName()});
+    }
+
+    // ---------------------------------------------------------------- /rank <player> vip|vip+ <days> (the shop's automation)
+
+    private final File pendingFile = new File(RedlineCore.get().getDataFolder(), "vip-pending.yml");
+
+    /**
+     * VIP or VIP+ for {@code days} from a command: online players get it at once (with the title and the
+     * announcement), offline ones on their data, and a nick that has never played gets it when they first join.
+     * From the console it counts as bought (the shop), from a player as a gift.
+     */
+    public void grant(org.bukkit.command.CommandSender by, String name, Rank tier, int days) {
+        boolean bought = !(by instanceof Player);
+        String label = tier == Rank.VIP_PLUS ? "VIP+" : "VIP";
+        Player online = Bukkit.getPlayerExact(name);
+        if (online != null) {
+            addDays(by.getName(), online, tier, days, bought);
+            Lang.msg(by, "cmd.rank.vip.done", online.getName(), label, days, until(plugin.data(online).vipUntil));
+            return;
+        }
+        UUID id = plugin.dataStore().find(name);
+        PlayerData d = id == null ? null : plugin.dataStore().peek(id);
+        if (d == null) {
+            // never played: kept until that nick joins (adds up if bought twice)
+            YamlConfiguration y = YamlConfiguration.loadConfiguration(pendingFile);
+            String key = name.toLowerCase(java.util.Locale.ROOT);
+            if (!tier.name().equals(y.getString(key + ".tier"))) y.set(key + ".days", 0);
+            y.set(key + ".tier", tier.name());
+            y.set(key + ".days", y.getInt(key + ".days") + days);
+            y.set(key + ".name", name);
+            savePending(y);
+            Lang.msg(by, "cmd.rank.vip.pending", name, label, y.getInt(key + ".days"));
+            plugin.getLogger().info(by.getName() + " gave " + label + " for " + days + " days to " + name + " (not joined yet: waits for them)");
+            return;
+        }
+        long now = System.currentTimeMillis();
+        boolean active = Rank.timedVip(d) != Rank.DEFAULT;
+        long base = active && tier.name().equals(d.vipRank) ? d.vipUntil : now;
+        d.vipRank = tier.name();
+        d.vipUntil = base + days * 86_400_000L;
+        plugin.dataStore().markDirty();
+        Rank shown = Rank.of(d.rank);
+        plugin.perms().sync(id, shown == Rank.DEFAULT ? Rank.timedVip(d) : shown);
+        String rank = "<" + tier.color + "><bold>" + label + "</bold>";
+        plugin.punishments().staff("staff.vip", l -> new Object[]{by.getName(), d.name, rank, "+" + days, until(d.vipUntil)});
+        plugin.discord().vip(d.name, tier, days, bought);
+        plugin.discord().sync(d);
+        for (Player o : Bukkit.getOnlinePlayers()) Lang.msg(o, bought ? "vip.announce.bought" : "vip.announce.gift", d.name, rank, days);
+        Lang.msg(by, "cmd.rank.vip.done", d.name, label, days, until(d.vipUntil));
+    }
+
+    private void savePending(YamlConfiguration y) {
+        try {
+            y.save(pendingFile);
+        } catch (java.io.IOException e) {
+            plugin.getLogger().warning("Could not save vip-pending.yml: " + e.getMessage());
+        }
+    }
+
+    /** VIP bought before the player's first join. */
+    private void claimPending(Player p) {
+        if (!pendingFile.exists()) return;
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(pendingFile);
+        String key = p.getName().toLowerCase(java.util.Locale.ROOT);
+        if (!y.isConfigurationSection(key)) return;
+        Rank tier = "VIP_PLUS".equals(y.getString(key + ".tier")) ? Rank.VIP_PLUS : Rank.VIP;
+        int days = y.getInt(key + ".days");
+        y.set(key, null);
+        savePending(y);
+        if (days > 0) addDays("shop", p, tier, days, true);
+    }
+
+    // ---------------------------------------------------------------- join
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent e) {
+        afterLogin(e.getPlayer(), 0);
+    }
+
+    /**
+     * Everything that depends on the rank waits for the login (AuthMe): until then the rank counts as none, and
+     * this used to take VIP+ cosmetics off VIP+ players and staff who had not typed their password yet.
+     */
+    private void afterLogin(Player p, int tries) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline()) return;
+            if (!plugin.accounts().authenticated(p)) {
+                if (tries < 300) afterLogin(p, tries + 1);
+                return;
+            }
+            claimPending(p);
+            PlayerData d = plugin.data(p);
+            if (d.vipUntil > 0 && d.vipUntil <= System.currentTimeMillis()) {
+                // the timed VIP ran out while they were away
+                d.vipUntil = 0;
+                d.vipRank = null;
+                plugin.dataStore().markDirty();
+                Lang.msg(p, "vip.expired");
+            }
+            if (flying.contains(p.getUniqueId())) apply(p);
+            dropPlusOnly(p, d);
+            greet(p);
+            if (tier(p) == 2 && Rank.of(p) == Rank.VIP_PLUS && plugin.lobby().isLobby(p.getWorld()) && !plugin.disguise().nicked(p)) joinEffect(p);
+            if (tier(p) > 0 && weeklyLeft(p) == 0) Lang.msg(p, "vip.claim.remind", WEEKLY[tier(p)]);
+        }, tries == 0 ? 40L : 20L);
+    }
+
+    /** VIP+ ran out: its cosmetics and Bublina's VIP+ skin come off (what was won in crates stays). */
+    private void dropPlusOnly(Player p, PlayerData d) {
+        if (tier(p) == 2) return;
+        boolean changed = false;
+        if (d.hat != null && !owns(p, d, d.hat)) { d.hat = null; changed = true; }
+        if (d.cape != null && !owns(p, d, d.cape)) { d.cape = null; changed = true; }
+        if (d.winAnim != null && !owns(p, d, d.winAnim)) { d.winAnim = null; changed = true; }
+        if (d.winSound != null && !owns(p, d, d.winSound)) { d.winSound = null; changed = true; }
+        if (BubbleLook.VIP_SKIN.equals(d.bubbleSkin)) { d.bubbleSkin = null; changed = true; }
+        if (changed) {
+            plugin.dataStore().markDirty();
+            plugin.cosmetics().applyAll(p);
+        }
+    }
+
+    // ---------------------------------------------------------------- free crates every month
+
+    private String month() {
+        return java.time.YearMonth.now().toString();
+    }
+
+    public int freeCratesLeft(Player p) {
+        String base = "free-crates." + p.getUniqueId();
+        int used = month().equals(weekly.getString(base + ".month")) ? weekly.getInt(base + ".used") : 0;
+        return Math.max(0, FREE_CRATES[tier(p)] - used);
+    }
+
+    /** Takes one of this month's free regular crates (true) or there is none left. */
+    public boolean freeCrate(Player p) {
+        if (freeCratesLeft(p) <= 0) return false;
+        String base = "free-crates." + p.getUniqueId();
+        int used = month().equals(weekly.getString(base + ".month")) ? weekly.getInt(base + ".used") : 0;
+        weekly.set(base + ".month", month());
+        weekly.set(base + ".used", used + 1);
+        save();
+        return true;
+    }
+
+    // ---------------------------------------------------------------- the VIP+ greeting in the lobby
+
+    /** /vip zprava <text>: a short greeting everyone in the lobby sees when this VIP+ arrives ("off" removes it). */
+    private void joinMessage(Player p, String text) {
+        if (tier(p) < 2) {
+            Lang.msg(p, "vip.joinmsg.plusonly");
+            return;
+        }
+        String key = "join-message." + p.getUniqueId();
+        if (text.isEmpty()) {
+            String now = weekly.getString(key);
+            Lang.msg(p, "vip.joinmsg.usage", now == null ? Lang.t(p, "vip.joinmsg.none") : now);
+            return;
+        }
+        if (text.equalsIgnoreCase("off") || text.equalsIgnoreCase("vypnout")) {
+            weekly.set(key, null);
+            save();
+            Lang.msg(p, "vip.joinmsg.off");
+            return;
+        }
+        // letters, numbers and ordinary punctuation only (no colour codes), short, and nothing the chat filter wouldn't let through
+        if (text.length() > 40 || !text.matches("[\\p{L}\\p{N} .,!?:;()'\\-❤♥★☆]+") || ChatFilter.check(text) != ChatFilter.Level.NONE) {
+            Lang.msg(p, "vip.joinmsg.bad");
+            return;
+        }
+        weekly.set(key, text);
+        save();
+        Lang.msg(p, "vip.joinmsg.set", text);
+    }
+
+    private void greet(Player p) {
+        String text = weekly.getString("join-message." + p.getUniqueId());
+        if (text == null || tier(p) < 2 || !plugin.lobby().isLobby(p.getWorld()) || plugin.disguise().nicked(p)) return;
+        String safe = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(text);
+        for (Player o : p.getWorld().getPlayers()) Lang.msg(o, "vip.joinmsg.show", p.getName(), safe);
+    }
+
+    /** A burst of gold sparkles and a firework sound for everyone nearby. */
+    private void joinEffect(Player p) {
+        var l = p.getLocation().add(0, 1, 0);
+        p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, l, 80, 0.6, 0.9, 0.6, 0.35);
+        p.getWorld().spawnParticle(Particle.FIREWORK, l.clone().add(0, 1.5, 0), 40, 0.4, 0.4, 0.4, 0.15);
+        p.getWorld().playSound(l, Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 0.8f, 1f);
+        p.getWorld().playSound(l, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 0.8f, 1.2f);
+    }
+
+    /** VIPs get in even when the server is full (they take the place of nobody; the limit is just raised). */
+    // (Paper's full check: listening to the old PlayerLoginEvent turns off parts of the login for everyone)
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onFullCheck(io.papermc.paper.event.player.PlayerServerFullCheckEvent e) {
+        if (e.isAllowed() || e.getPlayerProfile().getId() == null) return;
+        java.util.UUID id = e.getPlayerProfile().getId();
+        PlayerData d = plugin.dataStore().peek(id);
+        if (d != null && tier(Rank.of(d.rank) == Rank.DEFAULT ? Rank.timedVip(d) : Rank.of(d.rank), Bukkit.getOfflinePlayer(id).isOp()) > 0) e.allow(true);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        // flight is set again on the next join
+        if (e.getPlayer().getGameMode() == GameMode.ADVENTURE) e.getPlayer().setAllowFlight(false);
+    }
+
+    // ---------------------------------------------------------------- chat colours
+
+    /** Turns &-colour codes into colours: VIP gets colours, VIP+ also bold, italic, underline and strike. */
+    public static Component chat(Player p, Component message) {
+        int t = tier(p);
+        if (t == 0) return message;
+        String plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(message);
+        if (plain.indexOf('&') < 0) return message;
+        String allowed = t >= 2 ? "0123456789abcdeflmnor" : "0123456789abcdefr";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < plain.length(); i++) {
+            char c = plain.charAt(i);
+            if (c == '&' && i + 1 < plain.length()) {
+                char code = Character.toLowerCase(plain.charAt(i + 1));
+                if (allowed.indexOf(code) >= 0) {
+                    sb.append('&').append(code);
+                    i++;
+                    continue;
+                }
+                if (code == 'k') {
+                    i++;
+                    continue;
+                }
+            }
+            sb.append(c);
+        }
+        return LegacyComponentSerializer.legacyAmpersand().deserialize(sb.toString());
+    }
+}

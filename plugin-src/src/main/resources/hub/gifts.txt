@@ -1,0 +1,21 @@
+# Hidden presents in the hub (x y z where the present stands). Found by an automatic search for reachable, covered spots.
+995 83 1
+1019 93 -19
+1010 87 57
+1044 89 54
+1029 94 54
+942 79 33
+936 79 10
+978 89 -78
+1006 92 -91
+939 84 52
+980 85 58
+1064 93 -9
+1072 102 29
+983 81 26
+1039 89 -8
+1079 101 -5
+974 82 -42
+1090 101 15
+1001 84 -23
+1090 101 42

@@ -1,0 +1,141 @@
+package eu.theredline.core;
+
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
+
+/**
+ * Picking a minigame (compass or NPC) asks first: play, or watch a round that is running. Watchers fly in
+ * spectator mode among the players, the game itself never counts them, and they go back to the lobby when
+ * the round ends (or with /lobby).
+ */
+public final class Spectate {
+    /** A game as the menu sees it. */
+    private record Game(String name, Material icon, Predicate<Player> queued, Predicate<Player> playing, java.util.function.Consumer<Player> join) {}
+
+    /** Watcher -> the game they watch. */
+    private static final Map<UUID, Game> watching = new ConcurrentHashMap<>();
+
+    private Spectate() {}
+
+    private static Game game(String key) {
+        RedlineCore pl = RedlineCore.get();
+        return switch (key) {
+            case "bw" -> new Game("<yellow><bold>BedWars", Material.RED_BED, pl.bedwars()::inQueue, pl.bedwars()::isPlaying, Menus::bwMaps);
+            case "ttt" -> new Game("<red><bold>Murder Mystery", Material.IRON_SWORD, pl.ttt()::inQueue, pl.ttt()::isPlaying, Menus::tttMaps);
+            case "pl" -> new Game("<light_purple><bold>Pillars", Material.BEDROCK, pl.pillars()::inQueue, pl.pillars()::isPlaying, p -> pl.pillars().join(p));
+            case "br" -> new Game("<red><bold>The <blue><bold>Bridge", Material.RED_TERRACOTTA, pl.bridge()::inQueue, pl.bridge()::isPlaying, Menus::brMenu);
+            case "spb" -> new Game("<aqua><bold>Speed Builders", Material.SEA_LANTERN, pl.speedBuilders()::inQueue, pl.speedBuilders()::isPlaying, p -> pl.speedBuilders().join(p));
+            case "bb" -> new Game("<light_purple><bold>Build Battle", Material.BRICKS, pl.buildBattle()::inQueue, pl.buildBattle()::isPlaying, p -> pl.buildBattle().join(p));
+            case "pg" -> new Game("<gradient:#ff5fd2:#ffd36a><bold>Party Games", Material.CAKE, pl.partyGames()::inQueue, pl.partyGames()::isPlaying, p -> pl.partyGames().join(p));
+            default -> new Game("<gradient:#ff5fd2:#5fd2ff><bold>Block Party", Material.MUSIC_DISC_CAT, pl.blockParty()::inQueue, pl.blockParty()::isPlaying, p -> pl.blockParty().join(p));
+        };
+    }
+
+    /** Worlds with a round of this game running right now (one per running copy). */
+    private static List<Player> runningRounds(Game g) {
+        List<Player> one = new ArrayList<>();
+        Set<World> seen = new HashSet<>();
+        for (Player o : Bukkit.getOnlinePlayers()) if (g.playing().test(o) && seen.add(o.getWorld())) one.add(o);
+        return one;
+    }
+
+    /** Compass / NPC: someone already waiting just leaves the queue as before, everyone else gets the choice. */
+    public static void choose(Player p, String key) {
+        Game g = game(key);
+        if (g.queued().test(p)) {
+            p.closeInventory();
+            leaveQueue(p, key);
+            return;
+        }
+        List<Player> rounds = runningRounds(g);
+        Menu m = Menu.themed(PackArt.Theme.DEFAULT, 3, "<dark_gray>" + g.name().replaceAll("<[^>]+>", ""));
+        m.set(11, Items.glow(Items.make(Material.LIME_DYE, Lang.t(p, "play.join"), Lang.lines(p, "play.join.lore"))), e -> {
+            Sfx.play(p, Sfx.CLICK, 0.5f, 1.2f);
+            p.closeInventory();
+            g.join().accept(p);
+        });
+        m.set(13, Items.make(g.icon(), g.name()));
+        m.set(15, Items.make(rounds.isEmpty() ? Material.GRAY_DYE : Material.ENDER_EYE, Lang.t(p, "play.watch"),
+                Lang.lines(p, rounds.isEmpty() ? "play.watch.none" : "play.watch.lore", rounds.size())), e -> {
+            p.closeInventory();
+            if (rounds.isEmpty()) {
+                Lang.msg(p, "play.watch.nothing");
+                return;
+            }
+            watch(p, g);
+        });
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    private static void leaveQueue(Player p, String key) {
+        RedlineCore pl = RedlineCore.get();
+        switch (key) {
+            case "bw" -> pl.bedwars().leaveQueue(p);
+            case "ttt" -> pl.ttt().leaveQueue(p);
+            case "pl" -> pl.pillars().leaveQueue(p);
+            case "br" -> pl.bridge().leaveQueue(p);
+            case "bb" -> pl.buildBattle().leaveQueue(p);
+            case "spb" -> pl.speedBuilders().leaveQueue(p);
+            case "bp" -> pl.blockParty().leaveQueue(p);
+            case "pg" -> pl.partyGames().leaveQueue(p);
+            default -> {}
+        }
+    }
+
+    private static void watch(Player p, Game g) {
+        List<Player> rounds = runningRounds(g);
+        if (rounds.isEmpty()) {
+            Lang.msg(p, "play.watch.nothing");
+            return;
+        }
+        // the round with the most players
+        Player target = rounds.get(0);
+        int best = -1;
+        for (Player r : rounds) {
+            int n = (int) r.getWorld().getPlayers().stream().filter(g.playing()).count();
+            if (n > best) { best = n; target = r; }
+        }
+        RedlineCore pl = RedlineCore.get();
+        pl.leaveQueues(p);
+        pl.cosmetics().stopMorph(p);
+        p.getInventory().clear();
+        p.setGameMode(GameMode.SPECTATOR);
+        p.teleport(target.getLocation().add(0, 2.5, 0));
+        watching.put(p.getUniqueId(), g);
+        pl.gameLobby().refreshVisibility();
+        p.showTitle(net.kyori.adventure.title.Title.title(Text.mm(g.name()), Text.mm(Lang.t(p, "play.watching.sub"))));
+        Lang.msg(p, "play.watching", g.name());
+    }
+
+    public static boolean watching(Player p) {
+        return watching.containsKey(p.getUniqueId());
+    }
+
+    /** Every 2 s: watchers whose round ended (or who left the game's world) go back to the lobby. */
+    public static void start(RedlineCore pl) {
+        Bukkit.getScheduler().runTaskTimer(pl, () -> watching.entrySet().removeIf(en -> {
+            Player p = Bukkit.getPlayer(en.getKey());
+            if (p == null) return true;
+            if (p.getGameMode() != GameMode.SPECTATOR) return true; // /lobby or anything else took them out
+            boolean running = p.getWorld().getPlayers().stream().anyMatch(en.getValue().playing());
+            if (running) return false;
+            pl.lobby().sendToLobby(p, true);
+            Lang.msg(p, "play.watch.ended");
+            return true;
+        }), 40L, 40L);
+    }
+}

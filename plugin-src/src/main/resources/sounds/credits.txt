@@ -1,0 +1,72 @@
+ui_click: "Freesound - Soft UI Button Click by Jummit" by Jummit - https://freesound.org/s/528561/ (CC0)
+ui_confirm: "Freesound - GASP_UI_Confirm.wav by Rob_Marion" by Rob_Marion - https://freesound.org/s/542044/ (CC0)
+ui_error: "Freesound - GASP_UI_Reject.wav by Rob_Marion" by Rob_Marion - https://freesound.org/s/542040/ (CC0)
+ui_open: "Freesound - Menu Open Modern Gentle by modusmogulus" by modusmogulus - https://freesound.org/s/735908/ (CC0)
+countdown_tick: "Freesound - Menu Select Tick by el_boss" by el_boss - https://freesound.org/s/628638/ (CC0)
+crate_tick: "Freesound - Button Tick by NenadSimic" by NenadSimic - https://freesound.org/s/268108/ (CC0)
+crate_pick: "Freesound - collect.wav by Wagna" by Wagna - https://freesound.org/s/325805/ (CC0)
+crate_open: "Freesound - Treasure Chest Open by steprock" by steprock - https://freesound.org/s/771164/ (CC0)
+crate_common: "Freesound - Item 01 by LilMati" by LilMati - https://freesound.org/s/523755/ (CC0)
+crate_rare: "Freesound - Powerup 07.wav by LilMati" by LilMati - https://freesound.org/s/523649/ (CC0)
+crate_epic: "Freesound - Powerup 09.wav by LilMati" by LilMati - https://freesound.org/s/523655/ (CC0)
+crate_reveal: "Freesound - Shiny Object of Value - Rare Loot Find by LilMati" by LilMati - https://freesound.org/s/659677/ (CC0)
+crate_legendary: "Freesound - Short Success Sound Glockenspiel Treasure Video Game.mp3 by FunWithSound" by FunWithSound - https://freesound.org/s/456965/ (CC0)
+game_start: "Freesound - Select, Granted 06.wav by LilMati" by LilMati - https://freesound.org/s/523763/ (CC0)
+game_victory: "Freesound - Success Fanfare Trumpets.mp3 by FunWithSound" by FunWithSound - https://freesound.org/s/456966/ (CC0)
+casino_win: "Freesound - MONEY_001.wav by rolandseer" by rolandseer - https://freesound.org/s/443334/ (CC0)
+casino_jackpot: "Freesound - slot machine payout.wav by jack126guy" by jack126guy - https://freesound.org/s/361346/ (CC0)
+casino_chips_1: "Freesound - Handfull of Poker Chips by Za-Games" by Za-Games - https://freesound.org/s/540368/ (CC0)
+casino_chips_2: "Freesound - poker_chips6.wav by fartheststar" by fartheststar - https://freesound.org/s/201808/ (CC0)
+casino_chips_3: "Freesound - Poker Chip Drop by Za-Games" by Za-Games - https://freesound.org/s/540369/ (CC0)
+casino_chips_4: "Freesound - AllInPushChips.wav by Joma86" by Joma86 - https://freesound.org/s/532861/ (CC0)
+casino_card_1: "Freesound - flipCard.wav by Splashdust" by Splashdust - https://freesound.org/s/84322/ (CC0)
+casino_card_2: "Freesound - Playing Card Deal Variation 1 by el_boss" by el_boss - https://freesound.org/s/571577/ (CC0)
+casino_card_3: "Freesound - cardsound32562 by memes_hodachy" by memes_hodachy - https://freesound.org/s/554208/ (CC0)
+casino_card_4: "Freesound - card-flipping-75622 (1)-[AudioTrimmer.com] by ajaysingh318" by ajaysingh318 - https://freesound.org/s/793598/ (CC0)
+casino_shuffle: "Freesound - Card shuffling.mp3 by SomeoneCool15" by SomeoneCool15 - https://freesound.org/s/423767/ (CC0)
+casino_roulette: "Freesound - Casino_RouletteSound_ball-damping by poenia" by poenia - https://freesound.org/s/709623/ (CC0)
+casino_jingle: "Freesound - Tada Fanfare F by plasterbrain" by plasterbrain - https://freesound.org/s/397354/ (CC0)
+casino_fanfare: "Freesound - Tada Fanfare A by plasterbrain" by plasterbrain - https://freesound.org/s/397355/ (CC0)
+tycoon_cash_1: "Freesound - cash register chching by disman" by disman - https://freesound.org/s/728224/ (CC0)
+tycoon_cash_2: "Freesound - Cash Register Purchase by Zott820" by Zott820 - https://freesound.org/s/209578/ (CC0)
+start_bedwars: "Freesound - inception-sound.wav by mikobuntu" by mikobuntu - https://freesound.org/s/255107/ (CC0)
+start_murder: "Freesound - Stingers and Stabs 001.wav by OverlookHotelRecords" by OverlookHotelRecords - https://freesound.org/s/271945/ (CC0)
+start_bridge: "Freesound - Referee whistle sound.wav by Rosa-Orenes256" by Rosa-Orenes256 - https://freesound.org/s/538422/ (CC0)
+blockparty_dj: "Freesound - DJ Scratching a record by florianreichelt" by florianreichelt - https://freesound.org/s/683321/ (CC0)
+pk_checkpoint: "Freesound - Coin Pickup Sound V 0.2 by Davidsraba" by Davidsraba - https://freesound.org/s/347174/ (CC0)
+pk_finish: "Freesound - Level Up by qubodup" by qubodup - https://freesound.org/s/442943/ (CC0)
+factory_music: "Freesound - 60 Sec Commercial Music - Music for Pickup Trucks - Loopable by NearTheAtmoshphere" by NearTheAtmoshphere - https://freesound.org/s/676484/ (CC0) sha256 9bfa5faea9348f3bca319974421c7bb4877ecf2e00dc64ccbc71bdaf0d9bbdbf
+factory_hum: "Freesound - 01.Gears Of.wav by Nihil_Existentia" by Nihil_Existentia - https://freesound.org/s/523846/ (CC0) sha256 f17e94c9a3d0723ee14f70a935be68c79278c73f70e362fdf3fc33130a83dbcc
+factory_press: "Freesound - single big impact, industrial press.wav by vestibule-door" by vestibule-door - https://freesound.org/s/668993/ (CC0) sha256 d0bd3ddfc0f170ef29717dd01aded88a250b69aee7d94abc3b2a0af0a3329960
+factory_alarm: "Freesound - Alarm01.wav by FullMetalJedi" by FullMetalJedi - https://freesound.org/s/390965/ (CC0) sha256 647cf157050f6807675c6e3d49a1893815dafc43418645d10c8b6e2bb9b57c22
+factory_zap: "Freesound - ELECTRIC_ZAP_001.wav by JoelAudio" by JoelAudio - https://freesound.org/s/136542/ (CC0) sha256 40658edfd9e12569d122660dfa7c58e831cd0f0271156680040360863fa3d9ca
+gun_laser: "Freesound - Lasershot AU FX by FunnyVoices" by FunnyVoices - https://freesound.org/s/709053/ (CC0) sha256 add569b0805cf3d43df4a81ea604f729591a89eadadc47037c0ee7e072fa1c13
+gun_pistol: "Freesound - Makarov Shoot.wav by coolabc" by coolabc - https://freesound.org/s/569174/ (CC0) sha256 892d376ddc4167bdb812f91baf72d9712a2b4d481716042d592db289c5d80516
+gun_rifle: "Freesound - AR15 pistol shot by michorvath" by michorvath - https://freesound.org/s/427598/ (CC0) sha256 bb4244f5c5de4847766038383d541200a6ea6bb2faf40cbedf1d823ab9c90c34
+car_horn: "Freesound - Car horn beep beep two beeps honk honk by AmishRob" by AmishRob - https://freesound.org/s/423990/ (CC0) sha256 d077558176a07986bfcb62e3735ea7138cdc895c9c2c83a83e49ddeff022464b
+car_start: "Freesound - Car Engine Starting.mp3 by DigPro120" by DigPro120 - https://freesound.org/s/558848/ (CC0) sha256 67524a7d5d5d100796ac25d3223d1d8c2addfe3584d5485917bae0dfd1b3143a
+bank_coins: "Freesound - Coins Fall on Table Free by AardsReal" by AardsReal - https://freesound.org/s/842173/ (CC0) sha256 1a54749aa8e559030a43812f464b15e3ab0892cafddf0db5623e58ccd00e100d
+game_kill: "Freesound - Hitmarker Sound Effect.mp3 by aruscio28" by aruscio28 - https://freesound.org/s/322640/ (CC0) sha256 927b7c679306817cd92f0a086722f2b7f25564430e87a46538bf0ef7916cd333
+game_out: "Freesound - Lose_C_04 by cabled_mess" by cabled_mess - https://freesound.org/s/350988/ (CC0) sha256 f1fca3aca6f160babc0181325509ffd3204ec7ecf93e8ccc4fa11ed2fbc17554
+ui_notify: "Freesound - Message Notification 4 by AnthonyRox" by AnthonyRox - https://freesound.org/s/740423/ (CC0) sha256 b4022695ffcd484ce3e8112b87d3a72ea198bcd8512e5778747174dc7a9ec15d
+ui_achievement: "Freesound - 80s Achievement Unlocked by Jerimee" by Jerimee - https://freesound.org/s/571129/ (CC0) sha256 f21ebcf1c7275ae8ef374db016bca44992e501004918598ad67e53a22ae1f840
+ws_crowd: "Freesound - cheering and clapping crowd 2 by AlaskaRobotics" - https://freesound.org/s/221567/ (CC0) sha256 08e5219e99085ab20293c2183f843b093cbc87aac13463d73b4a214f4f3da94f
+ws_airhorn: "Freesound - Airhorn by jacksonacademyashmore" - https://freesound.org/s/414208/ (CC0) sha256 d9c7dce966e5a156cc67285f24504feb7bb2d482eadcbf2d285a7df56e047d1a
+ws_8bit: "Freesound - Victory 1 by pumodi" - https://freesound.org/s/150224/ (CC0) sha256 64d9a0fdfac2555425844948e90579be96da93f6e525a9e95a8864088c0a6e6a
+ws_angelic: "Freesound - Angelic Fanfare 1 by qubodup" - https://freesound.org/s/812467/ (CC0) sha256 cd5c7fa94fd036ab518b49058315a2c59685ee4e0b2e7c84e48fba76269b9ee3
+ws_jingle: "Freesound - Victory Jingle by JoanStar" - https://freesound.org/s/844831/ (CC0) sha256 f2554f90eeccdbc5f279543db006884ee07cee8f21f784158503875d541e3fe6
+ws_chiptune: "Freesound - Chiptune Loop 100 BPM by komit.wav" - https://freesound.org/s/399325/ (CC0) sha256 4cc814c807db35fb67851d2fed3b95d2665073520fa5f735dbdcd54c1a6dd55c
+ws_funk: "Freesound - Groove Loop #1 by danlucaz" - https://freesound.org/s/513957/ (CC0) sha256 956a32d5a0bc5161f9ce9a5aa52e0d0bc6b817b549230397128ca9a1e8407a15
+ws_drop: "Freesound - Dubstep drop.wav by FrankyBoomer" - https://freesound.org/s/249712/ (CC0) sha256 0c626e21ebda77768420f490b1c037d066f03fd8aa2e6533b057e05937ca4f26
+ws_kazoo: "Freesound - kazoo excess.wav by Saltbearer" - https://freesound.org/s/506308/ (CC0) sha256 004a92b91ffe8fa7f1cc5a54befe3a33cca2913c708abffd23b54cfd8d04f01b
+ws_boing: "Freesound - cartoon-sound-triple by sdroliasnick" - https://freesound.org/s/731263/ (CC0) sha256 f20114cd3c2f2dfefb64fa31c522ae90e830a91f92098c5fc5facfa82b93bd54
+ws_hit: "Freesound - Micheal Bay Hit by Kinoton" - https://freesound.org/s/347561/ (CC0) sha256 f49700d3376dc53f0e19182e54173035ab9411da6a3ae7381e142047a1e3df37
+ws_melody: "OpenGameArt - Boss Battle #2 [Symphonic Metal] by nene" - https://opengameart.org/content/boss-battle-2-symphonic-metal (CC0) sha256 27845e601593ec3348488b0479111cda656a97127ef69a066256f7c967e125ab
+Bublina tutorial voice (bub_tut_*.ogg): made by the server owner with Fish Audio.
+Bubbles tutorial voice in English (bub_tut_en_*.ogg): made by the server owner with ElevenLabs.
+music_title_screen: "Title Screen" from "15 Melodic RPG Chiptunes" by Aureolus_Omicron - https://opengameart.org/content/15-melodic-rpg-chiptunes (CC0)
+music_town: "Town" from "15 Melodic RPG Chiptunes" by Aureolus_Omicron - https://opengameart.org/content/15-melodic-rpg-chiptunes (CC0)
+music_pavane: "Pavane" from "15 Melodic RPG Chiptunes" by Aureolus_Omicron - https://opengameart.org/content/15-melodic-rpg-chiptunes (CC0)
+music_castle: "Castle on the Mountain" from "15 Melodic RPG Chiptunes" by Aureolus_Omicron - https://opengameart.org/content/15-melodic-rpg-chiptunes (CC0)
+music_rainy_streets: "Rainy Streets" from "15 Melodic RPG Chiptunes" by Aureolus_Omicron - https://opengameart.org/content/15-melodic-rpg-chiptunes (CC0)
+music_airship: "Airship" from "15 Melodic RPG Chiptunes" by Aureolus_Omicron - https://opengameart.org/content/15-melodic-rpg-chiptunes (CC0)
