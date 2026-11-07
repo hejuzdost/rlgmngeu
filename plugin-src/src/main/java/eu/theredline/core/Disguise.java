@@ -116,7 +116,9 @@ public final class Disguise implements Listener {
     /** The rank tag of a nick ("" for none). */
     private String nickTag(Player p) {
         Rank r = Rank.shown(p);
-        return r == Rank.DEFAULT ? "" : r.tag + " ";
+        if (r == Rank.DEFAULT) return "";
+        // the same drawn badge the tab shows for everyone else (the old text tag only without one)
+        return (PackArt.hasBadge(r) ? "<white>" + (char) (PackArt.BADGE + r.ordinal()) + "</white>" : r.tag) + " ";
     }
 
     /** The account name, even while disguised. */
