@@ -551,7 +551,14 @@ public final class Menus {
         pl.dataStore().markDirty();
         if (c.kind() == Kind.BADGE) pl.names().refreshTarget(p);
         p.playSound(p.getLocation(), c.kind() == Kind.MORPH && value != null ? Sound.ENTITY_ILLUSIONER_MIRROR_MOVE : Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.8f, 1.2f);
-        refreshWorn(p, c.kind() == Kind.GADGET);
+        if (c.kind() == Kind.GADGET) {
+            // only the gadget's hotbar slot changes: handing out the whole lobby inventory again used to take the
+            // worn cosmetics off (they only came back after the gadget was used)
+            Cosmetic g = Cosmetics.byId(d.gadget);
+            boolean here = pl.lobby().isLobby(p.getWorld()) || pl.duels().isWorld(p.getWorld()) && !pl.duels().fighting(p);
+            if (here && !pl.cosmetics().isOff(p)) p.getInventory().setItem(4, g == null ? null : pl.cosmetics().gadgetItem(p, g));
+            refreshWorn(p, false);
+        } else refreshWorn(p, false);
         category(p, c.kind());
     }
 }
