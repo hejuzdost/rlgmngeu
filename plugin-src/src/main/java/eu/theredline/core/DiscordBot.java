@@ -99,6 +99,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                     new Ch("welcome", "👋・vitejte", "Vítej na RLGMNG.eu, adresa, jak začít a kde co najdeš.", Use.READ, 0),
                     new Ch("rules", "📜・pravidla", "Pravidla serveru i Discordu. Hraním s nimi souhlasíš.", Use.READ, 0),
                     new Ch("news", "📢・oznameni", "Novinky, aktualizace a eventy.", Use.READ, 0),
+                    new Ch("changelog", "📝・changelog", "Každá změna na serveru, jak přibývá (z GitHubu).", Use.READ, 0),
                     new Ch("roles", "🎭・role", "Vyber si role, upozornění a oblíbené hry.", Use.READ, 0),
                     new Ch("status", "📊・stav-serveru", "Živý stav serveru, kdo hraje, TPS.", Use.READ, 0),
                     new Ch("vip", "💎・vip", "Ceny a výhody VIP a VIP+, jak je koupit.", Use.READ, 0),
