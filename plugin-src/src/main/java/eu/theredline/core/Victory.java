@@ -129,23 +129,11 @@ public final class Victory implements Listener {
     private void begin(World from) {
         Pending pd = pending.remove(from);
         if (pd == null || world == null) return;
+        List<Player> viewers = new ArrayList<>();
+        for (Player o : from.getPlayers()) if (!holds(o)) viewers.add(o);
         List<Player> winners = new ArrayList<>();
         for (UUID u : pd.winners) { Player w = Bukkit.getPlayer(u); if (w != null) winners.add(w); }
-        // only the winners go to the show: everyone else saw "VÍTĚZ!", the fireworks and the sound and thought they had
-        // won. The others still get the GG chance and the boost offer, and the game sends them back as usual.
-        List<Player> viewers = new ArrayList<>();
-        for (Player o : from.getPlayers()) {
-            if (holds(o)) continue;
-            if (winners.contains(o)) viewers.add(o);
-            else {
-                plugin.afterGame().openGg(o);
-                plugin.boosts().afterGame(o, false);
-            }
-        }
-        if (viewers.isEmpty() || winners.isEmpty()) {
-            pd.hurry.run();
-            return;
-        }
+        if (viewers.isEmpty() || winners.isEmpty()) return;
         int scene = rnd.nextInt(VictoryScenes.SCENES.length), slot = scene * 20;
         while (usedSlots.contains(slot)) slot++;
         usedSlots.add(slot);
