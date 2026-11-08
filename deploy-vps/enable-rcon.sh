@@ -7,7 +7,9 @@ props=/home/mc/redline-server/server.properties
 port=25575
 [ -f "$props" ] || { echo "server.properties not found: $props"; exit 1; }
 
-pass=$(tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 32)
+# (head first: "tr < /dev/urandom | head" ends tr with SIGPIPE, which pipefail turns into an exit)
+pass=$(head -c 512 /dev/urandom | tr -dc 'A-Za-z0-9' | cut -c1-32)
+[ ${#pass} -ge 24 ] || { echo "Could not make a password"; exit 1; }
 
 set_prop() {
     if grep -q "^$1=" "$props"; then sed -i "s|^$1=.*|$1=$2|" "$props"; else echo "$1=$2" >> "$props"; fi
