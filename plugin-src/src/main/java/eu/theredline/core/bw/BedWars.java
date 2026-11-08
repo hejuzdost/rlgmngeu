@@ -613,8 +613,12 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         extras.reset();
         genLabels.clear();
         for (BwTeam t : teams.keySet()) {
-            spawned.add(villager(layout.shop(t), "<yellow><bold>SHOP • OBCHOD", Villager.Profession.WEAPONSMITH, "bw_shop"));
-            spawned.add(villager(layout.upgrades(t), "<aqua><bold>UPGRADES • VYLEPŠENÍ", Villager.Profession.LIBRARIAN, "bw_upgrades"));
+            // a team mate's bought keeper mob, else the villagers
+            List<Player> mates = new ArrayList<>();
+            for (Player p : online()) if (teamOf(p) == t) mates.add(p);
+            org.bukkit.entity.EntityType type = BwNpcs.forTeam(mates);
+            spawned.add(keeper(layout.shop(t), "<yellow><bold>SHOP • OBCHOD", Villager.Profession.WEAPONSMITH, "bw_shop", type));
+            spawned.add(keeper(layout.upgrades(t), "<aqua><bold>UPGRADES • VYLEPŠENÍ", Villager.Profession.LIBRARIAN, "bw_upgrades", type));
         }
         for (Lang.Language l : Lang.Language.values()) {
             List<TextDisplay> list = new ArrayList<>();
@@ -633,6 +637,28 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             }
             genLabels.put(l, list);
         }
+    }
+
+    /** A shop keeper: the villager, or the mob a team mate chose (it stands still and can't be hurt either). */
+    private org.bukkit.entity.LivingEntity keeper(Location at, String name, Villager.Profession prof, String tag, org.bukkit.entity.EntityType type) {
+        if (type == null || type.getEntityClass() == null) return villager(at, name, prof, tag);
+        org.bukkit.entity.Entity e = world.spawnEntity(at, type);
+        if (!(e instanceof org.bukkit.entity.LivingEntity le)) {
+            e.remove();
+            return villager(at, name, prof, tag);
+        }
+        if (le instanceof org.bukkit.entity.Mob mob) mob.setAI(false);
+        if (le instanceof org.bukkit.entity.Ageable a) a.setAdult();
+        le.setInvulnerable(true);
+        le.setSilent(true);
+        le.setPersistent(false);
+        le.setCollidable(false);
+        le.setRemoveWhenFarAway(false);
+        le.setRotation(at.getYaw(), 0);
+        le.customName(Text.mm(name));
+        le.setCustomNameVisible(true);
+        le.addScoreboardTag(tag);
+        return le;
     }
 
     private Villager villager(Location at, String name, Villager.Profession prof, String tag) {
@@ -1167,7 +1193,8 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onVillager(PlayerInteractEntityEvent e) {
-        if (!inArena(e.getPlayer()) || !(e.getRightClicked() instanceof Villager v)) return;
+        if (!inArena(e.getPlayer()) || !(e.getRightClicked() instanceof org.bukkit.entity.LivingEntity v)
+                || !v.getScoreboardTags().contains("bw_shop") && !v.getScoreboardTags().contains("bw_upgrades")) return;
         e.setCancelled(true);
         Player p = e.getPlayer();
         if (!isPlaying(p) || !alive.contains(p.getUniqueId())) return;

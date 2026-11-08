@@ -369,6 +369,7 @@ public final class Lobby implements Listener {
                 inv.setItem(0, Items.tag(Items.make(team == null ? Material.WHITE_WOOL : team.wool(),
                         team == null ? Lang.t(p, "item.teampick.name") : Lang.t(p, "item.teampick.chosen", team.tag + Lang.t(p, team.key())),
                         Lang.lines(p, "item.teampick.lore")), "team_pick"));
+                inv.setItem(2, Items.tag(Items.make(Material.VILLAGER_SPAWN_EGG, Lang.t(p, "item.bwnpc.name"), Lang.lines(p, "item.bwnpc.lore")), "bw_npc"));
             }
             if (plugin.speedBuilders().inQueue(p)) inv.setItem(0, Items.tag(plugin.speedBuilders().first().styleItem(p, false), "spb_style"));
             if (plugin.buildBattle().inQueue(p)) inv.setItem(0, Items.tag(plugin.speedBuilders().first().styleItem(p, true), "bb_style"));
@@ -612,6 +613,7 @@ public final class Lobby implements Listener {
                     }
                     case "role_pass" -> { var g = plugin.ttt().of(p); if (g != null) g.passMenu(p); }
                     case "team_pick" -> { var g = plugin.bedwars().of(p); if (g != null) g.teamMenu(p); }
+                    case "bw_npc" -> eu.theredline.core.bw.BwNpcs.menu(p);
                     case "spb_style" -> plugin.speedBuilders().first().styleMenu(p, false);
                     case "bb_style" -> plugin.speedBuilders().first().styleMenu(p, true);
                     case "pl_mod" -> { var g = plugin.pillars().of(p); if (g != null) g.modifierMenu(p); }

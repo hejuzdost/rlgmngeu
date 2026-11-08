@@ -41,6 +41,8 @@ public final class PlayerData {
     public int freeCrates;
     public String morph;
     public String cage, badge, winSound, winAnim, music;
+    /** BedWars: the mob chosen for the team's shop keepers (bw.BwNpcs), null = the villager. */
+    public String bwNpc;
     /** VIP won from a crate lasts until this time (epoch ms); 0 = none. */
     public long vipUntil;
     /** Which rank the timed VIP gives: "VIP" or "VIP_PLUS". */

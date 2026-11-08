@@ -833,6 +833,7 @@ public final class RedlineCore extends JavaPlugin {
                 boolean mod = !(sender instanceof Player pp) || Rank.level(pp) >= Rank.MODERATOR;
                 switch (sub) {
                     case "join" -> { if (sender instanceof Player p) bedwars.join(p, args.length > 1 ? parseMode(args[1], 2) : -1); }
+                    case "npc", "obchodnik" -> { if (sender instanceof Player p) eu.theredline.core.bw.BwNpcs.menu(p); }
                     case "leave" -> {
                         if (sender instanceof Player p) {
                             if (bedwars.isPlaying(p)) bedwars.leaveGame(p);
