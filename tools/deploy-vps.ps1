@@ -18,9 +18,4 @@ $code = $LASTEXITCODE
 Pop-Location
 $global:LASTEXITCODE = $code
 if ($LASTEXITCODE -ne 0) { throw 'Upload failed' }
-# helper scripts the user runs as root (e.g. enable-rcon.sh)
-ssh "mc@$Server" 'mkdir -p ~/deploy-vps'
-Push-Location (Join-Path $root 'deploy-vps')
-scp enable-rcon.sh "mc@${Server}:deploy-vps/enable-rcon.sh"
-Pop-Location
 "Uploaded to the VPS - it goes live on the next restart (/restart, or the restart button in /admin)"
