@@ -690,8 +690,11 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.8f);
             return;
         }
-        ItemStack it = randomItem(p);
-        for (int i = 0; i < 6 && (BLOCKS.contains(it.getType()) || SHAPES.contains(it.getType())); i++) it = randomItem(p);
+        // the point is chance: mostly anything at all from the game (useless things too), now and then the game's own
+        // loot (weapons, tools, potions, the modifiers' specials)
+        ItemStack it = rnd.nextInt(10) < 8 ? new ItemStack(EVERYTHING.get(rnd.nextInt(EVERYTHING.size()))) : randomItem(p);
+        for (int i = 0; i < 6 && (BLOCKS.contains(it.getType()) || SHAPES.contains(it.getType())); i++)
+            it = rnd.nextInt(10) < 8 ? new ItemStack(EVERYTHING.get(rnd.nextInt(EVERYTHING.size()))) : randomItem(p);
         it.setAmount(1);
         if (!p.getInventory().addItem(it).isEmpty()) {
             // a dropped item would only fall off the pillar: tell them to make room instead
