@@ -253,9 +253,15 @@ public final class CosmeticManager implements Listener {
 
     public void stopMorph(Player p) {
         LivingEntity mob = morphs.remove(p.getUniqueId());
-        if (mob == null) return;
-        mob.remove();
-        p.removePotionEffect(PotionEffectType.INVISIBILITY);
+        if (mob != null) mob.remove();
+        // even when the animal is already gone, the morph's endless invisibility must not stay on the player
+        clearMorphInvisibility(p);
+    }
+
+    /** The morph's invisibility (endless, without particles): taken off; a potion from a game is left alone. */
+    public static void clearMorphInvisibility(Player p) {
+        PotionEffect inv = p.getPotionEffect(PotionEffectType.INVISIBILITY);
+        if (inv != null && inv.isInfinite()) p.removePotionEffect(PotionEffectType.INVISIBILITY);
     }
 
     /**
@@ -292,6 +298,8 @@ public final class CosmeticManager implements Listener {
             if (p == null || !mob.isValid() || !p.getWorld().equals(mob.getWorld())) {
                 mob.remove();
                 it.remove();
+                // the player went to another world: they were left invisible for good
+                if (p != null) clearMorphInvisibility(p);
                 continue;
             }
             // moved only when the player moved or turned: a teleport every tick made it slide and twitch standing still
