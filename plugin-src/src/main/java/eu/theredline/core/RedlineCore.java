@@ -59,6 +59,7 @@ public final class RedlineCore extends JavaPlugin {
     private Bugs bugs;
     private Vip vip;
     private VipPromo vipPromo;
+    private CraftlistVotes votes;
     private Boosts boosts;
     private HubGifts hubGifts;
     private DiscordBot discord;
@@ -170,6 +171,7 @@ public final class RedlineCore extends JavaPlugin {
         bugs.load();
         vip = new Vip(this);
         vipPromo = new VipPromo(this);
+        votes = new CraftlistVotes(this);
         boosts = new Boosts(this);
         boosts.start();
         discord = new DiscordBot(this);
@@ -247,6 +249,8 @@ public final class RedlineCore extends JavaPlugin {
         hubGifts.start();
         getServer().getPluginManager().registerEvents(hubGifts, this);
         getServer().getPluginManager().registerEvents(vipPromo, this);
+        getServer().getPluginManager().registerEvents(votes, this);
+        votes.start();
         music = new Music(this);
         getServer().getPluginManager().registerEvents(music, this);
         music.start();
@@ -332,6 +336,7 @@ public final class RedlineCore extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (votes != null) votes.stop();
         if (weekly != null) weekly.save();
         if (health != null) health.cleanStop();
         if (cosmetics != null) cosmetics.removeAllMorphs();
@@ -1054,6 +1059,10 @@ public final class RedlineCore extends JavaPlugin {
             }
             case "pravidla" -> {
                 if (sender instanceof Player p) help.rules(p);
+                return true;
+            }
+            case "vote" -> {
+                votes.command(sender, args);
                 return true;
             }
             case "discord" -> {

@@ -85,6 +85,9 @@ commands:
   tutorial:
     description: A tour of the lobby (1000 coins the first time)
     aliases: [tour, prohlidka]
+  vote:
+    description: Vote for the server on CraftList (a free crate for every vote)
+    aliases: [hlasuj, craftlist]
   hlasovat:
     description: Vote for the day / clear weather (survival, skyblock)
     usage: /hlasovat ano|ne

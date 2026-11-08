@@ -110,6 +110,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                     new Ch("commands", "🤖・prikazy", "Příkazy bota: /stats, /top, /rank, /toplevel, /online, /pomoc.", Use.TALK, 0),
                     new Ch("shots", "📸・screenshoty", "Ukaž své stavby a nejlepší momenty ze hry.", Use.TALK, 10),
                     new Ch("giveaway", "🎁・giveaway", "Soutěže o VIP, coiny a další ceny.", Use.READ, 0),
+                    new Ch("vote", "🗳・hlasovani", "Hlasuj za server na CraftListu každé 2 hodiny, za každý hlas bedna zdarma ve hře.", Use.READ, 0),
                     new Ch("levels", "🆙・levely", "Kdo dosáhl nového levelu za aktivitu.", Use.READ, 0),
                     new Ch("counting", "🔢・pocitani", "Počítáme společně od 1, každý jen další číslo.", Use.TALK, 0),
                     new Ch("chat", "🎮・herni-chat", "Chat ze hry v reálném čase.", Use.READ, 0, "💬・herni-chat"))),
@@ -1051,6 +1052,18 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                 .setTitle("💎 " + MarkdownSanitizer.escape(player) + (bought ? " si koupil " : " obdržel ") + rank)
                 .setDescription("Na **" + days + " " + (days == 1 ? "den" : days < 5 ? "dny" : "dní") + "**" + (bought ? ", děkujeme za podporu serveru! ❤" : "!"))
                 .setThumbnail("https://mc-heads.net/avatar/" + player + "/64").setTimestamp(Instant.now()).build());
+    }
+
+    /** A vote on CraftList: who voted, and a button for everybody else. */
+    public void vote(String player) {
+        TextChannel c = ready ? channel("vote") : null;
+        if (c == null) return;
+        c.sendMessageEmbeds(new EmbedBuilder().setColor(new Color(0xE0242E))
+                .setTitle("🗳 " + MarkdownSanitizer.escape(player) + " hlasoval za server!")
+                .setDescription("Za hlas dostal **bednu zdarma** v lobby. Hlasuj taky, jde to každé **2 hodiny** a každý hlas = 1 bedna. 🎁")
+                .setThumbnail("https://mc-heads.net/avatar/" + player + "/64").setTimestamp(Instant.now()).build())
+                .addComponents(ActionRow.of(Button.link(CraftlistVotes.VOTE_URL, "Hlasovat na CraftListu").withEmoji(Emoji.fromUnicode("🗳"))))
+                .queue(null, err -> {});
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
