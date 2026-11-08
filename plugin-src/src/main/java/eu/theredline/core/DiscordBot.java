@@ -644,7 +644,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                         + "**VIP+ 🇸🇰** `SERVER PRO 123559 8 NICK` na **8866** (8 €)", false)
                 .addField("💳 Platba kartou · o 20 % levněji", "Debetní kartou na [stránce obchodu](" + Vip.SHOP_URL + ").", false)
                 .addField("✅ Jak se VIP aktivuje", "VIP se zapne **automaticky** hned po zaplacení, ticket **nepotřebuješ**.\n"
-                        + "• při nákupu buď **online na serveru**\n• nick napiš **přesně jako ve hře** (i velká a malá písmena)\n"
+                        + "• nick napiš **přesně jako ve hře** (i velká a malá písmena)\n• online být **nemusíš**, VIP se ti zapne i když zrovna nehraješ\n"
                         + "Kdyby VIP do 15 minut nepřišlo, až pak otevři ticket **💎 Zakoupení VIP** v " + mention("tickets") + ".", false)
                 .addField("📄 Podmínky", "Nákupem souhlasíš s [podmínkami na stránce obchodu](" + Vip.SHOP_URL + "). "
                         + "VIP můžeš vyhrát i v **bednách** v lobby nebo v " + mention("giveaway") + ".", false)
