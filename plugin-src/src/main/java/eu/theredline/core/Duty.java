@@ -133,6 +133,7 @@ public final class Duty implements Listener {
         p.getInventory().setItem(1, Items.tag(Items.make(Material.ENDER_EYE, Lang.t(p, "duty.item.random")), "duty_random"));
         p.getInventory().setItem(2, Items.tag(Items.make(isVanished(p) ? Material.LIME_DYE : Material.GRAY_DYE,
                 Lang.t(p, isVanished(p) ? "duty.item.vanish.on" : "duty.item.vanish.off"), Lang.lines(p, "duty.item.vanish.lore")), "duty_vanish"));
+        p.getInventory().setItem(3, Items.tag(Items.glow(Items.make(Material.NETHER_STAR, Lang.t(p, "duty.item.go"), Lang.lines(p, "duty.item.go.lore"))), "duty_go"));
         p.getInventory().setItem(4, Items.tag(Items.make(Material.BLAZE_ROD, Lang.t(p, "duty.item.inspect"), Lang.lines(p, "duty.item.inspect.lore")), "duty_inspect"));
         p.getInventory().setItem(7, Items.tag(Items.make(Material.ENDER_PEARL, Lang.t(p, "duty.item.spec"), Lang.lines(p, "duty.item.spec.lore")), "duty_spec"));
         p.getInventory().setItem(8, Items.tag(Items.make(Material.RED_DYE, Lang.t(p, "duty.item.off")), "duty_off"));
@@ -185,6 +186,78 @@ public final class Duty implements Listener {
         p.openInventory(m.getInventory());
     }
 
+    // ---------------------------------------------------------------- where to look (the whole server)
+
+    /**
+     * Any player on the server, any running minigame, any island with someone on it. Going there is done by
+     * following (/sledovat): unseen in spectator mode, across worlds, and back to the lobby after, so no survival or
+     * island inventory is ever touched by the staff tools.
+     */
+    private void goMenu(Player p) {
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "duty.go.title"));
+        m.set(11, Items.make(Material.PLAYER_HEAD, Lang.t(p, "duty.go.players"), Lang.lines(p, "duty.go.players.lore", Bukkit.getOnlinePlayers().size())), e -> allPlayers(p));
+        m.set(13, Items.make(Material.DIAMOND_SWORD, Lang.t(p, "duty.go.games"), Lang.lines(p, "duty.go.games.lore", Spectate.allRounds().size())), e -> games(p));
+        m.set(15, Items.make(Material.GRASS_BLOCK, Lang.t(p, "duty.go.islands"), Lang.lines(p, "duty.go.islands.lore", plugin.skyblock().onlineIslands().size())), e -> islands(p));
+        m.fill(Material.GRAY_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    /** Follows a player: staff mode is put away first (following starts from the lobby). */
+    private void follow(Player p, Player t) {
+        p.closeInventory();
+        if (t == null || !t.isOnline() || t.equals(p)) return;
+        if (!plugin.lobby().isLobby(p.getWorld())) {
+            Lang.msg(p, "duty.go.lobby");
+            return;
+        }
+        end(p, false);
+        plugin.watch().begin(p, t);
+    }
+
+    private void allPlayers(Player p) {
+        List<Player> list = new ArrayList<>();
+        for (Player o : Bukkit.getOnlinePlayers()) if (!o.equals(p) && !isOnDuty(o)) list.add(o);
+        list.sort(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER));
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "duty.go.players.title", list.size()));
+        for (int i = 0; i < list.size() && i < 45; i++) {
+            Player t = list.get(i);
+            ItemStack head = Items.make(Material.PLAYER_HEAD, "<white>" + t.getName(), Lang.lines(p, "duty.go.player.lore", plugin.gameLobby().serverName(t), t.getWorld().getName()));
+            SkullMeta sm = (SkullMeta) head.getItemMeta();
+            sm.setOwningPlayer(t);
+            head.setItemMeta(sm);
+            m.set(i, head, e -> follow(p, t));
+        }
+        m.set(49, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> goMenu(p));
+        p.openInventory(m.getInventory());
+    }
+
+    private void games(Player p) {
+        List<Object[]> rounds = Spectate.allRounds();
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, Lang.t(p, "duty.go.games"));
+        if (rounds.isEmpty()) m.set(13, Items.make(Material.GRAY_DYE, Lang.t(p, "duty.go.none")));
+        for (int i = 0; i < rounds.size() && i < 27; i++) {
+            Object[] r = rounds.get(i);
+            Player t = (Player) r[2];
+            int playing = (int) t.getWorld().getPlayers().stream().filter(o -> o.getGameMode() != GameMode.SPECTATOR).count();
+            m.set(i, Items.make((Material) r[1], (String) r[0], Lang.lines(p, "duty.go.game.lore", t.getWorld().getName(), playing)), e -> follow(p, t));
+        }
+        m.set(31, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> goMenu(p));
+        p.openInventory(m.getInventory());
+    }
+
+    private void islands(Player p) {
+        var list = new ArrayList<>(plugin.skyblock().onlineIslands().entrySet());
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "duty.go.islands"));
+        if (list.isEmpty()) m.set(22, Items.make(Material.GRAY_DYE, Lang.t(p, "duty.go.none")));
+        for (int i = 0; i < list.size() && i < 45; i++) {
+            var en = list.get(i);
+            Player t = en.getValue();
+            m.set(i, Items.make(Material.GRASS_BLOCK, "<green><bold>" + en.getKey(), Lang.lines(p, "duty.go.island.lore", t.getName())), e -> follow(p, t));
+        }
+        m.set(49, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> goMenu(p));
+        p.openInventory(m.getInventory());
+    }
+
     // ---------------------------------------------------------------- tools & safety
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -196,6 +269,7 @@ public final class Duty implements Listener {
         e.setCancelled(true);
         switch (tag) {
             case "duty_players" -> playerList(p);
+            case "duty_go" -> goMenu(p);
             case "duty_random" -> {
                 List<Player> list = survivors(p);
                 if (list.isEmpty()) Lang.msg(p, "duty.nobody");

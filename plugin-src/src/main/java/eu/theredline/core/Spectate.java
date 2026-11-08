@@ -44,6 +44,22 @@ public final class Spectate {
         };
     }
 
+    /** Every round running now on the server: the game's name, its icon and one player in it (to follow). */
+    public static List<Object[]> allRounds() {
+        List<Object[]> out = new ArrayList<>();
+        for (String key : new String[]{"bw", "ttt", "pl", "br", "spb", "bb", "pg", "bp"}) {
+            Game g = game(key);
+            for (Player p : runningRounds(g)) out.add(new Object[]{g.name(), g.icon(), p});
+        }
+        RedlineCore pl = RedlineCore.get();
+        Set<World> seen = new HashSet<>();
+        for (Player o : Bukkit.getOnlinePlayers()) {
+            if (pl.disasters().isPlaying(o) && seen.add(o.getWorld())) out.add(new Object[]{"<dark_red><bold>Katastrofy", Material.TNT, o});
+            if (pl.duels().fighting(o) && seen.add(o.getWorld())) out.add(new Object[]{"<red><bold>Duels", Material.DIAMOND_SWORD, o});
+        }
+        return out;
+    }
+
     /** Worlds with a round of this game running right now (one per running copy). */
     private static List<Player> runningRounds(Game g) {
         List<Player> one = new ArrayList<>();

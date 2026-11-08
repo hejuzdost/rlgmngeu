@@ -68,6 +68,20 @@ public final class Skyblock implements Listener {
         boolean member(UUID u) { return owner.equals(u) || members.contains(u); }
     }
 
+    /** Islands with a member online: island owner's name -> one online member (the owner first). */
+    public java.util.Map<String, Player> onlineIslands() {
+        java.util.Map<String, Player> out = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (Island is : islands.values()) {
+            Player who = Bukkit.getPlayer(is.owner);
+            if (who == null || !isSkyblock(who.getWorld())) {
+                who = null;
+                for (UUID m : is.members) { Player o = Bukkit.getPlayer(m); if (o != null && isSkyblock(o.getWorld())) { who = o; break; } }
+            }
+            if (who != null) out.put(is.ownerName == null ? who.getName() : is.ownerName, who);
+        }
+        return out;
+    }
+
     private final RedlineCore plugin;
     private final File dir, file;
     private World world;
