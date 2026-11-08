@@ -486,6 +486,8 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         if (nearby(at, m) >= cap) return;
         Item i = at.getWorld().dropItem(at, new ItemStack(m));
         i.setVelocity(new Vector());
+        // generator loot stays until someone takes it (the game would delete items lying for 5 minutes)
+        i.setUnlimitedLifetime(true);
     }
 
     private int tier(int firstUpgradeAt, int secondUpgradeAt) {
@@ -528,6 +530,9 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         }
         resetMap();
         useMap(votes.winner(pool().size(), mapIndex + 1, queue));
+        // the voted map gets its beds back and is cleared too: the reset above was for the map played before, and a
+        // round cut short (a restart, a crash) left this one with broken beds and loose items
+        resetMap();
         votes.clear();
         team.clear();
         alive.clear();
