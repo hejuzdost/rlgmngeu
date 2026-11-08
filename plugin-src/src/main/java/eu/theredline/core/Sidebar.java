@@ -40,11 +40,39 @@ public final class Sidebar {
         return "<gradient:#ff1f1f:#ffd0d0:#ff1f1f:" + String.format(Locale.ROOT, "%.2f", phase) + ">" + PackIcons.title("RLGMNG") + "</gradient><gray>.eu";
     }
 
+    private static List<String> withOnline(Player p, List<String> lines) {
+        RedlineCore pl = RedlineCore.get();
+        String game = pl.gameLobby().serverName(p);
+        int here = 0, all = 0;
+        for (Player o : org.bukkit.Bukkit.getOnlinePlayers()) {
+            if (o != p && pl.duty().isVanished(o)) continue;
+            all++;
+            if (game.equals(pl.gameLobby().serverName(o))) here++;
+        }
+        List<String> out = new java.util.ArrayList<>(lines);
+        // the game shows at most 15 lines: a full board gives up an empty spacer line for the count, or goes without it
+        if (out.size() >= 15) {
+            int blank = -1;
+            for (int i = out.size() - 2; i > 0; i--) if (out.get(i).isBlank()) { blank = i; break; }
+            if (blank < 0) return lines;
+            out.remove(blank);
+        }
+        int at = !out.isEmpty() && out.get(out.size() - 1).contains(Text.SITE) ? out.size() - 1 : out.size();
+        if (out.size() >= 13) out.add(at, Lang.t(p, "sb.online.both", game, here, all));
+        else {
+            out.add(at, Lang.t(p, "sb.online.server", all));
+            out.add(at, Lang.t(p, "sb.online.game", game, here));
+        }
+        return out;
+    }
+
     public static void show(Player p, String title, List<String> lines) {
         boolean anim = ANIMATED.equals(title);
         if (anim) animated.add(p.getUniqueId());
         else animated.remove(p.getUniqueId());
         String t = anim ? frame() : title;
+        // the game boards show how many play this game and how many are on the server (above the address line)
+        if (!anim) lines = withOnline(p, lines);
         Scoreboard sb = board(p);
         Objective o = sb.getObjective("rl");
         if (o == null) {

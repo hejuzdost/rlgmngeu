@@ -5844,3 +5844,6 @@ duty.go.islands.lore: "<gray>Islands with someone on them: <white>{0}\n<yellow>C
 duty.go.island.lore: "<gray>On the island: <white>{0}\n<yellow>Click to go and look"
 duty.go.none: "<gray>Nothing here right now"
 duty.go.lobby: "<red>Watching only starts from the lobby. Go back to the lobby and try again."
+sb.online.game: "<gray>Playing {0}: <green>{1}"
+sb.online.server: "<gray>Online on the server: <green>{0}"
+sb.online.both: "<gray>{0}: <green>{1} <dark_gray>· <gray>online: <green>{2}"

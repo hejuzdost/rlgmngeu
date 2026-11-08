@@ -1084,7 +1084,8 @@ final class PartyMicros {
                 return true;
             }
             case FLAG -> {
-                e.setCancelled(true);
+                // a push, never damage: players shove each other off the flag and away from it
+                e.setDamage(0);
                 if (v.getUniqueId().equals(holder) && ticks() <= immuneUntil) giveFlag(a);
                 return true;
             }

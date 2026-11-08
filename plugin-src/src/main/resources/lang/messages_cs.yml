@@ -5844,3 +5844,6 @@ duty.go.islands.lore: "<gray>Ostrovy, na kterých někdo je: <white>{0}\n<yellow
 duty.go.island.lore: "<gray>Na ostrově: <white>{0}\n<yellow>Klikni a podívej se tam"
 duty.go.none: "<gray>Teď tu nic není"
 duty.go.lobby: "<red>Sledovat jde jen z lobby. Vrať se do lobby a zkus to znovu."
+sb.online.game: "<gray>Hraje {0}: <green>{1}"
+sb.online.server: "<gray>Online na serveru: <green>{0}"
+sb.online.both: "<gray>{0}: <green>{1} <dark_gray>· <gray>online: <green>{2}"
