@@ -43,7 +43,7 @@ join.chat: "Welcome to <gradient:#ff1f1f:#ff8080><bold>RLGMNG</bold></gradient><
 
 tab.header: "\n\n\n\n:logo:\n<gray>Minigame Network\n"
 tab.footer: "\n<gray>Online: <green>{0}\n<red>Play red. <dark_gray>| <gray>play.rlgmng.eu\n"
-tab.footer.server: "\n<gray>{0}: <green>{1} <gray>online\n<red>Play red. <dark_gray>| <gray>play.rlgmng.eu\n<#5865F2>discord.gg/8qQPphWh8M <dark_gray>(/discord)\n"
+tab.footer.server: "\n<gray>{0}: <green>{1} <dark_gray>|  <gray>Online in total: <green>{2}\n<red>Play red. <dark_gray>| <gray>play.rlgmng.eu\n<#5865F2>discord.gg/8qQPphWh8M <dark_gray>(/discord)\n"
 
 sb.coins: "<white>Coins: <gold>{0} :coin:"
 sb.fish: "<white>Fish caught: <aqua>{0}"
@@ -5844,6 +5844,3 @@ duty.go.islands.lore: "<gray>Islands with someone on them: <white>{0}\n<yellow>C
 duty.go.island.lore: "<gray>On the island: <white>{0}\n<yellow>Click to go and look"
 duty.go.none: "<gray>Nothing here right now"
 duty.go.lobby: "<red>Watching only starts from the lobby. Go back to the lobby and try again."
-sb.online.game: "<gray>Playing {0}: <green>{1}"
-sb.online.server: "<gray>Online on the server: <green>{0}"
-sb.online.both: "<gray>{0}: <green>{1} <dark_gray>· <gray>online: <green>{2}"

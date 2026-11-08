@@ -127,8 +127,15 @@ public final class NameTags implements Listener {
     }
 
     public void tab(Player p) {
-        p.sendPlayerListHeaderAndFooter(Text.mm(Lang.t(p, "tab.header")),
-                Text.mm(Lang.t(p, "tab.footer.server", plugin.gameLobby().serverName(p), plugin.gameLobby().serverCount(p))));
+        // the footer: how many play this game (every round and its queue) and how many are on the whole server
+        String game = plugin.gameLobby().serverName(p);
+        int inGame = 0, all = 0;
+        for (Player o : Bukkit.getOnlinePlayers()) {
+            if (o != p && plugin.duty().isVanished(o)) continue;
+            all++;
+            if (game.equals(plugin.gameLobby().serverName(o))) inGame++;
+        }
+        p.sendPlayerListHeaderAndFooter(Text.mm(Lang.t(p, "tab.header")), Text.mm(Lang.t(p, "tab.footer.server", game, inGame, all)));
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
