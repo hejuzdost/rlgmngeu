@@ -808,7 +808,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         world.playSound(layout.spawn(t), Sound.ENTITY_WITHER_DEATH, 1f, 1.2f);
         if (breaker != null) {
             beds.merge(breaker.getUniqueId(), 1, Integer::sum);
-            plugin.gameCoins(breaker, 30, Lang.t(breaker, "bw.reason.bed"));
+            plugin.gameCoins(breaker, 25, Lang.t(breaker, "bw.reason.bed"));
         }
         for (Player p : online()) {
             String tn = t.tag + "<bold>" + Lang.t(p, t.key());
@@ -856,7 +856,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
                 plugin.gameCoins(killer, 15, Lang.t(killer, "bw.reason.final"));
             } else {
                 kills.merge(killer.getUniqueId(), 1, Integer::sum);
-                plugin.gameCoins(killer, 8, Lang.t(killer, "reason.kill"));
+                plugin.gameCoins(killer, 5, Lang.t(killer, "reason.kill"));
                 eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.KILL);
             eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.KILL);
             }
@@ -932,8 +932,8 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             if (won) d.bwWins++;
             // a minute of BedWars is worth as much as a minute of the short games: +1 per minute played (up to 30)
             long minutes = Math.min(30, elapsed / 60);
-            if (won) plugin.reward(p, "bw-win", 20, 200 + minutes, 50, Lang.t(p, "reason.victory"));
-            else plugin.gameCoins(p, 20 + minutes, Lang.t(p, "reason.participation"));
+            if (won) plugin.reward(p, "bw-win", 20, 180 + 3 * minutes, 50, Lang.t(p, "reason.victory"));
+            else plugin.gameCoins(p, 30 + 2 * minutes, Lang.t(p, "reason.participation"));
             if (won) for (int i = 0; i < 3; i++) world.spawn(p.getLocation().add(0, 1, 0), org.bukkit.entity.Firework.class);
         }
         plugin.dataStore().markDirty();

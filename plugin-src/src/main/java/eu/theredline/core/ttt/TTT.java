@@ -727,7 +727,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
             boolean won = killerWins == u.equals(killer);
             if (won) {
                 d.tttWins++;
-                if (u.equals(killer)) coins += 100;
+                if (u.equals(killer)) coins += 70;
                 else coins += alive.contains(u) ? 40 : 15;
             }
             if (!killerWins && u.equals(detective)) coins += 20;

@@ -45,13 +45,13 @@ public final class Levels {
     }
 
     public static long need(int level) {
-        return 100 + 25L * level;
+        return 120 + 30L * level;
     }
 
     public static long reward(int level) {
-        long coins = Math.min(200, 15 + 4L * level);
-        if (level % 10 == 0) coins += 750;
-        else if (level % 5 == 0) coins += 250;
+        long coins = Math.min(120, 10 + 2L * level);
+        if (level % 10 == 0) coins += 1000;
+        else if (level % 5 == 0) coins += 300;
         return coins;
     }
 

@@ -43,7 +43,7 @@ public final class Survival implements Listener {
     public static final String B_WORLD = "bublina", B_NETHER = "bublina_nether", B_END = "bublina_the_end";
     private static final int PLAYTIME_REWARD = 10, PLAYTIME_MINUTES = 10, PVP_REWARD = 10;
     /** Bublina Survival has no jobs or shop, so playing itself pays more: about as much as an hour of minigames. */
-    private static final int BUBBLE_PLAYTIME_REWARD = 20, BUBBLE_PLAYTIME_MINUTES = 5;
+    private static final int BUBBLE_PLAYTIME_REWARD = 12, BUBBLE_PLAYTIME_MINUTES = 5;
     private static final long ACTIVE_MS = 5 * 60_000;
     private final java.util.Map<String, Long> pvpCooldown = new java.util.HashMap<>();
 

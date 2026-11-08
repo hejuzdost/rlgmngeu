@@ -685,7 +685,7 @@ public final class Bridge implements Listener, eu.theredline.core.Arena {
         }
         int now = score.merge(mine, 1, Integer::sum);
         goals.merge(p.getUniqueId(), 1, Integer::sum);
-        plugin.gameCoins(p, 15, Lang.t(p, "br.reason.goal"));
+        plugin.gameCoins(p, 10, Lang.t(p, "br.reason.goal"));
         for (Player o : online()) {
             Lang.msg(o, "br.scored", mine.tag + p.getName(), score.getOrDefault(Team.RED, 0), score.getOrDefault(Team.BLUE, 0));
             if (team.get(o.getUniqueId()) == mine) eu.theredline.core.Sfx.play(o, eu.theredline.core.Sfx.LEVELUP, 0.8f, 1f);
@@ -707,7 +707,7 @@ public final class Bridge implements Listener, eu.theredline.core.Arena {
         Player killer = killerId == null ? null : Bukkit.getPlayer(killerId);
         if (killer != null && !killer.equals(p) && team.containsKey(killer.getUniqueId())) {
             kills.merge(killer.getUniqueId(), 1, Integer::sum);
-            plugin.gameCoins(killer, 5, Lang.t(killer, "reason.kill"));
+            plugin.gameCoins(killer, 4, Lang.t(killer, "reason.kill"));
             eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.KILL);
             eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.COIN, 1f, 1.2f);
         } else killer = null;
@@ -742,12 +742,12 @@ public final class Bridge implements Listener, eu.theredline.core.Arena {
             d.brGoals += goals.getOrDefault(p.getUniqueId(), 0);
             if (won) {
                 d.brWins++;
-                plugin.reward(p, "br-win", 20, 120, 30, Lang.t(p, "reason.victory"));
+                plugin.reward(p, "br-win", 20, 100, 30, Lang.t(p, "reason.victory"));
                 p.setGameMode(GameMode.ADVENTURE);
                 p.setAllowFlight(true);
                 p.setInvulnerable(true);
                 for (int i = 0; i < 3; i++) world.spawn(p.getLocation().add(0, 1, 0), org.bukkit.entity.Firework.class);
-            } else plugin.gameCoins(p, 15, Lang.t(p, "reason.participation"));
+            } else plugin.gameCoins(p, 20, Lang.t(p, "reason.participation"));
         }
         plugin.dataStore().markDirty();
     }

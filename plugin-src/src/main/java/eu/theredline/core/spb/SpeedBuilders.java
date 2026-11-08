@@ -1161,7 +1161,7 @@ public final class SpeedBuilders implements Arena {
                     Text.mm(w == null ? "" : Lang.t(p, "mg.winner", w.getName())), Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(5), Duration.ofMillis(800))));
             if (won) {
                 plugin.data(p).sbWins++;
-                plugin.reward(p, "spb-win", 20, 150, 40, Lang.t(p, "reason.victory"));
+                plugin.reward(p, "spb-win", 20, 110, 35, Lang.t(p, "reason.victory"));
                 Sfx.play(p, Sfx.VICTORY);
                 plugin.victory().winner(p, "spb", 1, () -> endTimer = 1);
             }

@@ -505,10 +505,10 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
             d.bbPoints += score.getOrDefault(p.getUniqueId(), 0);
             if (won) {
                 d.bbWins++;
-                plugin.reward(p, "bb-win", 20, 150, 40, Lang.t(p, "reason.victory"));
-            } else if (place == 2) plugin.reward(p, "bb-2nd", 20, 75, 25, Lang.t(p, "bb.reason.place", 2));
-            else if (place == 3) plugin.reward(p, "bb-3rd", 20, 50, 20, Lang.t(p, "bb.reason.place", 3));
-            else plugin.gameCoins(p, 30, Lang.t(p, "reason.participation"));
+                plugin.reward(p, "bb-win", 20, 130, 40, Lang.t(p, "reason.victory"));
+            } else if (place == 2) plugin.reward(p, "bb-2nd", 20, 85, 25, Lang.t(p, "bb.reason.place", 2));
+            else if (place == 3) plugin.reward(p, "bb-3rd", 20, 60, 20, Lang.t(p, "bb.reason.place", 3));
+            else plugin.gameCoins(p, 40, Lang.t(p, "reason.participation"));
         }
         if (winner != null) {
             Player w = Bukkit.getPlayer(winner);

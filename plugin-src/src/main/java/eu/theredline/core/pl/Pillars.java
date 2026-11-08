@@ -922,7 +922,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
                 Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(800))));
         if (killer != null && !killer.equals(p) && alive.contains(killer.getUniqueId())) {
             kills.merge(killer.getUniqueId(), 1, Integer::sum);
-            plugin.gameCoins(killer, 10, Lang.t(killer, "reason.kill"));
+            plugin.gameCoins(killer, 6, Lang.t(killer, "reason.kill"));
             eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.KILL);
             eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.COIN, 1f, 1f);
         } else killer = null;
@@ -962,8 +962,8 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
             d.plGames++;
             d.plKills += kills.getOrDefault(p.getUniqueId(), 0);
             if (won) d.plWins++;
-            if (won) plugin.reward(p, "pl-win", 20, 150, 40, Lang.t(p, "reason.victory"));
-            else plugin.gameCoins(p, 20, Lang.t(p, "reason.participation"));
+            if (won) plugin.reward(p, "pl-win", 20, 80, 25, Lang.t(p, "reason.victory"));
+            else plugin.gameCoins(p, 15, Lang.t(p, "reason.participation"));
             if (won) {
                 p.setGameMode(GameMode.ADVENTURE);
                 p.setAllowFlight(true);

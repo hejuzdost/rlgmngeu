@@ -83,6 +83,11 @@ public final class Crates implements Listener {
 
     public Crates(RedlineCore plugin) {
         this.plugin = plugin;
+        // the economy rework: the relic crate went from 1500 to 2000 (a price someone set by hand stays)
+        if (plugin.getConfig().getInt("crate.relic-price", 2000) == 1500) {
+            plugin.getConfig().set("crate.relic-price", 2000);
+            plugin.saveConfig();
+        }
     }
 
     /** Regular crate (chest) or Relic crate (ender chest, double Epic/Legendary chance). */
@@ -98,7 +103,7 @@ public final class Crates implements Listener {
     public int price(Type t) {
         return switch (t) {
             case REGULAR -> plugin.getConfig().getInt("crate.regular-price", 500);
-            case RELIC -> plugin.getConfig().getInt("crate.relic-price", 1500);
+            case RELIC -> plugin.getConfig().getInt("crate.relic-price", 2000);
             case CHRISTMAS -> plugin.getConfig().getInt("crate.christmas-price", 3500);
         };
     }

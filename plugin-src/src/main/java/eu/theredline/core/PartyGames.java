@@ -1257,7 +1257,7 @@ public final class PartyGames implements Arena {
             Lang.msg(p, "pg.final", names, best, pts);
             if (won) {
                 d.pgWins++;
-                plugin.reward(p, "pg-win", 10, startedWith >= 3 ? 150 : 40, 30, Lang.t(p, "reason.victory"));
+                plugin.reward(p, "pg-win", 10, startedWith >= 3 ? 120 : 40, 30, Lang.t(p, "reason.victory"));
                 Sfx.play(p, Sfx.VICTORY);
             } else {
                 plugin.reward(p, "pg-play", 30, 10 + 2L * Math.min(pts, 20), 5, Lang.t(p, "reason.participation"));

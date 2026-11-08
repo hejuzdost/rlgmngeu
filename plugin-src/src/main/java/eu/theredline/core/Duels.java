@@ -1193,10 +1193,10 @@ public final class Duels implements Listener {
                 else p.playSound(p.getLocation(), Sound.ENTITY_WITHER_DEATH, 0.5f, 1.2f);
             } else if (won) {
                 Sfx.play(p, Sfx.VICTORY);
-                plugin.reward(p, m.ranked ? "duel-ranked-win" : "duel-win", 30, m.ranked ? 45 : 30, 10, Lang.t(p, "reason.victory"));
+                plugin.reward(p, m.ranked ? "duel-ranked-win" : "duel-win", 30, m.ranked ? 35 : 20, 8, Lang.t(p, "reason.victory"));
             } else {
                 p.playSound(p.getLocation(), Sound.ENTITY_WITHER_DEATH, 0.5f, 1.2f);
-                plugin.gameCoins(p, 10, Lang.t(p, "reason.participation"));
+                plugin.gameCoins(p, 5, Lang.t(p, "reason.participation"));
             }
             if (p.getUniqueId().equals(loser)) {
                 // the loser is out: a spectator over the arena until everyone goes back
