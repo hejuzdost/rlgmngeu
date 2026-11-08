@@ -64,63 +64,98 @@ public final class AdminMenu {
 
     // ---------------------------------------------------------------- main
 
-    /** The staff panel: moderation on top, chat and games in the middle, server tools at the bottom. */
+    /** One button of the panel. */
+    private record Btn(ItemStack item, Consumer<org.bukkit.event.inventory.InventoryClickEvent> action) {
+    }
+
+    /**
+     * The staff panel, one row per area (moderation, chat, games, server) with its name on the left.
+     * Everybody sees only what their rank may use: helpers moderation and chat, admins everything.
+     */
     public void open(Player p) {
         if (!can(p, Rank.STAFF)) return;
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 5, Lang.t(p, "admin.title"));
-        Runtime rt = Runtime.getRuntime();
-        long used = (rt.totalMemory() - rt.freeMemory()) / 1048576, max = rt.maxMemory() / 1048576;
-        long up = java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime() / 60000;
-        m.set(4, Items.make(Material.NETHER_STAR, Lang.t(p, "admin.info.name"), Lang.lines(p, "admin.info.lore",
-                Bukkit.getOnlinePlayers().size(), Bukkit.getMaxPlayers(), String.format("%.1f", Math.min(20, Bukkit.getTPS()[0])),
-                used, max, (up / 60) + "h " + (up % 60) + "m")));
+        boolean admin = Rank.level(p) >= Rank.ADMINISTRATOR;
+        List<Object[]> rows = new ArrayList<>(); // {header material, header key, List<Btn>}
 
-        // moderation
-        m.set(10, item(p, Material.PLAYER_HEAD, "admin.players.name", "admin.players.lore"), e -> { click(p); players(p); });
-        m.set(11, item(p, Material.WRITABLE_BOOK, "admin.reports.name", "admin.reports.lore", plugin.reports().open().size()), e -> { click(p); plugin.reports().list(p); });
-        m.set(12, item(p, Material.IRON_BARS, "admin.puns.name", "admin.puns.lore",
-                plugin.punishments().activeBans().size(), plugin.punishments().activeMutes().size()), e -> { click(p); punishments(p); });
-        m.set(13, item(p, Material.SPYGLASS, "admin.ac.name", "admin.ac.lore", plugin.antiCheat().recent().size()), e -> { click(p); acLog(p); });
-        m.set(16, item(p, Material.RECOVERY_COMPASS, "staff.search.name", "staff.search.lore"), e -> { click(p); plugin.staffTools().search(p); });
-        m.set(15, item(p, Material.SPIDER_EYE, "admin.bugs.name", "admin.bugs.lore"), e -> { click(p); p.closeInventory(); plugin.bugs().staff(p, new String[0]); });
-        m.set(14, item(p, Material.ENDER_EYE, "admin.duty.name", "admin.duty.lore"), e -> {
+        List<Btn> mod = new ArrayList<>();
+        mod.add(new Btn(item(p, Material.PLAYER_HEAD, "admin.players.name", "admin.players.lore"), e -> { click(p); players(p); }));
+        mod.add(new Btn(item(p, Material.RECOVERY_COMPASS, "staff.search.name", "staff.search.lore"), e -> { click(p); plugin.staffTools().search(p); }));
+        mod.add(new Btn(item(p, Material.WRITABLE_BOOK, "admin.reports.name", "admin.reports.lore", plugin.reports().open().size()), e -> { click(p); plugin.reports().list(p); }));
+        mod.add(new Btn(item(p, Material.IRON_BARS, "admin.puns.name", "admin.puns.lore",
+                plugin.punishments().activeBans().size(), plugin.punishments().activeMutes().size()), e -> { click(p); punishments(p); }));
+        mod.add(new Btn(item(p, Material.SPYGLASS, "admin.ac.name", "admin.ac.lore", plugin.antiCheat().recent().size()), e -> { click(p); acLog(p); }));
+        mod.add(new Btn(item(p, Material.SPIDER_EYE, "admin.bugs.name", "admin.bugs.lore"), e -> { click(p); p.closeInventory(); plugin.bugs().staff(p, new String[0]); }));
+        mod.add(new Btn(item(p, Material.ENDER_EYE, "admin.duty.name", "admin.duty.lore"), e -> {
             click(p);
             p.closeInventory();
             plugin.duty().command(p, new String[0]);
-        });
+        }));
+        rows.add(new Object[]{Material.IRON_SWORD, "admin.sec.mod", mod});
 
-        // chat and games
-        m.set(20, item(p, Material.BELL, "admin.ann.name", "admin.ann.lore"), e -> { click(p); announcements(p); });
+        List<Btn> chat = new ArrayList<>();
+        chat.add(new Btn(item(p, Material.BELL, "admin.ann.name", "admin.ann.lore"), e -> { click(p); announcements(p); }));
         String status = Lang.t(p, plugin.chat().globalMute() ? "word.on" : "word.off");
-        m.set(21, item(p, Material.BOOK, "admin.chatmute.name", "admin.chatmute.lore", status), e -> {
+        chat.add(new Btn(item(p, Material.BOOK, "admin.chatmute.name", "admin.chatmute.lore", status), e -> {
             click(p);
             boolean now = !plugin.chat().globalMute();
             plugin.chat().setGlobalMute(now);
             Lang.broadcast(now ? "chat.mute.on" : "chat.mute.off", p.getName());
             open(p);
-        });
-        m.set(22, item(p, Material.SPONGE, "admin.clearchat.name", null), e -> {
+        }));
+        chat.add(new Btn(item(p, Material.SPONGE, "admin.clearchat.name", null), e -> {
             click(p);
             p.closeInventory();
             net.kyori.adventure.text.Component blank = net.kyori.adventure.text.Component.text(" ");
             for (Player o : Bukkit.getOnlinePlayers()) for (int i = 0; i < 150; i++) o.sendMessage(blank);
             Lang.broadcast("chat.cleared", p.getName());
-        });
-        m.set(23, item(p, Material.WOODEN_AXE, "admin.edit.name", "admin.edit.lore"), e -> { click(p); if (can(p, Rank.ADMINISTRATOR)) editing(p); });
-        m.set(24, item(p, Material.COMPASS, "admin.tp.name", "admin.tp.lore"), e -> { click(p); teleports(p); });
+        }));
+        chat.add(new Btn(item(p, Material.COMPASS, "admin.tp.name", "admin.tp.lore"), e -> { click(p); teleports(p); }));
+        rows.add(new Object[]{Material.OAK_SIGN, "admin.sec.chat", chat});
 
-        // server (admins)
-        m.set(31, item(p, Material.COMMAND_BLOCK, "admin.server.name", "admin.server.lore"), e -> { click(p); if (can(p, Rank.ADMINISTRATOR)) server(p); });
-        long ev = plugin.eventBoostLeft();
-        m.set(30, item(p, ev > 0 ? Material.BEACON : Material.EXPERIENCE_BOTTLE, "admin.boost.name", "admin.boost.lore",
-                ev > 0 ? "<green>x2 · " + Boosts.left(ev) : "<red>-"), e -> { click(p); if (can(p, Rank.ADMINISTRATOR)) eventBoost(p); });
-        m.set(32, item(p, Material.FIREWORK_ROCKET, "staff.events.name", "staff.events.lore"), e -> { click(p); plugin.staffTools().events(p); });
-        // the maps built with /buildmode
-        m.set(33, item(p, Material.SCAFFOLDING, "admin.buildmaps.name", "admin.buildmaps.lore", plugin.buildMode().list().size()), e -> {
-            click(p);
-            if (can(p, Rank.ADMINISTRATOR)) plugin.buildMode().menu(p);
-        });
-        // the launch event: free VIP for the first players
+        if (admin) {
+            List<Btn> games = new ArrayList<>();
+            games.add(new Btn(item(p, Material.WOODEN_AXE, "admin.edit.name", "admin.edit.lore"), e -> { click(p); if (can(p, Rank.ADMINISTRATOR)) editing(p); }));
+            // the maps built with /buildmode
+            games.add(new Btn(item(p, Material.SCAFFOLDING, "admin.buildmaps.name", "admin.buildmaps.lore", plugin.buildMode().list().size()), e -> {
+                click(p);
+                if (can(p, Rank.ADMINISTRATOR)) plugin.buildMode().menu(p);
+            }));
+            games.add(new Btn(item(p, Material.FIREWORK_ROCKET, "staff.events.name", "staff.events.lore"), e -> { click(p); plugin.staffTools().events(p); }));
+            long ev = plugin.eventBoostLeft();
+            games.add(new Btn(item(p, ev > 0 ? Material.BEACON : Material.EXPERIENCE_BOTTLE, "admin.boost.name", "admin.boost.lore",
+                    ev > 0 ? "<green>x2 · " + Boosts.left(ev) : "<red>-"), e -> { click(p); if (can(p, Rank.ADMINISTRATOR)) eventBoost(p); }));
+            rows.add(new Object[]{Material.GOLDEN_SWORD, "admin.sec.games", games});
+
+            List<Btn> server = new ArrayList<>();
+            server.add(new Btn(item(p, Material.COMMAND_BLOCK, "admin.server.name", "admin.server.lore"), e -> { click(p); if (can(p, Rank.ADMINISTRATOR)) server(p); }));
+            server.add(promoButton(p));
+            rows.add(new Object[]{Material.REDSTONE_TORCH, "admin.sec.server", server});
+        }
+
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, rows.size() + 2, Lang.t(p, "admin.title"));
+        Runtime rt = Runtime.getRuntime();
+        long used = (rt.totalMemory() - rt.freeMemory()) / 1048576, max = rt.maxMemory() / 1048576;
+        long up = java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime() / 60000;
+        List<String> info = new ArrayList<>(Lang.lines(p, "admin.info.lore",
+                Bukkit.getOnlinePlayers().size(), Bukkit.getMaxPlayers(), String.format("%.1f", Math.min(20, Bukkit.getTPS()[0])),
+                used, max, (up / 60) + "h " + (up % 60) + "m"));
+        info.add("");
+        info.addAll(Lang.lines(p, "admin.info.rank", Rank.of(p).display(p)));
+        m.set(4, Items.make(Material.NETHER_STAR, Lang.t(p, "admin.info.name"), info));
+        for (int r = 0; r < rows.size(); r++) {
+            Object[] row = rows.get(r);
+            int base = (r + 1) * 9;
+            m.set(base, Items.make((Material) row[0], Lang.t(p, (String) row[1]), Lang.lines(p, row[1] + ".lore")));
+            @SuppressWarnings("unchecked") List<Btn> btns = (List<Btn>) row[2];
+            for (int i = 0; i < btns.size() && i < 7; i++) m.set(base + 2 + i, btns.get(i).item(), btns.get(i).action());
+        }
+        m.set((rows.size() + 1) * 9 + 4, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    /** The launch event: free VIP for the first players (admins). */
+    private Btn promoButton(Player p) {
         VipPromo promo = plugin.vipPromo();
         java.util.List<String> lore = new java.util.ArrayList<>(Lang.lines(p, "admin.promo.lore", promo.given(), promo.max(), promo.days(),
                 Lang.t(p, promo.enabled() ? "admin.promo.on" : "admin.promo.off")));
@@ -132,15 +167,12 @@ public final class AdminMenu {
         }
         lore.add("");
         lore.add(Lang.t(p, promo.given() >= promo.max() ? "admin.promo.done" : promo.enabled() ? "admin.promo.click.off" : "admin.promo.click.on"));
-        m.set(34, Items.make(promo.enabled() ? Material.GOLD_INGOT : Material.IRON_INGOT, Lang.t(p, "admin.promo.name"), lore), e -> {
+        return new Btn(Items.make(promo.enabled() ? Material.GOLD_INGOT : Material.IRON_INGOT, Lang.t(p, "admin.promo.name"), lore), e -> {
             click(p);
             if (!can(p, Rank.ADMINISTRATOR) || promo.given() >= promo.max()) return;
             promo.setEnabled(!promo.enabled());
             open(p);
         });
-        m.set(40, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
-        m.fill(Material.BLACK_STAINED_GLASS_PANE);
-        p.openInventory(m.getInventory());
     }
 
     /** Minigame editing: pick a game, then a map to edit (MapEdits); and the builds of Speed Builders. */
@@ -278,55 +310,69 @@ public final class AdminMenu {
         boolean muted = plugin.punishments().mute(t.getUniqueId()) != null;
         m.set(4, head(p, t, "admin.player.lore", Rank.of(t).display(p), langName(p, t), Text.fmt(d.coins), d.warnings,
                 Lang.t(p, muted ? "word.yes" : "word.no"), t.getWorld().getName()));
-        m.set(19, item(p, Material.ENDER_PEARL, "admin.tp", null), e -> { p.teleport(t); p.closeInventory(); });
-        m.set(20, item(p, Material.LEAD, "admin.bring", null), e -> {
-            if (!canPunish(p, t)) return;
-            t.teleport(p);
-            click(p);
-        });
-        m.set(21, item(p, Material.PACKED_ICE, "admin.freeze", null), e -> {
-            if (!canPunish(p, t)) return;
-            plugin.punishments().toggleFreeze(p, t);
-            click(p);
-        });
-        m.set(22, item(p, Material.PAPER, "admin.warn", null), e -> {
-            if (canPunish(p, t)) reason(p, t, "admin.warn", r -> { plugin.punishments().warn(p, t, r); player(p, t); });
-        });
-        if (muted) {
-            m.set(23, item(p, Material.MILK_BUCKET, "admin.unmute", null), e -> { plugin.punishments().unmute(p, t.getUniqueId(), t.getName()); player(p, t); });
-        } else {
-            m.set(23, item(p, Material.BOOK, "admin.mute", null), e -> {
-                if (canPunish(p, t)) reason(p, t, "admin.mute", r -> duration(p, dur -> { plugin.punishments().mute(p, t, r, dur); player(p, t); }));
-            });
+        // only what this staff member may do to this player: punishing needs a lower rank than yours
+        boolean over = p.equals(t) || Rank.level(t) < Rank.level(p) || Rank.level(p) >= 100;
+        boolean admin = Rank.level(p) >= Rank.ADMINISTRATOR;
+        List<Btn> act = new ArrayList<>(); // moving and punishing
+        act.add(new Btn(item(p, Material.ENDER_PEARL, "admin.tp", null), e -> { p.teleport(t); p.closeInventory(); }));
+        if (over) {
+            act.add(new Btn(item(p, Material.LEAD, "admin.bring", null), e -> {
+                if (!canPunish(p, t)) return;
+                t.teleport(p);
+                click(p);
+            }));
+            act.add(new Btn(item(p, Material.PACKED_ICE, "admin.freeze", null), e -> {
+                if (!canPunish(p, t)) return;
+                plugin.punishments().toggleFreeze(p, t);
+                click(p);
+            }));
+            act.add(new Btn(item(p, Material.WRITABLE_BOOK, "admin.template", "admin.template.lore"), e -> {
+                if (canPunish(p, t)) { click(p); templateMenu(p, t); }
+            }));
+            act.add(new Btn(item(p, Material.PAPER, "admin.warn", null), e -> {
+                if (canPunish(p, t)) reason(p, t, "admin.warn", r -> { plugin.punishments().warn(p, t, r); player(p, t); });
+            }));
         }
-        m.set(24, item(p, Material.OAK_DOOR, "admin.kick", null), e -> {
+        if (muted) {
+            act.add(new Btn(item(p, Material.MILK_BUCKET, "admin.unmute", null), e -> { plugin.punishments().unmute(p, t.getUniqueId(), t.getName()); player(p, t); }));
+        } else if (over) {
+            act.add(new Btn(item(p, Material.BOOK, "admin.mute", null), e -> {
+                if (canPunish(p, t)) reason(p, t, "admin.mute", r -> duration(p, dur -> { plugin.punishments().mute(p, t, r, dur); player(p, t); }));
+            }));
+        }
+        if (over) act.add(new Btn(item(p, Material.OAK_DOOR, "admin.kick", null), e -> {
             if (canPunish(p, t)) reason(p, t, "admin.kick", r -> { plugin.punishments().kick(p, t, r); players(p); });
-        });
-        m.set(25, item(p, Material.BARRIER, "admin.ban", null), e -> {
+        }));
+        if (over && Rank.level(p) >= Rank.MODERATOR) act.add(new Btn(item(p, Material.BARRIER, "admin.ban", null), e -> {
             if (canPunish(p, t) && can(p, Rank.MODERATOR))
                 reason(p, t, "admin.ban", r -> duration(p, dur -> { plugin.punishments().ban(p, t, r, dur); players(p); }));
-        });
-        m.set(28, item(p, Material.WRITABLE_BOOK, "admin.template", "admin.template.lore"), e -> {
-            if (canPunish(p, t)) { click(p); templateMenu(p, t); }
-        });
-        m.set(30, item(p, Material.NAME_TAG, "admin.rank", "admin.rank.lore", Rank.of(t).display(p)), e -> {
-            if (can(p, Rank.ADMINISTRATOR)) ranks(p, t);
-        });
-        m.set(29, item(p, Material.ARMOR_STAND, "admin.cos", "admin.cos.lore", d.owned.size(), Cosmetics.collectible().size()), e -> {
-            if (can(p, Rank.ADMINISTRATOR)) cosmetics(p, t);
-        });
-        m.set(31, item(p, Material.DIAMOND, "admin.vip", "admin.vip.lore", vipStatus(p, d)), e -> {
-            if (can(p, Rank.ADMINISTRATOR)) vip(p, t);
-        });
-        // coins only as a reward with a reason (the same menu as /odmena), so every payout is logged the same way
-        m.set(32, item(p, Material.GOLD_INGOT, "admin.reward", "admin.reward.lore"), e -> {
-            click(p);
-            plugin.staffRewards().menu(p, t.getUniqueId(), t.getName(), null);
-        });
-        m.set(33, item(p, Material.BOOK, "staff.profile.name", "staff.profile.name.lore"), e -> {
+        }));
+
+        List<Btn> acc = new ArrayList<>(); // the account
+        acc.add(new Btn(item(p, Material.BOOK, "staff.profile.name", "staff.profile.name.lore"), e -> {
             click(p);
             plugin.staffTools().profile(p, t.getUniqueId(), () -> player(p, t));
-        });
+        }));
+        // coins only as a reward with a reason (the same menu as /odmena), so every payout is logged the same way
+        acc.add(new Btn(item(p, Material.GOLD_INGOT, "admin.reward", "admin.reward.lore"), e -> {
+            click(p);
+            plugin.staffRewards().menu(p, t.getUniqueId(), t.getName(), null);
+        }));
+        if (admin) {
+            acc.add(new Btn(item(p, Material.NAME_TAG, "admin.rank", "admin.rank.lore", Rank.of(t).display(p)), e -> {
+                if (can(p, Rank.ADMINISTRATOR)) ranks(p, t);
+            }));
+            acc.add(new Btn(item(p, Material.DIAMOND, "admin.vip", "admin.vip.lore", vipStatus(p, d)), e -> {
+                if (can(p, Rank.ADMINISTRATOR)) vip(p, t);
+            }));
+            acc.add(new Btn(item(p, Material.ARMOR_STAND, "admin.cos", "admin.cos.lore", d.owned.size(), Cosmetics.collectible().size()), e -> {
+                if (can(p, Rank.ADMINISTRATOR)) cosmetics(p, t);
+            }));
+        }
+        m.set(18, Items.make(Material.IRON_SWORD, Lang.t(p, "admin.sec.punish"), List.of()));
+        for (int i = 0; i < act.size() && i < 8; i++) m.set(19 + i, act.get(i).item(), act.get(i).action());
+        m.set(27, Items.make(Material.CHEST, Lang.t(p, "admin.sec.account"), List.of()));
+        for (int i = 0; i < acc.size() && i < 8; i++) m.set(28 + i, acc.get(i).item(), acc.get(i).action());
         m.set(40, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> players(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
