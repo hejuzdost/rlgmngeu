@@ -40,7 +40,7 @@ public final class CraftlistVotes implements Listener {
     public static final String VOTE_URL = "https://craftlist.cz/rlgmng";
     private static final short MAGIC = 0x733A;
     /** The same nick again this soon is a duplicate (the list lets a player vote every 2 hours). */
-    private static final long SAME_NICK_MS = 30 * 60_000L;
+    private static final long SAME_NICK_MS = 110 * 60_000L;
 
     private final RedlineCore plugin;
     private final File file;
@@ -193,7 +193,7 @@ public final class CraftlistVotes implements Listener {
         }
         plugin.getLogger().info("Vote (" + service + "): " + name + " +1 crate" + (d == null ? " (waits for the first join)" : ""));
         for (Player o : Bukkit.getOnlinePlayers()) {
-            if (!o.equals(online)) o.sendMessage(Text.mm(Lang.t(o, "cvote.announce", name, VOTE_URL)));
+            if (!o.equals(online)) o.sendMessage(Text.mm(Lang.t(o, "cvote.announce", name, link(o))));
         }
         plugin.discord().vote(name);
     }
@@ -232,7 +232,12 @@ public final class CraftlistVotes implements Listener {
                     + "\n<dark_gray>Nikomu ho neukazuj. Vlož ho na CraftList do „Votifier public key / NuVotifier token“."));
             return;
         }
-        Lang.msg(s, "cvote.cmd", VOTE_URL);
+        Lang.msg(s, "cvote.cmd", s instanceof Player p ? link(p) : VOTE_URL);
+    }
+
+    /** The vote page with the nick filled in (a nick is only letters, digits and _). */
+    static String link(Player p) {
+        return VOTE_URL + "?nickname=" + java.net.URLEncoder.encode(p.getName(), java.nio.charset.StandardCharsets.UTF_8);
     }
 
     private void save() {

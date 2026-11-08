@@ -5777,7 +5777,7 @@ cvote.announce: "<red>🗳 <white>{0}</white> <gray>hlasoval za server a dostal 
 cvote.title: "<gold><bold>🗳 DÍKY ZA HLAS!"
 cvote.sub: "<yellow>Dostal jsi bednu zdarma, otevřeš ji v lobby"
 cvote.thanks: "<gold>🗳 Díky za hlas na CraftListu! <yellow>Dostal jsi <gold><bold>{0}× bednu zdarma</bold></gold><yellow>, máš jich <white>{1}</white>. Otevřeš je v lobby u Mystery Crate. Hlasovat můžeš znovu za 2 hodiny."
-cvote.cmd: "<red><bold>🗳 Hlasuj za server</bold>\n<gray>Každé <white>2 hodiny</white> můžeš hlasovat na CraftListu a za každý hlas dostaneš <gold>bednu zdarma</gold><gray>.\n<gray>Nick na webu napiš přesně jako ve hře, bedna ti přijde hned.\n<click:open_url:'{0}'><hover:show_text:'Klikni a otevři'><yellow><bold>» Hlasovat na craftlist.cz/rlgmng «</bold></yellow></hover></click>"
+cvote.cmd: "<red><bold>🗳 Hlasuj za server</bold>\n<gray>Každé <white>2 hodiny</white> můžeš hlasovat na CraftListu a za každý hlas dostaneš <gold>bednu zdarma</gold><gray>.\n<gray>Po kliknutí máš nick už vyplněný, bedna ti přijde hned.\n<click:open_url:'{0}'><hover:show_text:'Klikni a otevři'><yellow><bold>» Hlasovat na craftlist.cz/rlgmng «</bold></yellow></hover></click>"
 crate.holo.free: "<gold><bold>🎁 Máš bedny zdarma: <white>{0}</white></bold>\n<yellow>Klikni na bednu a otevři je!"
 wardrobe.sound.stop: "<red><bold>🔇 Vypnout náhled zvuku"
 wardrobe.sound.stop.lore: "<gray>Ztlumí zvuk, který právě hraje.\n<dark_gray>Pravým klikem na zvuk si ho pustíš."
