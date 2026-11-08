@@ -4310,7 +4310,7 @@ br.mode.lore.2: "<gray>2 na 2, chat jde týmu\n<gray>(zpráva s ! jde všem)\n<g
 
 boost.title: "<dark_gray>Tvoje boosty"
 boost.info.name: "<aqua><bold>Co teď násobí tvoje odměny"
-boost.info.lore: "<gray>VIP: <white>x{0}\n<gray>Tvůj boost: {1}\n<gray>Akce serveru: {2}\n\n<gray>Celkem: {3} <gray>coinů i XP\n<dark_gray>Boosty se sčítají, nejvýš x3."
+boost.info.lore: "<gray>VIP: <white>x{0}\n<gray>Tvůj boost: {1}\n<gray>Akce serveru: {2}\n\n<gray>Celkem: {3} <gray>coinů i XP\n<dark_gray>Boosty se sčítají, nejvýš x2,5."
 boost.item.name: "<aqua><bold>Boost 2× · {0}"
 boost.item.lore: "<gray>2× coiny a 2× XP ve všech minihrách\n<gray>po dobu <white>{1}</white>.\n\n<gray>Máš: <white>{0}×\n\n<yellow>Klikni a zapni (jen v lobby)\n<dark_gray>Běžící boost se prodlouží."
 boost.item.none: "<gray>Tenhle boost nemáš.\n\n<gray>Získáš ho hraním, za level 10, 20…\n<gray>nebo z tajemné bedny."
@@ -4438,7 +4438,7 @@ vip.you.lore: "<green>Díky, že podporuješ server!\n<gray>Všechny výhody dol
 vip.perk.votes: "Silnější hlas o mapě"
 vip.perk.votes.lore: "<gray>Tvůj hlas při výběru mapy se počítá víckrát"
 vip.perk.coins: "Boost coinů a XP"
-vip.perk.coins.lore: "<gray>Stálý boost na coiny i XP ve všech hrách\n<gray>(sčítá se s osobním boostem a akcí, max x3)"
+vip.perk.coins.lore: "<gray>Stálý boost na coiny i XP ve všech hrách\n<gray>(sčítá se s osobním boostem a akcí, max x2,5)"
 vip.perk.daily: "Větší denní bonus"
 vip.perk.daily.lore: "<gray>Denní bonus za připojení se násobí"
 vip.perk.weekly: "Týdenní odměna"
