@@ -31,6 +31,25 @@ public final class DevMode implements Listener {
 
     public DevMode(RedlineCore plugin) {
         this.plugin = plugin;
+        // dev mode is for building, not for playing: joining a game's queue ends it before the round starts
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            for (UUID u : new java.util.ArrayList<>(active.keySet())) {
+                Player p = Bukkit.getPlayer(u);
+                if (p == null) continue;
+                if (plugin.busy(p)) leaveInGame(p);
+                else if (plugin.inAnyQueue(p)) {
+                    end(p);
+                    Lang.msg(p, "dev.off.game");
+                }
+            }
+        }, 10L, 10L);
+    }
+
+    /** Already in a round (it started at once): the game has set the player up, so dev mode just lets go. */
+    private void leaveInGame(Player p) {
+        active.remove(p.getUniqueId());
+        p.setInvulnerable(false);
+        Lang.msg(p, "dev.off.game");
     }
 
     public boolean isActive(Player p) {
@@ -47,6 +66,10 @@ public final class DevMode implements Listener {
     }
 
     private void start(Player p) {
+        if (plugin.busy(p) || plugin.inAnyQueue(p)) {
+            Lang.msg(p, "dev.nogame");
+            return;
+        }
         if (plugin.duty().isOnDuty(p)) plugin.duty().end(p, false);
         active.put(p.getUniqueId(), new Saved(p.getInventory().getContents().clone(), p.getInventory().getArmorContents().clone(),
                 p.getGameMode(), p.getLocation(), p.getAllowFlight()));
@@ -72,6 +95,10 @@ public final class DevMode implements Listener {
         p.setGameMode(s.mode());
         p.setAllowFlight(s.flight());
         p.setFlying(false);
+        // nothing of dev mode stays: no invulnerability, no fall to take
+        p.setInvulnerable(false);
+        p.setFallDistance(0);
+        p.setFireTicks(0);
         Lang.msg(p, "dev.off");
     }
 

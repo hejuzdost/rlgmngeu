@@ -298,6 +298,8 @@ public final class Lobby implements Listener {
         if (plugin.victory().holds(p)) return; // still watching the victory show; it sends them itself
         if (teleport) p.teleport(spawn());
         if (p.getGameMode() != GameMode.CREATIVE) p.setGameMode(GameMode.ADVENTURE);
+        // a win celebration (Bridge, Pillars, Duels) makes winners invulnerable; it must not follow them into the next game
+        p.setInvulnerable(false);
         var max = p.getAttribute(Attribute.MAX_HEALTH);
         p.setHealth(max != null ? max.getValue() : 20);
         p.setFoodLevel(20);
