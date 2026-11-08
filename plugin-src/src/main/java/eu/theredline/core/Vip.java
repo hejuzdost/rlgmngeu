@@ -136,6 +136,10 @@ public final class Vip implements Listener {
             claim(p);
             return;
         }
+        if (args.length > 0 && args[0].equalsIgnoreCase("callback")) {
+            showCallbacks(p);
+            return;
+        }
         if (args.length > 0 && (args[0].equalsIgnoreCase("zprava") || args[0].equalsIgnoreCase("message"))) {
             joinMessage(p, String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)).trim());
             return;
@@ -432,6 +436,110 @@ public final class Vip implements Listener {
         Lang.msg(t, "vip.removed");
         plugin.discord().sync(d);
         plugin.punishments().staff("staff.vip.removed", l -> new Object[]{by, t.getName()});
+    }
+
+    // ---------------------------------------------------------------- crew.sk URL callback
+
+    /** The same purchase called twice this soon is a retry, not a second purchase. */
+    private final java.util.Map<String, Long> recentCallbacks = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The secret part of the callback address, made on first use and kept in the config. */
+    String shopSecret() {
+        String s = plugin.getConfig().getString("shop.callback-secret", "");
+        if (s == null || s.length() < 24) {
+            byte[] b = new byte[24];
+            new java.security.SecureRandom().nextBytes(b);
+            s = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+            plugin.getConfig().set("shop.callback-secret", s);
+            plugin.saveConfig();
+        }
+        return s;
+    }
+
+    /** The address for one product: {NICK} is filled in by crew.sk. */
+    String shopUrl(Rank tier, int days) {
+        return "http://185.32.183.56:" + plugin.getConfig().getInt("resource-pack.port", 8164) + "/shop/" + shopSecret()
+                + "?tier=" + (tier == Rank.VIP_PLUS ? "vipplus" : "vip") + "&days=" + days + "&nick={NICK}";
+    }
+
+    /**
+     * GET or POST /shop/&lt;secret&gt;?tier=vip|vipplus&amp;days=N&amp;nick=X (web thread): the same as
+     * {@code rank X vip N} from the console, so it counts as bought and is announced. Anything else gets a 403/400.
+     */
+    void shopCallback(com.sun.net.httpserver.HttpExchange ex) throws java.io.IOException {
+        int code;
+        String answer;
+        try {
+            String path = ex.getRequestURI().getRawPath();
+            String given = path.substring("/shop/".length()).replaceAll("/+$", "");
+            String secret = shopSecret();
+            if (!java.security.MessageDigest.isEqual(given.getBytes(java.nio.charset.StandardCharsets.UTF_8), secret.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+                code = 403;
+                answer = "forbidden";
+                plugin.getLogger().warning("Shop callback with a wrong secret from " + ex.getRemoteAddress().getAddress().getHostAddress());
+            } else {
+                java.util.Map<String, String> q = new java.util.HashMap<>();
+                String raw = ex.getRequestURI().getRawQuery();
+                if ("POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                    String body = new String(ex.getRequestBody().readNBytes(4096), java.nio.charset.StandardCharsets.UTF_8);
+                    raw = raw == null || raw.isEmpty() ? body : raw + "&" + body;
+                }
+                if (raw != null) for (String kv : raw.split("&")) {
+                    int i = kv.indexOf('=');
+                    if (i > 0) q.put(java.net.URLDecoder.decode(kv.substring(0, i), java.nio.charset.StandardCharsets.UTF_8).toLowerCase(java.util.Locale.ROOT),
+                            java.net.URLDecoder.decode(kv.substring(i + 1), java.nio.charset.StandardCharsets.UTF_8).trim());
+                }
+                String nick = q.getOrDefault("nick", "");
+                String t = q.getOrDefault("tier", "vip").toLowerCase(java.util.Locale.ROOT);
+                Rank tier = t.equals("vipplus") || t.equals("vip+") ? Rank.VIP_PLUS : t.equals("vip") ? Rank.VIP : null;
+                String d = q.getOrDefault("days", "");
+                int days = d.matches("\\d{1,4}") ? Integer.parseInt(d) : 0;
+                if (!nick.matches("[A-Za-z0-9_]{3,16}") || tier == null || days < 1 || days > 3650) {
+                    code = 400;
+                    answer = "bad request";
+                    plugin.getLogger().warning("Shop callback with bad values: " + q);
+                } else {
+                    String key = nick.toLowerCase(java.util.Locale.ROOT) + "|" + tier + "|" + days;
+                    long now = System.currentTimeMillis();
+                    Long last = recentCallbacks.put(key, now);
+                    code = 200;
+                    answer = "OK";
+                    if (last != null && now - last < 120_000L) {
+                        plugin.getLogger().info("Shop callback repeated within 2 min (ignored): " + key);
+                    } else {
+                        plugin.getLogger().info("Shop callback: " + (tier == Rank.VIP_PLUS ? "VIP+" : "VIP") + " " + days + " days for " + nick);
+                        Bukkit.getScheduler().runTask(plugin, () -> grant(Bukkit.getConsoleSender(), nick, tier, days));
+                    }
+                }
+            }
+        } catch (Exception e) {
+            code = 500;
+            answer = "error";
+            plugin.getLogger().warning("Shop callback failed: " + e);
+        }
+        byte[] out = answer.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        ex.getResponseHeaders().add("Content-Type", "text/plain; charset=utf-8");
+        ex.sendResponseHeaders(code, out.length);
+        try (java.io.OutputStream o = ex.getResponseBody()) {
+            o.write(out);
+        }
+    }
+
+    /** /vip callback (founders, in game only: console output is logged and the logs go to Discord). */
+    void showCallbacks(Player p) {
+        if (Rank.level(p) < 100) {
+            Lang.msg(p, "cmd.noperm");
+            return;
+        }
+        p.sendMessage(Text.mm("<gold><bold>crew.sk URL callback</bold> <gray>(klikni a zkopíruj, nikomu neukazuj)"));
+        int[][] list = {{1, 30}, {2, 30}, {1, 90}, {1, 7}, {2, 7}};
+        for (int[] e : list) {
+            Rank r = e[0] == 2 ? Rank.VIP_PLUS : Rank.VIP;
+            String url = shopUrl(r, e[1]);
+            p.sendMessage(Text.mm("<gray>• <click:copy_to_clipboard:'" + url + "'><hover:show_text:'Klikni a zkopíruj'><yellow><u>"
+                    + (r == Rank.VIP_PLUS ? "VIP+" : "VIP") + " na " + e[1] + " dní</u></yellow></hover></click>"));
+        }
+        p.sendMessage(Text.mm("<dark_gray>Jinou délku změníš v adrese: days=<počet dní>."));
     }
 
     // ---------------------------------------------------------------- RCON: the shop may only hand out VIP

@@ -93,6 +93,8 @@ public final class ResourcePack implements Listener {
                     o.write(zip);
                 }
             });
+            // the crew.sk shop's URL callback (secret path): VIP after a purchase
+            http.createContext("/shop/", ex -> plugin.vip().shopCallback(ex));
             http.start();
             plugin.getLogger().info("Serving the flag resource pack on port " + port + (attempt > 1 ? " (attempt " + attempt + ")" : ""));
         } catch (java.net.BindException e) {
