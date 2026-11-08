@@ -87,6 +87,8 @@ public final class Hub {
         s.put("tutorial", at(58.5, 14.5, 0, plaza));
         // the VIP host opposite the guide, looking at the spawn too
         s.put("vip", at(58.5, 26.5, 180, plaza));
+        // voting on CraftList (a free crate), beside the VIP host
+        s.put("vote", at(61.5, 26.5, 180, plaza));
         LobbyBuilder.PADS.clear();
         LobbyBuilder.CASINO_DOOR[0] = Integer.MIN_VALUE;
         LobbyBuilder.CRATE[0] = HX + 51;

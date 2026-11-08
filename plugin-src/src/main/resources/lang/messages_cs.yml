@@ -93,6 +93,8 @@ menu.fishing.name: "<aqua><bold>Rybaření"
 menu.fishing.lore: "<gray>Hoď udici, vypni hlavu a uvidíš,\n<gray>co vytáhneš.\n\n<yellow>Klikni a jdi k rybníku"
 menu.crate.name: "<gold><bold>Tajemná bedna"
 menu.crate.lore: "<gray>Co z ní padne, to se uvidí.\n<gray>O to tu přece jde.\n\n<yellow>Klikni a jdi tam"
+menu.vote.name: "<red><bold>🗳 Hlasuj za server"
+menu.vote.lore: "<gray>Každé <white>2 hodiny</white> hlas na CraftListu\n<gray>a za každý <gold>bedna zdarma</gold><gray>.\n\n<yellow>Klikni a dostaneš odkaz"
 menu.wardrobe.name: "<light_purple><bold>Šatník"
 menu.wardrobe.lore: "<gray>Nasaď si, co máš.\n\n<yellow>Klikni a otevři"
 menu.language.name: "<aqua><bold>Jazyk"
@@ -3810,6 +3812,8 @@ casino.rl.lose: "<gray>🎡 Padlo {0}<gray>. Tentokrát nic, vsazeno <gold>{1}</
 casino.rl.bigwin: "<gold>🎡 {0} právě vyhrál na ruletě <yellow>{1}</yellow> :coin:!"
 
 npc.vip.sub: "<gray>Výhody VIP a VIP+ · týdenní odměna"
+npc.vote: "HLASUJ"
+npc.vote.sub: "<gray>Hlas na CraftListu = <gold>bedna zdarma"
 
 spb.cant.phase: "<red>Teď se nestaví, počkej na fázi stavění."
 

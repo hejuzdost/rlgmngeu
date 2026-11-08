@@ -93,6 +93,8 @@ menu.fishing.name: "<aqua><bold>Fishing"
 menu.fishing.lore: "<gray>Cast your line, switch off your brain\n<gray>and see what you pull out.\n\n<yellow>Click to teleport"
 menu.crate.name: "<gold><bold>Mystery Crate"
 menu.crate.lore: "<gray>What comes out is anyone's guess.\n<gray>That's the whole point.\n\n<yellow>Click to go there"
+menu.vote.name: "<red><bold>🗳 Vote for the server"
+menu.vote.lore: "<gray>Every <white>2 hours</white> on CraftList,\n<gray>each vote gives a <gold>free crate</gold><gray>.\n\n<yellow>Click to get the link"
 menu.wardrobe.name: "<light_purple><bold>Wardrobe"
 menu.wardrobe.lore: "<gray>Equip your cosmetics.\n\n<yellow>Click to open"
 menu.language.name: "<aqua><bold>Language"
@@ -3810,6 +3812,8 @@ casino.rl.lose: "<gray>🎡 It's {0}<gray>. Nothing this time, you bet <gold>{1}
 casino.rl.bigwin: "<gold>🎡 {0} just won <yellow>{1}</yellow> :coin: at the roulette!"
 
 npc.vip.sub: "<gray>VIP and VIP+ perks · weekly reward"
+npc.vote: "VOTE"
+npc.vote.sub: "<gray>A vote on CraftList = <gold>free crate"
 
 spb.cant.phase: "<red>No building right now, wait for the build phase."
 

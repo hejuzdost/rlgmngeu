@@ -125,6 +125,8 @@ public final class Npcs implements Listener {
                 l -> "<aqua>" + PackIcons.title(Lang.t(l, "npc.tutorial")) + "\n" + Lang.t(l, "npc.tutorial.sub", LobbyTutorial.REWARD), p -> plugin.lobbyTutorial().start(p)));
         if (at("vip") != null) defs.add(new Def("npc:vip", false, at("vip"), 0, Material.GOLD_INGOT, null,
                 l -> "<gradient:#ffd36a:#ff9a1a>" + PackIcons.title("VIP") + "</gradient>\n" + Lang.t(l, "npc.vip.sub"), p -> plugin.vip().menu(p)));
+        if (at("vote") != null) defs.add(new Def("npc:courier", false, at("vote"), 180, Material.PAPER, null,
+                l -> "<red>" + PackIcons.title(Lang.t(l, "npc.vote")) + "\n" + Lang.t(l, "npc.vote.sub"), p -> plugin.votes().command(p, new String[0])));
         if (at("discord") != null) defs.add(new Def("npc:discord", false, at("discord"), 0, Material.BLUE_DYE, null,
                 l -> "<#5865F2>" + PackIcons.title("DISCORD") + "\n" + Lang.t(l, "npc.discord.sub"), p -> {
                     if (plugin.data(p).discordId != null) Lang.msg(p, "discord.link.already");

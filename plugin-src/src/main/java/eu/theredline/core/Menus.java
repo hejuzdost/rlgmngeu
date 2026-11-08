@@ -168,6 +168,8 @@ public final class Menus {
                 e -> { click(p); pl.quests().menu(p); });
         m.set(49, Items.glow(Items.make(Material.EMERALD, Lang.t(p, "menu.dshop.name"), Lang.lines(p, "menu.dshop.lore"))), e -> { click(p); pl.dailyShop().menu(p); });
         m.set(50, Items.make(Material.CHEST, Lang.t(p, "menu.crate.name"), Lang.lines(p, "menu.crate.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().crateSpot()); });
+        m.set(51, Items.glow(Items.make(Material.PAPER, Lang.t(p, "menu.vote.name"), Lang.lines(p, "menu.vote.lore"))),
+                e -> { click(p); p.closeInventory(); pl.votes().command(p, new String[0]); });
         m.set(53, Items.make(Material.GOLDEN_HELMET, Lang.t(p, "menu.fame.name"), Lang.lines(p, "menu.fame.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().fameSpot()); });
 
         // a grey line between the games and the worlds, and under the bar

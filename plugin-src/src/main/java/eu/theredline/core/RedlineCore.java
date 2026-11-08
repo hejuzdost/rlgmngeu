@@ -381,6 +381,7 @@ public final class RedlineCore extends JavaPlugin {
     private Music music;
     public Music music() { return music; }
     public VipPromo vipPromo() { return vipPromo; }
+    public CraftlistVotes votes() { return votes; }
     public Boosts boosts() { return boosts; }
     public HubGifts hubGifts() { return hubGifts; }
     public DiscordBot discord() { return discord; }
