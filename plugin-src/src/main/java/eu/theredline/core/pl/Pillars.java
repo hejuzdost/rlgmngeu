@@ -679,8 +679,20 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         return knockbackStick();
     }
 
+    /**
+     * Every round of items: always one block and one random thing, one piece each (no stacks of 16 or 32).
+     * The random thing is something other than a plain block when the roll allows it.
+     */
     private void giveItem(Player p) {
+        ItemStack block = new ItemStack(BLOCKS.get(rnd.nextInt(BLOCKS.size())));
+        if (!p.getInventory().addItem(block).isEmpty()) {
+            p.sendActionBar(Text.mm(Lang.t(p, "pl.full")));
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.8f);
+            return;
+        }
         ItemStack it = randomItem(p);
+        for (int i = 0; i < 6 && (BLOCKS.contains(it.getType()) || SHAPES.contains(it.getType())); i++) it = randomItem(p);
+        it.setAmount(1);
         if (!p.getInventory().addItem(it).isEmpty()) {
             // a dropped item would only fall off the pillar: tell them to make room instead
             p.sendActionBar(Text.mm(Lang.t(p, "pl.full")));
