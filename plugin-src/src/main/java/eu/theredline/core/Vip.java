@@ -434,6 +434,27 @@ public final class Vip implements Listener {
         plugin.punishments().staff("staff.vip.removed", l -> new Object[]{by, t.getName()});
     }
 
+    // ---------------------------------------------------------------- RCON: the shop may only hand out VIP
+
+    /**
+     * RCON is opened for the crew.sk shop only. Its password is a full console, so anything other than
+     * {@code rank <nick> vip|vip+ <days>} (and {@code list}) is refused: a leaked password can't op anyone or stop the server.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onRcon(org.bukkit.event.server.RemoteServerCommandEvent e) {
+        String cmd = e.getCommand().trim();
+        if (cmd.startsWith("/")) cmd = cmd.substring(1);
+        String[] a = cmd.split("\\s+");
+        String head = a[0].toLowerCase(java.util.Locale.ROOT);
+        boolean ok = head.equals("list") && a.length == 1
+                || (head.equals("rank") || head.equals("redlinecore:rank")) && a.length == 4
+                && a[1].matches("[A-Za-z0-9_]{3,16}") && a[2].matches("(?i)vip\\+?") && a[3].matches("(?i)\\d{1,4}d?");
+        plugin.getLogger().info("RCON " + (ok ? "" : "REFUSED ") + cmd);
+        if (ok) return;
+        e.setCancelled(true);
+        e.getSender().sendMessage("Over RCON only: rank <nick> vip|vip+ <days>");
+    }
+
     // ---------------------------------------------------------------- /rank <player> vip|vip+ <days> (the shop's automation)
 
     private final File pendingFile = new File(RedlineCore.get().getDataFolder(), "vip-pending.yml");
