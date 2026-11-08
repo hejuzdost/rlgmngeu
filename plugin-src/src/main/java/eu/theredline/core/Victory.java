@@ -143,8 +143,8 @@ public final class Victory implements Listener {
         buildPen(s);
         Player star = winners.get(0);
         PlayerData sd = plugin.data(star);
-        s.anim = owned(sd, sd.winAnim, Cosmetics.Kind.WIN_ANIM) ? sd.winAnim : "basic";
-        String sound = owned(sd, sd.winSound, Cosmetics.Kind.WIN_SOUND) ? sd.winSound : "basic";
+        s.anim = owned(star, sd, sd.winAnim, Cosmetics.Kind.WIN_ANIM) ? sd.winAnim : "basic";
+        String sound = owned(star, sd, sd.winSound, Cosmetics.Kind.WIN_SOUND) ? sd.winSound : "basic";
         // the statues: the winner big in the middle, team mates smaller beside
         holdChunks(s);
         s.star = statue(s, s.stage(), star, 4.0);
@@ -250,9 +250,10 @@ public final class Victory implements Listener {
         if (left != null) for (org.bukkit.scheduler.BukkitTask t : left) t.cancel();
     }
 
-    private static boolean owned(PlayerData d, String id, Cosmetics.Kind kind) {
+    /** Bought, or one of the VIP+ cosmetics worn as VIP+ (or by the team). */
+    private static boolean owned(Player p, PlayerData d, String id, Cosmetics.Kind kind) {
         Cosmetics.Cosmetic c = Cosmetics.byId(id);
-        return c != null && c.kind() == kind && d.owned.contains(id);
+        return c != null && c.kind() == kind && Vip.owns(p, d, id);
     }
 
     /** Invisible barrier pen for the viewers (9 x 5, a little lower than the eye line of the statue). */

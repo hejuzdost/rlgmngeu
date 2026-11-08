@@ -385,7 +385,7 @@ public final class Menus {
         for (int i = 0; i < KINDS.length; i++) {
             Kind k = KINDS[i];
             List<Cosmetic> all = Cosmetics.ofKind(k);
-            long owned = all.stream().filter(c -> d.owned.contains(c.id())).count();
+            long owned = all.stream().filter(c -> Vip.owns(p, d, c.id())).count();
             Cosmetic on = Cosmetics.byId(current(d, k));
             ItemStack it = Items.make(KIND_ICONS[i], Lang.t(p, "wardrobe." + k.name().toLowerCase()),
                     Lang.lines(p, "wardrobe.category.lore", owned, all.size(), on == null ? Lang.t(p, "wardrobe.none") : on.coloredName(l)));

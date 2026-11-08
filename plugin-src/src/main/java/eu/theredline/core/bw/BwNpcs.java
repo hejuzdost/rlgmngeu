@@ -45,7 +45,7 @@ public final class BwNpcs {
         Skin best = null;
         for (Player p : team) {
             Skin s = byId(RedlineCore.get().data(p).bwNpc);
-            if (s == null || Vip.tier(p) < s.tier() || !RedlineCore.get().data(p).owned.contains(s.id())) continue;
+            if (s == null || Vip.tier(p) < s.tier() || !has(p, s)) continue;
             if (best == null || s.tier() > best.tier()) best = s;
         }
         return best == null ? null : best.type();
@@ -59,7 +59,7 @@ public final class BwNpcs {
         int[] slots = {10, 11, 12, 14, 15, 16};
         for (int i = 0; i < SKINS.size(); i++) {
             Skin s = SKINS.get(i);
-            boolean owned = d.owned.contains(s.id()), chosen = s.id().equals(d.bwNpc), allowed = Vip.tier(p) >= s.tier();
+            boolean owned = has(p, s), chosen = s.id().equals(d.bwNpc), allowed = Vip.tier(p) >= s.tier();
             String rank = s.tier() == 2 ? "<gold><bold>VIP+" : "<green><bold>VIP";
             List<String> lore = new ArrayList<>(Lang.lines(p, "bwnpc.lore", rank));
             lore.add("");
@@ -84,6 +84,11 @@ public final class BwNpcs {
         p.openInventory(m.getInventory());
     }
 
+    /** Bought, or free for the team (helpers and up). */
+    static boolean has(Player p, Skin s) {
+        return RedlineCore.get().data(p).owned.contains(s.id()) || p.isOp() || eu.theredline.core.Rank.level(p) >= eu.theredline.core.Rank.STAFF;
+    }
+
     private static void click(Player p, Skin s) {
         RedlineCore pl = RedlineCore.get();
         PlayerData d = pl.data(p);
@@ -92,7 +97,7 @@ public final class BwNpcs {
             Lang.msg(p, "bwnpc.need.msg", s.tier() == 2 ? "VIP+" : "VIP");
             return;
         }
-        if (!d.owned.contains(s.id())) {
+        if (!has(p, s)) {
             if (!pl.takeCoins(p, s.price())) {
                 Sfx.play(p, Sfx.ERROR, 0.7f, 1f);
                 Lang.msg(p, "shop.nomoney", Text.fmt(s.price()), Text.fmt(d.coins));
