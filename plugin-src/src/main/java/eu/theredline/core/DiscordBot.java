@@ -643,13 +643,14 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                         + "**VIP 🇸🇰** `SERVER PRO 123559 2.5 NICK` na **8866** (2,5 €)\n"
                         + "**VIP+ 🇸🇰** `SERVER PRO 123559 8 NICK` na **8866** (8 €)", false)
                 .addField("💳 Platba kartou · o 20 % levněji", "Debetní kartou na [stránce obchodu](" + Vip.SHOP_URL + ").", false)
-                .addField("✅ Jak se VIP aktivuje", "VIP se **nezapne samo**. Po zaplacení otevři ticket **💎 Zakoupení VIP** v " + mention("tickets")
-                        + " a pošli **potvrzení o platbě**. Tým VIP zapne, jakmile platbu ověří.", false)
+                .addField("✅ Jak se VIP aktivuje", "VIP se zapne **automaticky** hned po zaplacení, ticket **nepotřebuješ**.\n"
+                        + "• při nákupu buď **online na serveru**\n• nick napiš **přesně jako ve hře** (i velká a malá písmena)\n"
+                        + "Kdyby VIP do 15 minut nepřišlo, až pak otevři ticket **💎 Zakoupení VIP** v " + mention("tickets") + ".", false)
                 .addField("📄 Podmínky", "Nákupem souhlasíš s [podmínkami na stránce obchodu](" + Vip.SHOP_URL + "). "
                         + "VIP můžeš vyhrát i v **bednách** v lobby nebo v " + mention("giveaway") + ".", false)
                 .build(),
                 List.of(Button.link(Vip.SHOP_URL, "Koupit kartou (-20 %)").withEmoji(Emoji.fromUnicode("💳")),
-                        Button.success("tk:open:vip", "Mám zaplaceno, otevřít ticket").withEmoji(Emoji.fromUnicode("💎"))));
+                        Button.secondary("tk:open:vip", "VIP nepřišlo? Otevřít ticket").withEmoji(Emoji.fromUnicode("💎"))));
         post("roomguide", card("🔊 Vlastní roomka").setColor(new Color(0x5865F2))
                 .setDescription("Chceš si s kamarády pokecat v soukromí? Udělej si **vlastní hlasovou roomku**, trvá to vteřinu.")
                 .addField("1️⃣ Vytvoř si ji", "Připoj se do hlasového kanálu **➕ Vytvořit roomku** (v téhle kategorii). Bot ti hned udělá "

@@ -66,7 +66,7 @@ final class DiscordTickets {
                     new Field("player", DiscordAdmin.APPEAL_NAME, false, 3, 16, true),
                     new Field("punish", "Jaký trest a od koho?", false, 3, 100, true),
                     new Field("why", "Proč by měl být zrušen?", true, 20, 1500, true))),
-            new Type("vip", "💎", "Zakoupení VIP", "Nákup VIP / VIP+ nebo problém s ním", ADMINS, List.of(
+            new Type("vip", "💎", "Zakoupení VIP", "VIP po zaplacení nepřišlo nebo jiný problém s ním", ADMINS, List.of(
                     new Field("which", "Které VIP a na jak dlouho?", false, 2, 60, true),
                     new Field("note", "Dotaz nebo poznámka (nepovinné)", true, 0, 1000, false))),
             new Type("refund", "📦", "Ztracené věci / vrácení", "Přišel jsi o itemy, coiny nebo rank", ADMINS, List.of(
