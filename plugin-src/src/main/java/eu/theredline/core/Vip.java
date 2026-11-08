@@ -456,41 +456,52 @@ public final class Vip implements Listener {
         return s;
     }
 
-    /** The address for one product: {NICK} is filled in by crew.sk. */
-    String shopUrl(Rank tier, int days) {
+    /** The address for one kind of VIP (crew.sk adds action, key, days, code and variables[nick] itself). */
+    String shopUrl(Rank tier) {
         return "http://185.32.183.56:" + plugin.getConfig().getInt("resource-pack.port", 8164) + "/shop/" + shopSecret()
-                + "?tier=" + (tier == Rank.VIP_PLUS ? "vipplus" : "vip") + "&days=" + days + "&nick={NICK}";
+                + "/" + (tier == Rank.VIP_PLUS ? "vipplus" : "vip");
+    }
+
+    private static boolean same(String a, String b) {
+        return a != null && b != null && java.security.MessageDigest.isEqual(a.getBytes(java.nio.charset.StandardCharsets.UTF_8), b.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     /**
-     * GET or POST /shop/&lt;secret&gt;?tier=vip|vipplus&amp;days=N&amp;nick=X (web thread): the same as
-     * {@code rank X vip N} from the console, so it counts as bought and is announced. Anything else gets a 403/400.
+     * crew.sk URL callback (web thread), see github.com/martingalovic/crew.sk-url:
+     * GET or POST /shop/&lt;secret&gt;/vip|vipplus with action=activate|deactivate, key, days, code, method, price,
+     * variables[nick]. Activation is the same as {@code rank <nick> vip <days>} from the console (counted as bought and
+     * announced); deactivation is ignored, our VIP runs out on its own. The secret in the path and the key must match.
      */
     void shopCallback(com.sun.net.httpserver.HttpExchange ex) throws java.io.IOException {
         int code;
         String answer;
         try {
-            String path = ex.getRequestURI().getRawPath();
-            String given = path.substring("/shop/".length()).replaceAll("/+$", "");
+            String[] parts = ex.getRequestURI().getRawPath().substring("/shop/".length()).split("/");
             String secret = shopSecret();
-            if (!java.security.MessageDigest.isEqual(given.getBytes(java.nio.charset.StandardCharsets.UTF_8), secret.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+            java.util.Map<String, String> q = new java.util.HashMap<>();
+            String raw = ex.getRequestURI().getRawQuery();
+            if ("POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                String body = new String(ex.getRequestBody().readNBytes(8192), java.nio.charset.StandardCharsets.UTF_8);
+                raw = raw == null || raw.isEmpty() ? body : raw + "&" + body;
+            }
+            // a second "?" (crew.sk adding its own query to an address that has one) is just another separator
+            if (raw != null) for (String kv : raw.replace('?', '&').split("&")) {
+                int i = kv.indexOf('=');
+                if (i > 0) q.put(java.net.URLDecoder.decode(kv.substring(0, i), java.nio.charset.StandardCharsets.UTF_8).toLowerCase(java.util.Locale.ROOT),
+                        java.net.URLDecoder.decode(kv.substring(i + 1), java.nio.charset.StandardCharsets.UTF_8).trim());
+            }
+            String key = q.remove("key");
+            if (!same(parts[0], secret) || key != null && !same(key, secret)) {
                 code = 403;
-                answer = "forbidden";
-                plugin.getLogger().warning("Shop callback with a wrong secret from " + ex.getRemoteAddress().getAddress().getHostAddress());
+                answer = "Wrong key";
+                plugin.getLogger().warning("Shop callback with a wrong secret/key from " + ex.getRemoteAddress().getAddress().getHostAddress());
+            } else if (!"activate".equalsIgnoreCase(q.getOrDefault("action", "activate"))) {
+                code = 200;
+                answer = "OK";
+                plugin.getLogger().info("Shop callback '" + q.get("action") + "' ignored (VIP runs out by itself): " + q);
             } else {
-                java.util.Map<String, String> q = new java.util.HashMap<>();
-                String raw = ex.getRequestURI().getRawQuery();
-                if ("POST".equalsIgnoreCase(ex.getRequestMethod())) {
-                    String body = new String(ex.getRequestBody().readNBytes(4096), java.nio.charset.StandardCharsets.UTF_8);
-                    raw = raw == null || raw.isEmpty() ? body : raw + "&" + body;
-                }
-                if (raw != null) for (String kv : raw.split("&")) {
-                    int i = kv.indexOf('=');
-                    if (i > 0) q.put(java.net.URLDecoder.decode(kv.substring(0, i), java.nio.charset.StandardCharsets.UTF_8).toLowerCase(java.util.Locale.ROOT),
-                            java.net.URLDecoder.decode(kv.substring(i + 1), java.nio.charset.StandardCharsets.UTF_8).trim());
-                }
-                String nick = q.getOrDefault("nick", "");
-                String t = q.getOrDefault("tier", "vip").toLowerCase(java.util.Locale.ROOT);
+                String nick = q.getOrDefault("variables[nick]", q.getOrDefault("nick", q.getOrDefault("variables[name]", "")));
+                String t = (parts.length > 1 ? parts[1] : q.getOrDefault("tier", "")).toLowerCase(java.util.Locale.ROOT);
                 Rank tier = t.equals("vipplus") || t.equals("vip+") ? Rank.VIP_PLUS : t.equals("vip") ? Rank.VIP : null;
                 String d = q.getOrDefault("days", "");
                 int days = d.matches("\\d{1,4}") ? Integer.parseInt(d) : 0;
@@ -499,13 +510,13 @@ public final class Vip implements Listener {
                     answer = "bad request";
                     plugin.getLogger().warning("Shop callback with bad values: " + q);
                 } else {
-                    String key = nick.toLowerCase(java.util.Locale.ROOT) + "|" + tier + "|" + days;
+                    String dup = nick.toLowerCase(java.util.Locale.ROOT) + "|" + tier + "|" + days;
                     long now = System.currentTimeMillis();
-                    Long last = recentCallbacks.put(key, now);
+                    Long last = recentCallbacks.put(dup, now);
                     code = 200;
                     answer = "OK";
                     if (last != null && now - last < 120_000L) {
-                        plugin.getLogger().info("Shop callback repeated within 2 min (ignored): " + key);
+                        plugin.getLogger().info("Shop callback repeated within 2 min (ignored): " + dup);
                     } else {
                         plugin.getLogger().info("Shop callback: " + (tier == Rank.VIP_PLUS ? "VIP+" : "VIP") + " " + days + " days for " + nick);
                         Bukkit.getScheduler().runTask(plugin, () -> grant(Bukkit.getConsoleSender(), nick, tier, days));
@@ -532,14 +543,14 @@ public final class Vip implements Listener {
             return;
         }
         p.sendMessage(Text.mm("<gold><bold>crew.sk URL callback</bold> <gray>(klikni a zkopíruj, nikomu neukazuj)"));
-        int[][] list = {{1, 30}, {2, 30}, {1, 90}, {1, 7}, {2, 7}};
-        for (int[] e : list) {
-            Rank r = e[0] == 2 ? Rank.VIP_PLUS : Rank.VIP;
-            String url = shopUrl(r, e[1]);
-            p.sendMessage(Text.mm("<gray>• <click:copy_to_clipboard:'" + url + "'><hover:show_text:'Klikni a zkopíruj'><yellow><u>"
-                    + (r == Rank.VIP_PLUS ? "VIP+" : "VIP") + " na " + e[1] + " dní</u></yellow></hover></click>"));
+        for (Rank r : new Rank[]{Rank.VIP, Rank.VIP_PLUS}) {
+            String url = shopUrl(r);
+            String label = r == Rank.VIP_PLUS ? "VIP+" : "VIP";
+            p.sendMessage(Text.mm("<gray>• URL pro " + label + ": <click:copy_to_clipboard:'" + url + "'><hover:show_text:'Klikni a zkopíruj'><yellow><u>zkopírovat</u></yellow></hover></click>"));
         }
-        p.sendMessage(Text.mm("<dark_gray>Jinou délku změníš v adrese: days=<počet dní>."));
+        String s = shopSecret();
+        p.sendMessage(Text.mm("<gray>• Kľúč (stejný pro všechny): <click:copy_to_clipboard:'" + s + "'><hover:show_text:'Klikni a zkopíruj'><yellow><u>zkopírovat</u></yellow></hover></click>"));
+        p.sendMessage(Text.mm("<dark_gray>Akce: Aktivácia VIP · Metóda: GET · počet dní vezme z produktu na crew.sk."));
     }
 
     // ---------------------------------------------------------------- RCON: the shop may only hand out VIP
