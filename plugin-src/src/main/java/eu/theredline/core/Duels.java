@@ -963,6 +963,28 @@ public final class Duels implements Listener {
 
     // ---------------------------------------------------------------- kits
 
+    /**
+     * The enchanted golden apple as it was in 1.7/1.8 (what Combo is about): Regeneration V for 30 s, Absorption I,
+     * Resistance and Fire Resistance for 5 minutes. Today's (Regeneration II for 20 s, Absorption IV) ended a combo
+     * fight in moments.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onNotchApple(org.bukkit.event.player.PlayerItemConsumeEvent e) {
+        if (e.getItem().getType() != Material.ENCHANTED_GOLDEN_APPLE) return;
+        Player p = e.getPlayer();
+        Match m = matches.get(p.getUniqueId());
+        if (m == null || m.mode != Mode.COMBO) return;
+        // a tick later, after the game has put on today's effects
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!p.isOnline()) return;
+            for (PotionEffectType t : new PotionEffectType[]{PotionEffectType.REGENERATION, PotionEffectType.ABSORPTION}) p.removePotionEffect(t);
+            p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 30 * 20, 4));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 120 * 20, 0));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 300 * 20, 0));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 300 * 20, 0));
+        });
+    }
+
     private static ItemStack ench(Material m, Object... enchants) {
         ItemStack it = new ItemStack(m);
         var meta = it.getItemMeta();

@@ -473,8 +473,13 @@ final class DuelBot {
         org.bukkit.Bukkit.getScheduler().runTaskLater(org.bukkit.Bukkit.getPluginManager().getPlugin("RedlineCore"), () -> {
             if (!body.isValid()) return;
             boolean god = mode == Duels.Mode.COMBO;
-            body.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, god ? 400 : 100, god ? 1 : 1));
-            body.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 2400, god ? 3 : 0));
+            // Combo: the 1.7/1.8 enchanted apple, the same as the players get (Duels.onNotchApple)
+            body.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, god ? 600 : 100, god ? 4 : 1));
+            body.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 2400, 0));
+            if (god) {
+                body.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 6000, 0));
+                body.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 6000, 0));
+            }
             body.getEquipment().setItemInMainHand(new ItemStack(weapon(mode)));
             body.getWorld().playSound(body.getLocation(), Sound.ENTITY_PLAYER_BURP, 0.6f, 1f);
         }, 32L);
