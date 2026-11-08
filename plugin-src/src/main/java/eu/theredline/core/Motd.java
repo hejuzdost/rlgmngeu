@@ -60,7 +60,16 @@ public final class Motd implements Listener {
         double phase = ((now / 150) % 40) / 20.0 - 1;
         String logo = "<gradient:#ff1f1f:#ffb0b0:#ff1f1f:" + String.format(java.util.Locale.ROOT, "%.2f", phase) + "><bold>RLGMNG</bold></gradient><gray>.eu";
         String first, second;
-        if (plugin.getConfig().getBoolean("maintenance")) {
+        if (!plugin.lobby().ready()) {
+            // starting: a bar of how far along it is, from how long the last start took
+            long up = java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime(), exp = plugin.lobby().expectedStartMs();
+            double done = Math.min(0.97, (double) up / exp);
+            int cells = 24, full = (int) Math.round(done * cells);
+            long left = Math.max(1, (exp - up + 999) / 1000);
+            String bar = "<green>" + "|".repeat(full) + "<dark_gray>" + "|".repeat(cells - full);
+            first = centre(logo + " <dark_gray>» <yellow><bold>SPOUŠTÍ SE");
+            second = centre("<dark_gray>[" + bar + "<dark_gray>] <white>" + (int) (done * 100) + " %</white> <gray>" + (up >= exp ? "už jen chvilku" : "ještě ~" + left + " s"));
+        } else if (plugin.getConfig().getBoolean("maintenance")) {
             first = centre(logo + " <dark_gray>» <red><bold>ÚDRŽBA");
             second = centre("<gray>Vylepšujeme server, <white>brzy jsme zpět!</white>");
         } else {

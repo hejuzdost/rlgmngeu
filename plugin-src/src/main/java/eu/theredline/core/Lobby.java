@@ -485,6 +485,16 @@ public final class Lobby implements Listener {
     /** Nobody gets in until the server has finished starting (worlds, the hub, the decor): see onLoaded. */
     private volatile boolean ready;
 
+    /** Whether players may join yet (the MOTD shows a loading bar until then). */
+    public boolean ready() {
+        return ready;
+    }
+
+    /** How long the last start took, from the JVM start until players could join (ms); a guess before the first one. */
+    public long expectedStartMs() {
+        return Math.max(20_000L, plugin.getConfig().getLong("startup.last-ready-ms", 90_000L));
+    }
+
     @EventHandler(priority = EventPriority.LOWEST)
     public void onPreLogin(org.bukkit.event.player.AsyncPlayerPreLoginEvent e) {
         if (!ready) e.disallow(org.bukkit.event.player.AsyncPlayerPreLoginEvent.Result.KICK_OTHER, Text.mm(Text.BRAND
@@ -509,6 +519,8 @@ public final class Lobby implements Listener {
             if (calm[0] >= 5 || waited >= 240) {
                 task.cancel();
                 ready = true;
+                plugin.getConfig().set("startup.last-ready-ms", java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime());
+                plugin.saveConfig();
                 plugin.getLogger().info("Ready: players can join now (" + waited + " s after Done, " + String.format("%.1f", mspt) + " ms/tick"
                         + (bot ? "" : ", Discord bot still starting") + ")");
             }
