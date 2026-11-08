@@ -313,7 +313,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             return;
         }
         if (plugin.ttt().inQueue(p)) plugin.ttt().leaveQueue(p);
-        Lang.msg(p, "bw.joined", queue.size(), min());
+        Lang.msg(p, "bw.joined", queue.size(), max());
         if (phase == Phase.PLAYING || phase == Phase.ENDING) Lang.msg(p, "ttt.next");
         p.showBossBar(queueBars.get(Lang.of(p)));
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);
@@ -388,7 +388,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
                 default -> Lang.t(l, "bw.bar.waiting", queue.size(), min());
             };
             bar.name(Text.mm(text));
-            bar.progress(phase == Phase.COUNTDOWN ? Math.max(0f, Math.min(1f, countdown / 20f)) : Math.min(1f, queue.size() / (float) min()));
+            bar.progress(phase == Phase.COUNTDOWN ? Math.max(0f, Math.min(1f, countdown / 60f)) : Math.min(1f, queue.size() / (float) min()));
         });
     }
 
@@ -400,7 +400,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             case IDLE -> {
                 if (queue.size() >= min()) {
                     phase = Phase.COUNTDOWN;
-                    countdown = 20;
+                    countdown = 60;
                     for (Player p : queued()) Lang.msg(p, "ttt.enough", countdown);
                 }
             }
@@ -409,7 +409,10 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
                     phase = Phase.IDLE;
                     for (Player p : queued()) Lang.msg(p, "ttt.notenough");
                 } else {
-                    if (queue.size() >= max()) countdown = Math.min(countdown, 5);
+                    if (queue.size() >= max() && countdown > 10) {
+                        countdown = 10;
+                        for (Player p : queued()) Lang.msg(p, "queue.full", countdown);
+                    }
                     countdown--;
                     if (countdown <= 5 && countdown > 0) {
                         for (Player p : queued()) {

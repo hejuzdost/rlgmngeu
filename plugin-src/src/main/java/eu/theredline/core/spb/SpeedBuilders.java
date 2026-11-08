@@ -484,7 +484,7 @@ public final class SpeedBuilders implements Arena {
         }
         plugin.leaveQueues(p);
         queue.add(p.getUniqueId());
-        Lang.msg(p, "spb.joined", queue.size(), min());
+        Lang.msg(p, "spb.joined", queue.size(), PLOTS);
         if (!open()) Lang.msg(p, "ttt.next");
         p.showBossBar(queueBars.get(Lang.of(p)));
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);
@@ -520,7 +520,7 @@ public final class SpeedBuilders implements Arena {
                 default -> Lang.t(l, "spb.bar.inprogress", queue.size());
             };
             bar.name(Text.mm(text));
-            bar.progress(phase == Phase.COUNTDOWN ? Math.max(0f, Math.min(1f, countdown / 20f)) : Math.min(1f, queue.size() / (float) min()));
+            bar.progress(phase == Phase.COUNTDOWN ? Math.max(0f, Math.min(1f, countdown / 60f)) : Math.min(1f, queue.size() / (float) min()));
         });
     }
 
@@ -532,7 +532,7 @@ public final class SpeedBuilders implements Arena {
             case IDLE -> {
                 if (queue.size() >= min()) {
                     phase = Phase.COUNTDOWN;
-                    countdown = 20;
+                    countdown = 60;
                     for (Player p : queued()) Lang.msg(p, "ttt.enough", countdown);
                 }
             }
@@ -541,7 +541,10 @@ public final class SpeedBuilders implements Arena {
                     phase = Phase.IDLE;
                     for (Player p : queued()) Lang.msg(p, "ttt.notenough");
                 } else {
-                    if (queue.size() >= PLOTS) countdown = Math.min(countdown, 5);
+                    if (queue.size() >= PLOTS && countdown > 10) {
+                        countdown = 10;
+                        for (Player p : queued()) Lang.msg(p, "queue.full", countdown);
+                    }
                     countdown--;
                     if (countdown <= 5 && countdown > 0) for (Player p : queued()) {
                         p.showTitle(Title.title(Text.mm("<aqua>" + countdown), Text.mm(Lang.t(p, "spb.starting")),

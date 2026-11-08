@@ -243,7 +243,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
         plugin.duels().leaveQueue(p);
         plugin.blockParty().leaveQueue(p);
         plugin.partyGames().leaveQueue(p);
-        Lang.msg(p, "ttt.joined", queue.size(), min());
+        Lang.msg(p, "ttt.joined", queue.size(), max());
         if (phase == Phase.PLAYING || phase == Phase.ENDING) Lang.msg(p, "ttt.next");
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);
         p.showBossBar(qbar(p));
@@ -362,7 +362,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
             case IDLE -> {
                 if (queue.size() >= min()) {
                     phase = Phase.COUNTDOWN;
-                    countdown = plugin.getConfig().getInt("ttt.countdown-seconds", 20);
+                    countdown = 60;
                     queueMsg("ttt.enough", countdown);
                 }
             }
@@ -371,7 +371,10 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
                     phase = Phase.IDLE;
                     queueMsg("ttt.notenough");
                 } else {
-                    if (queue.size() >= max()) countdown = Math.min(countdown, 5);
+                    if (queue.size() >= max() && countdown > 10) {
+                        countdown = 10;
+                        queueMsg("queue.full", countdown);
+                    }
                     countdown--;
                     if (countdown <= 5 && countdown > 0) {
                         for (Player p : queued()) {
@@ -405,7 +408,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
 
     private void updateQueueBar() {
         float progress = switch (phase) {
-            case COUNTDOWN -> Math.max(0f, Math.min(1f, countdown / 20f));
+            case COUNTDOWN -> Math.max(0f, Math.min(1f, countdown / 60f));
             case PLAYING, ENDING -> 1f;
             default -> Math.min(1f, queue.size() / (float) min());
         };

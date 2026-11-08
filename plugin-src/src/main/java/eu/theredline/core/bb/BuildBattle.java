@@ -205,7 +205,7 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
         }
         plugin.leaveQueues(p);
         queue.add(p.getUniqueId());
-        Lang.msg(p, "bb.joined", queue.size(), min());
+        Lang.msg(p, "bb.joined", queue.size(), max());
         if (phase != Phase.IDLE && phase != Phase.COUNTDOWN) Lang.msg(p, "ttt.next");
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);
         plugin.gameLobby().enter(p);
@@ -237,7 +237,7 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
             case IDLE -> {
                 if (queue.size() >= min()) {
                     phase = Phase.COUNTDOWN;
-                    countdown = 20;
+                    countdown = 60;
                     for (Player p : queued()) Lang.msg(p, "ttt.enough", countdown);
                 }
             }
@@ -246,7 +246,10 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
                     phase = Phase.IDLE;
                     for (Player p : queued()) Lang.msg(p, "ttt.notenough");
                 } else {
-                    if (queue.size() >= max()) countdown = Math.min(countdown, 5);
+                    if (queue.size() >= max() && countdown > 10) {
+                        countdown = 10;
+                        for (Player p : queued()) Lang.msg(p, "queue.full", countdown);
+                    }
                     if (--countdown <= 0) startGame();
                     else if (countdown <= 5) for (Player p : queued()) {
                         p.showTitle(Title.title(Text.mm("<light_purple>" + countdown), Text.mm(Lang.t(p, "bb.starting")),

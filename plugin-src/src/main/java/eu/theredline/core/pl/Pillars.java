@@ -293,7 +293,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         }
         plugin.leaveQueues(p);
         queue.add(p.getUniqueId());
-        Lang.msg(p, "pl.joined", queue.size(), min());
+        Lang.msg(p, "pl.joined", queue.size(), PILLARS);
         if (!open()) Lang.msg(p, "ttt.next");
         p.showBossBar(queueBars.get(Lang.of(p)));
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);
@@ -329,7 +329,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
                 default -> Lang.t(l, "pl.bar.inprogress", queue.size());
             };
             bar.name(Text.mm(text));
-            bar.progress(phase == Phase.COUNTDOWN ? Math.max(0f, Math.min(1f, countdown / 20f)) : Math.min(1f, queue.size() / (float) min()));
+            bar.progress(phase == Phase.COUNTDOWN ? Math.max(0f, Math.min(1f, countdown / 60f)) : Math.min(1f, queue.size() / (float) min()));
         });
     }
 
@@ -341,7 +341,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
             case IDLE -> {
                 if (queue.size() >= min()) {
                     phase = Phase.COUNTDOWN;
-                    countdown = 20;
+                    countdown = 60;
                     for (Player p : queued()) Lang.msg(p, "ttt.enough", countdown);
                 }
             }
@@ -350,7 +350,10 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
                     phase = Phase.IDLE;
                     for (Player p : queued()) Lang.msg(p, "ttt.notenough");
                 } else {
-                    if (queue.size() >= PILLARS) countdown = Math.min(countdown, 5);
+                    if (queue.size() >= PILLARS && countdown > 10) {
+                        countdown = 10;
+                        for (Player p : queued()) Lang.msg(p, "queue.full", countdown);
+                    }
                     countdown--;
                     if (countdown <= 5 && countdown > 0) for (Player p : queued()) {
                         p.showTitle(Title.title(Text.mm("<light_purple>" + countdown), Text.mm(Lang.t(p, "pl.starting")),
@@ -378,9 +381,8 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     private void playing() {
         elapsed++;
         int every = modifier == Modifier.RAPID_ITEMS ? 1 : ITEM_EVERY;
-        // one thing at a time, in turns: a random item, then a block (the start already gave a block)
-        boolean block = (elapsed / every) % 2 == 0;
-        if (elapsed % every == 0) for (Player p : online()) if (alive.contains(p.getUniqueId())) giveItem(p, block);
+        // one thing at a time: a block or a random item, by chance (the start always gives a block)
+        if (elapsed % every == 0) for (Player p : online()) if (alive.contains(p.getUniqueId())) giveItem(p, rnd.nextBoolean());
         if (modifier != Modifier.NONE && elapsed % EVENT_EVERY == 0 && elapsed < END_AT - 10) event(Event.values()[rnd.nextInt(Event.values().length)]);
         for (Player p : online()) if (alive.contains(p.getUniqueId())) modifierEffects(p);
         // "new item in" bar on the action bar
@@ -685,7 +687,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
      * Every round of items: always one block and one random thing, one piece each (no stacks of 16 or 32).
      * The random thing is something other than a plain block when the roll allows it.
      */
-    /** One thing: a block to build with, or (every other time) a random item. */
+    /** One thing: a block to build with, or a random item. */
     private void giveItem(Player p, boolean blockTurn) {
         if (blockTurn) {
             ItemStack block = new ItemStack(BLOCKS.get(rnd.nextInt(BLOCKS.size())));

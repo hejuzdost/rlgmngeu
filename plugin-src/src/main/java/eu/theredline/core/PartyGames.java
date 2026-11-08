@@ -197,7 +197,7 @@ public final class PartyGames implements Arena {
 
     public void join(Player p) {
         if (inQueue(p)) {
-            Lang.msg(p, "pg.joined", queue.size(), MIN);
+            Lang.msg(p, "pg.joined", queue.size(), MAX);
             return;
         }
         if (plugin.busy(p) || !plugin.lobby().isLobby(p.getWorld())) return;
@@ -216,7 +216,7 @@ public final class PartyGames implements Arena {
             return;
         }
         queue.add(p.getUniqueId());
-        Lang.msg(p, "pg.joined", queue.size(), MIN);
+        Lang.msg(p, "pg.joined", queue.size(), MAX);
         if (!open()) Lang.msg(p, "ttt.next");
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);
         plugin.gameLobby().enter(p);
@@ -668,13 +668,16 @@ public final class PartyGames implements Arena {
             case IDLE -> {
                 if (queue.size() >= MIN) {
                     phase = Phase.COUNTDOWN;
-                    ticks = 15 * 20;
-                    for (Player p : online(queue)) Lang.msg(p, "ttt.enough", 15);
+                    ticks = 60 * 20;
+                    for (Player p : online(queue)) Lang.msg(p, "ttt.enough", 60);
                 }
             }
             case COUNTDOWN -> {
                 if (queue.size() < MIN) { phase = Phase.IDLE; return; }
-                if (queue.size() >= MAX) ticks = Math.min(ticks, 100);
+                if (queue.size() >= MAX && ticks > 200) {
+                    ticks = 200;
+                    for (Player p : online(queue)) Lang.msg(p, "queue.full", 10);
+                }
                 if (--ticks <= 0) begin();
             }
             case INTRO -> {
