@@ -142,6 +142,14 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                     new Ch("log-games", "🎮・minihry", "Začátky a konce kol, vítězové.", Use.STAFF, 0),
                     new Ch("log-console", "🖥・konzole", "Varování a chyby z konzole serveru.", Use.STAFF, 0),
                     new Ch("log-discord", "🧾・discord-log", "Členové, smazané a upravené zprávy, změny na Discordu.", Use.STAFF, 0))));
+    /**
+     * What members who have not linked yet may read (never write): the news and rules, the server state, VIP, voting,
+     * the chat to see what goes on, and help. Writing, roles, giveaways, counting, levels and own voice rooms stay
+     * for linked members.
+     */
+    private static final java.util.Set<String> GUESTS = java.util.Set.of("welcome", "rules", "news", "changelog", "status", "vip", "vote",
+            "talk", "shots", "tickets", "helper");
+
     /** Channels the old layout had (panels of the bot only): removed when they are still there. */
     private static final String[] GONE = {"reportform", "appealform"};
 
@@ -510,6 +518,10 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         long audience = "start".equals(catKey(cat)) || roles.get(LINKED) == null ? guild.getPublicRole().getIdLong() : roles.get(LINKED);
         if (spec.use() == Use.TALK) m = m.putRolePermissionOverride(audience, union(SEE, WRITE, EnumSet.of(Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_EMBED_LINKS)), EnumSet.noneOf(Permission.class));
         else if (spec.use() == Use.READ) m = m.putRolePermissionOverride(audience, SEE, WRITE);
+        // not linked yet: a look in, read only
+        if (GUESTS.contains(spec.key()) && audience != guild.getPublicRole().getIdLong())
+            m = m.putRolePermissionOverride(guild.getPublicRole().getIdLong(), SEE,
+                    union(WRITE, EnumSet.of(Permission.MESSAGE_ADD_REACTION, Permission.CREATE_PUBLIC_THREADS, Permission.CREATE_PRIVATE_THREADS)));
         else if (spec.use() == Use.ADMIN) {
             // moderators and helpers see the rest of the logs, not this
             for (Rank r : new Rank[]{Rank.MOD, Rank.HELPER}) if (roles.containsKey(r.name()))
@@ -601,10 +613,10 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                         + "**3.** Do pole *Server Address* vlož adresu výše a dej **Done**.\n"
                         + "**4.** Připoj se a povol stažení **resource packu**: bez něj to nejde.\n"
                         + "**5.** Zaregistruj se: `/register heslo heslo`, příště stačí `/login heslo`.", false)
-                .addField("🔓 Co dál", "Zbytek Discordu se ti odemkne po propojení účtu: ve hře napiš `/discord link` a kód vlož v " + mention("link") + " příkazem `/link`.", false)
+                .addField("🔓 Co dál", "Novinky, pravidla a chat si můžeš přečíst hned, psát a zbytek Discordu se ti odemkne po propojení účtu: ve hře napiš `/discord link` a kód vlož v " + mention("link") + " příkazem `/link`.", false)
                 .build(), List.of(Button.primary("tk:open:support", "Nejde mi to, potřebuji pomoc").withEmoji(Emoji.fromUnicode("❓"))));
-        post("link", card("🔗 Propoj si účet a odemkni Discord").setDescription("Vidíš jen tenhle kanál, zbytek Discordu se ti ukáže, "
-                        + "až si **propojíš účet se hrou**. Trvá to minutu:\n\n"
+        post("link", card("🔗 Propoj si účet a odemkni Discord").setDescription("Zatím můžeš jen **číst** novinky, pravidla, chat a pár dalších kanálů. "
+                        + "Psát, vybrat si role, hrát o ceny v giveaway a dělat si vlastní hlasové roomky můžeš, až si **propojíš účet se hrou**. Trvá to minutu:\n\n"
                         + "**1.** Připoj se na server **`" + Text.SITE + "`** (Minecraft Java).\n"
                         + "**2.** Ve hře napiš **`/discord link`**: dostaneš 6místný kód (platí 10 minut).\n"
                         + "**3.** Tady na Discordu napiš **`/link`** a do pole `kod` vlož ten kód.\n"
