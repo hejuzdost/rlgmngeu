@@ -358,7 +358,14 @@ public final class Vip implements Listener {
     public void onWorld(PlayerChangedWorldEvent e) {
         Player p = e.getPlayer();
         if (flying.contains(p.getUniqueId())) Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) apply(p); }, 5L);
-        else if (!plugin.lobby().isLobby(p.getWorld()) && p.getAllowFlight() && p.getGameMode() == GameMode.ADVENTURE && Rank.level(p) < Rank.STAFF) p.setAllowFlight(false);
+        // out of the lobby the lobby's flight goes, for the team too (a founder could fly in Pillars and come back up
+        // after being knocked off); only someone building or on duty keeps it
+        else if (!plugin.lobby().isLobby(p.getWorld()) && p.getAllowFlight()
+                && (p.getGameMode() == GameMode.ADVENTURE || p.getGameMode() == GameMode.SURVIVAL)
+                && !plugin.duty().isOnDuty(p) && !plugin.devMode().isActive(p) && !plugin.buildMode().isActive(p) && !plugin.mapEdits().isActive(p)) {
+            p.setAllowFlight(false);
+            p.setFlying(false);
+        }
     }
 
     // ---------------------------------------------------------------- timed VIP (admin panel)

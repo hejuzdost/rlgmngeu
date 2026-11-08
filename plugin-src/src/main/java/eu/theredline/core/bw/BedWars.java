@@ -589,6 +589,8 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             p.teleport(layout.spawn(t));
             p.setGameMode(GameMode.SURVIVAL);
             p.setInvulnerable(false);
+            p.setAllowFlight(false);
+            p.setFlying(false);
             heal(p);
             kit(p);
             plugin.names().setGameTag(p, t.letter() + " ", t.color);

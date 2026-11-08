@@ -861,6 +861,10 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
             p.teleport(cageTop(spot));
             p.getInventory().clear();
             p.setGameMode(GameMode.ADVENTURE);
+            // nobody flies or is invulnerable in a round (lobby flight, a win celebration)
+            p.setAllowFlight(false);
+            p.setFlying(false);
+            p.setInvulnerable(false);
             heal(p);
             p.showTitle(Title.title(Text.mm("<light_purple>" + eu.theredline.core.PackIcons.title("PILLARS")), Text.mm("<gray>" + theme.name),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(800))));
