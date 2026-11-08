@@ -347,7 +347,9 @@ public final class ResourcePack implements Listener {
             String[][] langs = {{"en_us", "Back to the game", "Leave the server"}, {"cs_cz", "Zpět do hry", "Odejít ze serveru"}, {"sk_sk", "Späť do hry", "Odísť zo servera"},
                     {"de_de", "Zurück zum Spiel", "Server verlassen"}, {"pl_pl", "Wróć do gry", "Opuść serwer"}};
             for (String[] l : langs)
-                put(z, "assets/minecraft/lang/" + l[0] + ".json", "{\"menu.game\":\"\uE122\",\"menu.returnToGame\":\"§f" + l[1] + "\",\"menu.disconnect\":\"§c" + l[2] + "\"}");
+                put(z, "assets/minecraft/lang/" + l[0] + ".json", "{\"menu.game\":\"\uE122\",\"menu.returnToGame\":\"§f" + l[1] + "\",\"menu.disconnect\":\"§c" + l[2] + "\","
+                        // the "Server Links" button and its screen say what is behind them
+                        + "\"menu.server_links\":\"§9Discord §fa §6VIP\",\"menu.server_links.title\":\"Discord a VIP\"}");
             for (PackArt.Theme t : PackArt.Theme.values()) for (int rows = 1; rows <= 6; rows++)
                 put(z, "assets/redline/textures/font/" + PackArt.panelFile(rows, t) + ".png", png(PackArt.panelImage(rows, t)));
             try (java.io.InputStream in = plugin.getResource("images/logo_board.png")) {
