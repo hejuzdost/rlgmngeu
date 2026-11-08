@@ -961,6 +961,12 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         spawned.clear();
         genLabels.clear();
         layout.clearChests();
+        // every chest opened this round, wherever it is on the map (loaded again if needed)
+        for (long k : openedChests) {
+            org.bukkit.block.BlockState s = world.getBlockAt(unX(k), unY(k), unZ(k)).getState();
+            if (s instanceof org.bukkit.block.Container c) c.getInventory().clear();
+        }
+        openedChests.clear();
     }
 
     public void leaveGame(Player p) {
@@ -1049,6 +1055,19 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         gens.addAll(layout.emeralds);
         for (int[] g : gens) if (Math.abs(l.getBlockX() - g[0]) <= 1 && Math.abs(l.getBlockZ() - g[2]) <= 1 && l.getBlockY() >= g[1] - 1 && l.getBlockY() <= g[1] + 2) return true;
         return false;
+    }
+
+    /** Chests opened this round, emptied when the map resets. */
+    private final java.util.Set<Long> openedChests = new java.util.HashSet<>();
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onContainerOpen(org.bukkit.event.inventory.InventoryOpenEvent e) {
+        if (world == null || e.getInventory().getLocation() == null || !world.equals(e.getInventory().getLocation().getWorld())) return;
+        var h = e.getInventory().getHolder(false);
+        if (h instanceof org.bukkit.block.DoubleChest dc) {
+            for (var side : new org.bukkit.inventory.InventoryHolder[]{dc.getLeftSide(false), dc.getRightSide(false)})
+                if (side instanceof org.bukkit.block.BlockState b) openedChests.add(key(b.getX(), b.getY(), b.getZ()));
+        } else if (h instanceof org.bukkit.block.BlockState b) openedChests.add(key(b.getX(), b.getY(), b.getZ()));
     }
 
     @EventHandler(priority = EventPriority.HIGH)
