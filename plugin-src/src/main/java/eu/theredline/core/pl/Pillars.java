@@ -378,7 +378,9 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     private void playing() {
         elapsed++;
         int every = modifier == Modifier.RAPID_ITEMS ? 1 : ITEM_EVERY;
-        if (elapsed % every == 0) for (Player p : online()) if (alive.contains(p.getUniqueId())) giveItem(p);
+        // one thing at a time, in turns: a random item, then a block (the start already gave a block)
+        boolean block = (elapsed / every) % 2 == 0;
+        if (elapsed % every == 0) for (Player p : online()) if (alive.contains(p.getUniqueId())) giveItem(p, block);
         if (modifier != Modifier.NONE && elapsed % EVENT_EVERY == 0 && elapsed < END_AT - 10) event(Event.values()[rnd.nextInt(Event.values().length)]);
         for (Player p : online()) if (alive.contains(p.getUniqueId())) modifierEffects(p);
         // "new item in" bar on the action bar
@@ -683,11 +685,16 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
      * Every round of items: always one block and one random thing, one piece each (no stacks of 16 or 32).
      * The random thing is something other than a plain block when the roll allows it.
      */
-    private void giveItem(Player p) {
-        ItemStack block = new ItemStack(BLOCKS.get(rnd.nextInt(BLOCKS.size())));
-        if (!p.getInventory().addItem(block).isEmpty()) {
-            p.sendActionBar(Text.mm(Lang.t(p, "pl.full")));
-            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.8f);
+    /** One thing: a block to build with, or (every other time) a random item. */
+    private void giveItem(Player p, boolean blockTurn) {
+        if (blockTurn) {
+            ItemStack block = new ItemStack(BLOCKS.get(rnd.nextInt(BLOCKS.size())));
+            if (!p.getInventory().addItem(block).isEmpty()) {
+                p.sendActionBar(Text.mm(Lang.t(p, "pl.full")));
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.8f);
+                return;
+            }
+            p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6f, 1.4f);
             return;
         }
         // the point is chance: mostly anything at all from the game (useless things too), now and then the game's own
@@ -884,7 +891,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
             p.setFallDistance(0);
             softLanding.put(p.getUniqueId(), System.currentTimeMillis() + 6000);
             modifierEffects(p);
-            giveItem(p);
+            giveItem(p, true);
             p.showTitle(Title.title(Text.mm("<green><bold>" + Lang.t(p, "mg.go")), Component.empty(),
                     Title.Times.times(Duration.ZERO, Duration.ofSeconds(1), Duration.ofMillis(500))));
             eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.GAME_START);
