@@ -235,7 +235,7 @@ public final class RedlineCore extends JavaPlugin {
         chat.loadHistory();
         Bukkit.getScheduler().runTaskTimer(this, () -> { chat.saveHistory(); antiCheat.saveRecent(); }, 20L * 300, 20L * 300);
         // the "server links" button of the pause menu
-        Bukkit.getServerLinks().addLink(Text.mm("<#5865F2><bold>Discord"), java.net.URI.create("https://discord.gg/8qQPphWh8M"));
+        Bukkit.getServerLinks().addLink(Text.mm("<#5865F2><bold>Discord"), java.net.URI.create("https://discord.rlgmng.eu"));
         Bukkit.getServerLinks().addLink(Text.mm("<gold><bold>VIP a VIP+"), java.net.URI.create(Vip.SHOP_URL));
         antiCheat.start();
         chatRiddle.start();

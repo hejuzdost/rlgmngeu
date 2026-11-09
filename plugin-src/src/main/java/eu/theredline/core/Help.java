@@ -53,9 +53,9 @@ public final class Help implements Listener {
                     .build());
         }
         buttons.add(ActionButton.builder(Text.mm("<#5865F2>▸ <white>Discord <dark_gray>↗"))
-                .tooltip(Text.mm("<gray>discord.gg/8qQPphWh8M"))
+                .tooltip(Text.mm("<gray>discord.rlgmng.eu"))
                 .width(150)
-                .action(DialogAction.staticAction(ClickEvent.openUrl("https://discord.gg/8qQPphWh8M")))
+                .action(DialogAction.staticAction(ClickEvent.openUrl("https://discord.rlgmng.eu")))
                 .build());
         Dialog d = Dialog.create(b -> b.empty()
                 .base(DialogBase.builder(Text.mm(Text.BRAND + " <dark_gray>· <white>" + Lang.t(p, "help.title")))

@@ -77,7 +77,7 @@ import java.util.function.ToLongFunction;
  * bot still runs and answers through /pomoc.
  */
 public final class DiscordBot extends ListenerAdapter implements Listener {
-    static final String INVITE = "https://discord.gg/8qQPphWh8M";
+    static final String INVITE = "https://discord.rlgmng.eu";
     static final Color RED = new Color(0xE0283C), DARK = new Color(0x2B2D31);
     static final String FOOTER = "RLGMNG.eu · " + Text.SITE;
 
