@@ -71,7 +71,7 @@ public final class Motd implements Listener {
             second = centre("<dark_gray>[" + bar + "<dark_gray>] <white>" + (int) (done * 100) + " %</white> <gray>" + (up >= exp ? "už jen chvilku" : "ještě ~" + left + " s"));
         } else if (plugin.getConfig().getBoolean("maintenance")) {
             first = centre(logo + " <dark_gray>» <red><bold>ÚDRŽBA");
-            second = centre("<gray>Vylepšujeme server, <white>brzy jsme zpět!</white>");
+            second = centre("<gray>Vylepšujeme server, <white>brzy zpět!</white>");
         } else {
             first = centre(logo + " <dark_gray>» <gray>IP: <white>" + Text.SITE);
             second = centre(TAGLINE);
