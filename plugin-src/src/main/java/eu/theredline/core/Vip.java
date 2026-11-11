@@ -405,6 +405,11 @@ public final class Vip implements Listener {
         Lang.msg(p, on ? "vip.fly.on" : "vip.fly.off");
     }
 
+    /** Flying with /fly in the hub right now (the double jump keeps out of the way). */
+    public boolean flies(Player p) {
+        return flying.contains(p.getUniqueId()) && tier(p) > 0;
+    }
+
     /** Flight as it should be where the player is now (same world, other place: hub and game lobby). */
     public void refresh(Player p) {
         // the team too (they used to keep flying on the game lobby island); staff, dev and build mode keep theirs

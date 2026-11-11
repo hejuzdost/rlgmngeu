@@ -220,7 +220,7 @@ public final class RedlineCore extends JavaPlugin {
         PluginManager pm = getServer().getPluginManager();
         Protection protection = new Protection(this);
         for (org.bukkit.event.Listener l : new org.bukkit.event.Listener[]{afk, weekly, watch, accounts, new CommandGate(this), victory, afterGame, new Cages.NoFall(), jumpRun, discord, lobby, new Menu.Listen(), new Fishing(this), crates,
-                survival, protection, pack, names, chat, punishments, npcs, new Motd(this), new VanillaCommands(this), cosmetics, jobs, claims, duels, parkour, gameLobby, shop, antiCheat, reports, disguise, duty, help, extras, casino, skyblock, pads, sspawn, bspawn, packRoom, bubble, tycoon, devMode, buildMode, mapEdits, staffTools, parties, tips, new TeamChat(this), worldVotes, lobbyTutorial, new ChatFilter(this), new GameEnderChests(this), blockLog, perms, lobbyDecor, vip, oldPvp, staffRewards, leaderboards}) {
+                survival, protection, pack, names, chat, punishments, npcs, new Motd(this), new VanillaCommands(this), cosmetics, jobs, claims, duels, parkour, gameLobby, shop, antiCheat, reports, disguise, duty, help, extras, casino, skyblock, pads, sspawn, bspawn, packRoom, bubble, tycoon, devMode, buildMode, mapEdits, staffTools, parties, tips, new TeamChat(this), worldVotes, lobbyTutorial, new ChatFilter(this), new GameEnderChests(this), new DoubleJump(this), blockLog, perms, lobbyDecor, vip, oldPvp, staffRewards, leaderboards}) {
             pm.registerEvents(l, this);
         }
 
