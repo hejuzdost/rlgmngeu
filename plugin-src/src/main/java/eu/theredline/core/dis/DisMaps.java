@@ -18,7 +18,7 @@ import java.util.Random;
  */
 class DisMaps {
     static final int Y = 100, HALF = 40, COUNT = 10;
-    private static final String[] KEYS = {"funfair", "harbor", "western", "forest", "mountain", "castle", "oasis", "sakura", "farm", "jungle"};
+    private static final String[] KEYS = {"funfair", "harbor", "western", "viking", "temple", "castle", "oasis", "sakura", "farm", "jungle"};
 
     private final Map<String, BlockData> cache = new HashMap<>();
     /** Block to place by packed position. */
@@ -39,7 +39,7 @@ class DisMaps {
 
     /** Maps that replaced an older one under the same number: a snapshot the team saved of the old one must not be used for them. */
     static boolean replaced(int map) {
-        return map == 0 || map == 2;
+        return map >= 0 && map <= 4 && map != 1;
     }
 
     /** Every map is always built the same way, so what was checked from all sides is what gets played. */
@@ -65,8 +65,8 @@ class DisMaps {
             case 0 -> m.funfair();
             case 1 -> m.harbor();
             case 2 -> m.western();
-            case 3 -> m.forest();
-            case 4 -> m.mountain();
+            case 3 -> m.viking();
+            case 4 -> m.temple();
             case 5 -> m.castle();
             case 6 -> m.oasis();
             case 7 -> m.sakura();
@@ -259,7 +259,8 @@ class DisMaps {
     boolean plantable(int x, int z, int rad) {
         for (int dx = -rad; dx <= rad; dx++) for (int dz = -rad; dz <= rad; dz++) {
             int ax = x + dx, az = z + dz;
-            if (Math.abs(ax) > HALF || Math.abs(az) > HALF) return false;
+            // the round edge of the island cuts off the corners: a tree there would lose its trunk and float
+            if (Math.abs(ax) > HALF || Math.abs(az) > HALF || !land(ax, az)) return false;
             int y = gy(ax, az);
             for (int k = 1; k <= 3; k++) if (has(ax, y + k, az)) return false;
             BlockData b = plan.get(pack(ax, y, az));
@@ -445,9 +446,9 @@ class DisMaps {
             put(x1 + 1, y0 + 1, z1 + 3, "chest[facing=east]");
             for (int x = cx - 1; x <= cx + 1; x++) for (int z = cz - 1; z <= cz + 1; z++) put(x, y0 + 1, z, bed + "_carpet");
         }
-        // the way up: north-east corner, out of a hatch in the roof
+        // the way up: north-east corner, through a hatch into the attic (out through the roof it left a hole in it)
         int lx = x2 - 1, lz = z1 + 1;
-        for (int y = base + 1; y <= top + 3; y++) put(lx, y, lz, "ladder[facing=west]");
+        for (int y = base + 1; y <= top; y++) put(lx, y, lz, "ladder[facing=west]");
         // a chimney with smoke, near one end of the ridge
         int chx = alongX ? x1 + 2 : cx, chz = alongX ? cz : z2 - 2;
         for (int y = top; y <= ridge + 1; y++) put(chx, y, chz, s.stone);

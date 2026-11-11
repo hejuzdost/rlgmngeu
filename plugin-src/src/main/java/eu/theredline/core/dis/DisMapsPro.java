@@ -719,4 +719,473 @@ final class DisMapsPro extends DisMapsNew {
         put(cx + 3, Y + 2, cz, "spruce_fence");
         put(cx + 4, Y + 2, cz, "spruce_fence");
     }
+
+    // ---------------------------------------------------------------- 3. the viking fjord
+
+    /** How far the fjord reaches either side of x = 0 at row z (0 where there is no water). */
+    private int fjord(int z) {
+        if (z < -2) return 0;
+        double w = 4 + (z + 2) * 0.16 + Math.sin(z * 0.35) * 1.2;
+        return (int) Math.round(w);
+    }
+
+    void viking() {
+        for (int x = -HALF; x <= HALF; x++) for (int z = -HALF; z <= HALF; z++) {
+            int w = fjord(z);
+            if (w > 0 && Math.abs(x) <= w) {
+                earth(x, z, -3, "gravel", "stone");
+                for (int y = Y - 2; y <= Y; y++) put(x, y, z, "water");
+            } else if (w > 0 && Math.abs(x) == w + 1) {
+                earth(x, z, 0, patch(x, z, "stone", "andesite", "cobblestone", "gravel"), "stone");
+            } else {
+                double n = noise(x, z, 8);
+                earth(x, z, 0, n > 0.76 ? "podzol" : n < 0.18 ? "coarse_dirt" : "grass_block", "dirt");
+            }
+        }
+        // the fjord's end: a gravel beach where the boats come up
+        for (int x = -6; x <= 6; x++) for (int z = -6; z <= -3; z++) put(x, Y, z, patch(x, z, "gravel", "sand", "gravel"));
+        // rock outcrops along the shore
+        for (int[] b : new int[][]{{-11, 14}, {12, 20}, {-12, 30}, {13, 33}}) boulder(b[0], Y, b[1], 2);
+
+        longhouse(-13, 13, -30, -20);
+        longship(0, 12, 30);
+        pier(-8, 4, 34, -1);
+        pier(8, 6, 30, 1);
+        watchtower(30, -30);
+        for (int[] h : new int[][]{{-28, -6, 4, 3}, {-28, 8, 3, 4}, {-27, 23, 4, 3}, {24, -10, 3, 4}, {25, 8, 4, 3}, {26, 23, 3, 4}}) hut(h[0], h[1], h[2], h[3]);
+        // the palisade round the whole island, gates on the east and west and the fjord left open
+        for (int a = -34; a <= 34; a++) {
+            stake(a, -34);
+            if (Math.abs(a) > fjord(34) + 1) stake(a, 34);
+            if (Math.abs(a) > 2) {
+                stake(-34, a);
+                stake(34, a);
+            }
+        }
+        for (int[] g : new int[][]{{-34, -1}, {-34, 3}, {34, -1}, {34, 3}}) for (int k = 1; k <= 6; k++) put(g[0], Y + k, g[1], "spruce_log");
+        for (int z = -1; z <= 3; z++) for (int x : new int[]{-34, 34}) put(x, Y + 7, z, "spruce_planks");
+        // runestones, a fire pit and drying racks
+        for (int[] s : new int[][]{{-6, -12}, {6, -12}, {-17, 3}, {18, -2}}) runestone(s[0], s[1]);
+        firePit(0, -12);
+        for (int[] d : new int[][]{{-18, 14}, {18, 14}}) rack(d[0], d[1]);
+        for (int t = 0; t < 120; t++) {
+            int x = r.nextInt(77) - 38, z = r.nextInt(77) - 38;
+            if (!plantable(x, z, 2) || Math.abs(x) > 32 || Math.abs(z) > 32) continue;
+            if (t % 4 == 0) bush(x, Y, z);
+            else spruce(x, Y, z, false);
+        }
+        meadow(18);
+    }
+
+    /** A post of the palisade, sharpened at the top. */
+    private void stake(int x, int z) {
+        int h = 4 + (Math.floorMod(x * 7 + z * 13, 3) == 0 ? 1 : 0);
+        for (int k = 1; k <= h; k++) put(x, Y + k, z, "spruce_log");
+        put(x, Y + h + 1, z, "spruce_fence");
+    }
+
+    /**
+     * The great hall: low log walls, a steep roof that reaches nearly to the ground, crossed boards at the gable
+     * ends, a door in each end, a long hearth down the middle, tables and benches, posts holding the roof.
+     */
+    private void longhouse(int x1, int x2, int z1, int z2) {
+        int mz = (z1 + z2) / 2, top = Y + 4;
+        for (int x = x1 - 3; x <= x2 + 3; x++) for (int z = z1 - 3; z <= z2 + 3; z++) for (int y = Y + 1; y <= Y + 16; y++) clear(x, y, z);
+        keep(x1 - 2, z1 - 2, x2 + 2, z2 + 2);
+        for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) {
+            boolean edge = x == x1 || x == x2 || z == z1 || z == z2, corner = (x == x1 || x == x2) && (z == z1 || z == z2);
+            put(x, Y, z, edge ? "cobblestone" : "spruce_planks");
+            if (edge) for (int k = 1; k <= 3; k++) put(x, Y + k, z, corner ? "stripped_dark_oak_log" : k == 1 ? "cobblestone" : "spruce_log[axis=" + (x == x1 || x == x2 ? "z" : "x") + "]");
+        }
+        for (int x = x1 + 3; x < x2; x += 4) for (int z : new int[]{z1, z2}) {
+            put(x, Y + 2, z, "spruce_trapdoor[facing=" + (z == z1 ? "north" : "south") + ",open=true]");
+        }
+        roof(x1, z1, x2, z2, top, "dark_oak", true, "spruce_planks");
+        // crossed boards over each gable, the old dragon heads
+        int ridge = top + (z2 - z1 + 3) / 2;
+        for (int x : new int[]{x1 - 1, x2 + 1}) {
+            put(x, ridge, mz - 1, "dark_oak_fence");
+            put(x, ridge, mz + 1, "dark_oak_fence");
+            put(x, ridge + 1, mz - 2, "dark_oak_fence");
+            put(x, ridge + 1, mz + 2, "dark_oak_fence");
+        }
+        // doors in both ends
+        for (int x : new int[]{x1, x2}) {
+            String f = x == x1 ? "west" : "east";
+            put(x, Y + 1, mz, "spruce_door[half=lower,facing=" + f + "]");
+            put(x, Y + 2, mz, "spruce_door[half=upper,facing=" + f + "]");
+            put(x + (x == x1 ? -1 : 1), Y, mz, "spruce_planks");
+            put(x + (x == x1 ? -2 : 2), Y, mz, "spruce_planks");
+        }
+        // inside: posts, the long hearth, tables, the chieftain's seat
+        for (int x = x1 + 4; x < x2; x += 5) for (int z : new int[]{z1 + 2, z2 - 2}) for (int y = Y + 1; y <= top + 2; y++) put(x, y, z, "stripped_spruce_log");
+        for (int x = x1 + 5; x <= x2 - 5; x++) {
+            put(x, Y, mz, "cobblestone");
+            if (x % 3 == 0) put(x, Y + 1, mz, "campfire[lit=true]");
+        }
+        for (int x = x1 + 3; x <= x2 - 3; x++) for (int z : new int[]{mz - 3, mz + 3}) {
+            if (x % 5 == 0) continue;
+            put(x, Y + 1, z, "spruce_slab[type=top]");
+        }
+        for (int x = x1 + 3; x <= x2 - 3; x++) for (int z : new int[]{mz - 4, mz + 4}) if (x % 5 != 0) put(x, Y + 1, z, "spruce_slab[type=bottom]");
+        put(x2 - 2, Y + 1, mz, "dark_oak_stairs[facing=west]");
+        put(x2 - 1, Y + 1, mz - 1, "barrel[facing=up]");
+        put(x2 - 1, Y + 1, mz + 1, "barrel[facing=up]");
+        for (int x = x1 + 3; x <= x2 - 3; x += 6) put(x, top + 1, mz, "lantern[hanging=true]");
+    }
+
+    /** The dragon ship moored in the fjord: a curved hull, shields along the sides, a striped sail, curling prows. */
+    private void longship(int cx, int z1, int z2) {
+        int len = z2 - z1;
+        for (int i = 0; i <= len; i++) {
+            int z = z1 + i;
+            int w = (int) Math.round(3.2 * Math.sin(Math.PI * i / len));
+            for (int dx = -w; dx <= w; dx++) {
+                int x = cx + dx;
+                if (Math.abs(dx) == w) {
+                    put(x, Y - 1, z, "dark_oak_planks");
+                    put(x, Y, z, "dark_oak_planks");
+                    put(x, Y + 1, z, w <= 1 ? "dark_oak_planks" : (i % 2 == 0 ? (dx < 0 ? "red_wool" : "yellow_wool") : "spruce_planks"));
+                } else {
+                    put(x, Y - 1, z, "dark_oak_planks");
+                    put(x, Y, z, "spruce_slab[type=top]");
+                }
+            }
+        }
+        // the prows: a neck going up and curling outwards
+        for (int[] e : new int[][]{{z1, -1}, {z2, 1}}) {
+            int z = e[0];
+            for (int k = 1; k <= 4; k++) put(cx, Y + k, z, "dark_oak_planks");
+            put(cx, Y + 5, z + e[1], "dark_oak_planks");
+            put(cx, Y + 5, z + 2 * e[1], "dark_oak_planks");
+            put(cx, Y + 4, z + 2 * e[1], "dark_oak_fence");
+        }
+        // the mast, the yard and the sail
+        int mz = (z1 + z2) / 2;
+        for (int y = Y + 1; y <= Y + 13; y++) put(cx, y, mz, "spruce_log");
+        for (int x = cx - 5; x <= cx + 5; x++) put(x, Y + 12, mz + 1, "spruce_fence[east=" + (x < cx + 5) + ",west=" + (x > cx - 5) + "]");
+        for (int x = cx - 5; x <= cx + 5; x++) for (int y = Y + 5; y <= Y + 11; y++) {
+            int bulge = y >= Y + 7 && y <= Y + 9 && Math.abs(x - cx) <= 3 ? 1 : 0;
+            put(x, y, mz + 1 + bulge, Math.floorMod(x - cx, 4) < 2 ? "red_wool" : "white_wool");
+        }
+        // oars out on both sides
+        for (int z = z1 + 4; z <= z2 - 4; z += 3) {
+            int w = (int) Math.round(3.2 * Math.sin(Math.PI * (z - z1) / len));
+            put(cx - w - 1, Y, z, "spruce_fence");
+            put(cx + w + 1, Y, z, "spruce_fence");
+        }
+        put(cx - 1, Y + 1, z1 + 4, "barrel[facing=up]");
+        put(cx + 1, Y + 1, z2 - 4, "chest[facing=north]");
+    }
+
+    /** A jetty along the fjord's side at x, from z1 to z2, side -1 west or 1 east of the water. */
+    private void pier(int x, int z1, int z2, int side) {
+        for (int z = z1; z <= z2; z++) for (int dx = 0; dx <= 1; dx++) {
+            int ax = x - side * dx;
+            put(ax, Y, z, "spruce_planks");
+            if (z % 4 == 0) put(ax, Y - 1, z, "spruce_log");
+        }
+        for (int z = z1; z <= z2; z += 4) {
+            put(x - side * 2, Y + 1, z, "spruce_fence");
+            put(x - side * 2, Y, z, "spruce_log");
+            put(x - side * 2, Y - 1, z, "spruce_log");
+        }
+        put(x, Y + 1, z1 + 2, "barrel[facing=up]");
+        put(x, Y + 1, z1 + 3, "barrel[facing=up]");
+        put(x, Y + 2, z1 + 2, "barrel[facing=up]");
+    }
+
+    /** A tall look-out of logs with a platform, a ladder inside and a pointed roof. */
+    private void watchtower(int cx, int cz) {
+        for (int x = cx - 4; x <= cx + 4; x++) for (int z = cz - 4; z <= cz + 4; z++) for (int y = Y + 1; y <= Y + 22; y++) clear(x, y, z);
+        keep(cx - 4, cz - 4, cx + 4, cz + 4);
+        int top = Y + 14;
+        for (int[] c : new int[][]{{-2, -2}, {2, -2}, {-2, 2}, {2, 2}}) for (int y = Y + 1; y <= top + 3; y++) put(cx + c[0], y, cz + c[1], "spruce_log");
+        for (int y = Y + 4; y <= top; y += 5) for (int a = -1; a <= 1; a++) {
+            put(cx + a, y, cz - 2, "spruce_fence[east=true,west=true]");
+            put(cx + a, y, cz + 2, "spruce_fence[east=true,west=true]");
+            put(cx - 2, y, cz + a, "spruce_fence[north=true,south=true]");
+            put(cx + 2, y, cz + a, "spruce_fence[north=true,south=true]");
+        }
+        for (int x = cx - 3; x <= cx + 3; x++) for (int z = cz - 3; z <= cz + 3; z++) put(x, top, z, "spruce_planks");
+        for (int x = cx - 3; x <= cx + 3; x++) for (int z = cz - 3; z <= cz + 3; z++)
+            if (Math.max(Math.abs(x - cx), Math.abs(z - cz)) == 3) put(x, top + 1, z, "spruce_fence");
+        for (int y = Y + 1; y <= top; y++) put(cx, y, cz + 1, "ladder[facing=north]");
+        for (int y = Y + 1; y <= top - 1; y++) put(cx, y, cz + 2, "spruce_planks");
+        clear(cx, top, cz + 1);
+        put(cx, top, cz + 1, "ladder[facing=north]");
+        // the roof
+        for (int k = 0; k <= 3; k++) {
+            int rr = 3 - k;
+            for (int x = cx - rr; x <= cx + rr; x++) for (int z = cz - rr; z <= cz + rr; z++) {
+                if (Math.max(Math.abs(x - cx), Math.abs(z - cz)) != rr) continue;
+                put(x, top + 4 + k, z, "dark_oak_planks");
+            }
+        }
+        put(cx, top + 8, cz, "dark_oak_fence");
+        put(cx, top + 2, cz, "lantern[hanging=false]");
+        put(cx - 1, top + 1, cz - 1, "campfire[lit=true]");
+    }
+
+    /** A small log hut with a turf roof and a smoke hole. */
+    private void hut(int cx, int cz, int hw, int hd) {
+        int x1 = cx - hw, x2 = cx + hw, z1 = cz - hd, z2 = cz + hd;
+        boolean alongX = hw >= hd;
+        for (int x = x1 - 2; x <= x2 + 2; x++) for (int z = z1 - 2; z <= z2 + 2; z++) for (int y = Y + 1; y <= Y + 10; y++) clear(x, y, z);
+        keep(x1 - 1, z1 - 1, x2 + 1, z2 + 1);
+        for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) {
+            boolean edge = x == x1 || x == x2 || z == z1 || z == z2, corner = (x == x1 || x == x2) && (z == z1 || z == z2);
+            put(x, Y, z, edge ? "cobblestone" : "spruce_planks");
+            if (edge) for (int k = 1; k <= 3; k++) put(x, Y + k, z, corner ? "stripped_spruce_log" : k == 1 ? "mossy_cobblestone" : "spruce_log[axis=" + (x == x1 || x == x2 ? "z" : "x") + "]");
+        }
+        roof(x1, z1, x2, z2, Y + 4, "spruce", alongX, "spruce_planks");
+        int door = alongX ? cx : cz;
+        boolean southDoor = (cz < 0) == alongX;
+        if (alongX) {
+            int z = cz < 0 ? z2 : z1;
+            String f = cz < 0 ? "south" : "north";
+            put(door, Y + 1, z, "spruce_door[half=lower,facing=" + f + "]");
+            put(door, Y + 2, z, "spruce_door[half=upper,facing=" + f + "]");
+        } else {
+            int x = cx < 0 ? x2 : x1;
+            String f = cx < 0 ? "east" : "west";
+            put(x, Y + 1, door, "spruce_door[half=lower,facing=" + f + "]");
+            put(x, Y + 2, door, "spruce_door[half=upper,facing=" + f + "]");
+        }
+        put(cx, Y + 1, cz, "campfire[lit=false]");
+        put(x1 + 1, Y + 1, z1 + 1, "barrel[facing=up]");
+        put(x1 + 1, Y + 1, z2 - 1, "crafting_table");
+        if (southDoor) put(x2 - 1, Y + 1, z2 - 1, "chest[facing=north]");
+    }
+
+    /** A standing stone carved with runes. */
+    private void runestone(int x, int z) {
+        put(x, Y + 1, z, "chiseled_stone_bricks");
+        put(x, Y + 2, z, "mossy_stone_bricks");
+        put(x, Y + 3, z, "chiseled_stone_bricks");
+        put(x, Y + 4, z, "stone_brick_slab[type=bottom]");
+    }
+
+    private void firePit(int cx, int cz) {
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            double d = Math.hypot(dx, dz);
+            if (d > 2.4) continue;
+            put(cx + dx, Y, cz + dz, d < 1.5 ? "cobblestone" : "gravel");
+            if (d >= 1.5) put(cx + dx, Y + 1, cz + dz, "cobblestone_slab[type=bottom]");
+        }
+        put(cx, Y + 1, cz, "campfire[lit=true]");
+        for (int[] b : new int[][]{{-4, 0}, {4, 0}, {0, -4}, {0, 4}}) put(cx + b[0], Y + 1, cz + b[1], "spruce_log[axis=" + (b[0] != 0 ? "z" : "x") + "]");
+    }
+
+    /** A drying rack for fish. */
+    private void rack(int cx, int cz) {
+        for (int dx : new int[]{-2, 2}) for (int k = 1; k <= 3; k++) put(cx + dx, Y + k, cz, "spruce_fence");
+        for (int dx = -2; dx <= 2; dx++) put(cx + dx, Y + 3, cz, "spruce_fence[east=" + (dx < 2) + ",west=" + (dx > -2) + "]");
+        for (int dx = -1; dx <= 1; dx++) put(cx + dx, Y + 2, cz, "dried_kelp_block");
+    }
+
+    // ---------------------------------------------------------------- 4. the temple hill
+
+    void temple() {
+        // a stepped hill: four terraces of grass with stone retaining walls, the temple on top
+        for (int x = -HALF; x <= HALF; x++) for (int z = -HALF; z <= HALF; z++) {
+            int m = Math.max(Math.abs(x), Math.abs(z));
+            int h = m <= 13 ? 8 : m <= 19 ? 6 : m <= 25 ? 4 : m <= 31 ? 2 : 0;
+            boolean wall = m == 13 || m == 19 || m == 25 || m == 31;
+            String top = h == 8 ? patch(x, z, "smooth_stone", "polished_andesite", "smooth_stone") : wall ? "polished_andesite" : noise(x, z, 7) > 0.78 ? "coarse_dirt" : "grass_block";
+            earth(x, z, h, top, wall ? "stone_bricks" : "dirt");
+            if (wall) for (int y = Y + 1; y <= Y + h - 1; y++) put(x, y, z, patch(x, z + y, "stone_bricks", "mossy_stone_bricks", "cracked_stone_bricks", "stone_bricks"));
+        }
+        // the great stair up the south side, a smaller one on the north
+        for (int[] st : new int[][]{{1, 31, 3}, {-1, -31, 2}}) {
+            int dir = st[0], w = st[2];
+            for (int i = 0; i <= 18; i++) {
+                int z = st[1] - dir * i, h = Math.min(8, (i + 1) * 8 / 18);
+                for (int x = -w; x <= w; x++) {
+                    for (int y = Y + 1; y <= Y + h; y++) put(x, y, z, "smooth_stone");
+                    put(x, Y + h, z, h >= 8 ? "smooth_stone" : "smooth_stone_slab[type=top]");
+                    if (h < 8) put(x, Y + h + 1, z, i % 2 == 0 ? "quartz_slab[type=bottom]" : "air");
+                    for (int y = Y + h + 1; y <= Y + 10; y++) if (!(y == Y + h + 1 && i % 2 == 0)) clear(x, y, z);
+                }
+                for (int x : new int[]{-w - 1, w + 1}) {
+                    for (int y = Y + 1; y <= Y + h + 1; y++) put(x, y, z, "smooth_quartz");
+                }
+            }
+        }
+        templeBuilding(0, -2);
+        // statues, braziers and a ruined colonnade round the terraces
+        for (int[] s : new int[][]{{-6, 18}, {6, 18}, {-6, -18}, {6, -18}}) statue(s[0], s[1], Y + 6);
+        for (int[] b : new int[][]{{-5, 14}, {5, 14}, {-5, -16}, {5, -16}}) brazier(b[0], b[1], Y + 8);
+        for (int a = -22; a <= 22; a += 4) {
+            if (Math.abs(a) <= 5) continue;
+            ruinColumn(a, 22, Y + 4, Math.abs(a) % 8 == 2);
+            ruinColumn(a, -22, Y + 4, Math.abs(a) % 8 == 6);
+            ruinColumn(22, a, Y + 4, Math.abs(a) % 8 == 2);
+            ruinColumn(-22, a, Y + 4, Math.abs(a) % 8 == 6);
+        }
+        amphitheater(-27, 27);
+        for (int[] p : new int[][]{{28, 28}, {-28, -28}, {28, -28}}) pool(p[0], p[1]);
+        // olive trees and cypresses on the lower terraces
+        for (int t = 0; t < 140; t++) {
+            int x = r.nextInt(79) - 39, z = r.nextInt(79) - 39;
+            int m = Math.max(Math.abs(x), Math.abs(z));
+            if (m <= 13 || m == 19 || m == 25 || m == 31 || Math.abs(x) <= 5) continue;
+            int y = gy(x, z);
+            if (!plantable(x, z, 1)) continue;
+            if (t % 3 == 0) cypress(x, y, z);
+            else if (t % 3 == 1) olive(x, y, z);
+            else bush(x, y, z);
+        }
+        meadow(14);
+    }
+
+    /** A temple of white columns round a cella, a pediment at each end, a bronze roof. */
+    private void templeBuilding(int cx, int cz) {
+        int base = Y + 8, x1 = cx - 8, x2 = cx + 8, z1 = cz - 11, z2 = cz + 11;
+        for (int x = x1 - 2; x <= x2 + 2; x++) for (int z = z1 - 2; z <= z2 + 2; z++) for (int y = base + 1; y <= base + 20; y++) clear(x, y, z);
+        keep(x1 - 2, z1 - 2, x2 + 2, z2 + 2);
+        // the stylobate, two steps
+        for (int x = x1 - 1; x <= x2 + 1; x++) for (int z = z1 - 1; z <= z2 + 1; z++) {
+            boolean edge = x == x1 - 1 || x == x2 + 1 || z == z1 - 1 || z == z2 + 1;
+            put(x, base + 1, z, edge ? "smooth_quartz_slab[type=bottom]" : "smooth_quartz");
+            if (!edge) put(x, base + 2, z, "quartz_bricks");
+        }
+        int col = base + 3, capital = base + 10;
+        // the columns all round
+        for (int x = x1; x <= x2; x += 2) for (int z = z1; z <= z2; z += 2) {
+            boolean outer = x == x1 || x == x2 || z == z1 || z == z2;
+            if (!outer) continue;
+            for (int y = col; y < capital; y++) put(x, y, z, y == col ? "quartz_bricks" : "quartz_pillar");
+            put(x, capital, z, "chiseled_quartz_block");
+        }
+        // the architrave and frieze
+        for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) {
+            boolean outer = x == x1 || x == x2 || z == z1 || z == z2;
+            if (outer) {
+                put(x, capital + 1, z, "smooth_quartz");
+                put(x, capital + 2, z, (x + z) % 2 == 0 ? "chiseled_quartz_block" : "quartz_bricks");
+            }
+            else put(x, capital + 2, z, "smooth_quartz");
+        }
+        // the cella inside the colonnade, open at the south with a statue at the back
+        int cx1 = x1 + 3, cx2 = x2 - 3, cz1 = z1 + 3, cz2 = z2 - 3;
+        for (int x = cx1; x <= cx2; x++) for (int z = cz1; z <= cz2; z++) {
+            boolean edge = x == cx1 || x == cx2 || z == cz1 || z == cz2;
+            if (!edge) continue;
+            for (int y = col; y <= capital + 1; y++) put(x, y, z, y == col ? "quartz_bricks" : "smooth_sandstone");
+        }
+        for (int x = cx - 1; x <= cx + 1; x++) for (int y = col; y <= col + 4; y++) clear(x, y, cz2);
+        for (int x = cx1 + 1; x <= cx2 - 1; x++) for (int z = cz1 + 1; z <= cz2 - 1; z++) put(x, col - 1, z, (x + z) % 2 == 0 ? "polished_diorite" : "smooth_quartz");
+        statue(cx, cz1 + 2, col - 1);
+        for (int x : new int[]{cx1 + 1, cx2 - 1}) for (int z = cz1 + 2; z <= cz2 - 2; z += 3) put(x, col, z, "lantern[hanging=false]");
+        // the roof: a low pitch of copper along the length, pediments of quartz at the ends
+        int roofY = capital + 3;
+        for (int i = 0; i <= 5; i++) {
+            int a = x1 - 1 + i, b = x2 + 1 - i;
+            for (int z = z1 - 1; z <= z2 + 1; z++) {
+                put(a, roofY + i, z, "waxed_oxidized_cut_copper_stairs[facing=east]");
+                put(b, roofY + i, z, "waxed_oxidized_cut_copper_stairs[facing=west]");
+                for (int x = a + 1; x < b; x++) if (z == z1 - 1 || z == z2 + 1) put(x, roofY + i, z, "smooth_quartz");
+            }
+        }
+        for (int i = 6; i <= 8; i++) {
+            int a = x1 - 1 + i, b = x2 + 1 - i;
+            if (a > b) break;
+            for (int z = z1 - 1; z <= z2 + 1; z++) {
+                if (a == b) put(a, roofY + i, z, "waxed_oxidized_cut_copper_slab[type=bottom]");
+                else {
+                    put(a, roofY + i, z, "waxed_oxidized_cut_copper_stairs[facing=east]");
+                    put(b, roofY + i, z, "waxed_oxidized_cut_copper_stairs[facing=west]");
+                }
+                for (int x = a + 1; x < b; x++) if (z == z1 - 1 || z == z2 + 1) put(x, roofY + i, z, "smooth_quartz");
+            }
+        }
+        // under the roof: a flat ceiling over the colonnade
+        for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) if (!has(x, roofY, z)) put(x, roofY, z, "smooth_quartz");
+        put(cx, roofY + 5, z2 + 1, "gold_block");
+        put(cx, roofY + 5, z1 - 1, "gold_block");
+    }
+
+    private void statue(int x, int z, int y) {
+        put(x, y + 1, z, "polished_andesite");
+        put(x, y + 2, z, "chiseled_stone_bricks");
+        put(x, y + 3, z, "calcite");
+        put(x, y + 4, z, "calcite");
+        put(x - 1, y + 4, z, "diorite_wall");
+        put(x + 1, y + 4, z, "diorite_wall");
+        put(x, y + 5, z, "chiseled_quartz_block");
+    }
+
+    private void brazier(int x, int z, int y) {
+        put(x, y + 1, z, "polished_blackstone_wall");
+        put(x, y + 2, z, "cauldron");
+        put(x, y + 3, z, "campfire[lit=true]");
+    }
+
+    /** A column on a terrace, whole or broken off with its drum lying beside it. */
+    private void ruinColumn(int x, int z, int y, boolean broken) {
+        int h = broken ? 2 + Math.floorMod(x * 3 + z, 3) : 6;
+        put(x, y + 1, z, "smooth_quartz");
+        for (int k = 2; k <= h; k++) put(x, y + k, z, "quartz_pillar");
+        if (!broken) put(x, y + h + 1, z, "chiseled_quartz_block");
+        else {
+            int dx = Math.abs(x) >= Math.abs(z) ? 0 : 1, dz = 1 - dx;
+            put(x + dx, y + 1, z + dz, "quartz_pillar[axis=" + (dx == 1 ? "x" : "z") + "]");
+            put(x + 2 * dx, y + 1, z + 2 * dz, "quartz_pillar[axis=" + (dx == 1 ? "x" : "z") + "]");
+        }
+    }
+
+    /** A half bowl of seats cut into the lowest terrace, facing a round stage. */
+    private void amphitheater(int cx, int cz) {
+        for (int dx = -9; dx <= 9; dx++) for (int dz = -9; dz <= 9; dz++) {
+            int x = cx + dx, z = cz + dz;
+            if (Math.abs(x) > HALF || Math.abs(z) > HALF) continue;
+            double d = Math.hypot(dx, dz);
+            if (d > 9.4) continue;
+            for (int y = Y + 1; y <= Y + 6; y++) clear(x, y, z);
+            if (d <= 3.4) put(x, Y, z, "smooth_quartz");
+            else if (dx - dz < 0) {
+                int row = (int) ((d - 3.4) / 1.5) + 1;
+                for (int y = Y; y <= Y + row; y++) put(x, y, z, y == Y + row ? "smooth_sandstone" : "sandstone");
+            } else put(x, Y, z, patch(x, z, "sandstone", "smooth_sandstone", "grass_block"));
+        }
+        // where the bowl cut into the terrace, a wall of sandstone instead of bare earth
+        for (int dx = -11; dx <= 11; dx++) for (int dz = -11; dz <= 11; dz++) {
+            int x = cx + dx, z = cz + dz;
+            double d = Math.hypot(dx, dz);
+            if (d <= 9.4 || d > 10.6 || Math.abs(x) > HALF || Math.abs(z) > HALF) continue;
+            int top = gy(x, z);
+            for (int y = Y; y < top; y++) put(x, y, z, "smooth_sandstone");
+            if (top > Y) put(x, top, z, "smooth_sandstone");
+        }
+        keep(cx - 11, cz - 11, cx + 11, cz + 11);
+    }
+
+    /** A sunken square pool with a rim. */
+    private void pool(int cx, int cz) {
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+            int x = cx + dx, z = cz + dz, y = gy(x, z);
+            boolean rim = Math.max(Math.abs(dx), Math.abs(dz)) == 3;
+            for (int k = 1; k <= 4; k++) clear(x, y + k, z);
+            put(x, y, z, rim ? "smooth_quartz" : "water");
+            if (!rim) put(x, y - 1, z, "prismarine_bricks");
+        }
+    }
+
+    private void cypress(int x, int y, int z) {
+        int h = 7 + r.nextInt(3);
+        for (int k = 1; k <= 2; k++) put(x, y + k, z, "spruce_log");
+        for (int k = 2; k <= h; k++) {
+            int rad = k < h - 2 ? 1 : 0;
+            for (int dx = -rad; dx <= rad; dx++) for (int dz = -rad; dz <= rad; dz++) if (Math.abs(dx) + Math.abs(dz) <= 1 && !has(x + dx, y + k, z + dz)) put(x + dx, y + k, z + dz, "spruce_leaves[persistent=true]");
+        }
+        put(x, y + h + 1, z, "spruce_leaves[persistent=true]");
+    }
+
+    private void olive(int x, int y, int z) {
+        put(x, y + 1, z, "acacia_log");
+        put(x, y + 2, z, "acacia_log");
+        put(x + 1, y + 3, z, "acacia_log");
+        blob(x + 0.5, y + 4.5, z + 0.5, 2.6, 1.4, 2.6, "azalea_leaves");
+    }
 }

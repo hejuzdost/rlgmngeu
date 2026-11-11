@@ -798,12 +798,14 @@ class DisMapsNew extends DisMaps {
             if (Math.floorMod(x + z, 8) == 0) put(x, base + 1, z, "dark_oak_fence");
         }
         for (int x = x1 - 1; x <= x2 + 1; x++) for (int z = z1 - 1; z <= z2 + 1; z++) put(x, base + 4, z, "dark_oak_planks");
-        lowRoof(x1 - 3, z1 - 3, x2 + 3, z2 + 3, base + 4, "deepslate_tile", second ? 4 : 0);
+        // with an upper room the roof is a ring that reaches right up to its walls (a narrower ring left a gap open to the sky)
+        int hw2 = Math.max(2, hw - 3), hd2 = Math.max(2, hd - 2);
+        lowRoof(x1 - 3, z1 - 3, x2 + 3, z2 + 3, base + 4, "deepslate_tile", second ? Math.max(hw - hw2, hd - hd2) + 3 : 0);
         for (int[] c : new int[][]{{x1 - 2, z1 - 2}, {x2 + 2, z1 - 2}, {x1 - 2, z2 + 2}, {x2 + 2, z2 + 2}}) for (int y = base + 1; y <= base + 3; y++) put(c[0], y, c[1], "dark_oak_log");
         put(cx, base + 3, cz, "lantern[hanging=true]");
         if (second) {
             // an upper room over the middle, with its own smaller roof; a ladder up to it
-            int hw2 = Math.max(2, hw - 3), hd2 = Math.max(2, hd - 2), up = base + 6;
+            int up = base + 6;
             for (int x = cx - hw2; x <= cx + hw2; x++) for (int z = cz - hd2; z <= cz + hd2; z++) {
                 clear(x, up, z);
                 put(x, up, z, "spruce_planks");
