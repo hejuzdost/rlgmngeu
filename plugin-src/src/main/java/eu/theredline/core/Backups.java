@@ -48,7 +48,8 @@ public final class Backups {
         // checked every minute: the first check after the backup hour each day starts one
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             LocalDateTime now = LocalDateTime.now();
-            if (now.getHour() == plugin.getConfig().getInt("backups.hour", 4) && now.getDayOfYear() != lastDay) {
+            // the daily restart makes its own backup just before it; this one only if none was made today
+            if (now.getHour() == plugin.getConfig().getInt("backups.hour", 4) && now.getDayOfYear() != lastDay && !running && !doneToday()) {
                 lastDay = now.getDayOfYear();
                 run(Bukkit.getConsoleSender());
             }
@@ -59,9 +60,22 @@ public final class Backups {
         return running;
     }
 
+    /** A backup made today (its name starts with today's date). */
+    public boolean doneToday() {
+        String today = "rlgmng-" + java.time.LocalDate.now() + "_";
+        File[] zips = dir.listFiles((d, n) -> n.startsWith(today) && n.endsWith(".zip"));
+        return zips != null && zips.length > 0;
+    }
+
     public void run(CommandSender by) {
+        run(by, null);
+    }
+
+    /** {@code done} gets the outcome ("backup.done|name|MB|s", "backup.failed|why" or "backup.running") on the main thread. */
+    public void run(CommandSender by, java.util.function.Consumer<String> done) {
         if (running) {
             Lang.msg(by, "backup.running");
+            if (done != null) done.accept("backup.running");
             return;
         }
         running = true;
@@ -101,6 +115,7 @@ public final class Backups {
                 Object[] args = java.util.Arrays.copyOfRange(parts, 1, parts.length);
                 Lang.msg(by, parts[0], args);
                 if (by != Bukkit.getConsoleSender()) Lang.msg(Bukkit.getConsoleSender(), parts[0], args);
+                if (done != null) done.accept(msg);
             });
         });
     }

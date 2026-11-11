@@ -695,8 +695,14 @@ public final class StaffTools implements Listener {
     }
 
     public void planRestart(String by, int minutes) {
+        planRestart(by, minutes * 60, null);
+    }
+
+    /** A restart in {@code seconds}; {@code before} (if any) runs at the end and gets the stop to call when it is done (the daily backup). */
+    public void planRestart(String by, int seconds, java.util.function.Consumer<Runnable> before) {
         if (restartTask != null) restartTask.cancel();
-        int total = minutes * 60;
+        int minutes = (seconds + 59) / 60;
+        int total = seconds;
         int[] left = {total};
         plugin.punishments().staff("staff.restart.staff", l -> new Object[]{by, minutes});
         restartTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
@@ -711,7 +717,8 @@ public final class StaffTools implements Listener {
                 restartTask.cancel();
                 restartTask = null;
                 hide(restartBars);
-                plugin.admin().restartAndComeBack();
+                if (before != null) before.accept(() -> plugin.admin().restartAndComeBack());
+                else plugin.admin().restartAndComeBack();
                 return;
             }
             left[0]--;

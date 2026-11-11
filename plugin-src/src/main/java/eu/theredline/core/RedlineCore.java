@@ -82,6 +82,7 @@ public final class RedlineCore extends JavaPlugin {
     private Bubble bubble;
     private Tycoon tycoon;
     private Backups backups;
+    private AutoRestart autoRestart;
     private BlockLog blockLog;
     private Pregen pregen;
     private Perms perms;
@@ -205,6 +206,7 @@ public final class RedlineCore extends JavaPlugin {
         tournaments = new Tournaments(this);
         chatRiddle = new ChatRiddle(this);
         backups = new Backups(this);
+        autoRestart = new AutoRestart(this);
         blockLog = new BlockLog(this);
         pregen = new Pregen(this);
         perms = new Perms(this);
@@ -224,6 +226,7 @@ public final class RedlineCore extends JavaPlugin {
 
         pack.start();
         backups.start();
+        autoRestart.start();
         afk.start();
         health.start();
         weekly.start();
@@ -431,6 +434,7 @@ public final class RedlineCore extends JavaPlugin {
     private Tournaments tournaments;
     private ChatRiddle chatRiddle;
     public Backups backups() { return backups; }
+    public AutoRestart autoRestart() { return autoRestart; }
     public Perms perms() { return perms; }
     public ParkourWeekly parkourWeekly() { return parkourWeekly; }
     public BlockLog blockLog() { return blockLog; }
