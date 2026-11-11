@@ -112,8 +112,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                     new Ch("giveaway", "🎁・giveaway", "Soutěže o VIP, coiny a další ceny.", Use.READ, 0),
                     new Ch("vote", "🗳・hlasovani", "Hlasuj za server na CraftListu každé 2 hodiny, za každý hlas bedna zdarma ve hře.", Use.READ, 0),
                     new Ch("levels", "🆙・levely", "Kdo dosáhl nového levelu za aktivitu.", Use.READ, 0),
-                    new Ch("counting", "🔢・pocitani", "Počítáme společně od 1, každý jen další číslo.", Use.TALK, 0),
-                    new Ch("chat", "🎮・herni-chat", "Chat ze hry v reálném čase.", Use.READ, 0, "💬・herni-chat"))),
+                    new Ch("counting", "🔢・pocitani", "Počítáme společně od 1, každý jen další číslo.", Use.TALK, 0))),
             new Cat("rooms", "🔊 ROOMKY", Vis.MEMBERS, List.of(
                     new Ch("roomguide", "📖・jak-na-roomky", "Jak si udělat vlastní hlasovou roomku a pozvat do ní kamarády.", Use.READ, 0))),
             new Cat("support", "🆘 PODPORA", Vis.MEMBERS, List.of(
@@ -139,6 +138,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                     new Ch("log-chat", "💬・chat-log", "Veškerý chat ze hry i s týmovým, se serverem u jména.", Use.STAFF, 0),
                     new Ch("log-commands", "⌨・prikazy-log", "Příkazy hráčů (hesla a soukromé zprávy skryté).", Use.STAFF, 0),
                     new Ch("log-items", "📦・pohyb-veci", "Zahození, sebrání a truhly v Survivalu a Skyblocku.", Use.STAFF, 0),
+                    new Ch("log-bubble", "🫧・bublina-log", "Co si hráči píšou s Bublinou a co jim odpovídá.", Use.STAFF, 0),
                     new Ch("log-games", "🎮・minihry", "Začátky a konce kol, vítězové.", Use.STAFF, 0),
                     new Ch("log-console", "🖥・konzole", "Varování a chyby z konzole serveru.", Use.STAFF, 0),
                     new Ch("log-discord", "🧾・discord-log", "Členové, smazané a upravené zprávy, změny na Discordu.", Use.STAFF, 0))));
@@ -151,7 +151,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
             "talk", "shots", "tickets", "helper");
 
     /** Channels the old layout had (panels of the bot only): removed when they are still there. */
-    private static final String[] GONE = {"reportform", "appealform"};
+    private static final String[] GONE = {"reportform", "appealform", "chat"};
 
     /** The bot's roles from the top down. */
     private static final Rank[] SYNCED = {Rank.FOUNDER, Rank.MANAGEMENT, Rank.ADMIN, Rank.MOD, Rank.HELPER, Rank.BUILDER, Rank.YOUTUBER, Rank.STREAMER, Rank.VIP_PLUS, Rank.VIP};
@@ -899,6 +899,13 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         List<String> ping = new ArrayList<>();
         for (Rank r : new Rank[]{Rank.HELPER, Rank.MOD, Rank.ADMIN}) if (roles.containsKey(r.name())) ping.add("<@&" + roles.get(r.name()) + ">");
         return String.join(" ", ping);
+    }
+
+    /** A line of a chat with Bublina: the player (to her) or her answer. */
+    public void bubbleLog(String player, boolean fromPlayer, String text) {
+        if (logs == null) return;
+        String t = MarkdownSanitizer.escape(text.length() > 300 ? text.substring(0, 300) + "…" : text);
+        logs.log("log-bubble", fromPlayer ? "🧑 **" + MarkdownSanitizer.escape(player) + "** → " + t : "🫧 *Bublina hráče " + MarkdownSanitizer.escape(player) + "*: " + t);
     }
 
     /** A line for the minigames log (winners, duels). */

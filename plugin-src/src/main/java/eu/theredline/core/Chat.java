@@ -131,7 +131,6 @@ public final class Chat implements Listener {
         }
         Rank rank = Rank.shown(p);
         String plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(e.message());
-        if (!TeamChat.isTeamMessage(plugin, p, plain) && !plugin.bubble().addressed(p, plain)) plugin.discord().chat(p.getName(), plain);
         plugin.afterGame().chat(p, plain.startsWith("!") ? plain.substring(1).trim() : plain);
         e.renderer((source, displayName, message, viewer) -> {
             Player v = viewer instanceof Player vp ? vp : null;

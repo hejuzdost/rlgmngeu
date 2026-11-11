@@ -960,6 +960,7 @@ public final class Bubble implements Listener {
         if (trips.away(p)) return;
         b.idle = 0;
         p.sendMessage(Text.mm(Lang.t(p, "bub.prefix", nameOf(p))).append(Component.text(text, VOICE)));
+        plugin.discord().bubbleLog(p.getName(), false, text);
         if (b.label != null) {
             b.label.text(Component.text(text, VOICE));
             b.speech = 30 + Math.min(70, text.length() / 2);
@@ -1082,6 +1083,7 @@ public final class Bubble implements Listener {
         if (text.length() > 200) text = text.substring(0, 200);
         p.sendMessage(Text.mm(Lang.t(p, "bub.you", nameOf(p))).append(Component.text(text, net.kyori.adventure.text.format.NamedTextColor.GRAY)));
         showSaid(p, text.isEmpty() ? nameOf(p) + "?" : text);
+        plugin.discord().bubbleLog(p.getName(), true, text.isEmpty() ? nameOf(p) + "?" : text);
         if (text.isEmpty()) {
             sayLine(p, b, "bub.l.hello");
             return;
