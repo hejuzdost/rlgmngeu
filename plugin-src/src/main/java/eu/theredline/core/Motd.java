@@ -78,28 +78,11 @@ public final class Motd implements Listener {
         }
         e.motd(Text.mm(first + "\n" + second));
 
-        // hovering the player count: the games and who is online
+        // hovering the player count: Discord, Instagram and who is online
         var legacy = LegacyComponentSerializer.legacySection();
         List<String> hover = new ArrayList<>();
-        hover.add(Text.BRAND + " <dark_gray>» <gray>Bublina, Katastrofy, Redline Factory");
-        hover.add("<gray>IP: <white>" + Text.SITE);
-        hover.add("<gray>Verze: <white>26.3");
-        hover.add("");
-        String[][] games = {
-                {"<light_purple>Bublina", String.valueOf(plugin.survival().bubbleCount())}, {"<dark_red>Katastrofy", String.valueOf(plugin.disasters().playingCount())},
-                {"<red>Redline Factory", String.valueOf(plugin.tycoon().playingCount())},
-                {"<yellow>BedWars", String.valueOf(plugin.bedwars().playingCount())}, 
-                {"<red>Murder Mystery", String.valueOf(plugin.ttt().playingCount())}, {"<gradient:#ff5fd2:#ffd36a>Party Games", String.valueOf(plugin.partyGames().playingCount())},
-                {"<light_purple>Pillars", String.valueOf(plugin.pillars().playingCount())}, {"<red>The Bridge", String.valueOf(plugin.bridge().playingCount())},
-                {"<light_purple>Block Party", String.valueOf(plugin.blockParty().playingCount())}, {"<light_purple>Build Battle", String.valueOf(plugin.buildBattle().playingCount())},
-                {"<aqua>Speed Builders", String.valueOf(plugin.speedBuilders().playingCount())}};
-        int shown = 0;
-        for (String[] g : games) {
-            if (g[1].equals("0")) continue;
-            hover.add(g[0] + " <dark_gray>» <white>" + g[1] + " <gray>hraje");
-            shown++;
-        }
-        if (shown == 0) hover.add("<gray>Zrovna se nehraje, <white>začni hru ty!");
+        hover.add("<#5865F2>Discord <dark_gray>» <white>discord.rlgmng.eu");
+        hover.add("<light_purple>Instagram <dark_gray>» <white>instagram.rlgmng.eu");
         hover.add("");
         List<String> names = new ArrayList<>();
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -109,9 +92,7 @@ public final class Motd implements Listener {
         }
         if (!names.isEmpty()) {
             hover.add("<gray>Online: <white>" + String.join("<gray>, <white>", names) + (visible() > names.size() ? " <gray>a další" : ""));
-            hover.add("");
         }
-        hover.add("<red>▶ <white>Připoj se a hraj!");
         e.getListedPlayers().clear();
         for (String h : hover) e.getListedPlayers().add(new PaperServerListPingEvent.ListedPlayerInfo(legacy.serialize(Text.mm(h)), UUID.randomUUID()));
     }
