@@ -158,7 +158,7 @@ public final class Menus {
         m.set(24, Items.make(Material.FISHING_ROD, Lang.t(p, "menu.fishing.name"), Lang.lines(p, "menu.fishing.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().pondSpot()); });
 
         // row 5: the worlds of their own
-        m.set(38, Items.make(Material.GRASS_BLOCK, Lang.t(p, "menu.survival.name"), Lang.lines(p, "menu.survival.lore")), e -> { click(p); survivalServers(p); });
+        m.set(38, Items.make(Material.GRASS_BLOCK, Lang.t(p, "menu.survival.name"), Lang.lines(p, "menu.survival.lore")), e -> { click(p); p.closeInventory(); pl.survival().enter(p); });
         m.set(40, Items.make(Material.OAK_SAPLING, Lang.t(p, "menu.skyblock.name"), Lang.lines(p, "menu.skyblock.lore")), e -> { click(p); p.closeInventory(); pl.skyblock().enter(p); });
         m.set(42, Items.make(Material.GOLD_INGOT, Lang.t(p, "menu.casino.name"), Lang.lines(p, "menu.casino.lore")), e -> { click(p); p.closeInventory(); pl.casino().enter(p); });
 

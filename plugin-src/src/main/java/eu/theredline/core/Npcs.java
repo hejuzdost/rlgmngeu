@@ -101,7 +101,7 @@ public final class Npcs implements Listener {
                 new Def("npc:knight", false, at("bw"), 135, Material.RED_BED, null,
                         l -> "<yellow>" + PackIcons.title("BEDWARS") + "\n" + Lang.t(l, "npc.playing", plugin.bedwars().playingCount()), p -> Spectate.choose(p, "bw")),
                 new Def("npc:miner", false, at("survival"), -90, Material.DIAMOND_PICKAXE, null,
-                        l -> "<green>" + PackIcons.title("SURVIVAL") + "\n" + Lang.t(l, "npc.playing", plugin.survival().playingCount()), Menus::survivalServers),
+                        l -> "<green>" + PackIcons.title("SURVIVAL") + "\n" + Lang.t(l, "npc.playing", plugin.survival().classicCount()), p -> plugin.survival().enter(p)),
                 new Def("npc:pirate", false, at("skyblock"), -90, Material.GRASS_BLOCK, null,
                         l -> "<aqua>" + PackIcons.title("SKYBLOCK") + "\n" + Lang.t(l, "npc.playing", plugin.skyblock().playingCount()),
                         p -> plugin.skyblock().enter(p)),
