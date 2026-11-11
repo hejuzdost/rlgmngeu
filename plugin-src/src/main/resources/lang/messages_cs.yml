@@ -408,6 +408,7 @@ tip.2: "V <gold>Tajemné bedně</gold> padají klobouky, pláště, křídla, kl
 tip.3: "V herní čekárně si dej <yellow>nekonečný parkour</yellow>, stačí stoupnout na zlatou desku!"
 tip.4: "Propoj si účet s Discordem přes <white>/discord link</white> a máš odměnu."
 tip.5: "Našel jsi chybu? Napiš <white>/chyba</white>. Za užitečná hlášení bývá odměna."
+server.restart.kick: "<yellow><bold>Server se restartuje</bold>\n\n<white>Zpátky budeme zhruba za <green>{0} min<white>.\n<gray>Pak se připoj znovu na <white>play.rlgmng.eu<gray> - těšíme se na tebe!"
 server.stopping: "<red><bold>Za <white>{0}</white> sekund restartujeme server!"
 
 admin.title: "<dark_gray>Admin menu"

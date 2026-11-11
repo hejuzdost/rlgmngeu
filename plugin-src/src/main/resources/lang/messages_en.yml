@@ -408,6 +408,7 @@ tip.2: "Open the <gold>Mystery Crate</gold> for hats, capes, wings, cages or eve
 tip.3: "In the game lobby try the <yellow>endless parkour</yellow>, step on the gold plate!"
 tip.4: "Link your Discord with <white>/discord link</white> and get a reward."
 tip.5: "Found a bug? Report it with <white>/bugreport</white>, useful reports get rewarded."
+server.restart.kick: "<yellow><bold>The server is restarting</bold>\n\n<white>We'll be back in about <green>{0} min<white>.\n<gray>Then join again at <white>play.rlgmng.eu<gray> - see you soon!"
 server.stopping: "<red><bold>The server is restarting in <white>{0}</white> seconds!"
 
 admin.title: "<dark_gray>Admin Menu"

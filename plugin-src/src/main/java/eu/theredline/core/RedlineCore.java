@@ -366,6 +366,20 @@ public final class RedlineCore extends JavaPlugin {
         if (chat != null) chat.saveHistory();
         if (antiCheat != null) antiCheat.saveRecent();
         if (blockLog != null) blockLog.stop();
+        kickForRestart();
+    }
+
+    /** Instead of the bare "Server closed": what is going on and roughly when to come back, in each player's language. */
+    private void kickForRestart() {
+        long ms = lobby != null ? lobby.expectedStartMs() : 90_000L;
+        long min = Math.max(1, Math.round((ms + 30_000L) / 60_000.0));
+        for (Player p : new java.util.ArrayList<>(getServer().getOnlinePlayers())) {
+            try {
+                p.kick(Text.mm(Text.BRAND + "\n\n" + Lang.t(p, "server.restart.kick", min)));
+            } catch (RuntimeException ex) {
+                getLogger().warning("Could not kick " + p.getName() + " for the restart: " + ex);
+            }
+        }
     }
 
     public DataStore dataStore() { return data; }
