@@ -1115,7 +1115,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         String list = names.isEmpty() ? "*nikdo*" : String.join(", ", names.size() > 40 ? names.subList(0, 40) : names) + (names.size() > 40 ? " …" : "");
         MessageEmbed embed = new EmbedBuilder().setTitle("RLGMNG.eu: stav serveru").setColor(RED)
                 .setDescription("🟢 **Online**\nAdresa: `" + Text.SITE + "`")
-                .addField("Hráči", names.size() + " / " + Bukkit.getMaxPlayers(), true)
+                .addField("Hráči", names.size() + " / " + Motd.maxShown(Bukkit.getOnlinePlayers().size()), true)
                 .addField("TPS", String.format("%.1f", Math.min(20, Bukkit.getTPS()[0])), true)
                 .addField("Kdo hraje", list, false)
                 .setFooter("Aktualizuje se každou minutu").setTimestamp(Instant.now()).build();

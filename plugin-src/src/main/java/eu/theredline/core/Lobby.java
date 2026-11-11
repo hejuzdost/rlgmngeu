@@ -210,7 +210,7 @@ public final class Lobby implements Listener {
         double boost = plugin.boost();
         String event = boost > 1 ? Lang.t(l, "holo.spawn.boost", boost == Math.floor(boost) ? String.valueOf((long) boost) : String.valueOf(boost))
                 : Lang.t(l, "holo.spawn.noevent");
-        return Lang.t(l, "holo.spawn.online", Bukkit.getOnlinePlayers().size(), Bukkit.getMaxPlayers()) + "\n" + event;
+        return Lang.t(l, "holo.spawn.online", Bukkit.getOnlinePlayers().size(), Motd.maxShown(Bukkit.getOnlinePlayers().size())) + "\n" + event;
     }
 
     /** Register a sign that only players reading {@code lang} should see. */

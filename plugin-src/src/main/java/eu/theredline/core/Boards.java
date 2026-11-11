@@ -24,7 +24,7 @@ public final class Boards {
     }
 
     private static String server(Player p) {
-        return Lang.t(p, "sb.server", Bukkit.getOnlinePlayers().size(), Bukkit.getMaxPlayers(), ping(p));
+        return Lang.t(p, "sb.server", Bukkit.getOnlinePlayers().size(), Motd.maxShown(Bukkit.getOnlinePlayers().size()), ping(p));
     }
 
     /** Minigame boards show no player counts, just the ping. */

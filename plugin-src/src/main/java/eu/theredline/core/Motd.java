@@ -52,9 +52,22 @@ public final class Motd implements Listener {
     /** The second line, always the same, in small capitals. */
     private static final String TAGLINE = "<gradient:#b266ff:#ff7ad9>ʙᴜʙʟɪɴᴀ</gradient> <dark_gray>✦ <gradient:#ff5a5a:#ffd0d0>ᴋᴀᴛᴀꜱᴛʀᴏꜰʏ</gradient> <dark_gray>✦ <gradient:#ff3b3b:#ffb03b>ꜰᴀᴄᴛᴏʀʏ</gradient> <dark_gray>✦ <white>ᴠᴇʀᴢᴇ 26.3";
 
+    /** The player limit shown everywhere: 100, and one more than online once 100 are here (no one is turned away). */
+    public static int maxShown(int online) {
+        return Math.max(100, online + 1);
+    }
+
+    /** The limit shown grows with the count, so it never stops anyone at the door (VIP or not). */
+    @EventHandler
+    public void onFull(io.papermc.paper.event.player.PlayerServerFullCheckEvent e) {
+        e.allow(true);
+    }
+
     @EventHandler
     public void onPing(PaperServerListPingEvent e) {
-        e.setNumPlayers(visible());
+        int online = visible();
+        e.setNumPlayers(online);
+        e.setMaxPlayers(maxShown(online));
         long now = System.currentTimeMillis();
         // the logo's light runs across it (the gradient's phase goes from -1 to 1 and round again)
         double phase = ((now / 150) % 40) / 20.0 - 1;
