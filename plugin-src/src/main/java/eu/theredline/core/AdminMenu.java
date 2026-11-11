@@ -756,7 +756,10 @@ public final class AdminMenu {
             public void run() {
                 if (left <= 0) {
                     cancel();
-                    Bukkit.shutdown();
+                    // the players get the restart message before anything is shut down, then half a second
+                    // for it to reach them
+                    plugin.kickForRestart();
+                    Bukkit.getScheduler().runTaskLater(plugin, Bukkit::shutdown, 10L);
                     return;
                 }
                 if (left == 10 || left <= 5) {

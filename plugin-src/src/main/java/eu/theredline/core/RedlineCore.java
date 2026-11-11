@@ -110,6 +110,7 @@ public final class RedlineCore extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        shutdownMessage();
         instance = this;
         new File(getServer().getWorldContainer(), "restart.flag").delete();
         Items.init(this);
@@ -336,6 +337,12 @@ public final class RedlineCore extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        // first of all: nothing below (a save that fails, say) may keep the players from their message
+        try {
+            kickForRestart();
+        } catch (Throwable t) {
+            getLogger().warning("Restart kick failed: " + t);
+        }
         if (votes != null) votes.stop();
         if (weekly != null) weekly.save();
         if (health != null) health.cleanStop();
@@ -366,19 +373,41 @@ public final class RedlineCore extends JavaPlugin {
         if (chat != null) chat.saveHistory();
         if (antiCheat != null) antiCheat.saveRecent();
         if (blockLog != null) blockLog.stop();
-        kickForRestart();
     }
 
     /** Instead of the bare "Server closed": what is going on and roughly when to come back, in each player's language. */
-    private void kickForRestart() {
+    public void kickForRestart() {
         long ms = lobby != null ? lobby.expectedStartMs() : 90_000L;
         long min = Math.max(1, Math.round((ms + 30_000L) / 60_000.0));
         for (Player p : new java.util.ArrayList<>(getServer().getOnlinePlayers())) {
             try {
-                p.kick(Text.mm(Text.BRAND + "\n\n" + Lang.t(p, "server.restart.kick", min)));
+                String text;
+                try {
+                    text = Lang.t(p, "server.restart.kick", min);
+                } catch (RuntimeException langGone) {
+                    text = "<yellow><bold>Server se restartuje / The server is restarting</bold>\n\n<white>~" + min + " min";
+                }
+                p.kick(Text.mm(Text.BRAND + "\n\n" + text));
             } catch (RuntimeException ex) {
                 getLogger().warning("Could not kick " + p.getName() + " for the restart: " + ex);
             }
+        }
+    }
+
+    /**
+     * The server's own text when it closes the connections (a stop from the console, a crash): bukkit.yml says
+     * "Server closed" out of the box. Takes effect from the next start.
+     */
+    private void shutdownMessage() {
+        File f = new File(getServer().getWorldContainer(), "bukkit.yml");
+        if (!f.isFile()) return;
+        org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f);
+        if (!"Server closed".equals(y.getString("settings.shutdown-message"))) return;
+        y.set("settings.shutdown-message", "Server se restartuje, za chvilku jsme zpátky! / The server is restarting, back in a moment!");
+        try {
+            y.save(f);
+        } catch (java.io.IOException ex) {
+            getLogger().warning("Could not set the shutdown message in bukkit.yml: " + ex);
         }
     }
 
