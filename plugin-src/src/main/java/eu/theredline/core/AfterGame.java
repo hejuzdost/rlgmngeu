@@ -82,6 +82,11 @@ public final class AfterGame implements Listener {
             if (!p.isOnline() || p.getGameMode() != GameMode.SPECTATOR || Spectate.watching(p) || plugin.victory().holds(p)) return;
             String key = gameOf(p);
             if (key == null) return;
+            // Speed Builders: a perfect build and the judging are watched as a spectator, still in the game
+            if ("spb".equals(key)) {
+                var a = plugin.speedBuilders().of(p);
+                if (a != null && a.stillIn(p)) return;
+            }
             Long last = told.get(p.getUniqueId());
             if (last != null && System.currentTimeMillis() - last < 60_000) return;
             told.put(p.getUniqueId(), System.currentTimeMillis());

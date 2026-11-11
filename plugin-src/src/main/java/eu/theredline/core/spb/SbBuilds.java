@@ -82,6 +82,30 @@ public final class SbBuilds {
 
     private final File file;
     private final Map<String, Build> builds = new LinkedHashMap<>();
+    /** Difficulty set in the editor: 0 easy, 1 medium, 2 hard. Builds without one get a guess from their size. */
+    private final Map<String, Integer> difficulty = new HashMap<>();
+
+    public static final String[] LEVELS = {"EASY", "MEDIUM", "HARD"};
+
+    /** 0 easy, 1 medium, 2 hard: as set in the editor, else guessed from how many blocks and mobs it has. */
+    public int difficulty(Build b) {
+        Integer set = difficulty.get(b.name());
+        if (set != null) return set;
+        int n = b.blocks().size() + 2 * b.mobs().size();
+        return n <= 22 ? 0 : n <= 45 ? 1 : 2;
+    }
+
+    public boolean difficultySet(Build b) {
+        return difficulty.containsKey(b.name());
+    }
+
+    /** Easy, medium, hard and round again. */
+    public int nextDifficulty(Build b) {
+        int d = (difficulty(b) + 1) % 3;
+        difficulty.put(b.name(), d);
+        save();
+        return d;
+    }
 
     public SbBuilds(Plugin plugin) {
         this.file = new File(plugin.getDataFolder(), "speedbuilders.yml");
@@ -155,6 +179,8 @@ public final class SbBuilds {
             }
             if (!m.isEmpty() || !mobs.isEmpty() || !floor.isEmpty()) builds.put(name, new Build(name, m, mobs, floor));
         }
+        var diff = y.getConfigurationSection("difficulty");
+        if (diff != null) for (String name : diff.getKeys(false)) difficulty.put(name, Math.max(0, Math.min(2, diff.getInt(name))));
         return y.getInt("defaults", 0);
     }
 
@@ -181,6 +207,7 @@ public final class SbBuilds {
         y.options().setHeader(List.of("Speed Builders builds (7x7x7, layer y=0 is the first layer; mobs stand in a cell; floor: is the island floor under the area, x,z). Add and edit them in game: /admin -> Minigame editing."));
         y.set("size", SIZE);
         y.set("defaults", DEFAULTS);
+        difficulty.forEach((name, d) -> { if (builds.containsKey(name)) y.set("difficulty." + name, d); });
         for (Build b : builds.values()) {
             List<String> lines = new ArrayList<>();
             b.blocks().forEach((i, d) -> lines.add(xyz(i) + "|" + d.getAsString()));

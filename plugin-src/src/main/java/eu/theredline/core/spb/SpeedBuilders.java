@@ -697,11 +697,21 @@ public final class SpeedBuilders implements Arena {
         round++;
         removeHolos();
         laserOff();
+        // harder as the game goes on: easy builds first, then medium, then hard (or the nearest that is left)
+        int want = round <= 2 ? 0 : round <= 4 ? 1 : 2;
         List<SbBuilds.Build> pool = new ArrayList<>(builds().all());
         pool.removeIf(b -> usedBuilds.contains(b.name()));
         if (pool.isEmpty()) {
             usedBuilds.clear();
             pool = builds().all();
+        }
+        for (int step = 0; step <= 2; step++) {
+            List<SbBuilds.Build> level = new ArrayList<>();
+            for (SbBuilds.Build b : pool) if (Math.abs(builds().difficulty(b) - want) == step) level.add(b);
+            if (!level.isEmpty()) {
+                pool = level;
+                break;
+            }
         }
         build = pool.get(rnd.nextInt(pool.size()));
         usedBuilds.add(build.name());
@@ -717,7 +727,7 @@ public final class SpeedBuilders implements Arena {
             boolean in = alive.contains(p.getUniqueId());
             p.setGameMode(in ? GameMode.ADVENTURE : GameMode.SPECTATOR);
             if (in && p.getLocation().distanceSquared(spawn(players.get(p.getUniqueId()))) > 100) p.teleport(spawn(players.get(p.getUniqueId())));
-            p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.show.title", round)), Text.mm(Lang.t(p, "spb.show.sub", SbBuilds.label(p, build.name()))),
+            p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.show.title", round)), Text.mm(Lang.t(p, "spb.show.sub", SbBuilds.label(p, build.name())) + " " + Lang.t(p, "spb.diff." + builds().difficulty(build))),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(400))));
             p.playSound(p.getLocation(), Sound.ENTITY_ELDER_GUARDIAN_AMBIENT, 0.7f, 1.2f);
         }
@@ -847,16 +857,17 @@ public final class SpeedBuilders implements Arena {
         for (Player p : online()) {
             p.getInventory().clear();
             if (alive.contains(p.getUniqueId())) {
-                // back from flying round (a perfect build) to watch the judging from their island
-                if (p.getGameMode() == GameMode.SPECTATOR) p.teleport(spawn(players.get(p.getUniqueId())));
-                p.setGameMode(GameMode.ADVENTURE);
-                p.setAllowFlight(false);
+                // time is up: everyone watches the judging as a spectator, free to fly round the islands
+                p.setGameMode(GameMode.SPECTATOR);
             }
             p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.judge.timeup.title")), Text.mm(Lang.t(p, "spb.judge.timeup.sub")),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1600), Duration.ofMillis(300))));
             p.playSound(p.getLocation(), Sound.ENTITY_ELDER_GUARDIAN_CURSE, 0.6f, 1f);
             p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 1f, 0.7f);
         }
+        // all perfect: the Guardian takes the slowest of them
+        boolean allPerfect = alive.size() > 1 && alive.stream().allMatch(u -> accuracy.getOrDefault(u, 0) >= 100);
+        if (allPerfect) for (Player p : online()) Lang.msg(p, "spb.judge.allperfect");
         // the worst build; on a tie the slowest (unfinished counts as slowest)
         judged = null;
         judgedPlot = -1;
@@ -1089,6 +1100,11 @@ public final class SpeedBuilders implements Arena {
         for (Player o : online()) if (o != p) Lang.msg(o, "spb.out.other", judgedName);
     }
 
+    /** Still in the game (a spectator only for a while: a perfect build, the judging). */
+    public boolean stillIn(Player p) {
+        return alive.contains(p.getUniqueId());
+    }
+
     private void toSpectator(Player p) {
         p.setGameMode(GameMode.SPECTATOR);
         p.teleport(viewpoint());
@@ -1308,8 +1324,17 @@ public final class SpeedBuilders implements Arena {
         List<SbBuilds.Build> all = builds().all();
         for (int i = 0; i < all.size() && i < 45; i++) {
             SbBuilds.Build b = all.get(i);
-            m.set(i, Items.make(b.icon(), "<white><bold>" + b.name(), Lang.lines(p, "spb.ed.item.lore", b.blocks().size(), b.mobs().size())), e -> {
-                if (e.isShiftClick() && e.isRightClick()) {
+            int d = builds().difficulty(b);
+            List<String> lore = new ArrayList<>(Lang.lines(p, "spb.ed.item.lore", b.blocks().size(), b.mobs().size()));
+            lore.add("");
+            lore.add(Lang.t(p, "spb.ed.diff", Lang.t(p, "spb.diff." + d), Lang.t(p, builds().difficultySet(b) ? "spb.ed.diff.set" : "spb.ed.diff.guess")));
+            lore.add(Lang.t(p, "spb.ed.diff.click"));
+            m.set(i, Items.make(b.icon(), "<white><bold>" + b.name() + " " + Lang.t(p, "spb.diff." + d), lore), e -> {
+                if (e.isRightClick() && !e.isShiftClick()) {
+                    int nd = builds().nextDifficulty(b);
+                    Lang.msg(p, "spb.ed.diff.done", b.name(), Lang.t(p, "spb.diff." + nd));
+                    listMenu(p);
+                } else if (e.isShiftClick() && e.isRightClick()) {
                     builds().remove(b.name());
                     Lang.msg(p, "spb.ed.deleted", b.name());
                     listMenu(p);
