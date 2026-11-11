@@ -5133,6 +5133,8 @@ afk.kick: "<red><bold>Vyhodilo tě to za AFK</bold>\n<gray>Celá hodina v kobce 
 afk.sb.title: "<red><bold>Kobka"
 afk.sb.back: "<gray>Ven: <white>pohyb <gray>nebo <white>/lobby"
 afk.sb.kick: "<gray>Kick za: <white>{0} min"
+dis.order.item: "<gold><bold>Objednej katastrofu <gray>(pravé tl.)"
+dis.order.item.lore: "<gray>Vyber katastrofu, která přijde\n<gray>v příštím kole."
 dis.buy.npc: "<gold><bold>Objednej katastrofu\n<gray>Klikni pravým tlačítkem"
 dis.buy.title: "<dark_gray>Objednej katastrofu"
 dis.buy.lore: "{0}\n\n<gold>{1} coinů\n<yellow>Levé tl.: koupit\n<light_purple>Pravé tl.: přidat do balíku (až {2})"

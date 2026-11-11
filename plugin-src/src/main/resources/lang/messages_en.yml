@@ -5133,6 +5133,8 @@ afk.kick: "<red><bold>Kicked for being AFK</bold>\n<gray>A whole hour in the dun
 afk.sb.title: "<red><bold>Dungeon"
 afk.sb.back: "<gray>Out: <white>move <gray>or <white>/lobby"
 afk.sb.kick: "<gray>Kick in: <white>{0} min"
+dis.order.item: "<gold><bold>Order a disaster <gray>(right click)"
+dis.order.item.lore: "<gray>Pick a disaster for\n<gray>the next round."
 dis.buy.npc: "<gold><bold>Order a disaster\n<gray>Right click"
 dis.buy.title: "<dark_gray>Order a disaster"
 dis.buy.lore: "{0}\n\n<gold>{1} coins\n<yellow>Left click: buy\n<light_purple>Right click: add to a pack (up to {2})"

@@ -138,8 +138,6 @@ public final class Disasters implements Arena {
     private int runLength, runElapsed;
     private static final Set<String> CHEAP = Set.of("HAIL", "ZOMBIES", "SKELETONS", "SPIDERS", "BEES", "BLIZZARD", "SANDSTORM", "DARKNESS", "PHANTOMS"),
             DEAR = Set.of("VOLCANO", "METEORS", "TSUNAMI", "WITHER", "BLACKHOLE", "LASER", "RADIATION", "TORNADO");
-    private org.bukkit.entity.Mannequin orderNpc;
-    private final Map<Lang.Language, TextDisplay> orderLabels = new EnumMap<>(Lang.Language.class);
 
     public Disasters(RedlineCore plugin, int id) {
         this.plugin = plugin;
@@ -325,11 +323,6 @@ public final class Disasters implements Arena {
 
     /** Above the room's middle: what is going on, in the viewer's language. */
     private void showBoards() {
-        Location npcAt = null;
-        if (orderNpc == null || !orderNpc.isValid()) {
-            npcAt = orderSpot();
-            orderNpc = spawnOrderNpc(npcAt);
-        }
         for (Lang.Language l : Lang.Language.values()) {
             TextDisplay d = boards.get(l);
             if (d == null || !d.isValid()) {
@@ -360,21 +353,9 @@ public final class Disasters implements Arena {
                 scores.put(l, s);
             }
             s.text(Text.mm(scoreText(l)));
-            TextDisplay o = orderLabels.get(l);
-            if (o == null || !o.isValid()) {
-                o = world.spawn(orderNpc.getLocation().add(0, 2.35, 0), TextDisplay.class, t -> {
-                    t.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
-                    t.setPersistent(false);
-                    t.setVisibleByDefault(false);
-                    t.setDefaultBackground(true);
-                    t.addScoreboardTag("dis_board");
-                });
-                o.text(Text.mm(Lang.t(l, "dis.buy.npc")));
-                orderLabels.put(l, o);
-            }
             for (Player p : onlinePlayers()) {
-                if (Lang.of(p) == l) { p.showEntity(plugin, d); p.showEntity(plugin, s); p.showEntity(plugin, o); }
-                else { p.hideEntity(plugin, d); p.hideEntity(plugin, s); p.hideEntity(plugin, o); }
+                if (Lang.of(p) == l) { p.showEntity(plugin, d); p.showEntity(plugin, s); }
+                else { p.hideEntity(plugin, d); p.hideEntity(plugin, s); }
             }
         }
     }
@@ -398,43 +379,6 @@ public final class Disasters implements Arena {
         boards.clear();
         scores.values().forEach(Entity::remove);
         scores.clear();
-        orderLabels.values().forEach(Entity::remove);
-        orderLabels.clear();
-        if (orderNpc != null) orderNpc.remove();
-        orderNpc = null;
-    }
-
-    /** Where the team put the NPC, or else a free spot a few steps from where people arrive, looking at them. */
-    private Location orderSpot() {
-        double[] own = store.spot("npc");
-        if (own != null) return new Location(world, own[0], own[1], own[2], (float) own[3], 0);
-        double[] sp = store.spot("spawn");
-        Location base = sp != null ? new Location(world, sp[0], sp[1], sp[2]) : store.has(DisStore.LOBBY) ? world.getSpawnLocation().add(0.5, 0, 0.5) : new Location(world, 0.5, DisLobby.floor(ROOM_Y, DisLobby.spawnRadius()) + 1, DisLobby.spawnRadius() + 0.5);
-        for (int r = 4; r <= 10; r++) for (int d = 0; d < 360; d += 30) {
-            Location at = new Location(world, Math.floor(base.getX() + Math.cos(Math.toRadians(d)) * r) + 0.5, base.getY(), Math.floor(base.getZ() + Math.sin(Math.toRadians(d)) * r) + 0.5);
-            if (!at.getBlock().isPassable() || at.getBlock().isLiquid() || !at.clone().add(0, 1, 0).getBlock().isPassable() || !at.clone().add(0, -1, 0).getBlock().getType().isSolid()) continue;
-            at.setDirection(base.toVector().subtract(at.toVector()));
-            at.setPitch(0);
-            return at;
-        }
-        return base.clone().add(3, 0, 0);
-    }
-
-    private org.bukkit.entity.Mannequin spawnOrderNpc(Location at) {
-        return world.spawn(at, org.bukkit.entity.Mannequin.class, e -> {
-            e.setProfile(io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile()
-                    .skinPatch(s -> s.body(net.kyori.adventure.key.Key.key("rlgmng", "entity/npc/sage")).model(org.bukkit.profile.PlayerTextures.SkinModel.CLASSIC))
-                    .build());
-            e.setImmovable(true);
-            e.setAI(false);
-            e.setSilent(true);
-            e.setInvulnerable(true);
-            e.setCollidable(false);
-            e.setPersistent(false);
-            e.setDescription(null);
-            e.addScoreboardTag("dis_board");
-            e.getEquipment().setItemInMainHand(new org.bukkit.inventory.ItemStack(Material.TNT));
-        });
     }
 
     /** What ordering costs: the small ones are cheap, what wrecks the map isn't. */
@@ -961,6 +905,7 @@ public final class Disasters implements Arena {
         p.setFallDistance(0);
         p.getInventory().setItem(8, Items.tag(Items.make(Material.BARRIER, Lang.t(p, "item.tolobby.name")), "dis_leave"));
         p.getInventory().setItem(4, Items.tag(Items.make(Material.EMERALD, Lang.t(p, "dis.shop.item"), Lang.lines(p, "dis.shop.item.lore")), "dis_shop"));
+        p.getInventory().setItem(2, Items.tag(Items.make(Material.TNT, Lang.t(p, "dis.order.item"), Lang.lines(p, "dis.order.item.lore")), "dis_order"));
     }
 
     /** Dead: up to the viewing room, to watch. */
@@ -1194,6 +1139,11 @@ public final class Disasters implements Arena {
                 e.setCancelled(true);
                 shop(p);
             }
+            case "dis_order" -> {
+                e.setCancelled(true);
+                p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_TRADE, 0.5f, 1.3f);
+                orderMenu(p);
+            }
             case "dis_leap" -> {
                 e.setCancelled(true);
                 if (!alive.contains(p.getUniqueId())) return;
@@ -1211,16 +1161,6 @@ public final class Disasters implements Arena {
             }
             default -> {}
         }
-    }
-
-    /** The NPC in the waiting room. */
-    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
-    public void onOrderNpc(org.bukkit.event.player.PlayerInteractEntityEvent e) {
-        if (orderNpc == null || e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || !e.getRightClicked().equals(orderNpc)) return;
-        e.setCancelled(true);
-        if (!isPlaying(e.getPlayer())) return;
-        e.getPlayer().playSound(e.getPlayer().getLocation(), Sound.ENTITY_VILLAGER_TRADE, 0.5f, 1.3f);
-        orderMenu(e.getPlayer());
     }
 
     @EventHandler
