@@ -789,13 +789,11 @@ public final class Bubble implements Listener {
             t.setShadowed(true);
             t.setTeleportDuration(2);
             t.setPersistent(false);
-            // her words are only for her player
-            t.setVisibleByDefault(false);
+            // everybody around reads what she says (the player's side is the white bubble over their head: showSaid)
             t.addScoreboardTag(ENTITY_TAG);
             t.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(0.7f, 0.7f, 0.7f), new AxisAngle4f()));
         });
-        p.showEntity(plugin, b.label);
-        b.tag = w.spawn(b.pos, TextDisplay.class, t -> {
+        b.tag =w.spawn(b.pos, TextDisplay.class, t -> {
             t.setBillboard(Display.Billboard.CENTER);
             t.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             t.setShadowed(true);
@@ -1035,12 +1033,55 @@ public final class Bubble implements Listener {
         else talk(p, String.join(" ", args));
     }
 
+    /** What players said to their ball, floating over their heads. */
+    private final Map<UUID, TextDisplay> said = new HashMap<>();
+
+    /**
+     * A white speech bubble over the player's head with what they told her, for the others around (the player reads it
+     * in the chat). It follows the player and goes after a few seconds.
+     */
+    private void showSaid(Player p, String text) {
+        TextDisplay old = said.remove(p.getUniqueId());
+        if (old != null) old.remove();
+        // a hidden staff member would give themselves away
+        if (plugin.duty().invisible(p) || p.isInvisible()) return;
+        TextDisplay d = p.getWorld().spawn(p.getLocation().add(0, 2.5, 0), TextDisplay.class, t -> {
+            t.text(Component.text(text, net.kyori.adventure.text.format.NamedTextColor.BLACK));
+            t.setBillboard(Display.Billboard.CENTER);
+            t.setBackgroundColor(Color.fromARGB(235, 255, 255, 255));
+            t.setLineWidth(170);
+            t.setShadowed(false);
+            t.setTeleportDuration(2);
+            t.setPersistent(false);
+            t.addScoreboardTag("bublina_said");
+            t.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(0.7f, 0.7f, 0.7f), new AxisAngle4f()));
+        });
+        p.hideEntity(plugin, d);
+        said.put(p.getUniqueId(), d);
+        int life = 70 + Math.min(90, text.length());
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int left = life;
+
+            @Override
+            public void run() {
+                if (--left <= 0 || !d.isValid() || !p.isOnline() || !p.getWorld().equals(d.getWorld()) || p.isDead() || p.getGameMode() == GameMode.SPECTATOR) {
+                    d.remove();
+                    said.remove(p.getUniqueId(), d);
+                    cancel();
+                    return;
+                }
+                d.teleport(p.getLocation().add(0, p.isSneaking() ? 2.2 : 2.5, 0));
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
+    }
+
     private void talk(Player p, String text) {
         Buddy b = buddies.get(p.getUniqueId());
         if (!p.isOnline() || b == null || !active(p)) return;
         if (saysAway(p, b)) return;
         if (text.length() > 200) text = text.substring(0, 200);
         p.sendMessage(Text.mm(Lang.t(p, "bub.you", nameOf(p))).append(Component.text(text, net.kyori.adventure.text.format.NamedTextColor.GRAY)));
+        showSaid(p, text.isEmpty() ? nameOf(p) + "?" : text);
         if (text.isEmpty()) {
             sayLine(p, b, "bub.l.hello");
             return;
