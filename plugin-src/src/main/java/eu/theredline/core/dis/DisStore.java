@@ -47,6 +47,8 @@ final class DisStore {
     }
 
     private File file(String id) {
+        // the stadium replaced the old lobby: a lobby saved for the old one is left alone
+        if (id.equals(LOBBY)) return new File(dir, "lobby-v2.dat");
         // a built-in map that was replaced by a new one keeps its number: the snapshot of the old one is left alone
         if (id.matches("[0-9]{1,2}") && DisMaps.replaced(Integer.parseInt(id))) return new File(dir, id + "-v2.dat");
         return new File(dir, id + ".dat");
@@ -114,7 +116,7 @@ final class DisStore {
         cache.remove(id);
         file(id).delete();
         if (id.equals(LOBBY)) {
-            index.set("spots", null);
+            index.set("spots2", null);
             saveIndex();
         }
     }
@@ -122,13 +124,13 @@ final class DisStore {
     // ---------------------------------------------------------------- places in the lobby
 
     void spot(String what, Location l) {
-        index.set("spots." + what, List.of(l.getX(), l.getY(), l.getZ(), (double) l.getYaw()));
+        index.set("spots2." + what, List.of(l.getX(), l.getY(), l.getZ(), (double) l.getYaw()));
         saveIndex();
     }
 
     /** x, y, z, yaw; null when not set. */
     double[] spot(String what) {
-        List<Double> v = index.getDoubleList("spots." + what);
+        List<Double> v = index.getDoubleList("spots2." + what);
         return v.size() == 4 ? new double[]{v.get(0), v.get(1), v.get(2), v.get(3)} : null;
     }
 

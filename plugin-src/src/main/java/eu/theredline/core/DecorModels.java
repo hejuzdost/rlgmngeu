@@ -18,6 +18,13 @@ public final class DecorModels {
 
     private static final class Model {
         final List<Box> boxes = new ArrayList<>();
+        /** How it is held and shown (the JSON of "display"); null = only the menu view. */
+        String display;
+
+        Model display(String json) {
+            display = json;
+            return this;
+        }
 
         Model box(double x1, double y1, double z1, double x2, double y2, double z2, String tex) {
             boxes.add(new Box(x1, y1, z1, x2, y2, z2, tex));
@@ -192,6 +199,20 @@ public final class DecorModels {
                     .box(5, 11.6, 6.8, 6.4, 12.6, 9.2, rib).box(9.6, 11.6, 6.8, 11, 12.6, 9.2, rib));
         }
 
+        // the Katastrofy balloon: a red balloon with a shine and a knot on a string, held up above the hand
+        String red = "block/red_concrete", shine = "block/white_concrete", string = "block/white_wool";
+        m.put("dis_balloon", new Model()
+                .box(5, 8, 5, 11, 16, 11, red).box(4, 9, 6, 12, 15, 10, red).box(6, 9, 4, 10, 15, 12, red).box(4.5, 9.5, 4.5, 11.5, 14.5, 11.5, red)
+                .box(5.5, 7.4, 5.5, 10.5, 8.2, 10.5, red).box(7.2, 6.6, 7.2, 8.8, 7.6, 8.8, red)
+                .box(9.4, 13, 4.3, 10.6, 14.6, 5, shine).box(10.2, 11.6, 4.6, 10.8, 12.6, 5.2, shine)
+                .box(7.75, 0, 7.75, 8.25, 6.8, 8.25, string)
+                .display("\"thirdperson_righthand\":{\"rotation\":[0,0,0],\"translation\":[0,9,1],\"scale\":[0.9,0.9,0.9]},"
+                        + "\"thirdperson_lefthand\":{\"rotation\":[0,0,0],\"translation\":[0,9,1],\"scale\":[0.9,0.9,0.9]},"
+                        + "\"firstperson_righthand\":{\"rotation\":[0,-20,0],\"translation\":[0,5,0],\"scale\":[0.6,0.6,0.6]},"
+                        + "\"firstperson_lefthand\":{\"rotation\":[0,20,0],\"translation\":[0,5,0],\"scale\":[0.6,0.6,0.6]},"
+                        + "\"ground\":{\"translation\":[0,2,0],\"scale\":[0.5,0.5,0.5]},"
+                        + "\"gui\":{\"rotation\":[20,200,0],\"translation\":[0,-1,0],\"scale\":[0.8,0.8,0.8]}"));
+
         Map<String, String> out = new LinkedHashMap<>();
         m.forEach((id, model) -> out.put(id, json(model)));
         return out;
@@ -220,7 +241,7 @@ public final class DecorModels {
             }
             sb.append("}}");
         }
-        sb.append("],\"display\":{\"gui\":{\"rotation\":[25,200,0],\"translation\":[0,-4,0],\"scale\":[0.5,0.5,0.5]}}}");
+        sb.append("],\"display\":{").append(model.display != null ? model.display : "\"gui\":{\"rotation\":[25,200,0],\"translation\":[0,-4,0],\"scale\":[0.5,0.5,0.5]}").append("}}");
         return sb.toString();
     }
 }

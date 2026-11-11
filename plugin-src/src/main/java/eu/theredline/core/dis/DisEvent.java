@@ -226,7 +226,8 @@ final class DisEvent {
         switch (kind) {
             case ACID, BLIZZARD -> { w.setStorm(true); w.setWeatherDuration(20 * 200); }
             case LIGHTNING -> { w.setStorm(true); w.setThundering(true); w.setWeatherDuration(20 * 200); w.setThunderDuration(20 * 200); }
-            case DARKNESS -> w.setTime(18000);
+            // the undead burn by day: their disasters come at night
+            case DARKNESS, ZOMBIES, SKELETONS, PHANTOMS -> w.setTime(18000);
             case TSUNAMI -> { dirX = rnd.nextBoolean() ? 1 : -1; level = (int) (-dirX * (EDGE + 5)); }
             case RADIATION -> level = EDGE + 4;
             case FLOOD, LAVA, GAS -> level = Y;
@@ -643,9 +644,46 @@ final class DisEvent {
         }
     }
 
+    /** How far from the middle the black hole has eaten the map so far, and the columns of the ring it is on. */
+    private int eaten;
+    private final java.util.ArrayDeque<int[]> eatQueue = new java.util.ArrayDeque<>();
+
+    /**
+     * The black hole hangs over the middle and pulls everyone in. It also eats the map: ring after ring from the
+     * middle outwards, whole columns from the roofs down to the rock, so by the end only the rim is left and nobody
+     * can sit it out in one place.
+     */
     private void blackHole() {
         double cy = Y + 16;
-        if (t % 45 == 0 && level < 15) level++;
+        if (t % 45 == 0 && level < 12) level++;
+        double share = Math.min(1, t / (kind.seconds * 20 * 0.85));
+        int wantR = (int) (share * (EDGE - 8));
+        if (eatQueue.isEmpty() && eaten < wantR) {
+            eaten++;
+            for (int x = -eaten; x <= eaten; x++) for (int z = -eaten; z <= eaten; z++) {
+                double d = Math.hypot(x, z);
+                if (d <= eaten && d > eaten - 1) eatQueue.add(new int[]{x, z});
+            }
+            java.util.List<int[]> ring = new ArrayList<>(eatQueue);
+            java.util.Collections.shuffle(ring, rnd);
+            eatQueue.clear();
+            eatQueue.addAll(ring);
+        }
+        for (int n = 0; n < 16 && !eatQueue.isEmpty(); n++) {
+            int[] c = eatQueue.poll();
+            int high = top(c[0], c[1]);
+            if (high < 0) continue;
+            for (int y = high; y >= Y - 12; y--) {
+                Material m = w.getBlockAt(c[0], y, c[1]).getType();
+                if (m.isAir()) continue;
+                set(c[0], y, c[1], Material.AIR);
+                // now and then a block flies off into the hole
+                if (m.isSolid() && rnd.nextInt(40) == 0) {
+                    Vector to = new Vector(cx - c[0], cy - y, cz - c[1]).normalize().multiply(0.9);
+                    drop(m, c[0], c[1], y, to, 0, 0, 0);
+                }
+            }
+        }
         w.spawnParticle(Particle.PORTAL, cx, cy, cz, 120, level, level, level, 1);
         w.spawnParticle(Particle.SQUID_INK, cx, cy, cz, 20, level * 0.5, level * 0.5, level * 0.5, 0.01);
         double pull = 0.03 + t / (kind.seconds * 20.0) * 0.11;

@@ -73,6 +73,10 @@ public final class Disasters implements Arena {
 
     private enum Phase { IDLE, PREPARE, GRACE, RUN, RESULT }
 
+    /** The last seconds of a round are a fight: the survivors may hit each other. */
+    private static final int PVP_SECONDS = 15;
+    private boolean pvp;
+
     private final RedlineCore plugin;
     private final int id;
     private final Random rnd = new Random();
@@ -193,103 +197,13 @@ public final class Disasters implements Arena {
             Block b = target.getBlockAt(x, y, z);
             if (!b.getType().isAir()) b.setType(Material.AIR, false);
         }
-        target.setSpawnLocation(0, ROOM_Y + 1, 10);
+        target.setSpawnLocation(0, DisLobby.floor(ROOM_Y, DisLobby.spawnRadius()) + 1, DisLobby.spawnRadius());
         if (store.has(DisStore.LOBBY)) {
             DisStore.paste(target, store.plan(DisStore.LOBBY));
             return;
         }
-        // the floor: stone terrace, polished hall, glass over the map in the middle
-        for (int x = -TERRACE; x <= TERRACE; x++) for (int z = -TERRACE; z <= TERRACE; z++) {
-            int d = Math.max(Math.abs(x), Math.abs(z));
-            String s = d <= 7 ? (d == 7 ? "polished_blackstone_bricks" : "glass")
-                    : d <= HALL ? (Math.floorMod(x + z, 2) == 0 ? "polished_deepslate" : "polished_blackstone")
-                    : Math.floorMod(x, 4) == 0 || Math.floorMod(z, 4) == 0 ? "stone_bricks" : "smooth_stone";
-            // skylights all over, or the whole middle of the map would lie in the dark under the lobby
-            boolean skylight = d > 7 && d < TERRACE - 1 && Math.floorMod(x, 6) == 3 && Math.floorMod(z, 6) == 3;
-            rp(x, ROOM_Y, z, skylight ? "glass" : s);
-            rp(x, ROOM_Y - 1, z, d <= 7 || skylight ? "air" : "polished_deepslate");
-            // the railing round the terrace, and an invisible wall above it so nobody falls
-            if (d == TERRACE) {
-                rp(x, ROOM_Y + 1, z, railing(x, z, TERRACE));
-                for (int y = ROOM_Y + 2; y <= ROOM_Y + 22; y++) rp(x, y, z, "barrier");
-            }
-        }
-        // the hall: glass walls between dark piers, a door in each side
-        for (int y = ROOM_Y + 1; y <= ROOM_Y + 6; y++) for (int a = -HALL; a <= HALL; a++) for (int[] c : new int[][]{{a, -HALL}, {a, HALL}, {-HALL, a}, {HALL, a}}) {
-            boolean pier = Math.floorMod(a, 7) == 0;
-            boolean door = Math.abs(a) <= 2 && y <= ROOM_Y + 3;
-            if (door) continue;
-            rp(c[0], y, c[1], pier || y == ROOM_Y + 6 ? "polished_deepslate" : "light_gray_stained_glass");
-        }
-        // the upper floor: the hall's roof, open to the sky, with a skylight over the glass floor
-        for (int x = -HALL; x <= HALL; x++) for (int z = -HALL; z <= HALL; z++) {
-            int d = Math.max(Math.abs(x), Math.abs(z));
-            rp(x, ROOM_Y + 7, z, d <= 4 || d > 7 && Math.floorMod(x, 6) == 3 && Math.floorMod(z, 6) == 3 ? "glass" : Math.floorMod(x, 6) == 0 && Math.floorMod(z, 6) == 0 ? "sea_lantern" : Math.floorMod(x + z, 2) == 0 ? "polished_andesite" : "smooth_stone");
-            if (d == HALL) rp(x, ROOM_Y + 8, z, railing(x, z, HALL));
-        }
-        // two wide stairs up the outside of the hall, on the terrace
-        for (int s = 0; s < 7; s++) for (int w = 0; w < 3; w++) {
-            rp(HALL + 1 + w, ROOM_Y + 1 + s, -8 + s, "polished_deepslate_stairs[facing=south]");
-            rp(-HALL - 1 - w, ROOM_Y + 1 + s, -8 + s, "polished_deepslate_stairs[facing=south]");
-            for (int y = ROOM_Y + 1; y <= ROOM_Y + s; y++) {
-                rp(HALL + 1 + w, y, -8 + s, "polished_deepslate");
-                rp(-HALL - 1 - w, y, -8 + s, "polished_deepslate");
-            }
-        }
-        for (int w = 0; w < 3; w++) for (int z = -1; z <= 1; z++) {
-            rp(HALL + 1 + w, ROOM_Y + 7, z, "polished_andesite");
-            rp(-HALL - 1 - w, ROOM_Y + 7, z, "polished_andesite");
-            for (int y = ROOM_Y + 1; y < ROOM_Y + 7; y++) { rp(HALL + 1 + w, y, z, "polished_deepslate"); rp(-HALL - 1 - w, y, z, "polished_deepslate"); }
-        }
-        for (int z = -1; z <= 1; z++) { rp(HALL, ROOM_Y + 8, z, "air"); rp(-HALL, ROOM_Y + 8, z, "air"); }
-        // the scoreboard: a big black panel in a frame on the north side of the upper floor
-        for (int x = -9; x <= 9; x++) for (int y = ROOM_Y + 8; y <= ROOM_Y + 18; y++) {
-            boolean frame = Math.abs(x) == 9 || y == ROOM_Y + 8 || y == ROOM_Y + 18;
-            rp(x, y, -HALL + 1, frame ? "polished_blackstone_bricks" : "black_concrete");
-        }
-        for (int x = -9; x <= 9; x += 3) rp(x, ROOM_Y + 19, -HALL + 1, "red_concrete");
-        // banners: on the hall's walls, and on tall poles round the upper floor and the terrace
-        for (int a = -7; a <= 7; a += 7) {
-            rp(a, ROOM_Y + 5, -HALL - 1, "red_wall_banner[facing=north]");
-            rp(a, ROOM_Y + 5, HALL + 1, "red_wall_banner[facing=south]");
-        }
-        for (int[] c : new int[][]{{-HALL + 1, HALL - 1}, {HALL - 1, HALL - 1}, {-HALL + 1, -HALL + 3}, {HALL - 1, -HALL + 3}}) {
-            for (int y = ROOM_Y + 8; y <= ROOM_Y + 15; y++) rp(c[0], y, c[1], "polished_blackstone_wall");
-            rp(c[0], ROOM_Y + 16, c[1], "sea_lantern");
-            rp(c[0] + (c[0] < 0 ? 1 : -1), ROOM_Y + 15, c[1], c[0] < 0 ? "red_wall_banner[facing=east]" : "red_wall_banner[facing=west]");
-        }
-        for (int[] c : new int[][]{{-TERRACE + 1, -TERRACE + 1}, {TERRACE - 1, -TERRACE + 1}, {-TERRACE + 1, TERRACE - 1}, {TERRACE - 1, TERRACE - 1}}) {
-            for (int y = ROOM_Y + 1; y <= ROOM_Y + 9; y++) rp(c[0], y, c[1], "polished_blackstone_wall");
-            rp(c[0], ROOM_Y + 10, c[1], "sea_lantern");
-            rp(c[0] + (c[0] < 0 ? 1 : -1), ROOM_Y + 8, c[1], c[0] < 0 ? "red_wall_banner[facing=east]" : "red_wall_banner[facing=west]");
-        }
-        // benches on the terrace looking out, planters between them
-        for (int a = -TERRACE + 3; a <= TERRACE - 3; a++) {
-            if (Math.floorMod(a, 8) == 0) {
-                for (int[] c : new int[][]{{a, -TERRACE + 1}, {a, TERRACE - 1}, {-TERRACE + 1, a}, {TERRACE - 1, a}}) {
-                    rp(c[0], ROOM_Y + 1, c[1], "spruce_planks");
-                    rp(c[0], ROOM_Y + 2, c[1], "flowering_azalea_leaves[persistent=true]");
-                }
-            } else if (Math.floorMod(a, 8) != 4) {
-                // the backs of the seats on the railing side: they look in, over the floor
-                rp(a, ROOM_Y + 1, TERRACE - 1, "spruce_stairs[facing=south]");
-                rp(a, ROOM_Y + 1, -TERRACE + 1, "spruce_stairs[facing=north]");
-                rp(TERRACE - 1, ROOM_Y + 1, a, "spruce_stairs[facing=east]");
-                rp(-TERRACE + 1, ROOM_Y + 1, a, "spruce_stairs[facing=west]");
-            }
-        }
-        // red carpets from each side of the hall out to the railing, and a red ring round the skylight upstairs
-        for (int a = HALL + 1; a <= TERRACE - 2; a++) for (int w = -1; w <= 1; w++) {
-            rp(w, ROOM_Y + 1, a, "red_carpet");
-            rp(w, ROOM_Y + 1, -a, "red_carpet");
-            if (a >= HALL + 4) {
-                rp(a, ROOM_Y + 1, w, "red_carpet");
-                rp(-a, ROOM_Y + 1, w, "red_carpet");
-            }
-        }
-        for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) if (Math.max(Math.abs(x), Math.abs(z)) >= 5) rp(x, ROOM_Y + 8, z, "red_carpet");
-        // ceiling of the hall, lit
-        for (int x = -HALL + 2; x <= HALL - 2; x += 5) for (int z = -HALL + 2; z <= HALL - 2; z += 5) rp(x, ROOM_Y + 6, z, "sea_lantern");
+        // the stadium over the map (DisLobby): stands round a wide open middle, balconies, a colonnade
+        DisLobby.build(this::rp, ROOM_Y);
     }
 
     // ---------------------------------------------------------------- the editor (MapEdits)
@@ -321,7 +235,7 @@ public final class Disasters implements Arena {
     public void fillEditor(World w, String id) {
         if (id.equals(DisStore.LOBBY)) {
             room(w);
-            w.setSpawnLocation(0, ROOM_Y + 1, 10);
+            w.setSpawnLocation(0, DisLobby.floor(ROOM_Y, DisLobby.spawnRadius()) + 1, DisLobby.spawnRadius());
             return;
         }
         if (store.has(id)) DisStore.paste(w, store.plan(id));
@@ -402,8 +316,11 @@ public final class Disasters implements Arena {
             return at;
         }
         if (store.has(DisStore.LOBBY)) return world.getSpawnLocation().add(0.5, 0, 0.5);
-        double a = rnd.nextDouble() * Math.PI * 2, r = 9 + rnd.nextDouble() * 4;
-        return new Location(world, Math.cos(a) * r + 0.5, ROOM_Y + 1, Math.sin(a) * r + 0.5, rnd.nextFloat() * 360, 40);
+        // on the stands, between the aisles, looking in over the map
+        double a = Math.PI / 8 + rnd.nextInt(4) * Math.PI / 2 + rnd.nextDouble() * Math.PI / 4, r = DisLobby.spawnRadius();
+        Location at = new Location(world, Math.floor(Math.cos(a) * r) + 0.5, DisLobby.floor(ROOM_Y, r) + 1, Math.floor(Math.sin(a) * r) + 0.5);
+        at.setDirection(new org.bukkit.util.Vector(-at.getX(), -12, -at.getZ()));
+        return at;
     }
 
     /** Above the room's middle: what is going on, in the viewer's language. */
@@ -431,7 +348,7 @@ public final class Disasters implements Arena {
             TextDisplay s = scores.get(l);
             if (s == null || !s.isValid()) {
                 double[] scoreAt = store.spot("board");
-                s = world.spawn(scoreAt != null ? new Location(world, scoreAt[0], scoreAt[1], scoreAt[2]) : new Location(world, 0.5, ROOM_Y + 9.2, -HALL + 2.6, 0, 0), TextDisplay.class, t -> {
+                s = world.spawn(scoreAt != null ? new Location(world, scoreAt[0], scoreAt[1], scoreAt[2]) : new Location(world, 0.5, ROOM_Y + 14, 0.5, 0, 0), TextDisplay.class, t -> {
                     t.setBillboard(org.bukkit.entity.Display.Billboard.VERTICAL);
                     t.setPersistent(false);
                     t.setVisibleByDefault(false);
@@ -492,7 +409,7 @@ public final class Disasters implements Arena {
         double[] own = store.spot("npc");
         if (own != null) return new Location(world, own[0], own[1], own[2], (float) own[3], 0);
         double[] sp = store.spot("spawn");
-        Location base = sp != null ? new Location(world, sp[0], sp[1], sp[2]) : store.has(DisStore.LOBBY) ? world.getSpawnLocation().add(0.5, 0, 0.5) : new Location(world, 0.5, ROOM_Y + 1, 9.5);
+        Location base = sp != null ? new Location(world, sp[0], sp[1], sp[2]) : store.has(DisStore.LOBBY) ? world.getSpawnLocation().add(0.5, 0, 0.5) : new Location(world, 0.5, DisLobby.floor(ROOM_Y, DisLobby.spawnRadius()) + 1, DisLobby.spawnRadius() + 0.5);
         for (int r = 4; r <= 10; r++) for (int d = 0; d < 360; d += 30) {
             Location at = new Location(world, Math.floor(base.getX() + Math.cos(Math.toRadians(d)) * r) + 0.5, base.getY(), Math.floor(base.getZ() + Math.sin(Math.toRadians(d)) * r) + 0.5);
             if (!at.getBlock().isPassable() || at.getBlock().isLiquid() || !at.clone().add(0, 1, 0).getBlock().isPassable() || !at.clone().add(0, -1, 0).getBlock().getType().isSolid()) continue;
@@ -926,7 +843,14 @@ public final class Disasters implements Arena {
         UUID u = p.getUniqueId();
         int tier = eu.theredline.core.Vip.tier(p);
         if (tier >= 1 || boughtLeap.remove(u)) p.getInventory().setItem(0, Items.tag(Items.make(Material.FEATHER, Lang.t(p, "dis.leap"), Lang.lines(p, "dis.leap.lore")), "dis_leap"));
-        if (tier >= 2 || boughtBalloon.remove(u)) p.getInventory().setItem(1, Items.tag(Items.make(Material.RED_DYE, Lang.t(p, "dis.balloon"), Lang.lines(p, "dis.balloon.lore")), "dis_balloon"));
+        if (tier >= 2 || boughtBalloon.remove(u)) {
+            org.bukkit.inventory.ItemStack balloon = Items.make(Material.RED_DYE, Lang.t(p, "dis.balloon"), Lang.lines(p, "dis.balloon.lore"));
+            // a real balloon on a string (resource pack model), held up above the hand
+            var meta = balloon.getItemMeta();
+            meta.setItemModel(new org.bukkit.NamespacedKey("rlgmng", "dis_balloon"));
+            balloon.setItemMeta(meta);
+            p.getInventory().setItem(1, Items.tag(balloon, "dis_balloon"));
+        }
     }
 
     /** What the leap and the balloon cost for one round. */
@@ -988,6 +912,7 @@ public final class Disasters implements Arena {
     }
 
     private void disasterStarts() {
+        pvp = false;
         phase = Phase.RUN;
         runElapsed = 0;
         runLength = kind.seconds * 20;
@@ -1051,7 +976,21 @@ public final class Disasters implements Arena {
         for (Player o : onlinePlayers()) Lang.msg(o, "dis.dead.msg", p.getName(), alive.size());
     }
 
+    /** The last 15 seconds: PvP, announced to everyone still alive. */
+    private void pvpStarts() {
+        pvp = true;
+        for (Player p : aliveOnline()) {
+            p.showTitle(Title.title(Text.mm(Lang.t(p, "dis.pvp.title")), Text.mm(Lang.t(p, "dis.pvp.sub", PVP_SECONDS)),
+                    Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(400))));
+            Lang.msg(p, "dis.pvp.msg", PVP_SECONDS);
+            p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.8f, 1.4f);
+            p.playSound(p.getLocation(), Sound.ITEM_TRIDENT_THUNDER, 0.6f, 1f);
+        }
+        for (Player p : onlinePlayers()) if (!alive.contains(p.getUniqueId())) Lang.msg(p, "dis.pvp.watch");
+    }
+
     private void endRound() {
+        pvp = false;
         orderedNow.clear();
         waiting.clear();
         eventEnds.clear();
@@ -1119,6 +1058,7 @@ public final class Disasters implements Arena {
             case RUN -> {
                 runEvents();
                 ticks--;
+                if (!pvp && ticks == PVP_SECONDS * 20 && alive.size() > 1) pvpStarts();
                 if (ticks % 20 == 0) showBars(Lang.Language.values(), "dis.bar.run", Math.max(0f, Math.min(1f, ticks / (float) runLength)), ticks / 20);
                 if (ticks <= 0 || alive.isEmpty()) endRound();
             }
@@ -1163,15 +1103,28 @@ public final class Disasters implements Arena {
             e.setCancelled(true);
             return;
         }
-        if (e instanceof EntityDamageByEntityEvent be && be.getDamager() instanceof Player) {
-            e.setCancelled(true);
-            return;
+        if (e instanceof EntityDamageByEntityEvent be) {
+            Player a = be.getDamager() instanceof Player hp ? hp
+                    : be.getDamager() instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Player sp ? sp : null;
+            // players only fight in the last seconds, and only those still alive
+            if (a != null && (!pvp || !alive.contains(a.getUniqueId()))) {
+                e.setCancelled(true);
+                return;
+            }
         }
         e.setCancelled(false);
         if (e.getFinalDamage() >= p.getHealth() + p.getAbsorptionAmount()) {
             e.setCancelled(true);
             eliminate(p);
         }
+    }
+
+    /** Zombies, skeletons and phantoms never catch fire in the sun here (fire and lava still burn them). */
+    @EventHandler(ignoreCancelled = true)
+    public void onSunBurn(org.bukkit.event.entity.EntityCombustEvent e) {
+        if (!mine(e.getEntity()) || !(e.getEntity() instanceof Mob)) return;
+        if (e instanceof org.bukkit.event.entity.EntityCombustByBlockEvent || e instanceof org.bukkit.event.entity.EntityCombustByEntityEvent) return;
+        e.setCancelled(true);
     }
 
     /** You keep the health you have until the next round. */
