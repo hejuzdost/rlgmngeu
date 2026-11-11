@@ -61,23 +61,27 @@ public final class Crates implements Listener {
         final Player player;
         final int slot;
         final Location center;
-        final Cosmetic win;
-        final boolean dup;
-        final int refund;
+        /** What the crates hold, one per chest the player opens (one, or several opened at once). */
+        final List<Prize> prizes;
         final Type type;
         final List<Block> chests = new ArrayList<>();
         final List<Entity> entities = new ArrayList<>();
-        boolean chosen;
+        /** The chests opened so far (by index in {@link #chests}). */
+        final java.util.Set<Integer> opened = new java.util.HashSet<>();
+        /** A chest is being revealed: the next one waits for it. */
+        boolean revealing;
         BukkitTask timeout;
 
-        Session(Player player, int slot, Location center, Cosmetic win, boolean dup, int refund, Type type) {
+        Session(Player player, int slot, Location center, List<Prize> prizes, Type type) {
             this.type = type;
             this.player = player;
             this.slot = slot;
             this.center = center;
-            this.win = win;
-            this.dup = dup;
-            this.refund = refund;
+            this.prizes = prizes;
+        }
+
+        int left() {
+            return prizes.size() - opened.size();
         }
     }
 
@@ -212,16 +216,14 @@ public final class Crates implements Listener {
     }
 
     public void buy(Player p, Type type) {
-        if (plugin.busy(p)) return;
+        if (plugin.busy(p) || inSession(p)) return;
         if (type == Type.CHRISTMAS && !christmasOn()) return;
-        int slot = -1;
-        for (int i = 0; i < SLOTS; i++) if (!slotUsed[i]) { slot = i; break; }
+        int slot = freeSlot();
         if (slot < 0) {
             Lang.msg(p, "crate.busy");
             p.closeInventory();
             return;
         }
-        PlayerData d = plugin.data(p);
         int price = price(p, type);
         boolean free = type == Type.REGULAR && useFree(p);
         if (free) Lang.msg(p, "crate.free.used", freeLeft(p));
@@ -232,15 +234,20 @@ public final class Crates implements Listener {
             return;
         }
         // the prize is decided and saved right away, so leaving early never loses it
-        Prize prize = award(p, type, price);
-        Cosmetic win = prize.win();
-        boolean dup = prize.dup();
-        int refund = prize.refund();
+        toPlatform(p, slot, type, List.of(award(p, type, price)));
+    }
 
+    private int freeSlot() {
+        for (int i = 0; i < SLOTS; i++) if (!slotUsed[i]) return i;
+        return -1;
+    }
+
+    /** Onto the player's own platform, where they open one chest per prize. */
+    private void toPlatform(Player p, int slot, Type type, List<Prize> prizes) {
         slotUsed[slot] = true;
         World w = plugin.lobby().world();
         Location center = platformCenter(slot);
-        Session s = new Session(p, slot, center, win, dup, refund, type);
+        Session s = new Session(p, slot, center, prizes, type);
         sessions.put(p.getUniqueId(), s);
         ensureScene(slot);
         buildPlatform(s);
@@ -250,13 +257,24 @@ public final class Crates implements Listener {
         p.closeInventory();
         p.getInventory().clear();
         p.teleport(center.clone().add(.5, 1, .5).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
-        p.showTitle(Title.title(Text.mm(Lang.t(p, "crate.pick.title")), Text.mm(Lang.t(p, "crate.pick.sub")),
+        boolean many = prizes.size() > 1;
+        p.showTitle(Title.title(Text.mm(Lang.t(p, many ? "crate.pick.many.title" : "crate.pick.title", prizes.size())),
+                Text.mm(Lang.t(p, many ? "crate.pick.many.sub" : "crate.pick.sub", prizes.size())),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(600))));
         Sfx.play(p, Sfx.CRATE_OPEN);
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
         w.spawnParticle(Particle.END_ROD, center.clone().add(.5, 1.5, .5), 60, 2.5, .6, 2.5, .02);
+        waitForPick(s);
+    }
+
+    /** Too long without a click: a chest opens by itself (and the next after it, until all are open). */
+    private void waitForPick(Session s) {
+        if (s.timeout != null) s.timeout.cancel();
         s.timeout = Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!s.chosen && p.isOnline()) choose(s, rnd.nextInt(CHESTS.length));
+            if (s.revealing || s.left() <= 0 || !s.player.isOnline() || sessions.get(s.player.getUniqueId()) != s) return;
+            List<Integer> closed = new ArrayList<>();
+            for (int i = 0; i < s.chests.size(); i++) if (!s.opened.contains(i)) closed.add(i);
+            choose(s, closed.get(rnd.nextInt(closed.size())));
         }, CHOOSE_SECONDS * 20L);
     }
 
@@ -329,12 +347,18 @@ public final class Crates implements Listener {
     }
 
     /**
-     * Opens several crates at once without the walk to the platform: all the free ones (up to 8) or {@code count}
-     * bought ones (up to 5), each rolled and given exactly like a single one, then one menu shows everything won.
+     * Several crates at once: all the free ones (up to 8) or {@code count} bought ones (up to 5), each rolled and
+     * given exactly like a single one; then the platform, where the player opens one chest per crate.
      */
     public void openMany(Player p, Type type, int count, boolean free) {
         if (plugin.busy(p) || inSession(p)) return;
         if (type == Type.CHRISTMAS && !christmasOn()) return;
+        int slot = freeSlot();
+        if (slot < 0) {
+            Lang.msg(p, "crate.busy");
+            p.closeInventory();
+            return;
+        }
         int price = price(p, type), n;
         if (free) {
             if (type != Type.REGULAR) return;
@@ -355,56 +379,8 @@ public final class Crates implements Listener {
         }
         List<Prize> won = new ArrayList<>();
         for (int i = 0; i < n; i++) won.add(award(p, type, free ? 0 : price));
-        results(p, won, type);
-    }
-
-    /** Everything one batch gave, laid out in the middle; the best one decides the sound, epic and up are announced. */
-    private void results(Player p, List<Prize> won, Type type) {
-        Lang.Language l = Lang.of(p);
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 5, Lang.t(p, "crate.many.done", won.size()));
-        int top = (won.size() + 1) / 2, bottom = won.size() - top;
-        if (won.size() <= 4) { top = won.size(); bottom = 0; }
-        int[] slots = new int[won.size()];
-        int k = 0;
-        for (int[] row : new int[][]{{1, top}, {3, bottom}}) {
-            int count = row[1];
-            for (int i = 0; i < count; i++) slots[k++] = row[0] * 9 + 4 - (count - 1) + 2 * i;
-        }
-        Rarity best = Rarity.COMMON;
-        int refunds = 0;
-        for (int i = 0; i < won.size(); i++) {
-            Prize pr = won.get(i);
-            Rarity r = pr.win().rarity();
-            if (r.ordinal() > best.ordinal()) best = r;
-            refunds += pr.refund();
-            ItemStack it = plugin.cosmetics().displayItem(p, pr.win());
-            var meta = it.getItemMeta();
-            meta.lore(List.of(Text.item(r.tag(l) + " " + pr.win().kindLabel(l)), Text.item(""),
-                    Text.item(pr.dup() ? Lang.t(l, "crate.many.dup", Text.fmt(pr.refund())) : Lang.t(l, "crate.many.new"))));
-            it.setItemMeta(meta);
-            m.set(slots[i], pr.dup() ? it : Items.glow(it));
-            if (pr.dup()) Lang.msg(p, "crate.won.dup", pr.win().coloredName(l), r.tag(l), pr.refund());
-            else Lang.msg(p, "crate.won", pr.win().coloredName(l), r.tag(l));
-            if (r.ordinal() >= Rarity.EPIC.ordinal()) for (Player o : plugin.gameLobby().around(p)) {
-                Lang.Language ol = Lang.of(o);
-                Lang.msg(o, "crate.broadcast", p.getName(), pr.win().coloredName(ol), r.tag(ol));
-            }
-        }
-        m.set(40, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
-        if (type == Type.REGULAR && freeLeft(p) > 0)
-            m.set(38, Items.glow(Items.make(Material.CHEST, Lang.t(p, "crate.many.again", freeLeft(p)))), e -> openMany(p, Type.REGULAR, FREE_AT_ONCE, true));
-        m.set(42, Items.make(Material.ARMOR_STAND, Lang.t(p, "crate.many.wardrobe")), e -> Menus.wardrobe(p));
-        m.fill(Material.BLACK_STAINED_GLASS_PANE);
-        p.openInventory(m.getInventory());
-        Sfx.play(p, switch (best) {
-            case COMMON -> Sfx.CRATE_COMMON;
-            case RARE -> Sfx.CRATE_RARE;
-            case EPIC -> Sfx.CRATE_EPIC;
-            case LEGENDARY, RELIC -> Sfx.CRATE_BIG;
-        });
-        Sfx.play(p, Sfx.LEVELUP, 0.6f, 1.2f);
-        p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 30 + 10 * won.size(), .4, .6, .4, .3);
-        if (refunds > 0) Lang.msg(p, "crate.many.refunds", Text.fmt(refunds));
+        if (free) Lang.msg(p, "crate.free.used", freeLeft(p));
+        toPlatform(p, slot, type, won);
     }
 
     // ---------------------------------------------------------------- platform
@@ -471,7 +447,7 @@ public final class Crates implements Listener {
             s.chests.add(w.getBlockAt(ox + c[0], oy + 1, oz + c[1]));
         }
         s.entities.add(w.spawn(s.center.clone().add(.5, 3.4, .5), TextDisplay.class, t -> {
-            t.text(Text.mm(Lang.t(s.player, s.type == Type.CHRISTMAS ? "crate.xmas.platform" : "crate.platform")));
+            t.text(Text.mm(Lang.t(s.player, s.type == Type.CHRISTMAS ? "crate.xmas.platform" : s.prizes.size() > 1 ? "crate.platform.many" : "crate.platform", s.prizes.size())));
             t.setBillboard(Display.Billboard.CENTER);
             t.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             t.setShadowed(true);
@@ -507,14 +483,18 @@ public final class Crates implements Listener {
         if (s == null) return (b.getType() == Material.CHEST || b.getType() == Material.ENDER_CHEST) && b.getY() == PLATFORM_Y + 1;
         int i = s.chests.indexOf(b);
         if (i < 0) return b.getType() == Material.CHEST || b.getType() == Material.ENDER_CHEST;
-        if (!s.chosen) choose(s, i);
+        if (!s.revealing && s.left() > 0 && !s.opened.contains(i)) choose(s, i);
         return true;
     }
 
     // ---------------------------------------------------------------- reveal
 
+    /** Opens chest {@code index} with the next prize; after the last one the rest show what else was in there. */
     private void choose(Session s, int index) {
-        s.chosen = true;
+        Prize won = s.prizes.get(s.opened.size());
+        s.opened.add(index);
+        boolean last = s.left() == 0;
+        s.revealing = true;
         if (s.timeout != null) s.timeout.cancel();
         Player p = s.player;
         Block chosen = s.chests.get(index);
@@ -534,7 +514,7 @@ public final class Crates implements Listener {
 
             @Override
             public void run() {
-                if (!p.isOnline()) {
+                if (!p.isOnline() || sessions.get(p.getUniqueId()) != s) {
                     cancel();
                     return;
                 }
@@ -544,12 +524,12 @@ public final class Crates implements Listener {
                     if (t % 3 == 0) Sfx.play(p, Sfx.CRATE_TICK, 0.7f, 0.8f + t / 25f);
                 } else if (t == 30) {
                     prize = w.spawn(top.clone().add(0, -0.3, 0), ItemDisplay.class, d -> {
-                        d.setItemStack(plugin.cosmetics().displayItem(p, s.win));
+                        d.setItemStack(plugin.cosmetics().displayItem(p, won.win()));
                         d.setPersistent(false);
                         d.setTransformation(scaled(0.9f));
                     });
                     s.entities.add(prize);
-                    reveal(s, top);
+                    reveal(s, won, top);
                 } else if (t < 60) {
                     Location l = prize.getLocation().add(0, 0.035, 0);
                     l.setYaw(l.getYaw() + 12);
@@ -557,20 +537,27 @@ public final class Crates implements Listener {
                     if (t == 46) {
                         s.entities.add(w.spawn(top.clone().add(0, 1.55, 0), TextDisplay.class, d -> {
                             Lang.Language lang = Lang.of(p);
-                            d.text(Text.mm(s.win.coloredName(lang) + "\n" + s.win.rarity().tag(lang) + " " + s.win.kindLabel(lang)));
+                            d.text(Text.mm(won.win().coloredName(lang) + "\n" + won.win().rarity().tag(lang) + " " + won.win().kindLabel(lang)));
                             d.setBillboard(Display.Billboard.CENTER);
                             d.setPersistent(false);
                         }));
                     }
                 } else if (t == 60) {
-                    others(s, index);
+                    s.revealing = false;
+                    if (last) others(s);
+                    else {
+                        // the next chest is the player's to pick
+                        p.sendActionBar(Text.mm(Lang.t(p, "crate.next", s.left())));
+                        p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1.4f);
+                        waitForPick(s);
+                    }
                 } else if (t < 160) {
                     Location l = prize.getLocation();
                     l.setYaw(l.getYaw() + 6);
                     prize.teleport(l);
                 } else {
                     cancel();
-                    close(s, true);
+                    if (last) close(s, true);
                     return;
                 }
                 t++;
@@ -583,16 +570,17 @@ public final class Crates implements Listener {
     }
 
     /** The big moment: title, chat, sound, particles and fireworks by rarity. */
-    private void reveal(Session s, Location at) {
+    private void reveal(Session s, Prize won, Location at) {
         Player p = s.player;
-        Rarity r = s.win.rarity();
+        Cosmetic win = won.win();
+        Rarity r = win.rarity();
         World w = at.getWorld();
         Lang.Language l = Lang.of(p);
-        String sub = s.dup ? Lang.t(l, "crate.sub.dup", s.refund) : Lang.t(l, "crate.sub.new", s.win.kindLabel(l).toLowerCase());
-        p.showTitle(Title.title(Text.mm(s.win.coloredName(l)), Text.mm(sub),
+        String sub = won.dup() ? Lang.t(l, "crate.sub.dup", won.refund()) : Lang.t(l, "crate.sub.new", win.kindLabel(l).toLowerCase());
+        p.showTitle(Title.title(Text.mm(win.coloredName(l)), Text.mm(sub),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(600))));
-        if (s.dup) Lang.msg(p, "crate.won.dup", s.win.coloredName(l), r.tag(l), s.refund);
-        else Lang.msg(p, "crate.won", s.win.coloredName(l), r.tag(l));
+        if (won.dup()) Lang.msg(p, "crate.won.dup", win.coloredName(l), r.tag(l), won.refund());
+        else Lang.msg(p, "crate.won", win.coloredName(l), r.tag(l));
         Sfx.play(p, switch (r) {
             case COMMON -> Sfx.CRATE_COMMON;
             case RARE -> Sfx.CRATE_RARE;
@@ -613,7 +601,7 @@ public final class Crates implements Listener {
         if (r.ordinal() >= Rarity.EPIC.ordinal()) {
             for (Player o : plugin.gameLobby().around(p)) {
                 Lang.Language ol = Lang.of(o);
-                Lang.msg(o, "crate.broadcast", p.getName(), s.win.coloredName(ol), r.tag(ol));
+                Lang.msg(o, "crate.broadcast", p.getName(), win.coloredName(ol), r.tag(ol));
             }
             w.spawn(s.center.clone().add(.5, 2, .5), Firework.class, fw -> {
                 FireworkMeta fm = fw.getFireworkMeta();
@@ -625,11 +613,12 @@ public final class Crates implements Listener {
         }
     }
 
-    /** Open the other 7 chests to show what the player could have won. */
-    private void others(Session s, int chosenIndex) {
+    /** Open the chests left closed to show what the player could have won. */
+    private void others(Session s) {
         Player p = s.player;
+        if (s.opened.size() >= s.chests.size()) return;
         for (int i = 0; i < s.chests.size(); i++) {
-            if (i == chosenIndex) continue;
+            if (s.opened.contains(i)) continue;
             Block b = s.chests.get(i);
             Location top = b.getLocation().add(.5, 1.1, .5);
             Cosmetic fake = roll(s.type);

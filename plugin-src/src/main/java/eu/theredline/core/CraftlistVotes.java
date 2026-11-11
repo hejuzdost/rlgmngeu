@@ -193,7 +193,12 @@ public final class CraftlistVotes implements Listener {
         }
         plugin.getLogger().info("Vote (" + service + "): " + name + " +1 crate" + (d == null ? " (waits for the first join)" : ""));
         for (Player o : Bukkit.getOnlinePlayers()) {
-            if (!o.equals(online)) o.sendMessage(Text.mm(Lang.t(o, "cvote.announce", name, link(o))));
+            if (o.equals(online)) continue;
+            // a line of its own with a chime, so it isn't lost in the chat
+            o.sendMessage(net.kyori.adventure.text.Component.empty());
+            o.sendMessage(Text.mm(Lang.t(o, "cvote.announce", name, link(o))));
+            o.sendMessage(net.kyori.adventure.text.Component.empty());
+            o.playSound(o.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 1.4f);
         }
         plugin.discord().vote(name);
     }
