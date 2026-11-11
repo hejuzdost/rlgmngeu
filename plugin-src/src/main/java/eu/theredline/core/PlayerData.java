@@ -35,6 +35,8 @@ public final class PlayerData {
     public final Set<String> bubbleOwned = new LinkedHashSet<>();
     public final java.util.List<String> bubbleNotes = new java.util.ArrayList<>();
     public String hat;
+    /** VIP: the colour of the name (a NamedTextColor name) and the block worn on the head in the lobby (/hat). */
+    public String nameColor, hatBlock;
     public String trail;
     public String gadget;
     public String boots;

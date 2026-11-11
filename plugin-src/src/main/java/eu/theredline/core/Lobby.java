@@ -271,7 +271,7 @@ public final class Lobby implements Listener {
         p.sendMessage(Text.mm(Lang.t(p, "welcome.beta")));
         p.sendMessage(Text.mm(Lang.t(p, "welcome.links")));
         p.sendMessage(Text.mm(Lang.t(p, "welcome.party")));
-        p.sendMessage(Text.mm(Lang.t(p, "welcome.quests", plugin.quests().doneToday(p), Quests.PER_DAY)));
+        p.sendMessage(Text.mm(Lang.t(p, "welcome.quests", plugin.quests().doneToday(p), plugin.quests().perDay(p))));
         if (d.discordId == null) p.sendMessage(Text.mm(Lang.t(p, "welcome.discord", plugin.getConfig().getInt("discord.link-reward", 500))));
         p.sendMessage(Text.mm(rule));
         if (!first) {
@@ -394,7 +394,7 @@ public final class Lobby implements Listener {
         if (g != null) inv.setItem(4, plugin.cosmetics().gadgetItem(p, g));
         inv.setItem(6, boostItem(p));
         inv.setItem(3, dailyItem(p));
-        inv.setItem(1, Items.tag(Items.make(Material.BOOK, Lang.t(p, "item.quests.name", plugin.quests().doneToday(p), Quests.PER_DAY), Lang.lines(p, "item.quests.lore")), "quests"));
+        inv.setItem(1, Items.tag(Items.make(Material.BOOK, Lang.t(p, "item.quests.name", plugin.quests().doneToday(p), plugin.quests().perDay(p)), Lang.lines(p, "item.quests.lore")), "quests"));
         inv.setItem(7, Items.tag(Items.make(Material.ARMOR_STAND, Lang.t(p, "item.wardrobe.name"), Lang.lines(p, "item.wardrobe.lore")), "wardrobe"));
         inv.setItem(5, Items.tag(Items.glow(Items.make(Material.GOLD_INGOT, Lang.t(p, "item.vip.name"), Lang.lines(p, "item.vip.lore"))), "vip_info"));
         // profile, settings, party and the guide: in the inventory (E), a click opens them

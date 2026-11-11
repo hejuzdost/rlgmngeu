@@ -164,7 +164,7 @@ public final class Menus {
 
         // row 6: places in the hub and what to spend coins on
         m.set(45, Items.make(Material.LODESTONE, Lang.t(p, "menu.spawn.name"), Lang.lines(p, "menu.spawn.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().spawn()); });
-        m.set(48, Items.make(Material.BOOK, Lang.t(p, "menu.quests.name"), Lang.lines(p, "menu.quests.lore", pl.quests().doneToday(p), Quests.PER_DAY)),
+        m.set(48, Items.make(Material.BOOK, Lang.t(p, "menu.quests.name"), Lang.lines(p, "menu.quests.lore", pl.quests().doneToday(p), pl.quests().perDay(p))),
                 e -> { click(p); pl.quests().menu(p); });
         m.set(49, Items.glow(Items.make(Material.EMERALD, Lang.t(p, "menu.dshop.name"), Lang.lines(p, "menu.dshop.lore"))), e -> { click(p); pl.dailyShop().menu(p); });
         m.set(50, Items.make(Material.CHEST, Lang.t(p, "menu.crate.name"), Lang.lines(p, "menu.crate.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().crateSpot()); });

@@ -80,6 +80,104 @@ public final class Vip implements Listener {
         return tier(Rank.of(p), p.isOp());
     }
 
+    /** The tier of a player who may be offline (their saved rank and timed VIP). */
+    public static int tier(PlayerData d) {
+        Rank r = Rank.of(d.rank);
+        return tier(r == Rank.DEFAULT ? Rank.timedVip(d) : r, false);
+    }
+
+    // ---------------------------------------------------------------- name colour
+
+    /** The colours: the first six for VIP, all twelve for VIP+. */
+    static final String[] COLORS = {"green", "aqua", "yellow", "light_purple", "gold", "white", "red", "blue", "dark_aqua", "dark_green", "dark_purple", "dark_red"};
+    static final Material[] COLOR_ICONS = {Material.LIME_DYE, Material.LIGHT_BLUE_DYE, Material.YELLOW_DYE, Material.PINK_DYE, Material.ORANGE_DYE, Material.WHITE_DYE,
+            Material.RED_DYE, Material.BLUE_DYE, Material.CYAN_DYE, Material.GREEN_DYE, Material.PURPLE_DYE, Material.BROWN_DYE};
+
+    /** The colour this player's name has (null = the rank's own): only while they still have the VIP it needs. */
+    public static net.kyori.adventure.text.format.NamedTextColor nameColor(Player p) {
+        PlayerData d = RedlineCore.get().data(p);
+        if (d.nameColor == null || RedlineCore.get().disguise().nicked(p)) return null;
+        int i = java.util.Arrays.asList(COLORS).indexOf(d.nameColor);
+        if (i < 0 || tier(p) < (i < 6 ? 1 : 2)) return null;
+        return net.kyori.adventure.text.format.NamedTextColor.NAMES.value(d.nameColor);
+    }
+
+    /** /barva: the name colour in tab, over the head and in chat. */
+    public void colorMenu(Player p) {
+        int t = tier(p);
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 4, Lang.t(p, "vip.color.title"));
+        PlayerData d = plugin.data(p);
+        int[] slots = {10, 11, 12, 13, 14, 15, 19, 20, 21, 22, 23, 24};
+        for (int i = 0; i < COLORS.length; i++) {
+            String c = COLORS[i];
+            int need = i < 6 ? 1 : 2;
+            boolean chosen = c.equals(d.nameColor), allowed = t >= need;
+            org.bukkit.inventory.ItemStack it = Items.make(COLOR_ICONS[i], "<" + c + "><bold>" + p.getName(),
+                    Lang.lines(p, chosen ? "vip.color.chosen" : allowed ? "vip.color.pick" : need == 2 ? "vip.color.plus" : "vip.color.vip"));
+            m.set(slots[i] + (i >= 6 ? 0 : 0), chosen ? Items.glow(it) : it, e -> {
+                if (!allowed) {
+                    Sfx.play(p, Sfx.ERROR, 0.7f, 1f);
+                    Lang.msg(p, need == 2 ? "vip.need.plus" : "vip.need", Lang.t(p, "vip.color.name"));
+                    return;
+                }
+                d.nameColor = c;
+                plugin.dataStore().markDirty();
+                plugin.names().refreshTarget(p);
+                Sfx.play(p, Sfx.CLICK, 0.7f, 1.3f);
+                colorMenu(p);
+            });
+        }
+        m.set(16, Items.make(Material.BARRIER, Lang.t(p, "vip.color.reset"), Lang.lines(p, "vip.color.reset.lore")), e -> {
+            d.nameColor = null;
+            plugin.dataStore().markDirty();
+            plugin.names().refreshTarget(p);
+            colorMenu(p);
+        });
+        m.set(31, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> overview(p));
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    // ---------------------------------------------------------------- /hat
+
+    /** Blocks to wear on the head in the lobby. */
+    static final Material[] HATS = {Material.GLASS, Material.TNT, Material.CARVED_PUMPKIN, Material.JACK_O_LANTERN, Material.MELON, Material.SLIME_BLOCK, Material.HONEY_BLOCK,
+            Material.BEACON, Material.DIAMOND_BLOCK, Material.GOLD_BLOCK, Material.EMERALD_BLOCK, Material.ICE, Material.SPONGE, Material.HAY_BLOCK, Material.BOOKSHELF,
+            Material.NOTE_BLOCK, Material.JUKEBOX, Material.SEA_LANTERN, Material.GLOWSTONE, Material.OAK_LEAVES, Material.CHERRY_LEAVES, Material.CACTUS, Material.REDSTONE_LAMP,
+            Material.MAGMA_BLOCK, Material.CRYING_OBSIDIAN, Material.AMETHYST_BLOCK, Material.PINK_STAINED_GLASS, Material.LIGHT_BLUE_STAINED_GLASS};
+
+    /** /hat: a block on your head in the lobby (VIP). */
+    public void hatMenu(Player p) {
+        if (tier(p) < 1) {
+            Lang.msg(p, "vip.need", "/hat");
+            return;
+        }
+        PlayerData d = plugin.data(p);
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 5, Lang.t(p, "vip.hat.title"));
+        for (int i = 0; i < HATS.length && i < 28; i++) {
+            Material b = HATS[i];
+            boolean on = b.name().equals(d.hatBlock);
+            org.bukkit.inventory.ItemStack it = Items.make(b, "<white><lang:" + b.translationKey() + ">", Lang.lines(p, on ? "vip.hat.on" : "vip.hat.pick"));
+            m.set(10 + i / 7 * 9 + i % 7, on ? Items.glow(it) : it, e -> {
+                d.hatBlock = b.name();
+                // the block shows instead of a hat from the wardrobe
+                d.hat = null;
+                plugin.dataStore().markDirty();
+                plugin.cosmetics().applyAll(p);
+                Sfx.play(p, Sfx.CLICK, 0.7f, 1.2f);
+                hatMenu(p);
+            });
+        }
+        m.set(40, Items.make(Material.BARRIER, Lang.t(p, "vip.hat.off")), e -> {
+            d.hatBlock = null;
+            plugin.dataStore().markDirty();
+            plugin.cosmetics().applyAll(p);
+            hatMenu(p);
+        });
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
     static int tier(Rank r, boolean op) {
         if (op || r.level >= Rank.BUILDER.level) return 2;
         return switch (r) {
@@ -267,6 +365,9 @@ public final class Vip implements Listener {
         m.set(20, Items.make(Material.EMERALD_BLOCK, Lang.t(p, "vip.info.vip.name"), Lang.lines(p, "vip.info.vip.lore")), e -> howToPay(p, false));
         m.set(24, Items.glow(Items.make(Material.GOLD_BLOCK, Lang.t(p, "vip.info.plus.name"), Lang.lines(p, "vip.info.plus.lore"))), e -> howToPay(p, true));
         m.set(22, Items.make(Material.NETHER_STAR, Lang.t(p, "vip.info.all.name"), Lang.lines(p, "vip.info.all.lore")), e -> menu(p));
+        // the VIP extras to set up
+        m.set(30, Items.make(Material.NAME_TAG, Lang.t(p, "vip.color.name"), Lang.lines(p, "vip.color.lore")), e -> colorMenu(p));
+        m.set(32, Items.make(Material.CARVED_PUMPKIN, Lang.t(p, "vip.hat.name"), Lang.lines(p, "vip.hat.lore")), e -> hatMenu(p));
         m.set(38, Items.make(Material.PAPER, Lang.t(p, "vip.info.card.name"), Lang.lines(p, "vip.info.card.lore")), e -> {
             p.closeInventory();
             Lang.msg(p, "vip.info.card.chat", SHOP_URL);

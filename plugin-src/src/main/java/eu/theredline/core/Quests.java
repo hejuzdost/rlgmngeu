@@ -74,6 +74,15 @@ public final class Quests {
     }
 
     public static final int PER_DAY = 3;
+
+    /** Daily quests: 3, VIP and VIP+ get a 4th. */
+    public static int perDay(PlayerData d) {
+        return PER_DAY + (Vip.tier(d) >= 1 ? 1 : 0);
+    }
+
+    public int perDay(Player p) {
+        return perDay(plugin.data(p));
+    }
     /** Minutes of the boost a finished weekly quest gives. */
     private static final int WEEKLY_BOOST = 60;
 
@@ -118,7 +127,19 @@ public final class Quests {
             d.quests.clear();
             List<Def> pool = new ArrayList<>(DAILY.values());
             java.util.Collections.shuffle(pool);
-            for (int i = 0; i < PER_DAY && i < pool.size(); i++) d.quests.add(entry(pool.get(i), pool.get(i).stat().applyAsLong(d), false));
+            for (int i = 0; i < perDay(d) && i < pool.size(); i++) d.quests.add(entry(pool.get(i), pool.get(i).stat().applyAsLong(d), false));
+            changed = true;
+        }
+        // VIP bought during the day: the extra quest comes at once
+        if (d.quests.size() < perDay(d)) {
+            java.util.Set<String> have = new java.util.HashSet<>();
+            for (String q : d.quests) if (parts(q) != null) have.add(parts(q)[0]);
+            List<Def> pool = new ArrayList<>(DAILY.values());
+            java.util.Collections.shuffle(pool);
+            for (Def x : pool) {
+                if (d.quests.size() >= perDay(d)) break;
+                if (have.add(x.id())) d.quests.add(entry(x, x.stat().applyAsLong(d), false));
+            }
             changed = true;
         }
         if (d.questWeek != week()) {

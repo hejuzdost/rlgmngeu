@@ -229,8 +229,9 @@ public final class Market {
         }
         listings.remove(l);
         p.getInventory().addItem(l.item.clone());
-        long earned = l.price - l.price * FEE_PERCENT / 100;
         PlayerData seller = plugin.dataStore().get(l.seller);
+        // VIP and VIP+ sell without the fee
+        long earned = Vip.tier(seller) >= 1 ? l.price : l.price - l.price * FEE_PERCENT / 100;
         seller.coins += earned;
         plugin.economy().gain(seller.name, earned, "Prodej na trhu");
         plugin.dataStore().markDirty();

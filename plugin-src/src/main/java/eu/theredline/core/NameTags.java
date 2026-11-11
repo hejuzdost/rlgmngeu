@@ -76,7 +76,8 @@ public final class NameTags implements Listener {
         t.prefix(Text.mm(gamePrefix.containsKey(target.getUniqueId()) ? gamePrefix.get(target.getUniqueId()) : prefix(viewer, target)));
         String badge = NameBadges.in(viewer, target);
         t.suffix(Text.mm(" " + Levels.tag(target) + (badge.isEmpty() ? "" : " " + badge)));
-        t.color(gameColor.getOrDefault(target.getUniqueId(), Rank.shown(target).color));
+        var own = Vip.nameColor(target);
+        t.color(gameColor.getOrDefault(target.getUniqueId(), own != null ? own : Rank.shown(target).color));
         // a disguised player's real name stays hidden; Disguise draws the nick instead
         t.setOption(Team.Option.NAME_TAG_VISIBILITY, hidden.contains(target.getUniqueId()) || plugin.disguise().nicked(target) ? Team.OptionStatus.NEVER : Team.OptionStatus.ALWAYS);
         if (!t.hasEntry(target.getName())) t.addEntry(target.getName());

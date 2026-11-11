@@ -70,6 +70,8 @@ public final class DataStore {
             d.owned.addAll(s.getStringList("owned"));
             d.owned.removeIf(id -> id.startsWith("badge_")); // the wardrobe badges are gone
             d.hat = s.getString("hat");
+            d.nameColor = s.getString("name-color");
+            d.hatBlock = s.getString("hat-block");
             d.trail = s.getString("trail");
             d.gadget = s.getString("gadget");
             d.boots = s.getString("boots");
@@ -302,6 +304,8 @@ public final class DataStore {
             s.set("swear-at", d.swearAt == 0 ? null : d.swearAt);
             s.set("owned", d.owned.stream().toList());
             s.set("hat", d.hat);
+            s.set("name-color", d.nameColor);
+            s.set("hat-block", d.hatBlock);
             s.set("trail", d.trail);
             s.set("gadget", d.gadget);
             s.set("boots", d.boots);

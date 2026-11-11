@@ -88,6 +88,12 @@ commands:
   vote:
     description: Vote for the server on CraftList (a free crate for every vote)
     aliases: [hlasuj, craftlist]
+  barva:
+    description: VIP - the colour of your name in tab, over your head and in chat
+    aliases: [namecolor, color]
+  hat:
+    description: VIP - a block on your head in the lobby
+    aliases: [klobouk]
   hlasovat:
     description: Vote for the day / clear weather (survival, skyblock)
     usage: /hlasovat ano|ne
