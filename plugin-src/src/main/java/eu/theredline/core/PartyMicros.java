@@ -508,6 +508,7 @@ final class PartyMicros {
             lavaWait = Math.max(35, 70 - elapsed() / 30);
             for (Player p : g.onlinePlaying()) p.playSound(p.getLocation(), Sound.BLOCK_LAVA_POP, 0.8f, 0.8f);
         }
+        Player top = null;
         for (Player p : in()) {
             Location l = p.getLocation();
             if (l.getY() < lavaY + 0.9) {
@@ -515,6 +516,22 @@ final class PartyMicros {
                 g.out(p);
                 continue;
             }
+            // the gold on top is the goal: the first one standing on it wins
+            if (top == null && under(p).getType() == Material.GOLD_BLOCK && ((org.bukkit.entity.Entity) p).isOnGround()) top = p;
+        }
+        if (top != null) {
+            for (Player o : g.onlinePlaying()) {
+                Lang.msg(o, "pg.lava.top", top.getName());
+                o.playSound(o.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.2f);
+            }
+            // the lowest go first, so whoever climbed higher ranks better
+            List<Player> rest = new ArrayList<>(in());
+            rest.remove(top);
+            rest.sort(java.util.Comparator.comparingDouble(o -> o.getLocation().getY()));
+            for (Player o : rest) g.out(o);
+            return;
+        }
+        for (Player p : in()) {
             // a platform crumbles a little after someone stood on it
             Block b = under(p);
             if (b.getY() > Y && !b.getType().isAir() && b.getType() != Material.GOLD_BLOCK && !crumbling.containsKey(key(b))) crumbling.put(key(b), ticks() - 50);
@@ -1060,7 +1077,25 @@ final class PartyMicros {
     /** A fall below the arena that doesn't count as out. */
     boolean fall(Player p) {
         if (g.micro != PartyGames.Micro.BLOCKS) return g.micro == PartyGames.Micro.ELYTRA;
-        // no way back during the drop: they come back with the next floor
+        // the floor is gone but for the right tiles: put them on the nearest one (no points for it), or they would
+        // fall again and again until the next floor
+        if (step == 1 && target != null) {
+            Block best = null;
+            double bestD = Double.MAX_VALUE;
+            Location at = p.getLocation();
+            for (int x = -11; x <= 11; x++) for (int z = -11; z <= 11; z++) {
+                Block b = w().getBlockAt(x, Y, z);
+                if (b.getType() != target) continue;
+                double d = (x - at.getX()) * (x - at.getX()) + (z - at.getZ()) * (z - at.getZ());
+                if (d < bestD) { bestD = d; best = b; }
+            }
+            if (best != null) {
+                p.teleport(new Location(w(), best.getX() + 0.5, Y + 1.1, best.getZ() + 0.5, at.getYaw(), 0));
+                p.setFallDistance(0);
+                p.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
+                return true;
+            }
+        }
         double a = rnd.nextDouble() * Math.PI * 2;
         p.teleport(new Location(w(), Math.cos(a) * 6 + 0.5, Y + 4, Math.sin(a) * 6 + 0.5, p.getLocation().getYaw(), 0));
         p.setFallDistance(0);
