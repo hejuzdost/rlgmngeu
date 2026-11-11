@@ -128,7 +128,6 @@ public final class AdminMenu {
 
             List<Btn> server = new ArrayList<>();
             server.add(new Btn(item(p, Material.COMMAND_BLOCK, "admin.server.name", "admin.server.lore"), e -> { click(p); if (can(p, Rank.ADMINISTRATOR)) server(p); }));
-            server.add(promoButton(p));
             rows.add(new Object[]{Material.REDSTONE_TORCH, "admin.sec.server", server});
         }
 
@@ -152,27 +151,6 @@ public final class AdminMenu {
         m.set((rows.size() + 1) * 9 + 4, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
-    }
-
-    /** The launch event: free VIP for the first players (admins). */
-    private Btn promoButton(Player p) {
-        VipPromo promo = plugin.vipPromo();
-        java.util.List<String> lore = new java.util.ArrayList<>(Lang.lines(p, "admin.promo.lore", promo.given(), promo.max(), promo.days(),
-                Lang.t(p, promo.enabled() ? "admin.promo.on" : "admin.promo.off")));
-        java.util.List<String> got = promo.list();
-        if (!got.isEmpty()) {
-            lore.add("");
-            lore.add(Lang.t(p, "admin.promo.last"));
-            for (int i = Math.max(0, got.size() - 8); i < got.size(); i++) lore.add("<dark_gray>• <white>" + got.get(i).split("\\|")[0]);
-        }
-        lore.add("");
-        lore.add(Lang.t(p, promo.given() >= promo.max() ? "admin.promo.done" : promo.enabled() ? "admin.promo.click.off" : "admin.promo.click.on"));
-        return new Btn(Items.make(promo.enabled() ? Material.GOLD_INGOT : Material.IRON_INGOT, Lang.t(p, "admin.promo.name"), lore), e -> {
-            click(p);
-            if (!can(p, Rank.ADMINISTRATOR) || promo.given() >= promo.max()) return;
-            promo.setEnabled(!promo.enabled());
-            open(p);
-        });
     }
 
     /** Minigame editing: pick a game, then a map to edit (MapEdits); and the builds of Speed Builders. */

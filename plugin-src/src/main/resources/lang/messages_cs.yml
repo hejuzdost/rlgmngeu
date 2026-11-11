@@ -5790,21 +5790,6 @@ bub.look.vipplus: "<gold>Jen pro VIP+\n<gray>Exkluzivní skin pro hráče s VIP+
 bub.look.vipplus.yes: "<gold>VIP+ skin\n<yellow>Klikni a nasaď"
 bub.look.vipplusonly: "<red>Tenhle skin je jen pro <gold>VIP+</gold>. Víc pod zlatým ingotem v lobby."
 
-vippromo.got: "<gold><bold>✦ Gratulujeme!</bold> <yellow>Patříš mezi prvních <white>{1}</white> hráčů a dostal jsi <green><bold>VIP</bold></green> <yellow>na <white>{0} dní</white> zdarma!"
-vippromo.left: "<gold>✦ <yellow>Akce VIP zdarma: zbývá už jen <white>{0}</white> z <white>{1}</white> VIP. Pozvi kamarády!"
-vippromo.over: "<gold>✦ <yellow>Akce VIP zdarma skončila, všech <white>{1}</white> VIP je rozdáno. Díky!"
-admin.promo.name: "<gold><bold>Akce: VIP zdarma"
-admin.promo.lore: "<gray>Prvních <white>{1}</white> hráčů, co se připojí, dostane
-<gray>VIP na <white>{2} dní</white> (1 na účet a IP, jen bez ranku).
-
-<gray>Rozdáno: <yellow><bold>{0}</bold> <gray>/ <white>{1}
-<gray>Stav: {3}"
-admin.promo.on: "<green>zapnuto"
-admin.promo.off: "<red>vypnuto"
-admin.promo.last: "<gray>Poslední, kdo VIP dostali:"
-admin.promo.click.off: "<yellow>Klikni a akci vypni"
-admin.promo.click.on: "<yellow>Klikni a akci zapni"
-admin.promo.done: "<green>Všechna VIP jsou rozdaná, akce skončila"
 premium.hint: "<gold><bold>✦ Máš koupený Minecraft?</bold>
 <gray>Napiš <yellow><click:suggest_command:/premium><hover:show_text:'<yellow>Klikni a pak Enter'>/premium</hover></click></yellow> a už se nebudeš muset přihlašovat heslem, hra tě pustí sama.
 <red><bold>⚠ Jen s originálkou</bold> <gray>(oficiální launcher a koupený účet). Na warezu to nepiš, ověření neprojde.

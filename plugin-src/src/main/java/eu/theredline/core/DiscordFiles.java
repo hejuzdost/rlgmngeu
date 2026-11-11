@@ -43,7 +43,6 @@ final class DiscordFiles {
             new Entry("reports", "Reporty (reports.yml)", "plugins/RedlineCore/reports.yml"),
             new Entry("punishments", "Tresty (punishments.yml)", "plugins/RedlineCore/punishments.yml"),
             new Entry("bugs", "Seznam bugů (bugs/bugs.yml)", "plugins/RedlineCore/bugs/bugs.yml"),
-            new Entry("vippromo", "Akce VIP zdarma (vip-promo.yml)", "plugins/RedlineCore/vip-promo.yml"),
             new Entry("vip", "VIP (vip.yml, vip-pending.yml)", "plugins/RedlineCore/vip*.yml"),
             new Entry("rewards", "Odměny týmu (staff-rewards.yml)", "plugins/RedlineCore/staff-rewards.yml"),
             new Entry("ai", "Bublina: zprávy s AI (ai-usage.yml)", "plugins/RedlineCore/survival/bublina/ai-usage.yml"));

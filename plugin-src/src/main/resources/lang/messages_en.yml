@@ -5790,21 +5790,6 @@ bub.look.vipplus: "<gold>VIP+ only\n<gray>An exclusive skin for VIP+ players."
 bub.look.vipplus.yes: "<gold>VIP+ skin\n<yellow>Click to wear"
 bub.look.vipplusonly: "<red>This skin is <gold>VIP+</gold> only. More under the gold ingot in the lobby."
 
-vippromo.got: "<gold><bold>✦ Congratulations!</bold> <yellow>You are one of the first <white>{1}</white> players and got <green><bold>VIP</bold></green> <yellow>for <white>{0} days</white> for free!"
-vippromo.left: "<gold>✦ <yellow>Free VIP event: only <white>{0}</white> of <white>{1}</white> VIP left. Invite your friends!"
-vippromo.over: "<gold>✦ <yellow>The free VIP event is over, all <white>{1}</white> VIP are given out. Thanks!"
-admin.promo.name: "<gold><bold>Event: free VIP"
-admin.promo.lore: "<gray>The first <white>{1}</white> players who join get
-<gray>VIP for <white>{2} days</white> (1 per account and IP, no rank only).
-
-<gray>Given: <yellow><bold>{0}</bold> <gray>/ <white>{1}
-<gray>State: {3}"
-admin.promo.on: "<green>on"
-admin.promo.off: "<red>off"
-admin.promo.last: "<gray>Last to get VIP:"
-admin.promo.click.off: "<yellow>Click to turn the event off"
-admin.promo.click.on: "<yellow>Click to turn the event on"
-admin.promo.done: "<green>All VIP are given out, the event is over"
 premium.hint: "<gold><bold>✦ Do you own Minecraft?</bold>
 <gray>Type <yellow><click:suggest_command:/premium><hover:show_text:'<yellow>Click, then Enter'>/premium</hover></click></yellow> and you won't need your password anymore, the game lets you in by itself.
 <red><bold>⚠ Bought accounts only</bold> <gray>(official launcher). Don't use it on a cracked client, the check will fail.

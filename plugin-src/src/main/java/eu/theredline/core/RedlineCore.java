@@ -58,7 +58,6 @@ public final class RedlineCore extends JavaPlugin {
     private Reports reports;
     private Bugs bugs;
     private Vip vip;
-    private VipPromo vipPromo;
     private CraftlistVotes votes;
     private Boosts boosts;
     private HubGifts hubGifts;
@@ -170,7 +169,6 @@ public final class RedlineCore extends JavaPlugin {
         bugs = new Bugs(this);
         bugs.load();
         vip = new Vip(this);
-        vipPromo = new VipPromo(this);
         votes = new CraftlistVotes(this);
         boosts = new Boosts(this);
         boosts.start();
@@ -248,7 +246,6 @@ public final class RedlineCore extends JavaPlugin {
         hubGifts = new HubGifts(this);
         hubGifts.start();
         getServer().getPluginManager().registerEvents(hubGifts, this);
-        getServer().getPluginManager().registerEvents(vipPromo, this);
         getServer().getPluginManager().registerEvents(votes, this);
         votes.start();
         music = new Music(this);
@@ -394,7 +391,6 @@ public final class RedlineCore extends JavaPlugin {
     public Vip vip() { return vip; }
     private Music music;
     public Music music() { return music; }
-    public VipPromo vipPromo() { return vipPromo; }
     public CraftlistVotes votes() { return votes; }
     public Boosts boosts() { return boosts; }
     public HubGifts hubGifts() { return hubGifts; }
