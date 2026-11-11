@@ -5273,6 +5273,7 @@ bub.lastfree: "<yellow>That was your last free message for Bubbles today. Each e
 bub.poor: "<red>You're out of free messages and don't have <gold>{0} coins</gold> for another. Bubbles only understands basic orders now."
 bub.refund: "<gray>Bubbles didn't answer, here are your <gold>{0} coins</gold> back."
 bub.notyours: "<gray>This Bubbles belongs to someone else."
+bub.fed: "<green>+{0} energy <gray>({1}/{2})"
 bub.l.picked: "I'm in your pocket! It's dark and something's ticking. Keep talking to me!\nInto the inventory! I'm next to your food and I promise nothing!"
 bub.l.placed: "Freedom! Ground! My favourite thing to be on!\nI'm back! The world missed me!"
 bub.l.pickfull: "You have no free space! For what? For dirt?!"

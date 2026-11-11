@@ -5273,6 +5273,7 @@ bub.lastfree: "<yellow>To byla poslední zpráva pro Bublinu zdarma na dnešek. 
 bub.poor: "<red>Zprávy zdarma ti došly a na další nemáš <gold>{0} coinů</gold>. Bublina teď rozumí jen základním povelům."
 bub.refund: "<gray>Bublina neodpověděla, vracím <gold>{0} coinů</gold>."
 bub.notyours: "<gray>Tahle Bublina patří někomu jinému."
+bub.fed: "<green>+{0} energie <gray>({1}/{2})"
 bub.l.picked: "Jsem v kapse! Je tu tma a něco tu tiká. Mluv se mnou dál!\nHop do inventáře! Sousedím s tvým jídlem a nic neslibuju!"
 bub.l.placed: "Svoboda! Zem! Moje oblíbená věc pod sebou!\nJá jsem zpátky! Chyběla jsem světu!"
 bub.l.pickfull: "Nemáš volné místo! Kvůli komu? Kvůli hlíně?!"

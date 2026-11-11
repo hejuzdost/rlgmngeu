@@ -430,7 +430,27 @@ public final class Bubble implements Listener {
             return;
         }
         if (p.isSneaking()) menu(p);
+        else if (nutrition(p.getInventory().getItemInMainHand().getType()) > 0) feedHand(p, b);
         else stow(p, b);
+    }
+
+    /** Right click on her with food or coal in the hand: one piece, a little energy. */
+    private void feedHand(Player p, Buddy b) {
+        if (saysAway(p, b)) return;
+        if (b.energy >= maxEnergy(p)) {
+            sayLine(p, b, "bub.l.full");
+            return;
+        }
+        ItemStack it = p.getInventory().getItemInMainHand();
+        int gain = nutrition(it.getType());
+        it.setAmount(it.getAmount() - 1);
+        p.getInventory().setItemInMainHand(it.getAmount() > 0 ? it : null);
+        setEnergy(p, b, b.energy + gain);
+        p.playSound(p.getLocation(), Sound.ENTITY_GENERIC_EAT, 0.8f, 1.4f);
+        if (b.body != null) b.body.getWorld().spawnParticle(Particle.HEART, b.body.getLocation().add(0, 0.9, 0), 2, 0.2, 0.1, 0.2, 0);
+        mood.cared(p, b, 1);
+        face.joy(b);
+        p.sendActionBar(Text.mm(Lang.t(p, "bub.fed", gain, b.energy, maxEnergy(p))));
     }
 
     static boolean isBody(Entity e) {
@@ -1941,10 +1961,11 @@ public final class Bubble implements Listener {
     // ---------------------------------------------------------------- feeding and the menu
 
     private static int nutrition(Material m) {
-        if (m == Material.COAL || m == Material.CHARCOAL) return 10;
+        // a piece of food or coal is worth three minutes of rest (resting gives one energy a minute)
+        if (m == Material.COAL || m == Material.CHARCOAL) return 3;
         if (m == Material.GOLDEN_APPLE) return 40;
         if (m == Material.ENCHANTED_GOLDEN_APPLE) return 100;
-        return m.isEdible() ? 6 : 0;
+        return m.isEdible() ? 3 : 0;
     }
 
     /** An order from a menu. */
