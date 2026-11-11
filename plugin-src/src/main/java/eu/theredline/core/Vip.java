@@ -310,7 +310,7 @@ public final class Vip implements Listener {
     }
 
     /** Where VIP is bought (paying by card is 20 % cheaper there). */
-    static final String SHOP_URL = "https://www.crew.sk/vip/market/buy/123559";
+    static final String SHOP_URL = "https://shop.rlgmng.eu";
 
     /**
      * The gold ingot in the lobby: VIP and VIP+ side by side with their price and main perks, every perk by game,
