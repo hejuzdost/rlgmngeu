@@ -1066,13 +1066,6 @@ public final class RedlineCore extends JavaPlugin {
                 if (sender instanceof Player p) vip.colorMenu(p);
                 return true;
             }
-            case "hat" -> {
-                if (sender instanceof Player p) {
-                    if (!lobby.isLobby(p.getWorld()) || busy(p)) Lang.msg(p, "vip.hat.lobby");
-                    else vip.hatMenu(p);
-                }
-                return true;
-            }
             case "vote" -> {
                 votes.command(sender, args);
                 return true;

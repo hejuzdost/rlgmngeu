@@ -138,46 +138,6 @@ public final class Vip implements Listener {
         p.openInventory(m.getInventory());
     }
 
-    // ---------------------------------------------------------------- /hat
-
-    /** Blocks to wear on the head in the lobby. */
-    static final Material[] HATS = {Material.GLASS, Material.TNT, Material.CARVED_PUMPKIN, Material.JACK_O_LANTERN, Material.MELON, Material.SLIME_BLOCK, Material.HONEY_BLOCK,
-            Material.BEACON, Material.DIAMOND_BLOCK, Material.GOLD_BLOCK, Material.EMERALD_BLOCK, Material.ICE, Material.SPONGE, Material.HAY_BLOCK, Material.BOOKSHELF,
-            Material.NOTE_BLOCK, Material.JUKEBOX, Material.SEA_LANTERN, Material.GLOWSTONE, Material.OAK_LEAVES, Material.CHERRY_LEAVES, Material.CACTUS, Material.REDSTONE_LAMP,
-            Material.MAGMA_BLOCK, Material.CRYING_OBSIDIAN, Material.AMETHYST_BLOCK, Material.PINK_STAINED_GLASS, Material.LIGHT_BLUE_STAINED_GLASS};
-
-    /** /hat: a block on your head in the lobby (VIP). */
-    public void hatMenu(Player p) {
-        if (tier(p) < 1) {
-            Lang.msg(p, "vip.need", "/hat");
-            return;
-        }
-        PlayerData d = plugin.data(p);
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 5, Lang.t(p, "vip.hat.title"));
-        for (int i = 0; i < HATS.length && i < 28; i++) {
-            Material b = HATS[i];
-            boolean on = b.name().equals(d.hatBlock);
-            org.bukkit.inventory.ItemStack it = Items.make(b, "<white><lang:" + b.translationKey() + ">", Lang.lines(p, on ? "vip.hat.on" : "vip.hat.pick"));
-            m.set(10 + i / 7 * 9 + i % 7, on ? Items.glow(it) : it, e -> {
-                d.hatBlock = b.name();
-                // the block shows instead of a hat from the wardrobe
-                d.hat = null;
-                plugin.dataStore().markDirty();
-                plugin.cosmetics().applyAll(p);
-                Sfx.play(p, Sfx.CLICK, 0.7f, 1.2f);
-                hatMenu(p);
-            });
-        }
-        m.set(40, Items.make(Material.BARRIER, Lang.t(p, "vip.hat.off")), e -> {
-            d.hatBlock = null;
-            plugin.dataStore().markDirty();
-            plugin.cosmetics().applyAll(p);
-            hatMenu(p);
-        });
-        m.fill(Material.BLACK_STAINED_GLASS_PANE);
-        p.openInventory(m.getInventory());
-    }
-
     static int tier(Rank r, boolean op) {
         if (op || r.level >= Rank.BUILDER.level) return 2;
         return switch (r) {
@@ -366,8 +326,7 @@ public final class Vip implements Listener {
         m.set(24, Items.glow(Items.make(Material.GOLD_BLOCK, Lang.t(p, "vip.info.plus.name"), Lang.lines(p, "vip.info.plus.lore"))), e -> howToPay(p, true));
         m.set(22, Items.make(Material.NETHER_STAR, Lang.t(p, "vip.info.all.name"), Lang.lines(p, "vip.info.all.lore")), e -> menu(p));
         // the VIP extras to set up
-        m.set(30, Items.make(Material.NAME_TAG, Lang.t(p, "vip.color.name"), Lang.lines(p, "vip.color.lore")), e -> colorMenu(p));
-        m.set(32, Items.make(Material.CARVED_PUMPKIN, Lang.t(p, "vip.hat.name"), Lang.lines(p, "vip.hat.lore")), e -> hatMenu(p));
+        m.set(31, Items.make(Material.NAME_TAG, Lang.t(p, "vip.color.name"), Lang.lines(p, "vip.color.lore")), e -> colorMenu(p));
         m.set(38, Items.make(Material.PAPER, Lang.t(p, "vip.info.card.name"), Lang.lines(p, "vip.info.card.lore")), e -> {
             p.closeInventory();
             Lang.msg(p, "vip.info.card.chat", SHOP_URL);

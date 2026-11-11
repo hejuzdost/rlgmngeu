@@ -178,9 +178,6 @@ public final class CosmeticManager implements Listener {
             ItemStack it = new ItemStack(hat.hasModel() ? Material.PAPER : hat.icon());
             if (hat.hasModel()) model(it, hat.id());
             put(p, org.bukkit.inventory.EquipmentSlot.HEAD, Items.tag(it, "hat"));
-        } else if (morph == null && d.hatBlock != null && Vip.tier(p) >= 1 && Material.matchMaterial(d.hatBlock) != null) {
-            // VIP /hat: a block on the head
-            put(p, org.bukkit.inventory.EquipmentSlot.HEAD, Items.tag(new ItemStack(Material.matchMaterial(d.hatBlock)), "hat"));
         } else {
             put(p, org.bukkit.inventory.EquipmentSlot.HEAD, null);
         }
