@@ -10,7 +10,7 @@ import java.util.Random;
  * The later maps of Katastrofy, each with a building language of its own: a castle on its hill, a desert town around
  * an oasis, a Japanese village with a pagoda, a farm with a barn and a windmill, a jungle with a stepped temple.
  */
-final class DisMapsNew extends DisMaps {
+class DisMapsNew extends DisMaps {
     private static final String[] WALL = {"stone_bricks", "stone_bricks", "cracked_stone_bricks", "andesite", "mossy_stone_bricks", "stone_bricks"};
     private static final String[] MOSSY = {"mossy_stone_bricks", "mossy_cobblestone", "stone_bricks", "mossy_stone_bricks", "cracked_stone_bricks", "cobblestone", "moss_block"};
 

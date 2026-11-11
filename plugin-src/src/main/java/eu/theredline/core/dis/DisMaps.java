@@ -18,7 +18,7 @@ import java.util.Random;
  */
 class DisMaps {
     static final int Y = 100, HALF = 40, COUNT = 10;
-    private static final String[] KEYS = {"town", "harbor", "city", "forest", "mountain", "castle", "oasis", "sakura", "farm", "jungle"};
+    private static final String[] KEYS = {"funfair", "harbor", "western", "forest", "mountain", "castle", "oasis", "sakura", "farm", "jungle"};
 
     private final Map<String, BlockData> cache = new HashMap<>();
     /** Block to place by packed position. */
@@ -37,6 +37,16 @@ class DisMaps {
         nz = r.nextDouble() * 1000;
     }
 
+    /** Maps that replaced an older one under the same number: a snapshot the team saved of the old one must not be used for them. */
+    static boolean replaced(int map) {
+        return map == 0 || map == 2;
+    }
+
+    /** Every map is always built the same way, so what was checked from all sides is what gets played. */
+    static Map<Long, BlockData> build(int map) {
+        return build(map, new Random(String.valueOf(map).hashCode()));
+    }
+
     static String key(int map) {
         return "dis.map." + KEYS[map];
     }
@@ -50,11 +60,11 @@ class DisMaps {
     static int z(long k) { return (int) (k & 0x3FF) - 512; }
 
     static Map<Long, BlockData> build(int map, Random r) {
-        DisMapsNew m = new DisMapsNew(r);
+        DisMapsPro m = new DisMapsPro(r);
         switch (map) {
-            case 0 -> m.town();
+            case 0 -> m.funfair();
             case 1 -> m.harbor();
-            case 2 -> m.city();
+            case 2 -> m.western();
             case 3 -> m.forest();
             case 4 -> m.mountain();
             case 5 -> m.castle();
@@ -70,7 +80,18 @@ class DisMaps {
     // ---------------------------------------------------------------- basic placing
 
     void put(int x, int y, int z, String s) {
-        plan.put(pack(x, y, z), cache.computeIfAbsent(s, t -> Bukkit.createBlockData("minecraft:" + t)));
+        plan.put(pack(x, y, z), cache.computeIfAbsent(s, t -> {
+            try {
+                return Bukkit.createBlockData("minecraft:" + t);
+            } catch (IllegalArgumentException e) {
+                // a state this version doesn't know: the plain block, so one bad detail never stops a round
+                try {
+                    return Bukkit.createBlockData("minecraft:" + (t.contains("[") ? t.substring(0, t.indexOf('[')) : t));
+                } catch (IllegalArgumentException e2) {
+                    return Bukkit.createBlockData("minecraft:stone");
+                }
+            }
+        }));
     }
 
     void box(int x1, int y1, int z1, int x2, int y2, int z2, String s) {

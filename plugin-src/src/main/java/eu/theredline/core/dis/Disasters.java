@@ -373,7 +373,7 @@ public final class Disasters implements Arena {
     private Map<Long, BlockData> planOf(int n) {
         if (n < DisMaps.COUNT) {
             customMap = null;
-            return store.has(String.valueOf(n)) ? store.plan(String.valueOf(n)) : DisMaps.build(n, rnd);
+            return store.has(String.valueOf(n)) ? store.plan(String.valueOf(n)) : DisMaps.build(n);
         }
         List<String> live = store.liveIds();
         if (n - DisMaps.COUNT >= live.size()) {

@@ -47,6 +47,8 @@ final class DisStore {
     }
 
     private File file(String id) {
+        // a built-in map that was replaced by a new one keeps its number: the snapshot of the old one is left alone
+        if (id.matches("[0-9]{1,2}") && DisMaps.replaced(Integer.parseInt(id))) return new File(dir, id + "-v2.dat");
         return new File(dir, id + ".dat");
     }
 
