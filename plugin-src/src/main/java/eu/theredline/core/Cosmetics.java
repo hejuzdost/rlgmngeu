@@ -335,7 +335,12 @@ public final class Cosmetics {
     }
 
     /** Pick a rarity by weight, then a cosmetic of that rarity. */
+    /** VIP for 3 months and VIP+ for a month are a lottery of their own: 1 in 10 000 and 1 in 25 000 a crate. */
+    public static final int VIP_ODDS = 10_000, VIP_PLUS_ODDS = 25_000;
+
     public static Cosmetic roll(Random r, boolean relic) {
+        if (r.nextInt(VIP_PLUS_ODDS) == 0) return byId("vipplus_30d");
+        if (r.nextInt(VIP_ODDS) == 0) return byId("vip_90d");
         int[] w = weights(relic);
         int n = r.nextInt(100);
         Rarity rarity = Rarity.COMMON;
@@ -348,7 +353,8 @@ public final class Cosmetics {
         }
         Rarity pick = rarity;
         // the badges are retired (the ranked emblem is shown after the name instead)
-        List<Cosmetic> pool = ALL.stream().filter(c -> c.rarity() == pick && !christmas(c) && c.kind() != Kind.BADGE).toList();
+        List<Cosmetic> pool = ALL.stream().filter(c -> c.rarity() == pick && !christmas(c) && c.kind() != Kind.BADGE
+                && !c.id().equals("vip_90d") && !c.id().equals("vipplus_30d")).toList();
         return pool.get(r.nextInt(pool.size()));
     }
 }

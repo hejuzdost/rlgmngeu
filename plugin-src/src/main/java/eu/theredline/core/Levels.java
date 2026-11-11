@@ -120,31 +120,44 @@ public final class Levels {
     /** /level: progress and the next rewards. */
     public static void menu(RedlineCore pl, Player p) {
         PlayerData d = pl.data(p);
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 4, Lang.t(p, "level.title"));
+        // a column down the middle: the level on top, the bar under it, the next levels, the buttons at the bottom
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 6, Lang.t(p, "level.title"));
         int pct = Math.round(progress(d) * 100);
         StringBuilder bar = new StringBuilder("<green>");
         for (int i = 0; i < 20; i++) {
             if (i == pct / 5) bar.append("<dark_gray>");
             bar.append('|');
         }
-        m.set(4, Items.make(Material.EXPERIENCE_BOTTLE, Lang.t(p, "level.current", label(d)),
-                Lang.lines(p, "level.current.lore", Text.fmt(d.levelXp), Text.fmt(need(d.level)), pct, bar.toString())));
+        String xp = Text.fmt(d.levelXp) + " / " + Text.fmt(need(d.level));
+        m.set(4, Items.glow(Items.make(Material.EXPERIENCE_BOTTLE, Lang.t(p, "level.current", label(d)),
+                Lang.lines(p, "level.current.lore", Text.fmt(d.levelXp), Text.fmt(need(d.level)), pct, bar.toString()))));
+        // the progress bar: seven panes, green as far as the level has got
+        int filled = Math.round(progress(d) * 7);
+        for (int i = 0; i < 7; i++) {
+            m.set(10 + i, Items.make(i < filled ? Material.LIME_STAINED_GLASS_PANE : Material.GRAY_STAINED_GLASS_PANE,
+                    Lang.t(p, "level.bar", pct), List.of("<gray>" + xp + " XP")));
+        }
+        // the next seven levels; every 5th and 10th stand out
         for (int i = 0; i < 7; i++) {
             int lv = d.level + 1 + i;
-            boolean big = lv % 5 == 0;
+            Material icon = lv % 10 == 0 ? Material.GOLD_BLOCK : lv % 5 == 0 ? Material.GOLD_INGOT : Material.GOLD_NUGGET;
             List<String> lore = new ArrayList<>(Lang.lines(p, "level.next.lore", Text.fmt(reward(lv))));
+            if (lv % 5 == 0) lore.add(Lang.t(p, "level.next.milestone"));
             if (lv % 25 == 0) lore.add(Lang.t(p, "level.next.announce"));
-            m.set(19 + i, Items.make(big ? Material.GOLD_BLOCK : Material.GOLD_NUGGET, Lang.t(p, "level.next", color(lv) + lv), lore));
+            if (i == 0) lore.add(Lang.t(p, "level.next.left", Text.fmt(Math.max(0, need(d.level) - d.levelXp))));
+            org.bukkit.inventory.ItemStack it = Items.make(icon, Lang.t(p, "level.next", color(lv) + lv), lore);
+            if (lv % 5 == 0) Items.glow(it);
+            m.set(28 + i, it);
         }
-        m.set(30, Items.make(Material.BOOK, Lang.t(p, "level.how"), Lang.lines(p, "level.how.lore")));
-        m.set(32, Items.make(Material.BEACON, Lang.t(p, "boost.open"), Lang.lines(p, "boost.open.lore", "x" + String.valueOf(pl.multiplier(p)).replace(".0", "").replace('.', ','))),
+        m.set(47, Items.make(Material.BOOK, Lang.t(p, "level.how"), Lang.lines(p, "level.how.lore")));
+        m.set(49, Items.make(Material.BEACON, Lang.t(p, "boost.open"), Lang.lines(p, "boost.open.lore", "x" + String.valueOf(pl.multiplier(p)).replace(".0", "").replace('.', ','))),
                 e -> pl.boosts().menu(p));
         // prestige: from level 100, back to 1 with a star
         boolean can = d.level >= PRESTIGE_AT;
         org.bukkit.inventory.ItemStack pr = Items.make(can ? Material.NETHER_STAR : Material.GRAY_DYE, Lang.t(p, "level.prestige.name"),
                 Lang.lines(p, can ? "level.prestige.ready" : "level.prestige.lore", PRESTIGE_AT, star(d.prestige + 1) + "<white>", Math.round(PRESTIGE_BONUS * 100 * Math.min(5, d.prestige + 1)), Text.fmt(prestigeCoins(d.prestige + 1))));
         if (can) Items.glow(pr);
-        m.set(34, pr, e -> {
+        m.set(51, pr, e -> {
             if (d.level < PRESTIGE_AT) {
                 Lang.msg(p, "level.prestige.notyet", PRESTIGE_AT);
                 return;

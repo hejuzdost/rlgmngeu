@@ -146,9 +146,16 @@ public final class Crates implements Listener {
             int freeN = relic ? 0 : freeLeft(p);
             if (freeN > 0) lore.addAll(Lang.lines(p, "crate.free.lore", freeN));
             else lore.addAll(Lang.lines(p, afford ? "crate.buy" : "crate.poor.lore", Text.fmt(price(p, relic ? Type.RELIC : Type.REGULAR)), Text.fmt(d.coins)));
+            lore.add(Lang.t(p, freeN > 1 ? "crate.many.hint.free" : "crate.many.hint", Math.min(freeN, FREE_AT_ONCE), BUY_AT_ONCE));
             ItemStack it = Items.make(relic ? Material.ENDER_CHEST : Material.CHEST, Lang.t(p, relic ? "crate.relic.name" : "crate.regular.name"), lore);
             if (relic || freeN > 0) Items.glow(it);
-            m.set(relic ? 15 : 11, it, e -> buy(p, relic ? Type.RELIC : Type.REGULAR));
+            Type t = relic ? Type.RELIC : Type.REGULAR;
+            m.set(relic ? 15 : 11, it, e -> {
+                // shift: all the free ones at once, or a few bought at once
+                if (!e.isShiftClick()) buy(p, t);
+                else if (t == Type.REGULAR && freeLeft(p) > 0) openMany(p, t, FREE_AT_ONCE, true);
+                else countMenu(p, t);
+            });
         }
         if (christmasOn()) {
             int[] w = Cosmetics.CHRISTMAS_WEIGHTS;
@@ -163,7 +170,8 @@ public final class Crates implements Listener {
             lore.addAll(Lang.lines(p, afford ? "crate.buy" : "crate.poor.lore", Text.fmt(price(p, Type.CHRISTMAS)), Text.fmt(d.coins)));
             lore.add(Lang.t(p, "crate.xmas.preview"));
             m.set(13, Items.glow(Items.make(Material.RED_SHULKER_BOX, Lang.t(p, "crate.xmas.name"), lore)), e -> {
-                if (e.isRightClick()) Menus.collection(p, xmas, Lang.t(p, "crate.xmas.name"));
+                if (e.isShiftClick()) countMenu(p, Type.CHRISTMAS);
+                else if (e.isRightClick()) Menus.collection(p, xmas, Lang.t(p, "crate.xmas.name"));
                 else buy(p, Type.CHRISTMAS);
             });
         }
@@ -224,6 +232,40 @@ public final class Crates implements Listener {
             return;
         }
         // the prize is decided and saved right away, so leaving early never loses it
+        Prize prize = award(p, type, price);
+        Cosmetic win = prize.win();
+        boolean dup = prize.dup();
+        int refund = prize.refund();
+
+        slotUsed[slot] = true;
+        World w = plugin.lobby().world();
+        Location center = platformCenter(slot);
+        Session s = new Session(p, slot, center, win, dup, refund, type);
+        sessions.put(p.getUniqueId(), s);
+        ensureScene(slot);
+        buildPlatform(s);
+
+        Location crate = plugin.lobby().crateBlock().add(.5, .5, .5);
+        crate.getWorld().playSound(crate, Sound.BLOCK_CHEST_OPEN, 1f, 1f);
+        p.closeInventory();
+        p.getInventory().clear();
+        p.teleport(center.clone().add(.5, 1, .5).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
+        p.showTitle(Title.title(Text.mm(Lang.t(p, "crate.pick.title")), Text.mm(Lang.t(p, "crate.pick.sub")),
+                Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(600))));
+        Sfx.play(p, Sfx.CRATE_OPEN);
+        p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
+        w.spawnParticle(Particle.END_ROD, center.clone().add(.5, 1.5, .5), 60, 2.5, .6, 2.5, .02);
+        s.timeout = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!s.chosen && p.isOnline()) choose(s, rnd.nextInt(CHESTS.length));
+        }, CHOOSE_SECONDS * 20L);
+    }
+
+    /** What one crate gave. */
+    private record Prize(Cosmetic win, boolean dup, int refund) {}
+
+    /** Rolls one crate and gives what is in it (a cosmetic, VIP days, a boost, or coins for a duplicate). */
+    private Prize award(Player p, Type type, int price) {
+        PlayerData d = plugin.data(p);
         Cosmetic win = roll(type);
         boolean dup;
         int refund;
@@ -257,28 +299,112 @@ public final class Crates implements Listener {
         d.coins += refund;
         d.cratesOpened++;
         plugin.dataStore().markDirty();
+        return new Prize(win, dup, refund);
+    }
 
-        slotUsed[slot] = true;
-        World w = plugin.lobby().world();
-        Location center = platformCenter(slot);
-        Session s = new Session(p, slot, center, win, dup, refund, type);
-        sessions.put(p.getUniqueId(), s);
-        ensureScene(slot);
-        buildPlatform(s);
+    // ---------------------------------------------------------------- several at once
 
-        Location crate = plugin.lobby().crateBlock().add(.5, .5, .5);
-        crate.getWorld().playSound(crate, Sound.BLOCK_CHEST_OPEN, 1f, 1f);
-        p.closeInventory();
-        p.getInventory().clear();
-        p.teleport(center.clone().add(.5, 1, .5).setDirection(new org.bukkit.util.Vector(0, 0, -1)));
-        p.showTitle(Title.title(Text.mm(Lang.t(p, "crate.pick.title")), Text.mm(Lang.t(p, "crate.pick.sub")),
-                Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(600))));
-        Sfx.play(p, Sfx.CRATE_OPEN);
-        p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
-        w.spawnParticle(Particle.END_ROD, center.clone().add(.5, 1.5, .5), 60, 2.5, .6, 2.5, .02);
-        s.timeout = Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!s.chosen && p.isOnline()) choose(s, rnd.nextInt(CHESTS.length));
-        }, CHOOSE_SECONDS * 20L);
+    /** Free regular crates opened in one go at most, and crates bought in one go. */
+    public static final int FREE_AT_ONCE = 8, BUY_AT_ONCE = 5;
+
+    /** How many: 1 up to 5, with the total price (VIP discount included). */
+    public void countMenu(Player p, Type type) {
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 3, Lang.t(p, "crate.many.title"));
+        int price = price(p, type);
+        long coins = plugin.data(p).coins;
+        for (int n = 1; n <= BUY_AT_ONCE; n++) {
+            int count = n;
+            long total = (long) price * n;
+            ItemStack it = Items.make(type == Type.RELIC ? Material.ENDER_CHEST : type == Type.CHRISTMAS ? Material.RED_SHULKER_BOX : Material.CHEST,
+                    Lang.t(p, "crate.many.n", n), Lang.lines(p, coins >= total ? "crate.many.lore" : "crate.many.poor", Text.fmt(total), Text.fmt(coins)));
+            it.setAmount(n);
+            m.set(11 + n - 1, it, e -> {
+                if (count == 1) buy(p, type);
+                else openMany(p, type, count, false);
+            });
+        }
+        m.set(22, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> openPreview(p));
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    /**
+     * Opens several crates at once without the walk to the platform: all the free ones (up to 8) or {@code count}
+     * bought ones (up to 5), each rolled and given exactly like a single one, then one menu shows everything won.
+     */
+    public void openMany(Player p, Type type, int count, boolean free) {
+        if (plugin.busy(p) || inSession(p)) return;
+        if (type == Type.CHRISTMAS && !christmasOn()) return;
+        int price = price(p, type), n;
+        if (free) {
+            if (type != Type.REGULAR) return;
+            n = Math.min(Math.min(count, FREE_AT_ONCE), freeLeft(p));
+            if (n <= 0) return;
+            int used = 0;
+            while (used < n && useFree(p)) used++;
+            n = used;
+        } else {
+            n = Math.min(count, BUY_AT_ONCE);
+            if (n <= 0) return;
+            if (!plugin.takeCoins(p, (long) price * n)) {
+                Sfx.play(p, Sfx.ERROR, 0.8f, 1f);
+                Lang.msg(p, "crate.need", price * n);
+                p.closeInventory();
+                return;
+            }
+        }
+        List<Prize> won = new ArrayList<>();
+        for (int i = 0; i < n; i++) won.add(award(p, type, free ? 0 : price));
+        results(p, won, type);
+    }
+
+    /** Everything one batch gave, laid out in the middle; the best one decides the sound, epic and up are announced. */
+    private void results(Player p, List<Prize> won, Type type) {
+        Lang.Language l = Lang.of(p);
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 5, Lang.t(p, "crate.many.done", won.size()));
+        int top = (won.size() + 1) / 2, bottom = won.size() - top;
+        if (won.size() <= 4) { top = won.size(); bottom = 0; }
+        int[] slots = new int[won.size()];
+        int k = 0;
+        for (int[] row : new int[][]{{1, top}, {3, bottom}}) {
+            int count = row[1];
+            for (int i = 0; i < count; i++) slots[k++] = row[0] * 9 + 4 - (count - 1) + 2 * i;
+        }
+        Rarity best = Rarity.COMMON;
+        int refunds = 0;
+        for (int i = 0; i < won.size(); i++) {
+            Prize pr = won.get(i);
+            Rarity r = pr.win().rarity();
+            if (r.ordinal() > best.ordinal()) best = r;
+            refunds += pr.refund();
+            ItemStack it = plugin.cosmetics().displayItem(p, pr.win());
+            var meta = it.getItemMeta();
+            meta.lore(List.of(Text.item(r.tag(l) + " " + pr.win().kindLabel(l)), Text.item(""),
+                    Text.item(pr.dup() ? Lang.t(l, "crate.many.dup", Text.fmt(pr.refund())) : Lang.t(l, "crate.many.new"))));
+            it.setItemMeta(meta);
+            m.set(slots[i], pr.dup() ? it : Items.glow(it));
+            if (pr.dup()) Lang.msg(p, "crate.won.dup", pr.win().coloredName(l), r.tag(l), pr.refund());
+            else Lang.msg(p, "crate.won", pr.win().coloredName(l), r.tag(l));
+            if (r.ordinal() >= Rarity.EPIC.ordinal()) for (Player o : plugin.gameLobby().around(p)) {
+                Lang.Language ol = Lang.of(o);
+                Lang.msg(o, "crate.broadcast", p.getName(), pr.win().coloredName(ol), r.tag(ol));
+            }
+        }
+        m.set(40, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
+        if (type == Type.REGULAR && freeLeft(p) > 0)
+            m.set(38, Items.glow(Items.make(Material.CHEST, Lang.t(p, "crate.many.again", freeLeft(p)))), e -> openMany(p, Type.REGULAR, FREE_AT_ONCE, true));
+        m.set(42, Items.make(Material.ARMOR_STAND, Lang.t(p, "crate.many.wardrobe")), e -> Menus.wardrobe(p));
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+        Sfx.play(p, switch (best) {
+            case COMMON -> Sfx.CRATE_COMMON;
+            case RARE -> Sfx.CRATE_RARE;
+            case EPIC -> Sfx.CRATE_EPIC;
+            case LEGENDARY, RELIC -> Sfx.CRATE_BIG;
+        });
+        Sfx.play(p, Sfx.LEVELUP, 0.6f, 1.2f);
+        p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 30 + 10 * won.size(), .4, .6, .4, .3);
+        if (refunds > 0) Lang.msg(p, "crate.many.refunds", Text.fmt(refunds));
     }
 
     // ---------------------------------------------------------------- platform
