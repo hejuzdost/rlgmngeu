@@ -78,25 +78,29 @@ import java.util.UUID;
  * Pillars ("Item Chaos"): up to 12 players, each on top of a one-block pillar high above the void.
  * Everyone gets something every 5 seconds, mostly blocks to build with; weapons and armour are rare. Falling
  * means death, the last one standing wins. After 3 minutes the border closes in on the middle.
- * Two maps: Void Spires (bedrock pillars) and Magma Peaks (basalt pillars over a lava sea).
+ * Five maps (PlMaps): Void Spires, Magma Peaks, Frozen Spires, Sky Garden and Crystal Depths.
  */
 public final class Pillars implements Listener, eu.theredline.core.Arena {
     public enum Phase { IDLE, COUNTDOWN, CAGE, PLAYING, ENDING }
 
-    /** The maps: name, world, pillar block, accent block, the floor far below (or air). */
+    /** The maps: name, world, pillar block, accent band, the block players stand on (null = the pillar's), the light in the spire, time of day. See PlMaps. */
     public enum Theme {
-        VOID("Void Spires", "pillars_void", "bedrock", "polished_blackstone", "air", 6000),
-        MAGMA("Magma Peaks", "pillars_magma", "basalt[axis=y]", "magma_block", "lava", 13000);
+        VOID("Void Spires", "pillars_void", "bedrock", "polished_blackstone", null, "sea_lantern", 6000),
+        MAGMA("Magma Peaks", "pillars_magma", "basalt[axis=y]", "magma_block", null, "shroomlight", 13000),
+        ICE("Frozen Spires", "pillars_ice", "packed_ice", "blue_ice", "snow_block", "sea_lantern", 23000),
+        SKY("Sky Garden", "pillars_sky", "stripped_oak_log[axis=y]", "moss_block", "grass_block", "glowstone", 1000),
+        CRYSTAL("Crystal Depths", "pillars_crystal", "calcite", "amethyst_block", null, "pearlescent_froglight", 18000);
 
-        public final String name, world, pillar, accent, floor;
+        public final String name, world, pillar, accent, cap, light;
         final long time;
 
-        Theme(String name, String world, String pillar, String accent, String floor, long time) {
+        Theme(String name, String world, String pillar, String accent, String cap, String light, long time) {
             this.name = name;
             this.world = world;
             this.pillar = pillar;
             this.accent = accent;
-            this.floor = floor;
+            this.cap = cap;
+            this.light = light;
             this.time = time;
         }
     }
@@ -113,8 +117,8 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     private final Map<UUID, Modifier> modVotes = new HashMap<>();
 
     public static final int Y = 64, PILLARS = 12, RADIUS = 13, VOID_Y = Y - 55, BOTTOM = Y - 45, BUILD_TOP = Y + 20, VERSION = 1;
-    private static final int CAGE_SECONDS = 3, ITEM_EVERY = 5, SHRINK_AT = 180, SHRINK_SECONDS = 120, END_AT = 480;
-    private static final int BORDER = RADIUS * 2 + 24, BORDER_END = 5;
+    private static final int CAGE_SECONDS = 3, ITEM_EVERY = 5, SHRINK_AT = 180, SHRINK_SECONDS = 240, END_AT = 480;
+    private static final int BORDER = RADIUS * 2 + 24, BORDER_END = 7;
 
     private final RedlineCore plugin;
     private final int id;
@@ -196,38 +200,31 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         return w;
     }
 
-    private static int[] pillar(int i) {
-        double a = Math.PI * 2 * i / PILLARS;
-        return new int[]{(int) Math.round(Math.cos(a) * RADIUS), (int) Math.round(Math.sin(a) * RADIUS)};
+    static int[] pillar(int i) {
+        return PlMaps.pillar(i);
     }
 
     private static void put(World w, int x, int y, int z, String s) {
         w.getBlockAt(x, y, z).setBlockData(Bukkit.createBlockData(s.contains(":") ? s : "minecraft:" + s), false);
     }
 
+    /** Each map's blocks as they must be (built from PlMaps once). */
+    private static final Map<Theme, Map<Long, BlockData>> PLANS = new EnumMap<>(Theme.class);
+
+    static Map<Long, BlockData> plan(Theme t) {
+        return PLANS.computeIfAbsent(t, k -> {
+            Map<Long, BlockData> out = new HashMap<>();
+            PlMaps.of(k).forEach((key, s) -> out.put(key, Bukkit.createBlockData("minecraft:" + s)));
+            return out;
+        });
+    }
+
     private static void build(World w, Theme t) {
-        Random r = new Random(t.ordinal() * 31 + 7);
-        for (int x = -40; x <= 40; x++) for (int z = -40; z <= 40; z++) for (int y = BOTTOM - 2; y <= BUILD_TOP; y++) {
+        for (int x = -PlMaps.R; x <= PlMaps.R; x++) for (int z = -PlMaps.R; z <= PlMaps.R; z++) for (int y = PlMaps.MIN_Y; y <= PlMaps.MAX_Y; y++) {
             Block b = w.getBlockAt(x, y, z);
             if (!b.getType().isAir()) b.setType(Material.AIR, false);
         }
-        // the pillars: one block wide, with a few accent bands, the top block is where the player stands
-        for (int i = 0; i < PILLARS; i++) {
-            int[] c = pillar(i);
-            for (int y = BOTTOM; y <= Y; y++) put(w, c[0], y, c[1], (y - BOTTOM) % 9 == 4 && y < Y - 2 ? t.accent : t.pillar);
-        }
-        // a spire in the middle, to aim for when the border closes
-        for (int y = BOTTOM; y <= Y - 4; y++) {
-            int rr = y < BOTTOM + 8 ? 2 : y < Y - 16 ? 1 : 0;
-            for (int dx = -rr; dx <= rr; dx++) for (int dz = -rr; dz <= rr; dz++)
-                if (Math.abs(dx) + Math.abs(dz) <= rr + (rr > 1 ? 1 : 0)) put(w, dx, y, dz, (y + dx + dz) % 7 == 0 ? t.accent : t.pillar);
-        }
-        put(w, 0, Y - 3, 0, t == Theme.MAGMA ? "shroomlight" : "sea_lantern");
-        // the floor far below: a lava sea with basalt islets (Magma) or nothing (Void)
-        if (!t.floor.equals("air")) for (int x = -40; x <= 40; x++) for (int z = -40; z <= 40; z++) {
-            put(w, x, BOTTOM - 1, z, "basalt[axis=y]");
-            put(w, x, BOTTOM, z, r.nextInt(14) == 0 ? "magma_block" : t.floor);
-        }
+        plan(t).forEach((k, d) -> w.getBlockAt(PlMaps.x(k), PlMaps.y(k), PlMaps.z(k)).setBlockData(d, false));
     }
 
     // ---------------------------------------------------------------- Arena
@@ -487,7 +484,9 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     private static List<Material> everything() {
         java.util.Set<String> exact = java.util.Set.of("AIR", "BEDROCK", "BARRIER", "LIGHT", "JIGSAW", "DEBUG_STICK", "KNOWLEDGE_BOOK", "END_PORTAL_FRAME",
                 "DRAGON_EGG", "ELYTRA", "END_CRYSTAL", "RESPAWN_ANCHOR", "REINFORCED_DEEPSLATE", "WITHER_SKELETON_SKULL", "FROGSPAWN", "TURTLE_EGG",
-                "SNIFFER_EGG", "PETRIFIED_OAK_SLAB", "CREAKING_HEART", "VAULT", "BUDDING_AMETHYST", "FARMLAND", "DIRT_PATH", "BUNDLE", "OMINOUS_BOTTLE");
+                "SNIFFER_EGG", "PETRIFIED_OAK_SLAB", "CREAKING_HEART", "VAULT", "BUDDING_AMETHYST", "FARMLAND", "DIRT_PATH", "BUNDLE", "OMINOUS_BOTTLE",
+                // a second life or a notch apple decides a round on its own
+                "TOTEM_OF_UNDYING", "ENCHANTED_GOLDEN_APPLE");
         java.util.Set<String> okBuckets = java.util.Set.of("BUCKET", "WATER_BUCKET", "LAVA_BUCKET", "POWDER_SNOW_BUCKET", "MILK_BUCKET");
         List<Material> out = new ArrayList<>();
         for (Material m : Material.values()) {
@@ -562,7 +561,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         int lv = 1 + rnd.nextInt(3);
         if (n.endsWith("_SWORD") || n.endsWith("_AXE")) { meta.addEnchant(Enchantment.SHARPNESS, lv, true); if (rnd.nextBoolean()) meta.addEnchant(Enchantment.FIRE_ASPECT, 1, true); }
         else if (n.endsWith("_HELMET") || n.endsWith("_CHESTPLATE") || n.endsWith("_LEGGINGS") || n.endsWith("_BOOTS")) meta.addEnchant(Enchantment.PROTECTION, lv, true);
-        else if (it.getType() == Material.BOW) { meta.addEnchant(Enchantment.POWER, lv, true); meta.addEnchant(Enchantment.PUNCH, 1, true); }
+        else if (it.getType() == Material.BOW) meta.addEnchant(Enchantment.POWER, lv, true);
         else if (it.getType() == Material.CROSSBOW) meta.addEnchant(Enchantment.QUICK_CHARGE, lv, true);
         else if (it.getType() == Material.TRIDENT) meta.addEnchant(Enchantment.LOYALTY, 2, true);
         else if (it.getType() == Material.FISHING_ROD || it.getType() == Material.SHIELD) meta.addEnchant(Enchantment.UNBREAKING, 3, true);
@@ -653,7 +652,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         }
         if (roll < 45) {
             Material[] weapons = modifier == Modifier.BETTER_LOOT
-                    ? new Material[]{Material.IRON_SWORD, Material.DIAMOND_SWORD, Material.IRON_AXE, Material.BOW, Material.CROSSBOW, Material.TRIDENT, Material.SHIELD, Material.MACE}
+                    ? new Material[]{Material.IRON_SWORD, Material.DIAMOND_SWORD, Material.IRON_AXE, Material.BOW, Material.CROSSBOW, Material.TRIDENT, Material.SHIELD}
                     : new Material[]{Material.WOODEN_SWORD, Material.STONE_SWORD, Material.IRON_SWORD, Material.STONE_AXE, Material.BOW, Material.CROSSBOW, Material.TRIDENT, Material.SHIELD, Material.FISHING_ROD};
             Material m = weapons[rnd.nextInt(weapons.length)];
             return new ItemStack(m);
@@ -711,7 +710,6 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.8f);
             return;
         }
-        if (it.getType() == Material.CROSSBOW || it.getType() == Material.BOW) p.getInventory().addItem(new ItemStack(Material.ARROW, 4));
         p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6f, 1.4f);
     }
 
@@ -769,11 +767,10 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
             }
             case LUCKY_DROP -> {
                 for (Player p : living) {
-                    Material[] lucky = {Material.DIAMOND_SWORD, Material.DIAMOND_CHESTPLATE, Material.ENCHANTED_GOLDEN_APPLE, Material.ENDER_PEARL, Material.BOW, Material.MACE};
+                    Material[] lucky = {Material.DIAMOND_SWORD, Material.DIAMOND_CHESTPLATE, Material.GOLDEN_APPLE, Material.ENDER_PEARL, Material.BOW, Material.IRON_AXE};
                     ItemStack it = new ItemStack(lucky[rnd.nextInt(lucky.length)], 1);
                     enchant(it);
                     p.getInventory().addItem(it);
-                    if (it.getType() == Material.BOW) p.getInventory().addItem(new ItemStack(Material.ARROW, 8));
                 }
             }
             case TNT_RAIN -> {
@@ -1042,15 +1039,46 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         }
         original.clear();
         resetBorder();
+        sweep(world, theme);
+    }
+
+    /** A block of the map itself (pillars, spire, scenery): never broken or blown up. */
+    private boolean partOfMap(Block b) {
+        return plan(theme).containsKey(key(b.getX(), b.getY(), b.getZ()));
+    }
+
+    /**
+     * After a round the whole map is gone through, a few rows a tick, and every block that isn't what it must be is
+     * put right: whatever got past the record of changes (fire, pistons, things grown or fallen) can't stay.
+     */
+    private void sweep(World w, Theme t) {
+        Map<Long, BlockData> want = plan(t);
+        BlockData air = Material.AIR.createBlockData();
+        int[] x = {-PlMaps.R};
+        new org.bukkit.scheduler.BukkitRunnable() {
+            @Override
+            public void run() {
+                if (phase == Phase.PLAYING || phase == Phase.CAGE || x[0] > PlMaps.R) {
+                    cancel();
+                    return;
+                }
+                for (int n = 0; n < 3 && x[0] <= PlMaps.R; n++, x[0]++) for (int z = -PlMaps.R; z <= PlMaps.R; z++) for (int y = PlMaps.MIN_Y; y <= PlMaps.MAX_Y; y++) {
+                    BlockData d = want.getOrDefault(key(x[0], y, z), air);
+                    Block b = w.getBlockAt(x[0], y, z);
+                    if (!b.getBlockData().matches(d)) b.setBlockData(d, false);
+                }
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
     }
 
     private void resetBorder() {
         WorldBorder b = world.getWorldBorder();
         b.setCenter(0.5, 0.5);
         b.setSize(BORDER);
-        b.setDamageAmount(2);
-        b.setDamageBuffer(0);
-        b.setWarningDistance(3);
+        // slow and gentle: a player caught outside has time to get back in
+        b.setDamageAmount(0.5);
+        b.setDamageBuffer(2);
+        b.setWarningDistance(6);
     }
 
     // ---------------------------------------------------------------- scoreboard
@@ -1105,7 +1133,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         if (p.getGameMode() == GameMode.CREATIVE && !isPlaying(p)) return;
         Material m = e.getBlock().getType();
         // the pillars themselves stay (bedrock can't be broken anyway; basalt and the accents are protected)
-        if (!fighting(p) || m == Material.BASALT || m == Material.MAGMA_BLOCK || m == Material.POLISHED_BLACKSTONE || m == Material.SEA_LANTERN || m == Material.SHROOMLIGHT) {
+        if (!fighting(p) || partOfMap(e.getBlock()) || m == Material.BASALT || m == Material.MAGMA_BLOCK || m == Material.POLISHED_BLACKSTONE || m == Material.SEA_LANTERN || m == Material.SHROOMLIGHT) {
             e.setCancelled(true);
             return;
         }
@@ -1116,13 +1144,15 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onExplode(EntityExplodeEvent e) {
         if (!inArena(e.getEntity())) return;
-        e.blockList().removeIf(b -> b.getType() == Material.BASALT || b.getType() == Material.MAGMA_BLOCK || b.getType() == Material.POLISHED_BLACKSTONE);
+        e.blockList().removeIf(b -> partOfMap(b) || b.getType() == Material.BASALT || b.getType() == Material.MAGMA_BLOCK || b.getType() == Material.POLISHED_BLACKSTONE);
         e.blockList().forEach(this::change);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onBlockExplode(BlockExplodeEvent e) {
-        if (e.getBlock().getWorld().equals(world)) e.blockList().forEach(this::change);
+        if (!e.getBlock().getWorld().equals(world)) return;
+        e.blockList().removeIf(this::partOfMap);
+        e.blockList().forEach(this::change);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -1192,7 +1222,8 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
 
     @EventHandler
     public void onCraft(CraftItemEvent e) {
-        if (inArena(e.getWhoClicked())) e.setCancelled(true);
+        // crafting is part of the game; only those not playing can't
+        if (inArena(e.getWhoClicked()) && !(e.getWhoClicked() instanceof Player p && fighting(p))) e.setCancelled(true);
     }
 
     @EventHandler
