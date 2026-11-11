@@ -350,11 +350,62 @@ public final class Punishments implements Listener {
         return bans.values().stream().map(Entry::name).filter(java.util.Objects::nonNull).sorted().toList();
     }
 
+    /** The block of ice each frozen player stands in (a display, so no real block is ever placed). */
+    private final Map<UUID, org.bukkit.entity.BlockDisplay> ice = new ConcurrentHashMap<>();
+    private org.bukkit.scheduler.BukkitTask iceTask;
+
     public void toggleFreeze(Player staff, Player target) {
         boolean now = frozen.add(target.getUniqueId());
         if (!now) frozen.remove(target.getUniqueId());
+        if (now) encase(target);
+        else thaw(target.getUniqueId());
         Lang.msg(target, now ? "pun.frozen" : "pun.unfrozen");
         staff(now ? "staff.freeze" : "staff.unfreeze", lang -> new Object[]{staff.getName(), target.getName()});
+    }
+
+    private void encase(Player p) {
+        thaw(p.getUniqueId());
+        Location at = p.getLocation();
+        org.bukkit.entity.BlockDisplay d = p.getWorld().spawn(new Location(at.getWorld(), at.getX() - 0.55, at.getY() - 0.02, at.getZ() - 0.55), org.bukkit.entity.BlockDisplay.class, b -> {
+            b.setBlock(org.bukkit.Material.ICE.createBlockData());
+            b.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.AxisAngle4f(), new org.joml.Vector3f(1.1f, 2.05f, 1.1f), new org.joml.AxisAngle4f()));
+            b.setPersistent(false);
+            b.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+        });
+        ice.put(p.getUniqueId(), d);
+        p.getWorld().playSound(at, Sound.BLOCK_GLASS_PLACE, 1f, 0.6f);
+        p.getWorld().spawnParticle(org.bukkit.Particle.SNOWFLAKE, at.clone().add(0, 1, 0), 40, 0.4, 0.8, 0.4, 0.02);
+        if (iceTask == null) iceTask = Bukkit.getScheduler().runTaskTimer(plugin, this::iceTick, 1L, 5L);
+    }
+
+    private void thaw(UUID u) {
+        org.bukkit.entity.BlockDisplay d = ice.remove(u);
+        if (d != null) {
+            d.getWorld().playSound(d.getLocation(), Sound.BLOCK_GLASS_BREAK, 1f, 1.2f);
+            d.remove();
+        }
+        Player p = Bukkit.getPlayer(u);
+        if (p != null) p.setFreezeTicks(0);
+    }
+
+    /** Keeps the ice on the player (a teleport by staff moves them) and the frost on their screen, without its damage. */
+    private void iceTick() {
+        for (Map.Entry<UUID, org.bukkit.entity.BlockDisplay> e : ice.entrySet()) {
+            Player p = Bukkit.getPlayer(e.getKey());
+            org.bukkit.entity.BlockDisplay d = e.getValue();
+            if (p == null || !frozen.contains(e.getKey())) {
+                thaw(e.getKey());
+                continue;
+            }
+            Location at = p.getLocation();
+            Location want = new Location(at.getWorld(), at.getX() - 0.55, at.getY() - 0.02, at.getZ() - 0.55);
+            if (!d.isValid() || !d.getWorld().equals(at.getWorld())) {
+                encase(p);
+                return;
+            }
+            if (d.getLocation().distanceSquared(want) > 0.01) d.teleport(want);
+            p.setFreezeTicks(Math.min(p.getMaxFreezeTicks() - 10, 130));
+        }
     }
 
     private String banScreen(Language l, Entry e) {
@@ -402,5 +453,6 @@ public final class Punishments implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         frozen.remove(e.getPlayer().getUniqueId());
+        thaw(e.getPlayer().getUniqueId());
     }
 }

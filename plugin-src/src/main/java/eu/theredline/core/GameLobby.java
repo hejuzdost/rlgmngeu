@@ -464,6 +464,11 @@ public final class GameLobby implements Listener {
             zones.put(p.getUniqueId(), z);
             rooms.put(p.getUniqueId(), room(p, z));
         }
+        // someone watching (staff) is in the room of whoever they watch, so they see that game and its players
+        for (Player p : online) {
+            Player t = plugin.watch().target(p);
+            if (t != null && rooms.containsKey(t.getUniqueId())) rooms.put(p.getUniqueId(), rooms.get(t.getUniqueId()));
+        }
         for (Player p : online) {
             String mine = rooms.get(p.getUniqueId());
             for (Player o : online) {

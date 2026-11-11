@@ -66,13 +66,24 @@ public final class Duty implements Listener {
         return isOnDuty(p) || isVanished(p);
     }
 
+    /** /vanish and the dye in staff mode: switching it on only works in staff mode, off works anywhere. */
     public void toggleVanish(Player p) {
         if (Rank.level(p) < Rank.STAFF) {
             Lang.msg(p, "cmd.noperm");
             return;
         }
-        boolean on = vanished.add(p.getUniqueId());
-        if (!on) vanished.remove(p.getUniqueId());
+        if (!isVanished(p) && !isOnDuty(p)) {
+            Lang.msg(p, "vanish.duty");
+            return;
+        }
+        setVanished(p, !isVanished(p));
+    }
+
+    /** Without the staff mode check: following a player (Watch) hides them on its own. */
+    public void setVanished(Player p, boolean on) {
+        if (on == isVanished(p)) return;
+        if (on) vanished.add(p.getUniqueId());
+        else vanished.remove(p.getUniqueId());
         plugin.gameLobby().refreshVisibility();
         Lang.msg(p, on ? "vanish.on" : "vanish.off");
         p.playSound(p.getLocation(), on ? org.bukkit.Sound.ENTITY_ENDERMAN_TELEPORT : org.bukkit.Sound.ENTITY_ITEM_PICKUP, 0.7f, on ? 0.6f : 1.2f);
@@ -99,6 +110,11 @@ public final class Duty implements Listener {
             Lang.msg(p, "dev.noduty");
             return;
         }
+        // not in the middle of a game or waiting for one: staff mode is for watching, not for playing with an edge
+        if (plugin.busy(p) || plugin.inAnyQueue(p)) {
+            Lang.msg(p, "duty.ingame");
+            return;
+        }
         onDuty.put(p.getUniqueId(), new Saved(p.getInventory().getContents().clone(), p.getGameMode(), p.getLocation(), p.getAllowFlight()));
         p.getInventory().clear();
         p.setGameMode(GameMode.CREATIVE);
@@ -115,6 +131,8 @@ public final class Duty implements Listener {
     public void end(Player p, boolean message) {
         Saved s = onDuty.remove(p.getUniqueId());
         if (s == null) return;
+        // vanish belongs to staff mode and goes with it
+        if (isVanished(p)) setVanished(p, false);
         p.getInventory().clear();
         p.getInventory().setContents(s.contents());
         p.setGameMode(s.mode());
@@ -292,9 +310,18 @@ public final class Duty implements Listener {
         Player p = e.getPlayer();
         if (!isOnDuty(p)) return;
         e.setCancelled(true);
-        if (!(e.getRightClicked() instanceof Player t)) return;
+        if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || !(e.getRightClicked() instanceof Player t)) return;
         if ("duty_inspect".equals(Items.tag(p.getInventory().getItemInMainHand()))) p.openInventory(t.getInventory());
         else plugin.admin().player(p, t);
+    }
+
+    /** A left click (a hit) on a player in staff mode opens the same menu: nobody gets hurt by staff. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onAttackPlayer(io.papermc.paper.event.player.PrePlayerAttackEntityEvent e) {
+        Player p = e.getPlayer();
+        if (!isOnDuty(p)) return;
+        e.setCancelled(true);
+        if (e.getAttacked() instanceof Player t && !t.equals(p)) plugin.admin().player(p, t);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)

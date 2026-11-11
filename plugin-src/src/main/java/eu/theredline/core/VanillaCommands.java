@@ -18,14 +18,45 @@ import java.util.Locale;
 
 /**
  * The everyday admin commands with our own messages instead of Minecraft's English ones: /tp, /weather,
- * /time, /gamemode (/gm, /gmc...), /day, /night, /kill, /give and /heal. Admins only (ops count); everything
- * else stays vanilla.
+ * /time, /gamemode (/gm, /gmc...), /day, /night, /kill, /give and /heal. The founder only: the team works through
+ * /admin and staff mode, and every other command of Minecraft is closed to them (see onRawCommand).
  */
 public final class VanillaCommands implements Listener {
     private final RedlineCore plugin;
 
     public VanillaCommands(RedlineCore plugin) {
         this.plugin = plugin;
+    }
+
+    /** Minecraft's own commands everyone may use. */
+    private static final java.util.Set<String> FREE = java.util.Set.of("msg", "tell", "w", "list", "trigger", "teammsg", "tm");
+
+    /** Only the founder (and the console) use Minecraft's and Bukkit's commands. */
+    static boolean founder(Player p) {
+        return Rank.of(p) == Rank.FOUNDER;
+    }
+
+    /**
+     * The team punishes only through /admin (the menu with its reasons and lengths, everything logged), so
+     * /ban, /ban-ip, /kick, /pardon and every other command of Minecraft and Bukkit itself (/kill, /give, /op,
+     * /effect, /plugins...) are closed to everyone but the founder, ops included.
+     */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onRawCommand(PlayerCommandPreprocessEvent e) {
+        Player p = e.getPlayer();
+        if (founder(p)) return;
+        String label = e.getMessage().substring(1).trim().split("\s+")[0].toLowerCase(Locale.ROOT);
+        if (label.isEmpty()) return;
+        String bare = label.contains(":") ? label.substring(label.indexOf(':') + 1) : label;
+        if (FREE.contains(bare) && !label.startsWith("bukkit:")) return;
+        org.bukkit.command.Command c = Bukkit.getCommandMap().getCommand(label);
+        if (c == null || c instanceof org.bukkit.command.PluginCommand) return;
+        String perm = c.getPermission();
+        boolean base = label.startsWith("minecraft:") || label.startsWith("bukkit:")
+                || perm != null && (perm.startsWith("minecraft.command.") || perm.startsWith("bukkit.command."));
+        if (!base) return;
+        e.setCancelled(true);
+        Lang.msg(p, "cmd.noaccess");
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -41,7 +72,7 @@ public final class VanillaCommands implements Listener {
         };
         if (!ours) return;
         e.setCancelled(true);
-        if (Rank.level(p) < Rank.ADMINISTRATOR) {
+        if (!founder(p)) {
             Lang.msg(p, "cmd.noaccess");
             return;
         }

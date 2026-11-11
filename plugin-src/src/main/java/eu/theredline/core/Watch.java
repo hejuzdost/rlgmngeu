@@ -31,6 +31,12 @@ public final class Watch implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
     }
 
+    /** Who they are watching, or null. */
+    public Player target(Player p) {
+        UUID t = watching.get(p.getUniqueId());
+        return t == null ? null : Bukkit.getPlayer(t);
+    }
+
     public boolean isWatching(Player p) {
         return watching.containsKey(p.getUniqueId());
     }
@@ -70,7 +76,7 @@ public final class Watch implements Listener {
         plugin.cosmetics().stopMorph(p);
         watching.put(p.getUniqueId(), t.getUniqueId());
         if (!plugin.duty().isVanished(p)) {
-            plugin.duty().toggleVanish(p);
+            plugin.duty().setVanished(p, true);
             madeVanished.add(p.getUniqueId());
         }
         p.getInventory().clear();
@@ -83,6 +89,8 @@ public final class Watch implements Listener {
     private void lockOn(Player p, Player t) {
         p.teleport(t);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            // they must be able to see who they watch (a Duels match hides its players from everyone else)
+            plugin.gameLobby().refreshVisibility();
             if (isWatching(p) && t.isOnline() && p.getGameMode() == GameMode.SPECTATOR && p.getWorld().equals(t.getWorld())) p.setSpectatorTarget(t);
         }, 5L);
     }
@@ -107,7 +115,7 @@ public final class Watch implements Listener {
         if (p.getGameMode() == GameMode.SPECTATOR) p.setSpectatorTarget(null);
         p.setGameMode(GameMode.ADVENTURE);
         plugin.lobby().sendToLobby(p, true);
-        if (madeVanished.remove(u) && plugin.duty().isVanished(p)) plugin.duty().toggleVanish(p);
+        if (madeVanished.remove(u) && plugin.duty().isVanished(p)) plugin.duty().setVanished(p, false);
         Lang.msg(p, key);
     }
 

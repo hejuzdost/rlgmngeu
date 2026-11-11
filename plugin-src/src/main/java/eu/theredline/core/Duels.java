@@ -1374,9 +1374,17 @@ public final class Duels implements Listener {
         return m == null ? "duels" : "duels#" + m.id;
     }
 
+    /** The match a player fights in, or the one they watch (staff following a fighter see its arrows and its bot too). */
+    private Match seenMatch(Player p) {
+        Match m = matches.get(p.getUniqueId());
+        if (m != null) return m;
+        Player t = plugin.watch().target(p);
+        return t == null ? null : matches.get(t.getUniqueId());
+    }
+
     private boolean sameMatch(Player a, Player b) {
-        Match m = matches.get(a.getUniqueId());
-        return m != null && m == matches.get(b.getUniqueId());
+        Match m = seenMatch(a);
+        return m != null && m == seenMatch(b);
     }
 
     /** Arrows, potions, pearls and items of one match are invisible to everyone else. */
@@ -1670,6 +1678,8 @@ public final class Duels implements Listener {
                         + ", " + (int) b.distance(pl.getLocation()) + " blocks away, sees it: " + pl.canSee(m.bot.body) + ", chunk ticking: " + b.getChunk().isEntitiesLoaded());
             }
             m.bot.tick(pl);
+            // staff following the player see the bot too
+            if (pl != null) for (Player w : world.getPlayers()) if (pl.equals(plugin.watch().target(w)) && !w.canSee(m.bot.body)) w.showEntity(plugin, m.bot.body);
         }
     }
 
@@ -1695,7 +1705,8 @@ public final class Duels implements Listener {
         if (!isWorld(p.getWorld())) return;
         Match m = matches.get(p.getUniqueId());
         if (m == null) {
-            if (e.getTo().getY() < 20 && lobby != null) p.teleport(lobby);
+            // staff watching a match may be anywhere in the world
+            if (e.getTo().getY() < 20 && lobby != null && p.getGameMode() != GameMode.SPECTATOR && !plugin.watch().isWatching(p)) p.teleport(lobby);
             return;
         }
         if (m.over) return;
