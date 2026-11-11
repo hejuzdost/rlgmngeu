@@ -24,7 +24,8 @@ import java.util.regex.Pattern;
 /**
  * Chat moderation (AutoMod) for chat, private / party messages and signs, in Czech and English.
  * <ul>
- *   <li>Mild swearing ("kurva", "sakra", "shit"...) goes through; the player only gets a quiet reminder now and then.</li>
+ *   <li>Soft words ("sakra", "debil", "wtf"...) go through with a quiet reminder now and then; plain swearing ("kurva", "píča",
+ *       "zmrd", "fuck"...) is blocked with a warning, the third time in a week a mute for an hour.</li>
  *   <li>Unsure ("your mum", a masked or misspelled word, a swear word aimed at someone): nothing is blocked, the staff get a report to judge by hand.</li>
  *   <li>Insults (1 strike) and racism / hate / "kill yourself" (2 strikes) are blocked, and the strikes escalate:
  *       1 warn, 2 mute 1 h, 3 mute 1 day, 4 ban 1 day, 5 ban 7 days, 6+ ban 30 days.</li>
@@ -34,7 +35,8 @@ import java.util.regex.Pattern;
  * repeated letters (kuuurvo) and spaced or dotted letters (n.i.g.g.e.r).
  */
 public final class ChatFilter implements Listener {
-    public enum Level { NONE, MILD, REVIEW, INSULT, HATE }
+    /** SWEAR: plain swearing (kurva, píča, zmrd...) not aimed at anyone: blocked, two warnings, the third time a mute. */
+    public enum Level { NONE, MILD, REVIEW, SWEAR, INSULT, HATE }
 
     private static final String BY = "AutoMod";
     private static final long FORGET = 30L * 24 * 3600 * 1000, NOTICE_EVERY = 3 * 60_000L, STRIKE_GAP = 10_000L;
@@ -44,11 +46,14 @@ public final class ChatFilter implements Listener {
             "n+i+g+g+(a+|e+r+|u+h+)(s+|z+)?", "n+e+g+r+(o+u*s*|a+|e+|i+|y+|u+|o+v+e+)?",
             "c+i+g+a+n+([aeiouy]+[a-z]{0,4})?", "c+i+g+o+s+[a-z]{0,3}",
             "f+a+g+(g+o+t+)?s*", "b+u+z+n+[aeiouy]+", "b+u+z+e+r+a+n+t+[a-z]{0,3}", "t+e+p+l+o+u+s+[a-z]{0,3}",
-            "t+r+a+n+n+(y+|i+e+s+)", "s+i+e+g+h+e+i+l+");
+            "t+r+a+n+n+(y+|i+e+s+)", "s+i+e+g+h+e+i+l+",
+            "c+i+k+a+n+([aeiouy]+[a-z]{0,4})?", "c+h+i+n+k+s*", "k+i+k+e+s*", "p+a+k+i+s+", "w+e+t+b+a+c+k+s*", "c+o+o+n+s+", "z+i+d+a+c+[a-z]*",
+            "n+e+g+r+[o]+s*", "n+i+g+e+r+s*", "n+i+g+a+s*", "h+e+i+l+h+i+t+l+e+r+", "w+h+i+t+e+p+o+w+e+r+");
     private static final Pattern HATE_PHRASE = phrases(
             "heil hitler", "sieg heil", "white power", "kill yourself", "kill urself", "kill your self", "go die", "hope you die", "hope u die", "neck yourself", "go kys", "drink bleach",
             "zabij se", "zabijte se", "jdi se zabit", "di se zabit", "gas the", "obes se", "obeste se", "skoc z okna", "skoc pod vlak", "zastrel se", "podrizni se", "chcipni", "chcipnete",
-            "zdechni", "zhebni", "at chcipnes", "at zdechnes", "at umres", "at ti umre", "at ti chcipne", "at mas rakovinu", "smrt zidum", "smrt cikanum");
+            "zdechni", "zhebni", "at chcipnes", "at zdechnes", "at umres", "at ti umre", "at ti chcipne", "at mas rakovinu", "smrt zidum", "smrt cikanum",
+            "do plynu", "smrt romum", "smrt cernochum", "white pride", "hail hitler", "cista rasa", "rasa nadrazena", "gas the jews");
     private static final Pattern INSULT = words(
             "k+u+r+v+(o+|y+|u+|e+|i+c+k+[a-z]*|i+n+[a-z]*|i+s+y+n+[a-z]*|e+n+[a-z]*)", "(z+|s+)k+u+r+v+[a-z]*", "p+i+c+(o+|u+s+[a-z]*|a+|e+|u+|i+|k+a+|k+o+|k+u+)", "z+m+r+d+[a-z]*", "m+r+d+k+[a-z]*",
             "k+o+k+o+t+[a-z]*", "c+u+r+a+k+[a-z]*", "c+h+u+j+[a-z]*", "(v+y+|z+|n+a+|o+|u+|p+o+|r+o+z+)?j+e+b+[a-z]*", "m+r+d+a+[a-z]*", "k+u+n+d+(a+|o+|u+|y+|i+c+k+[a-z]*)",
@@ -58,10 +63,13 @@ public final class ChatFilter implements Listener {
             "fuck you", "fuck u", "fuck off", "fuck your", "fck you", "jdi do pice", "di do pice", "jdi do prdele", "di do prdele", "jdi do rite", "di do rite", "jdi do hajzlu", "di do hajzlu",
             "jdi se bodnout", "drz hubu", "drz picu", "drz drzku", "zavri hubu", "zavri picu", "zavri drzku", "vyser se", "vyliz mi", "kur mi", "syn kurvy", "son of a bitch", "shut the fuck up",
             "suck my");
+    /** Plain swearing, said to nobody in particular: it isn't written here. */
+    private static final Pattern SWEAR_WORDS = words("k+u+r+v+a+", "f+u+c+k+[a-z]*", "f+c+k+", "f+u+k+", "s+h+i+t+[a-z]*", "p+i+c+o+v+i+n+[a-z]*", "d+i+c+k+s*", "b+a+s+t+a+r+d+s*",
+            "c+o+c+k+s*", "k+r+v+a+", "p+i+c+i+[a-z]*", "z+m+r+d+[a-z]*", "c+h+u+j+[a-z]*", "h+o+v+n+o+[a-z]*", "p+r+d+e+l+[a-z]*");
     private static final Pattern MILD = words(
-            "k+u+r+v+a+", "s+a+k+r+a+", "h+o+v+n+[a-z]*", "p+r+d+e+l+[a-z]*", "d+e+b+i+l+[a-z]*", "i+d+i+o+t+[a-z]*", "d+e+m+e+n+t+[a-z]*", "i+m+b+e+c+i+l+[a-z]*", "m+a+g+o+r+[a-z]*", "t+r+o+t+l+[a-z]*",
+            "s+a+k+r+a+", "d+e+b+i+l+[a-z]*", "i+d+i+o+t+[a-z]*", "d+e+m+e+n+t+[a-z]*", "i+m+b+e+c+i+l+[a-z]*", "m+a+g+o+r+[a-z]*", "t+r+o+t+l+[a-z]*",
             "k+r+e+t+e+n+[a-z]*", "b+l+b+e+c+", "b+l+b+c+[a-z]*", "p+i+t+o+m+[ce]+[a-z]*", "h+a+j+z+l+[a-z]*", "s+m+e+j+d+[a-z]*", "(z+a+|p+o+|v+y+)s+r+a+n+[a-z]*", "s+v+i+n+[a-z]*", "m+r+c+h+[a-z]*",
-            "s+h+i+t+[a-z]*", "f+u+c+k+[a-z]*", "f+c+k+", "d+a+m+n+", "c+r+a+p+", "w+t+f+", "s+t+f+u+", "d+i+c+k+s*", "b+a+s+t+a+r+d+s*", "m+o+r+o+n+s*", "s+t+u+p+i+d+", "p+i+c+o+v+i+n+[a-z]*");
+            "d+a+m+n+", "c+r+a+p+", "w+t+f+", "s+t+f+u+", "m+o+r+o+n+s*", "s+t+u+p+i+d+");
     /** Words that may be an insult and may be nothing: a person looks at them. */
     private static final Pattern UNSURE_WORD = words("k+y+s+", "z+i+d+([aeiuo]+|a+k+[a-z]*)?", "h+i+t+l+e+r+[a-z]*", "n+a+c+i+s+t+[a-z]*", "c+e+r+n+o+c+h+[a-z]*", "c+e+r+n+o+u+s+[a-z]*",
             "m+o+n+g+o+l+[a-z]*", "a+u+t+i+s+t+[a-z]*", "p+o+s+t+i+z+e+n+[a-z]*", "d+o+x+[a-z]*", "z+n+a+s+i+l+n+[a-z]*");
@@ -86,23 +94,31 @@ public final class ChatFilter implements Listener {
     private static final Pattern TO_YOU = Pattern.compile("(?:^| )(?:ty|jsi|ses|jste|seste|you|youre|you re|you are|ur)" + GAP + "{0,2} (?:" + PERSON + "|" + PERSON_TOO + ")(?: |$)");
     private static final Pattern MAYBE_TO_YOU = Pattern.compile("(?:^| )(?:si|je|sou|jsou)" + GAP + "{0,2} " + PERSON + "(?: |$)");
     private static final Pattern UNSURE_PHRASE = phrases("ty kurva", "si kurva", "jsi kurva", "ses kurva", "tvoje mama", "najdu te", "vim kde bydlis", "znam tvoji adresu", "zapalim ti", "rozbiju ti hubu",
-            "umlatim te", "dostanes po hube", "zabiju te irl", "at mas raka", "kys");
+            "umlatim te", "dostanes po hube", "zabiju te irl", "at mas raka", "kys",
+            // what may be racism and may be nothing: a person reads it
+            "zidi do", "cigani do", "cikani do", "romy do", "bila rasa", "black people are", "cernosi jsou", "cigani jsou", "cikani jsou", "zidi jsou", "romove jsou");
     /** Strong words someone might have disguised: a swapped or extra letter, stuck in a longer word, stars instead of letters. */
     private static final List<String> STRONG = List.of("kurvo", "kurva", "kurvy", "pica", "pico", "picus", "kokot", "curak", "zmrd", "mrdka", "chuj", "debil", "kreten", "fuck", "shit", "bitch", "cunt", "nigger", "nigga", "negr", "cigan", "buzna", "buzerant", "teplous", "retard");
-    private static final List<String> FUZZY = List.of("kurvo", "kokot", "curak", "picus", "mrdka", "retard", "nigger", "buzerant", "kreten");
+    private static final List<String> FUZZY = List.of("kurvo", "kurva", "kokot", "curak", "picus", "mrdka", "retard", "nigger", "nigga", "buzerant", "kreten", "cigan", "cikan", "teplous");
     private static final List<String> INSIDE = List.of("kokot", "curak", "zmrd", "kurv", "picus", "mrdk", "nigg", "buzerant");
     private static final Set<String> NOT_SWEARING = Set.of("kokos", "kokosu", "kokosy", "kokosem", "kokosovy", "kokotek", "kurvitko");
+    private static final Pattern INVISIBLE = Pattern.compile("[\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180E\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u206F\\u3164\\uFEFF\\uFFA0]");
     private static final Pattern MASKED = Pattern.compile("[\\p{L}\\d]*[*#]+[\\p{L}\\d*#]*");
     private static final Map<Character, Character> LEET = Map.ofEntries(Map.entry('0', 'o'), Map.entry('1', 'i'), Map.entry('3', 'e'), Map.entry('4', 'a'), Map.entry('5', 's'), Map.entry('7', 't'), Map.entry('8', 'b'),
             Map.entry('@', 'a'), Map.entry('$', 's'), Map.entry('!', 'i'), Map.entry('€', 'e'),
             // Cyrillic letters that look like Latin ones
-            Map.entry('а', 'a'), Map.entry('е', 'e'), Map.entry('о', 'o'), Map.entry('р', 'p'), Map.entry('с', 'c'), Map.entry('у', 'y'), Map.entry('х', 'x'), Map.entry('і', 'i'), Map.entry('к', 'k'), Map.entry('м', 'm'), Map.entry('т', 't'));
+            Map.entry('а', 'a'), Map.entry('е', 'e'), Map.entry('о', 'o'), Map.entry('р', 'p'), Map.entry('с', 'c'), Map.entry('у', 'y'), Map.entry('х', 'x'), Map.entry('і', 'i'), Map.entry('к', 'k'), Map.entry('м', 'm'), Map.entry('т', 't'),
+            Map.entry('н', 'h'), Map.entry('в', 'b'), Map.entry('ј', 'j'), Map.entry('ѕ', 's'), Map.entry('ԁ', 'd'), Map.entry('ӏ', 'l'),
+            Map.entry('α', 'a'), Map.entry('ε', 'e'), Map.entry('ο', 'o'), Map.entry('ρ', 'p'), Map.entry('κ', 'k'), Map.entry('ν', 'v'), Map.entry('τ', 't'), Map.entry('υ', 'u'),
+            Map.entry('ι', 'i'), Map.entry('χ', 'x'), Map.entry('η', 'n'), Map.entry('μ', 'u'), Map.entry('9', 'g'), Map.entry('6', 'g'), Map.entry('2', 'z'), Map.entry('¡', 'i'), Map.entry('£', 'l'));
     /** Commands whose text is a message (the first argument of msg & co. is the receiver). */
     private static final Set<String> MSG = Set.of("msg", "tell", "w", "m", "whisper"), TEXT = Set.of("pc", "r", "reply", "me", "say");
 
     private final RedlineCore plugin;
     private final Map<UUID, Long> lastNotice = new ConcurrentHashMap<>(), lastStrike = new ConcurrentHashMap<>(), lastReview = new ConcurrentHashMap<>();
-    private static final long REVIEW_GAP = 60_000L;
+    private static final long REVIEW_GAP = 60_000L, SWEAR_FORGET = 7L * 24 * 3600 * 1000;
+    private static final int SWEARS_TO_MUTE = 3;
+    private static final Set<String> YOU = Set.of("ty", "jsi", "si", "ses", "jste", "seste", "you", "ur", "youre", "vy");
 
     public ChatFilter(RedlineCore plugin) {
         this.plugin = plugin;
@@ -122,6 +138,9 @@ public final class ChatFilter implements Listener {
 
     /** Lower case, no diacritics, leetspeak to letters, everything else a space. */
     static String normalise(String s) {
+        // invisible characters out, then the fancy fonts of Unicode back to plain letters
+        s = INVISIBLE.matcher(s).replaceAll("");
+        s = Normalizer.normalize(s, Normalizer.Form.NFKC);
         String n = Normalizer.normalize(s.toLowerCase(), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
         StringBuilder b = new StringBuilder(n.length());
         for (char c : n.toCharArray()) {
@@ -212,9 +231,35 @@ public final class ChatFilter implements Listener {
         if (INSULT_PHRASE.matcher(c).find() || TO_YOU.matcher(c).find()) worst = Level.INSULT;
         for (String t : tokens) {
             if (HATE.matcher(t).matches()) return Level.HATE;
-            if (INSULT.matcher(t).matches()) worst = Level.INSULT;
-            else if (worst.ordinal() < Level.REVIEW.ordinal() && UNSURE_WORD.matcher(t).matches()) worst = Level.REVIEW;
+            // a vulgar word on its own is swearing; aimed at someone it is an insult (below)
+            if (INSULT.matcher(t).matches() || SWEAR_WORDS.matcher(t).matches()) {
+                if (worst.ordinal() < Level.SWEAR.ordinal()) worst = Level.SWEAR;
+            } else if (worst.ordinal() < Level.REVIEW.ordinal() && UNSURE_WORD.matcher(t).matches()) worst = Level.REVIEW;
             else if (worst == Level.NONE && MILD.matcher(t).matches()) worst = Level.MILD;
+        }
+        // words cut in two or three to slip through: "ku rva", "n ig ger"
+        String[] cut = n.split(" ");
+        for (int i = 0; i < cut.length; i++) for (int len = 2; len <= 3 && i + len <= cut.length; len++) {
+            StringBuilder b = new StringBuilder();
+            boolean shortPart = false;
+            for (int k = i; k < i + len; k++) {
+                b.append(cut[k]);
+                if (cut[k].length() <= 3) shortPart = true;
+            }
+            String joined = collapse(b.toString());
+            if (!shortPart || joined.length() < 4) continue;
+            if (HATE.matcher(joined).matches()) return Level.HATE;
+            if (STRONG.contains(joined) && worst.ordinal() < Level.SWEAR.ordinal()) worst = Level.SWEAR;
+        }
+        if (worst == Level.SWEAR && aimed) return Level.INSULT;
+        // "ty kokote", "jsi zmrd", "you cunt": a vulgar word said to someone is an insult ("ty kurva" is just how people talk)
+        if (worst == Level.SWEAR) {
+            String[] w = c.split(" ");
+            for (int i = 0; i < w.length; i++) {
+                if (!YOU.contains(w[i])) continue;
+                for (int k = i + 1; k <= i + 2 && k < w.length; k++)
+                    if ((INSULT.matcher(w[k]).matches() || SWEAR_WORDS.matcher(w[k]).matches()) && !w[k].matches("k+u+r+v+a+")) return Level.INSULT;
+            }
         }
         if (worst.ordinal() >= Level.REVIEW.ordinal()) return worst;
         // not sure: a person decides
@@ -251,6 +296,10 @@ public final class ChatFilter implements Listener {
             Bukkit.getScheduler().runTask(plugin, () -> review(p, text, where));
             return false;
         }
+        if (lv == Level.SWEAR) {
+            Bukkit.getScheduler().runTask(plugin, () -> swear(p, text, where));
+            return true;
+        }
         if (lv == Level.MILD) {
             long now = System.currentTimeMillis();
             Long last = lastNotice.get(p.getUniqueId());
@@ -284,6 +333,37 @@ public final class ChatFilter implements Listener {
         lastReview.put(p.getUniqueId(), now);
         String shown = MiniMessage.miniMessage().escapeTags(text.length() > 180 ? text.substring(0, 180) + "…" : text);
         plugin.reports().autoMod(p, "Nejistá nadávka (" + where + "): " + shown);
+    }
+
+    /** Plain swearing: the message stays unsent, the first two times a warning, the third a mute for an hour. */
+    private void swear(Player p, String text, String where) {
+        if (!p.isOnline()) return;
+        String shown = MiniMessage.miniMessage().escapeTags(text.length() > 120 ? text.substring(0, 120) + "…" : text);
+        long now = System.currentTimeMillis();
+        Long last = lastStrike.get(p.getUniqueId());
+        // a burst of messages counts once
+        if (last != null && now - last < STRIKE_GAP) {
+            Lang.msg(p, "automod.swear.again");
+            return;
+        }
+        lastStrike.put(p.getUniqueId(), now);
+        PlayerData d = plugin.data(p);
+        if (d.swearAt > 0 && now - d.swearAt > SWEAR_FORGET) d.swears = 0;
+        d.swears++;
+        d.swearAt = now;
+        plugin.dataStore().markDirty();
+        int n = d.swears;
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
+        plugin.punishments().staff("staff.automod.swear", l -> new Object[]{p.getName(), where, shown, Math.min(n, SWEARS_TO_MUTE), SWEARS_TO_MUTE});
+        if (n < SWEARS_TO_MUTE) {
+            Lang.msg(p, "automod.swear.warn", n, SWEARS_TO_MUTE);
+            p.showTitle(net.kyori.adventure.title.Title.title(Text.mm(Lang.t(p, "automod.swear.title")), Text.mm(Lang.t(p, "automod.swear.sub", n, SWEARS_TO_MUTE)),
+                    net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(200), java.time.Duration.ofSeconds(2), java.time.Duration.ofMillis(500))));
+            return;
+        }
+        d.swears = 0;
+        plugin.dataStore().markDirty();
+        plugin.punishments().mute(BY, p, "key:toxicity", Punishments.Dur.H1);
     }
 
     private void strike(Player p, Level lv, String text, String where) {

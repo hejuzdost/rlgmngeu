@@ -347,7 +347,9 @@ public final class Vip implements Listener {
 
     /** Flight as it should be where the player is now (same world, other place: hub and game lobby). */
     public void refresh(Player p) {
-        if (Rank.level(p) < Rank.STAFF && (flying.contains(p.getUniqueId()) || p.getAllowFlight())) apply(p);
+        // the team too (they used to keep flying on the game lobby island); staff, dev and build mode keep theirs
+        if (plugin.duty().isOnDuty(p) || plugin.devMode().isActive(p) || plugin.buildMode().isActive(p) || plugin.mapEdits().isActive(p)) return;
+        if (flying.contains(p.getUniqueId()) || p.getAllowFlight()) apply(p);
     }
 
     private void apply(Player p) {

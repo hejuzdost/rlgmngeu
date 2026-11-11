@@ -22,6 +22,9 @@ public final class PlayerData {
     /** Chat moderation: strikes for insults / hate in chat, and when the last one was (they wear off). */
     public int chatStrikes;
     public long chatStrikeAt;
+    /** Plain swearing in chat (not aimed at anyone): two warnings, the third a mute. */
+    public int swears;
+    public long swearAt;
     public final Set<String> owned = new LinkedHashSet<>();
     /** Bublina: what she wears, what was bought for her ("skin:pink", "hat:top_hat", "trail:hearts"), what she remembers. */
     public String bubbleSkin, bubbleHat, bubbleTrail;
