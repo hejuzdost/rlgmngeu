@@ -64,41 +64,9 @@ public final class Sidebar {
             if (e.startsWith("l") && e.length() <= 3 && e.substring(1).chars().allMatch(Character::isDigit) && Integer.parseInt(e.substring(1)) >= lines.size()) sb.resetScores(e);
     }
 
-    /**
-     * Every 2 s: each player's ping as a number in the tab list, in place of the four signal bars
-     * (a score in the player-list slot replaces them).
-     */
-    private static void tabPing() {
-        var online = new java.util.ArrayList<Player>(Bukkit.getOnlinePlayers());
-        java.util.Map<String, Integer> ms = new java.util.HashMap<>();
-        java.util.Map<String, NumberFormat> shown = new java.util.HashMap<>();
-        for (Player t : online) {
-            int ping = t.getPing();
-            ms.put(t.getName(), ping);
-            shown.put(t.getName(), NumberFormat.fixed(Text.mm((ping < 80 ? "<green>" : ping < 150 ? "<yellow>" : "<red>") + ping + "ms")));
-        }
-        for (Player v : online) {
-            Scoreboard sb = board(v);
-            Objective o = sb.getObjective("ping");
-            if (o == null) {
-                o = sb.registerNewObjective("ping", Criteria.DUMMY, Text.mm("Ping"));
-                o.setDisplaySlot(DisplaySlot.PLAYER_LIST);
-            }
-            for (var e : ms.entrySet()) {
-                Score s = o.getScore(e.getKey());
-                s.setScore(e.getValue());
-                s.numberFormat(shown.get(e.getKey()));
-            }
-            // whoever left goes from the list
-            for (String e : new java.util.ArrayList<>(sb.getEntries()))
-                if (!ms.containsKey(e) && o.getScore(e).isScoreSet()) o.getScore(e).resetScore();
-        }
-    }
-
     /** Called every 2 ticks: moves the shine on everyone's animated logo. */
     public static void animate() {
         tick++;
-        if (tick % 20 == 0) tabPing();
         String t = frame();
         for (UUID u : animated) {
             Player p = Bukkit.getPlayer(u);
