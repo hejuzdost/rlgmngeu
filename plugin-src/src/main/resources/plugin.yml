@@ -251,6 +251,12 @@ commands:
   wardrobe:
     description: Open your cosmetics
     aliases: [cosmetics]
+  msg:
+    description: A private message to a player, with the server each of you is on
+    aliases: [tell, w, m, whisper, pm, napis]
+  r:
+    description: Reply to the last private message
+    aliases: [reply, odpovez]
 permissions:
   redline.admin:
     description: Admin commands

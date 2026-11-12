@@ -112,7 +112,7 @@ public final class ChatFilter implements Listener {
             Map.entry('α', 'a'), Map.entry('ε', 'e'), Map.entry('ο', 'o'), Map.entry('ρ', 'p'), Map.entry('κ', 'k'), Map.entry('ν', 'v'), Map.entry('τ', 't'), Map.entry('υ', 'u'),
             Map.entry('ι', 'i'), Map.entry('χ', 'x'), Map.entry('η', 'n'), Map.entry('μ', 'u'), Map.entry('9', 'g'), Map.entry('6', 'g'), Map.entry('2', 'z'), Map.entry('¡', 'i'), Map.entry('£', 'l'));
     /** Commands whose text is a message (the first argument of msg & co. is the receiver). */
-    private static final Set<String> MSG = Set.of("msg", "tell", "w", "m", "whisper"), TEXT = Set.of("pc", "r", "reply", "me", "say");
+    private static final Set<String> MSG = Set.of("msg", "tell", "w", "m", "whisper", "pm", "napis"), TEXT = Set.of("pc", "r", "reply", "odpovez", "me", "say");
 
     private final RedlineCore plugin;
     private final Map<UUID, Long> lastNotice = new ConcurrentHashMap<>(), lastStrike = new ConcurrentHashMap<>(), lastReview = new ConcurrentHashMap<>();

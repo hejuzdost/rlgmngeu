@@ -28,8 +28,8 @@ public final class VanillaCommands implements Listener {
         this.plugin = plugin;
     }
 
-    /** Minecraft's own commands everyone may use. */
-    private static final java.util.Set<String> FREE = java.util.Set.of("msg", "tell", "w", "list", "trigger", "teammsg", "tm");
+    /** Minecraft's own commands everyone may use (its /msg, /tell and /w are replaced by PrivateMessages). */
+    private static final java.util.Set<String> FREE = java.util.Set.of("list", "trigger", "teammsg", "tm");
 
     /** Only the founder (and the console) use Minecraft's and Bukkit's commands. */
     static boolean founder(Player p) {
