@@ -1569,6 +1569,8 @@ casino.bj.win: "<green>Vyhráváš {0} coinů!</green> <gray>Ty {1}, dealer {2}.
 casino.bj.push: "<yellow>Remíza, sázka se ti vrací.</yellow> <gray>({1} : {2})"
 casino.bj.lose: "<red>Dealer vyhrál.</red> <gray>Ty {1}, dealer {2}."
 casino.wheel.prize: "+{0} coinů"
+casino.wheel.busy: "<yellow>Kolo štěstí teď točí <white>{0}</white><yellow>, počkej, až se zastaví."
+casino.wheel.go: "<gold>🎡 Kolo se točí! <yellow>Vyhraješ, kde se zastaví."
 casino.wheel.used: "<red>Dneska už jsi točil, přijď zítra!"
 casino.wheel.busy: "<red>Kolo se zrovna točí, chvilku počkej."
 casino.wheel.spinning: "<white>{0} <gray>točí <gold>kolem štěstí</gold>..."

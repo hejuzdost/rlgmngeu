@@ -1331,12 +1331,14 @@ public final class Casino implements Listener {
         });
     }
 
-    /** Turns the wheel for everyone to see, stopping on {@code prize} after about {@code ticks} ticks (a free spin's GUI strip). */
-    private void turnWheel(Player p, int prize, int ticks) {
-        if (wheelModel == null || !wheelModel.isValid() || wheelTurning) return;
+    /** Turns the wheel for everyone to see, stopping on a segment worth {@code prize} after about {@code ticks} ticks, then {@code done}. */
+    private void turnWheel(Player p, int prize, int ticks, Runnable done) {
         List<Integer> spots = new ArrayList<>();
         for (int i = 0; i < CasinoModels.WHEEL.length; i++) if (CasinoModels.WHEEL[i] == prize) spots.add(i);
-        if (spots.isEmpty()) return;
+        if (wheelModel == null || !wheelModel.isValid() || spots.isEmpty()) {
+            done.run();
+            return;
+        }
         double seg = 360.0 / CasinoModels.WHEEL.length;
         int j = spots.get(rnd.nextInt(spots.size()));
         double target = Math.floorMod((int) Math.round(-j * seg), 360);
@@ -1353,6 +1355,7 @@ public final class Casino implements Listener {
                 if (wheelModel == null || !wheelModel.isValid()) {
                     wheelTurning = false;
                     cancel();
+                    done.run();
                     return;
                 }
                 t = Math.min(total, t + 2);
@@ -1373,6 +1376,7 @@ public final class Casino implements Listener {
                     Location at = wheelModel.getLocation().add(0, WHEEL_SCALE / 2.0, 0);
                     world.playSound(at, prize >= 250 ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
                     world.spawnParticle(prize >= 250 ? Particle.TOTEM_OF_UNDYING : Particle.HAPPY_VILLAGER, at, prize >= 250 ? 80 : 20, 1.5, 0.5, 0.5, 0.3);
+                    done.run();
                 }
             }
         }.runTaskTimer(plugin, 2L, 2L);
@@ -1394,50 +1398,45 @@ public final class Casino implements Listener {
         return it;
     }
 
+    /** Who is turning the wheel right now (one player at a time). */
+    private UUID wheelOwner;
+
+    /**
+     * The Lucky Wheel: right-click it and it turns, everyone sees it; the prize is the segment it stops on. One
+     * player at a time, one free spin a day. No menu: the amounts are on the wheel itself.
+     */
     public void wheel(Player p) {
-        // still turning: the same wheel
-        Menu turning = wheelMenus.get(p.getUniqueId());
-        if (turning != null) {
-            p.openInventory(turning.getInventory());
+        if (wheelOwner != null || wheelTurning) {
+            Player other = wheelOwner == null ? null : Bukkit.getPlayer(wheelOwner);
+            if (!p.getUniqueId().equals(wheelOwner)) Lang.msg(p, "casino.wheel.busy", other == null ? "?" : Disguise.shown(other));
             return;
         }
-        Menu m = Menu.themed(PackArt.Theme.CASINO, 3, Lang.t(p, "casino.wheel.title"));
-        for (int c = 0; c < 9; c++) m.set(9 + c, prizeItem(p, PRIZES[(c + 7) % PRIZES.length]));
-        m.set(4, Items.make(Material.HOPPER, "<yellow>▼"));
-        boolean free = plugin.data(p).casinoSpinDay != LocalDate.now().toEpochDay();
-        m.set(22, Items.make(free ? Material.LIME_CONCRETE : Material.GRAY_CONCRETE, Lang.t(p, free ? "casino.wheel.spin" : "casino.wheel.used")), e -> {
-            if (spinning.contains(p.getUniqueId())) return;
-            PlayerData d = plugin.data(p);
-            long today = LocalDate.now().toEpochDay();
-            if (d.casinoSpinDay == today) {
-                Lang.msg(p, "casino.wheel.used");
-                return;
+        PlayerData d = plugin.data(p);
+        long today = LocalDate.now().toEpochDay();
+        if (d.casinoSpinDay == today) {
+            Lang.msg(p, "casino.wheel.used");
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.8f);
+            return;
+        }
+        d.casinoSpinDay = today;
+        plugin.dataStore().markDirty();
+        int prize = PRIZES[rnd.nextInt(PRIZES.length)];
+        wheelOwner = p.getUniqueId();
+        Lang.msg(p, "casino.wheel.go");
+        turnWheel(p, prize, 140, () -> {
+            wheelOwner = null;
+            if (p.isOnline()) {
+                plugin.addCoins(p, prize, Lang.t(p, "casino.wheel.reason"));
+                Sfx.play(p, prize >= 250 ? Sfx.JACKPOT : Sfx.CASINO_WIN);
+                p.showTitle(Title.title(Text.mm("<gold><bold>+" + prize), Text.mm(Lang.t(p, "casino.wheel.won")),
+                        Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(500))));
+            } else {
+                plugin.dataStore().get(p.getUniqueId()).coins += prize;
+                plugin.economy().gain(p.getName(), prize, "Casino");
+                plugin.dataStore().markDirty();
             }
-            d.casinoSpinDay = today;
-            plugin.dataStore().markDirty();
-            int result = rnd.nextInt(PRIZES.length);
-            m.set(22, Items.make(Material.CLOCK, Lang.t(p, "casino.spinning")));
-            wheelMenus.put(p.getUniqueId(), m);
-            int ticks = strip(p, m, 1, i -> prizeItem(p, PRIZES[i]), PRIZES.length, result, () -> {
-                wheelMenus.remove(p.getUniqueId());
-                int prize = PRIZES[result];
-                if (p.isOnline()) {
-                    plugin.addCoins(p, prize, Lang.t(p, "casino.wheel.reason"));
-                    Sfx.play(p, prize >= 250 ? Sfx.JACKPOT : Sfx.CASINO_WIN);
-                    p.showTitle(Title.title(Text.mm("<gold><bold>+" + prize), Text.mm(Lang.t(p, "casino.wheel.won")),
-                            Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(500))));
-                    m.set(22, Items.make(Material.GRAY_CONCRETE, Lang.t(p, "casino.wheel.used")));
-                } else {
-                    plugin.dataStore().get(p.getUniqueId()).coins += prize;
-                    plugin.economy().gain(p.getName(), prize, "Casino");
-                    plugin.dataStore().markDirty();
-                }
-                if (prize >= 250) for (Player o : plugin.gameLobby().around(p)) Lang.msg(o, "casino.wheel.result", Disguise.shown(p), prize);
-            });
-            if (isCasino(p.getWorld())) turnWheel(p, PRIZES[result], ticks);
+            if (prize >= 250) for (Player o : plugin.gameLobby().around(p)) Lang.msg(o, "casino.wheel.result", Disguise.shown(p), prize);
         });
-        m.fill(Material.BLACK_STAINED_GLASS_PANE);
-        p.openInventory(m.getInventory());
     }
 
     // ---------------------------------------------------------------- roulette (European, 0-36)
