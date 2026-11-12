@@ -236,7 +236,7 @@ public final class Casino implements Listener {
             if (jackpotDirty) { jackpotDirty = false; plugin.saveConfig(); }
         }, 20L * 60, 20L * 60);
         world = Worlds.arena(WORLD, 18000);
-        if (Worlds.needsBuild(plugin, world, "casino_version", 9)) {
+        if (Worlds.needsBuild(plugin, world, "casino_version", 10)) {
             build();
             world.save();
         }
@@ -292,6 +292,7 @@ public final class Casino implements Listener {
         sign(new Location(world, 0.5, Y + 9.9, 0.5), 1.4f, "<gold><bold>WHEEL OF FORTUNE • KOLO ŠTĚSTÍ</bold>\n<yellow>Right-click the wheel / Pravý klik na kolo");
         spawnWheel();
         roulette.spawn(world);
+        furnish();
         sign(new Location(world, -HALF + 4.5, Y + 6, 0.5), 1.6f, "<red><bold>SLOTS • AUTOMATY</bold>\n<gray>10 - 500 :coin:");
         sign(new Location(world, HALF - 3.5, Y + 6, 0.5), 1.6f, "<red><bold>SLOTS • AUTOMATY</bold>\n<gray>10 - 500 :coin:");
         for (int[] t : TABLES) {
@@ -330,6 +331,76 @@ public final class Casino implements Listener {
         sign(new Location(world, PODIUM[0] + 0.5, Y + 5.2, PODIUM[1] + 0.5), 1.2f, "<gradient:#ffd36a:#ff4d5e><bold>RLGMNG SUPERSPORT</bold></gradient>\n<gray>Podium • Pódium");
         sign(new Location(world, 0.5, Y + 6.2, -HALF + 1.6), 2.2f, "<gradient:#ffe08a:#ff9a3c><bold>🍸 BAR</bold></gradient>\n<gray>Drinks & food • Pití a jídlo");
         sign(new Location(world, (CASHIER[0] + CASHIER[1]) / 2.0 + 0.5, Y + 5.3, CASHIER[2] + 0.5), 1.1f, "<gold><bold>CASHIER • POKLADNA</bold>");
+    }
+
+    /**
+     * The furnishings (CasinoDecor's models): armchairs at the blackjack tables, round stools at the slots and the
+     * roulettes, tall stools at the bar - each one a seat a player can take - and paintings on the walls.
+     */
+    private void furnish() {
+        seatSpots.clear();
+        for (int[] t : TABLES) {
+            int side = t[0] < 0 ? 1 : -1;
+            for (int dz = -2; dz <= 2; dz += 2) seat("casino_chair", t[0] + side * 3, t[1] + dz, side > 0 ? 90f : -90f, 1.31);
+        }
+        for (int[] m : machines()) seat("casino_stool", m[0] + m[2] * 2, m[1], m[2] > 0 ? -90f : 90f, 1.28);
+        for (int[] r : ROULETTES) for (int dx = 0; dx <= 1; dx++) seat("casino_stool", r[0] + dx, r[1] + 2, 180f, 1.28);
+        for (int x = -BAR_X + 1; x < BAR_X; x++) if (Math.floorMod(x, 2) == 0) seat("casino_barstool", x, BAR_Z + 1, 180f, 1.81);
+        // paintings in the middle of the wall bays: north (facing south) and south (facing north), not by the cashier or the doors
+        int k = 0;
+        for (int x : new int[]{-27, -21, -15, 15, 21, 27})
+            furniture("casino_painting_" + CasinoDecor.PAINTINGS[k++ % CasinoDecor.PAINTINGS.length], x + 0.5, Y + 5.5, -HALF + 1.5, 0f, 1f, 1f, 1f);
+        for (int x : new int[]{-27, -21, -15, -9, 9, 21, 27})
+            furniture("casino_painting_" + CasinoDecor.PAINTINGS[k++ % CasinoDecor.PAINTINGS.length], x + 0.5, Y + 5.5, HALF - 0.5, 180f, 1f, 1f, 1f);
+    }
+
+    /** Seat interaction -> {x, height of the mount, z, yaw}. */
+    private final Map<UUID, double[]> seatSpots = new HashMap<>();
+
+    /** One piece to sit on at block (x, z): its model, and a box to click with where the sitter goes. */
+    private void seat(String model, int x, int z, float yaw, double mount) {
+        furniture(model, x + 0.5, Y + 1.5, z + 0.5, yaw, 1f, 1f, 1f);
+        boolean tall = model.equals("casino_barstool");
+        org.bukkit.entity.Interaction i = world.spawn(new Location(world, x + 0.5, Y + 1, z + 0.5), org.bukkit.entity.Interaction.class, e -> {
+            e.setInteractionWidth(0.8f);
+            e.setInteractionHeight(tall ? 1.1f : 0.7f);
+            e.setResponsive(true);
+            e.setPersistent(false);
+            e.addScoreboardTag(TAG);
+            e.addScoreboardTag("casino_seat");
+        });
+        seatSpots.put(i.getUniqueId(), new double[]{x + 0.5, Y + mount, z + 0.5, yaw});
+    }
+
+    /** Sits the player down, unless someone (a guest of the casino too) is already there. */
+    private void sit(Player p, Entity box) {
+        double[] s = seatSpots.get(box.getUniqueId());
+        if (s == null || p.getVehicle() != null || plugin.busy(p)) return;
+        Location at = new Location(world, s[0], s[1], s[2], (float) s[3], 0f);
+        for (Entity e : world.getNearbyEntities(at, 0.45, 0.9, 0.45))
+            if (e instanceof Mannequin || e instanceof Player && !e.equals(p) || e.getScoreboardTags().contains("casino_mount")) return;
+        ItemDisplay mount = world.spawn(at, ItemDisplay.class, d -> {
+            d.setPersistent(false);
+            d.addScoreboardTag("casino_mount");
+        });
+        p.setRotation((float) s[3], 0f);
+        mount.addPassenger(p);
+        p.sendActionBar(Text.mm(Lang.t(p, "seat.up")));
+    }
+
+    @EventHandler
+    public void onStandUp(org.bukkit.event.entity.EntityDismountEvent e) {
+        Entity v = e.getDismounted();
+        if (!v.getScoreboardTags().contains("casino_mount")) return;
+        Location up = v.getLocation().add(0, 0.7, 0);
+        v.remove();
+        if (e.getEntity() instanceof Player p) Bukkit.getScheduler().runTask(plugin, () -> {
+            if (p.isOnline() && p.getVehicle() == null && p.getWorld().equals(world) && p.getLocation().distanceSquared(up) < 4) {
+                up.setYaw(p.getLocation().getYaw());
+                up.setPitch(p.getLocation().getPitch());
+                p.teleport(up);
+            }
+        });
     }
 
     private ItemDisplay podiumCar;
@@ -566,6 +637,7 @@ public final class Casino implements Listener {
             else if (tags.contains("casino_bar")) bar.open(e.getPlayer());
             else if (tags.contains("casino_cashier")) cashier(e.getPlayer());
             else if (tags.contains("casino_dealer")) blackjack(e.getPlayer());
+            else if (tags.contains("casino_seat")) sit(e.getPlayer(), e.getRightClicked());
             else if (tags.contains("casino_guest")) e.getPlayer().sendActionBar(Text.mm(Lang.t(e.getPlayer(), "casino.guest." + rnd.nextInt(5))));
         }
     }

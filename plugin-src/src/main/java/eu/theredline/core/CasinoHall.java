@@ -292,7 +292,6 @@ final class CasinoHall {
                 for (int y = Y + 1; y <= Y + 4; y++) put(x, y, z + 2, y == Y + 4 ? "gold_block" : "polished_blackstone_wall");
                 put(x, Y + 5, z + 2, "end_rod[facing=up]");
             }
-            put(x + m[2] * 2, Y + 1, z, "dark_oak_stairs[facing=" + (m[2] > 0 ? "east" : "west") + "]");
             for (int dz = 0; dz <= 2 && z + dz <= H - 5; dz++) {
                 put(x + m[2], Y, z + dz, "polished_blackstone");
                 put(x + m[2] * 2, Y, z + dz, "black_terracotta");
@@ -307,7 +306,7 @@ final class CasinoHall {
             for (int dx = -1; dx <= 1; dx++) for (int dz = -2; dz <= 2; dz++) put(t[0] + dx, Y + 1, t[1] + dz, "barrier");
             for (int dx = -2; dx <= 2; dx++) for (int dz = -3; dz <= 3; dz++)
                 if (Math.abs(dx) == 2 || Math.abs(dz) == 3) put(t[0] + dx, Y, t[1] + dz, "polished_blackstone_bricks");
-            for (int dz = -2; dz <= 2; dz += 2) put(t[0] + side * 3, Y + 1, t[1] + dz, "dark_oak_stairs[facing=" + (side > 0 ? "east" : "west") + "]");
+            // the chairs are models (CasinoDecor), set by Casino
             for (int y = Y + 6; y < Y + CEIL; y++) put(t[0], y, t[1], "iron_chain");
             put(t[0], Y + 5, t[1], "lantern[hanging=true]");
             rope(t[0] - side * 3, t[1] - 4, t[0] - side * 3, t[1] + 4);
@@ -328,7 +327,6 @@ final class CasinoHall {
         for (int[] r : l.roulettes()) {
             for (int dx = 0; dx <= 1; dx++) {
                 put(r[0] + dx, Y + 1, r[1], "barrier");
-                put(r[0] + dx, Y + 1, r[1] + 2, "dark_oak_stairs[facing=south]");
             }
             for (int dx = -1; dx <= 2; dx++) for (int dz = -1; dz <= 1; dz++)
                 if (dx == -1 || dx == 2 || dz != 0) put(r[0] + dx, Y, r[1] + dz, "polished_blackstone_bricks");
@@ -344,10 +342,6 @@ final class CasinoHall {
             put(x, Y + 1, bz, "stripped_dark_oak_wood");
             put(x, Y + 2, bz, "smooth_quartz_slab[type=bottom]");
             put(x, Y, bz + 1, "polished_blackstone");
-            if (Math.floorMod(x, 2) == 0 && Math.abs(x) < bx) {
-                put(x, Y + 1, bz + 1, "dark_oak_fence");
-                put(x, Y + 2, bz + 1, "red_carpet");
-            }
             for (int z = bz - 2; z <= bz - 1; z++) put(x, Y, z, "dark_oak_planks");
             put(x, Y + 1, -H + 1, Math.floorMod(x, 4) == 0 ? "smoker[facing=south]" : "barrel[facing=south]");
             put(x, Y + 2, -H + 1, Math.floorMod(x, 3) == 0 ? "brewing_stand" : Math.floorMod(x, 3) == 1 ? "potted_azure_bluet" : "decorated_pot[facing=south]");
@@ -483,10 +477,20 @@ final class CasinoHall {
                 put(x, Y + 1, z, "air");
             }
         }
+        // the upper bowl on a quartz shaft: water in it pours down in four streams into the basin
         put(cx, Y, cz, "dark_prismarine");
-        put(cx, Y + 1, cz, "prismarine_wall");
-        put(cx, Y + 2, cz, "sea_lantern");
-        put(cx, Y + 3, cz, "end_rod[facing=up]");
+        put(cx, Y + 1, cz, "quartz_pillar");
+        put(cx, Y + 2, cz, "quartz_pillar");
+        put(cx, Y + 3, cz, "chiseled_quartz_block");
+        put(cx, Y + 4, cz, "gold_block");
+        put(cx, Y + 5, cz, "end_rod[facing=up]");
+        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            put(cx + d[0], Y + 3, cz + d[1], "water");
+            put(cx + d[0], Y + 2, cz + d[1], "water[level=8]");
+            put(cx + d[0], Y + 1, cz + d[1], "water[level=8]");
+            put(cx + d[0] * 2, Y + 3, cz + d[1] * 2, "smooth_quartz_slab[type=bottom]");
+        }
+        for (int[] d : new int[][]{{1, 1}, {-1, 1}, {1, -1}, {-1, -1}}) put(cx + d[0], Y + 3, cz + d[1], "smooth_quartz_slab[type=top]");
     }
 
     /** Between the rotunda and the roulettes: a planter of flowering azaleas on a gold-rimmed bed. */

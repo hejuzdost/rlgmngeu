@@ -21,7 +21,7 @@ public final class CasinoModels {
 
     private record Box(double x1, double y1, double z1, double x2, double y2, double z2, String tex, Map<String, String> faces) {}
 
-    private static final class Model {
+    static final class Model {
         final List<Box> boxes = new ArrayList<>();
 
         Model box(double x1, double y1, double z1, double x2, double y2, double z2, String tex) {
@@ -92,6 +92,8 @@ public final class CasinoModels {
         out.put("casino_blackjack", blackjack().json());
         out.put("casino_wheel", wheel().json());
         out.put("casino_wheel_stand", wheelStand().json());
+        // chairs, stools and paintings
+        out.putAll(CasinoDecor.models());
         return out;
     }
 
@@ -307,6 +309,7 @@ public final class CasinoModels {
             g.dispose();
             t.put(chipNames[i], c);
         }
+        t.putAll(CasinoDecor.textures());
         return t;
     }
 
