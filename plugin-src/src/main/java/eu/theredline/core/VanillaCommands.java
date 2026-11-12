@@ -44,10 +44,16 @@ public final class VanillaCommands implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onRawCommand(PlayerCommandPreprocessEvent e) {
         Player p = e.getPlayer();
-        if (founder(p)) return;
         String label = e.getMessage().substring(1).trim().split("\s+")[0].toLowerCase(Locale.ROOT);
         if (label.isEmpty()) return;
         String bare = label.contains(":") ? label.substring(label.indexOf(':') + 1) : label;
+        if (bare.equals("restart")) {
+            e.setCancelled(true);
+            if (Rank.level(p) >= Rank.ADMINISTRATOR) restart(p.getName());
+            else Lang.msg(p, "cmd.noaccess");
+            return;
+        }
+        if (founder(p)) return;
         if (FREE.contains(bare) && !label.startsWith("bukkit:")) return;
         org.bukkit.command.Command c = Bukkit.getCommandMap().getCommand(label);
         if (c == null || c instanceof org.bukkit.command.PluginCommand) return;
@@ -57,6 +63,24 @@ public final class VanillaCommands implements Listener {
         if (!base) return;
         e.setCancelled(true);
         Lang.msg(p, "cmd.noaccess");
+    }
+
+    /**
+     * /restart (also from the console) does what the restart button in /admin does: the 10 second countdown for
+     * everyone, then a stop that start.sh turns into a new start. Spigot's own /restart would start a second copy.
+     */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onConsoleRestart(org.bukkit.event.server.ServerCommandEvent e) {
+        String label = e.getCommand().trim().split("\\s+")[0].toLowerCase(Locale.ROOT);
+        if (label.startsWith("/")) label = label.substring(1);
+        if (!label.equals("restart") && !label.endsWith(":restart")) return;
+        e.setCancelled(true);
+        restart(e.getSender().getName());
+    }
+
+    private void restart(String by) {
+        plugin.getLogger().info("Restart (10 s) asked for by " + by);
+        plugin.admin().restartAndComeBack();
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
