@@ -1544,8 +1544,6 @@ market.sold: "<green>Prodáno!</green> <white>{1}</white> koupil tvůj <white>{0
 market.cancelled: "Item je stažený z trhu (vyzvedneš si ho v <white>Moje itemy</white>)."
 casino.item.exit: "<red><bold>Zpět do lobby"
 casino.welcome.sub: "<gray>Hodně štěstí!"
-casino.vegas.off: "<red>Hry casina se teď nespustily, zkus to za chvilku. <gray>(Vegas není zapnutý)"
-casino.vegas.only: "<red>Hry casina jdou hrát jen v casinu. <gray>Dostaneš se tam přes kompas."
 casino.welcome: "Vítej v <gold>kasinu</gold>! Klikni na automat, blackjackový stůl nebo kolo uprostřed. Automatů je tu <white>6 druhů</white> a každý se hraje jinak, název visí nad ním. <dark_gray>(kasino nakonec vždycky vyhraje)"
 casino.reason: "kasino"
 casino.bet: "<gold>Sázka {0} coinů"

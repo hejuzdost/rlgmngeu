@@ -23,9 +23,6 @@ if ($pe) { $cp = $cp + ';' + ($pe.FullName -replace '\\', '/') }
 # GrimAC (the anticheat; its API is inside its jar), from plugins\ or still waiting in update\plugins\
 $grim = @(Get-ChildItem (Join-Path $ServerDir 'plugins') -Filter 'grimac*.jar') + @(Get-ChildItem (Join-Path $ServerDir 'update\plugins') -Filter 'grimac*.jar' -ErrorAction SilentlyContinue) | Select-Object -First 1
 if ($grim) { $cp = $cp + ';' + ($grim.FullName -replace '\\', '/') }
-# Vault (our coins as its economy for the Vegas casino games), likewise
-$vault = @(Get-ChildItem (Join-Path $ServerDir 'plugins') -Filter 'Vault*.jar') + @(Get-ChildItem (Join-Path $ServerDir 'update\plugins') -Filter 'Vault*.jar' -ErrorAction SilentlyContinue) | Select-Object -First 1
-if ($vault) { $cp = $cp + ';' + ($vault.FullName -replace '\\', '/') }
 $sources = Get-ChildItem (Join-Path $src 'src\main\java') -Recurse -Filter *.java | ForEach-Object { "`"$($_.FullName -replace '\\', '/')`"" }
 Set-Content "$out\sources.txt" $sources -Encoding ascii
 Set-Content "$out\cp.txt" "-cp `"$cp`"" -Encoding ascii

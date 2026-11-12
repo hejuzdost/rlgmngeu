@@ -93,51 +93,13 @@ public final class Casino implements Listener {
     private final Set<UUID> spinningSlots = new HashSet<>();
     private final Map<UUID, Hand> hands = new HashMap<>();
 
-    /**
-     * The Vegas game at each station (VegasGames): the wall stations in machines() order (west: the slots, east: the
-     * arcade), the card tables in TABLES order, the roulette tables in ROULETTES order.
-     */
-    private static final String[] ARCADE = {"Crash", "Dice", "Darts", "Lottery", "Minesweeper", "Pyramid", "Races", "RockPaperScissors", "Stairs", "TicTacToe", "DeadMansChest"};
-    private static final String[] TABLE_GAMES = {"Poker", "Poker", "Blackjack", "Blackjack"};
-    private static final String[] ROULETTE_GAMES = {"Roulette", "DoubleRoulette"};
-    /** Stations on the west wall (the slots); the rest are the arcade on the east wall. */
-    private static final int WEST = 17;
-    private final Map<Long, String> gameAt = new HashMap<>();
-
-    private static String stationGame(int i) {
-        return i < WEST ? (i % 2 == 0 ? "Classic" : "Drums") : ARCADE[(i - WEST) % ARCADE.length];
-    }
-
-    /** A game's name on its sign, in both languages (everyone sees the same sign). */
-    private static String gameLabel(String g) {
-        return switch (g) {
-            case "Classic" -> "<gold><bold>SLOTS • AUTOMAT";
-            case "Drums" -> "<red><bold>DRUMS • BUBNY";
-            case "Crash" -> "<red><bold>CRASH";
-            case "Dice" -> "<white><bold>DICE • KOSTKY";
-            case "Darts" -> "<green><bold>DARTS • ŠIPKY";
-            case "Lottery" -> "<yellow><bold>LOTTERY • LOTERIE";
-            case "Minesweeper" -> "<gray><bold>MINES • MINY";
-            case "Pyramid" -> "<gold><bold>PYRAMID • PYRAMIDA";
-            case "Races" -> "<aqua><bold>RACES • DOSTIHY";
-            case "RockPaperScissors" -> "<light_purple><bold>ROCK PAPER SCISSORS";
-            case "Stairs" -> "<yellow><bold>STAIRS • SCHODY";
-            case "TicTacToe" -> "<aqua><bold>TIC TAC TOE • PIŠKVORKY";
-            case "DeadMansChest" -> "<dark_red><bold>DEAD MAN'S CHEST";
-            case "Poker" -> "<dark_green><bold>POKER";
-            case "Blackjack" -> "<dark_green><bold>BLACKJACK";
-            case "Roulette" -> "<red><bold>ROULETTE • RULETA";
-            case "DoubleRoulette" -> "<red><bold>DOUBLE ROULETTE" + "\n" + "DVOJITÁ RULETA";
-            default -> "<gold><bold>" + g;
-        };
-    }
-
     public Casino(RedlineCore plugin) {
         this.plugin = plugin;
         this.otherSlots = new CasinoSlots(plugin);
         this.roulette = new CasinoRoulette(plugin);
         this.bar = new CasinoBar(plugin, this);
-        // the roulettes are Vegas games now (VegasGames): no wheel of our own on their tables
+        // the table model's centre; its bowl's top is 5/16 above it
+        for (int[] r : ROULETTES) roulette.add(r[0] + 1.0, r[1] + 0.5, Y + 1.5 + 5 / 16.0);
     }
 
     public boolean isCasino(World w) {
@@ -180,7 +142,7 @@ public final class Casino implements Listener {
 
     private int[][] machines() {
         List<int[]> l = new ArrayList<>();
-        // west wall: the slots, facing east; east wall: the arcade, facing west (see stationGame)
+        // slot banks along both side walls
         for (int z = -24; z <= 24; z += 3) l.add(new int[]{-HALF + 2, z, 1});
         for (int z = -20; z <= 20; z += 4) l.add(new int[]{HALF - 2, z, -1});
         return l.toArray(new int[0][]);
@@ -193,6 +155,8 @@ public final class Casino implements Listener {
 
     /** The bar along the north wall (counter x -10..10 at z -20), the cashier's cage by the door, the podium. */
     private static final int BAR_Z = -30, BAR_X = 10;
+    /** The fountain between the wheel and the roulettes. */
+    private static final int[] FOUNTAIN = {0, -17};
     private static final int[] CASHIER = {13, 19, 28}, PODIUM = {-13, 27};
     private final Set<Long> barBlocks = new HashSet<>(), cashierBlocks = new HashSet<>();
 
@@ -220,7 +184,7 @@ public final class Casino implements Listener {
      * Clickable spots stay where the games expect them.
      */
     private void build() {
-        int top = Y + 12;
+        int top = Y + 14;
         for (int x = -HALF; x <= HALF; x++) for (int z = -HALF; z <= HALF; z++) {
             boolean wall = Math.abs(x) == HALF || Math.abs(z) == HALF;
             put(x, Y - 1, z, "polished_blackstone");
@@ -339,6 +303,87 @@ public final class Casino implements Listener {
         for (int[] c : new int[][]{{-3, HALF - 2}, {4, HALF - 2}, {-3, -9}, {4, -9}}) {
             put(c[0], Y + 1, c[1], "gold_block");
             put(c[0], Y + 2, c[1], "potted_bamboo");
+        }
+        fountain();
+        glamour(top);
+    }
+
+    /** A fountain between the wheel and the bar: a round basin of water lit from below, a column in the middle (it sprays, see ambience). */
+    private void fountain() {
+        int cx = FOUNTAIN[0], cz = FOUNTAIN[1];
+        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
+            double d = Math.hypot(dx, dz);
+            int x = cx + dx, z = cz + dz;
+            if (d > 3.4) {
+                if (d <= 4.2) put(x, Y, z, "smooth_quartz");
+                continue;
+            }
+            if (d > 2.5) {
+                put(x, Y, z, "polished_blackstone_bricks");
+                put(x, Y + 1, z, "smooth_quartz_slab[type=bottom]");
+            } else {
+                put(x, Y - 1, z, "sea_lantern");
+                put(x, Y, z, "water");
+                put(x, Y + 1, z, "air");
+            }
+        }
+        put(cx, Y, cz, "dark_prismarine");
+        put(cx, Y + 1, cz, "prismarine_wall");
+        put(cx, Y + 2, cz, "sea_lantern");
+        put(cx, Y + 3, cz, "end_rod[facing=up]");
+    }
+
+    /**
+     * Light and sparkle: invisible light blocks fill the hall evenly (no dark corners), every ceiling coffer glows,
+     * the slot bank dividers carry neon tubes, the walls get lamps on their pilasters, and a ring of lights is set
+     * into the floor round the wheel's stage (it blinks, see ambience).
+     */
+    private void glamour(int top) {
+        for (int x = -HALF + 2; x <= HALF - 2; x += 4) for (int z = -HALF + 2; z <= HALF - 2; z += 4) {
+            if (world.getBlockAt(x, Y + 4, z).getType().isAir()) put(x, Y + 4, z, "light[level=15]");
+            if (world.getBlockAt(x, top - 3, z).getType().isAir()) put(x, top - 3, z, "light[level=15]");
+        }
+        for (int x = -HALF + 1; x < HALF; x++) for (int z = -HALF + 1; z < HALF; z++)
+            if (Math.floorMod(x, 6) == 3 && Math.floorMod(z, 6) == 3) put(x, top, z, Math.floorMod(x + z, 12) == 0 ? "pearlescent_froglight" : "ochre_froglight");
+        for (int[] m : machines()) if (m[1] + 2 <= HALF - 5) put(m[0], Y + 5, m[1] + 2, "end_rod[facing=up]");
+        // lamps on the pilasters of the north and south walls (not over the back bar, the cashier or the doors)
+        for (int x = -HALF + 1; x < HALF; x++) {
+            if (Math.floorMod(x - HALF, 6) == 0 && Math.abs(x) > BAR_X + 1) put(x, Y + 4, -HALF + 1, "end_rod[facing=south]");
+            if (Math.floorMod(x + HALF, 6) == 0 && (x < CASHIER[0] - 1 || x > CASHIER[1] + 1) && (x < -2 || x > 3)) put(x, Y + 4, HALF - 1, "end_rod[facing=north]");
+        }
+        marquee(true);
+    }
+
+    /** The marquee's two halves (every other light), lit in turn. */
+    private final List<int[]> marqueeA = new ArrayList<>(), marqueeB = new ArrayList<>();
+    private boolean marqueeOn;
+
+    private void marquee(boolean both) {
+        if (marqueeA.isEmpty()) for (int x = -13; x <= 13; x++) for (int z = -13; z <= 13; z++) {
+            double ring = Math.abs(Math.hypot(x, z) - 10.5);
+            if (ring < 1.2 || ring >= 1.75 || Math.abs(x) <= 2 || Math.abs(z) <= 2) continue;
+            double a = Math.atan2(z, x) + Math.PI;
+            ((int) Math.floor(a / (Math.PI / 20)) % 2 == 0 ? marqueeA : marqueeB).add(new int[]{x, z});
+        }
+        marqueeOn = !marqueeOn;
+        for (int[] l : marqueeA) put(l[0], Y, l[1], both || marqueeOn ? "pearlescent_froglight" : "gold_block");
+        for (int[] l : marqueeB) put(l[0], Y, l[1], both || !marqueeOn ? "verdant_froglight" : "gold_block");
+    }
+
+    /** The waiters walking round the hall between the wheel's columns and the tables. */
+    private final List<Mannequin> waiters = new ArrayList<>();
+    private double waiterAngle;
+
+    private void walkWaiters() {
+        if (world == null || waiters.isEmpty() || world.getPlayers().isEmpty()) return;
+        waiterAngle += 0.006;
+        for (int i = 0; i < waiters.size(); i++) {
+            Mannequin w = waiters.get(i);
+            if (!w.isValid()) continue;
+            double a = waiterAngle + i * Math.PI;
+            double x = Math.cos(a) * 13.2 + 0.5, z = Math.sin(a) * 13.2 + 0.5;
+            float yaw = (float) Math.toDegrees(Math.atan2(-Math.cos(a), -Math.sin(a))) * -1f;
+            w.teleport(new Location(world, x, Y + 1, z, (float) Math.toDegrees(a) + 180f, 0f));
         }
     }
 
@@ -500,25 +545,18 @@ public final class Casino implements Listener {
         for (int[] r : ROULETTES) for (int dx = 0; dx <= 1; dx++) rouletteBlocks.add(key(r[0] + dx, Y + 1, r[1]));
         for (int x = -BAR_X; x <= BAR_X; x++) for (int y = Y + 1; y <= Y + 2; y++) barBlocks.add(key(x, y, BAR_Z));
         for (int x = CASHIER[0]; x <= CASHIER[1]; x++) for (int y = Y + 1; y <= Y + 3; y++) cashierBlocks.add(key(x, y, CASHIER[2]));
-        // which Vegas game the blocks of each station open
-        for (int i = 0; i < all.length; i++) {
-            int[] m = all[i];
-            for (int y = Y + 1; y <= Y + 4; y++) gameAt.put(key(m[0], y, m[1]), stationGame(i));
-            gameAt.put(key(m[0], Y + 2, m[1] + 1), stationGame(i));
-        }
-        for (int ti = 0; ti < TABLES.length; ti++) for (int dx = -1; dx <= 1; dx++) for (int dz = -2; dz <= 2; dz++)
-            for (int y = Y + 1; y <= Y + 2; y++) gameAt.put(key(TABLES[ti][0] + dx, y, TABLES[ti][1] + dz), TABLE_GAMES[ti]);
-        for (int ri = 0; ri < ROULETTES.length; ri++) for (int dx = 0; dx <= 1; dx++) gameAt.put(key(ROULETTES[ri][0] + dx, Y + 1, ROULETTES[ri][1]), ROULETTE_GAMES[ri]);
     }
 
     public void start() {
+        roulette.start();
         bar.start();
         Bukkit.getScheduler().runTaskTimer(plugin, this::ambience, 100L, 10L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::walkWaiters, 100L, 2L);
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (jackpotDirty) { jackpotDirty = false; plugin.saveConfig(); }
         }, 20L * 60, 20L * 60);
         world = Worlds.arena(WORLD, 18000);
-        if (Worlds.needsBuild(plugin, world, "casino_version", 7)) {
+        if (Worlds.needsBuild(plugin, world, "casino_version", 8)) {
             build();
             world.save();
         }
@@ -563,22 +601,21 @@ public final class Casino implements Listener {
         int i = 0;
         for (int[] m : machines()) {
             // west wall machines look east, east wall machines look west
-            sign(new Location(world, m[0] + 0.5 + m[2] * 0.8, Y + 3.3, m[1] + 0.5), 0.55f, gameLabel(stationGame(i)));
+            sign(new Location(world, m[0] + 0.5 + m[2] * 0.8, Y + 3.3, m[1] + 0.5), 0.55f, MACHINE_NAMES[i % MACHINE_NAMES.length]);
             furniture("casino_slot_" + colours[i++ % 3], m[0] + 0.5, Y + 1.5, m[1] + 0.5, m[2] > 0 ? -90f : 90f, 1f, 1f, 1f);
         }
         for (int[] t : TABLES) furniture("casino_blackjack", t[0] + 0.5, Y + 1 + 0.5 * 1.15, t[1] + 0.5, 0f, 1.6f, 1.15f, 1.6f);
         for (int[] r : ROULETTES) furniture("casino_roulette", r[0] + 1.0, Y + 1.5, r[1] + 0.5, 0f, 1f, 1f, 1f);
         // the signs are seen by everyone, so they speak both languages
-        for (int r = 0; r < ROULETTES.length; r++) sign(new Location(world, ROULETTES[r][0] + 1.0, Y + 3.8, ROULETTES[r][1] + 0.5), 0.8f, gameLabel(ROULETTE_GAMES[r]));
+        for (int[] r : ROULETTES) sign(new Location(world, r[0] + 1.0, Y + 3.8, r[1] + 0.5), 0.8f, "<red><bold>ROULETTE • RULETA</bold>\n<gray>10 - 1000 :coin:");
         sign(new Location(world, 0.5, Y + 9, HALF - 1.5), 3f, "<gradient:#ffd36a:#ff7a1a><bold>RLGMNG CASINO</bold></gradient>");
         sign(new Location(world, 0.5, Y + 9.9, 0.5), 1.4f, "<gold><bold>WHEEL OF FORTUNE • KOLO ŠTĚSTÍ</bold>\n<yellow>Right-click the wheel / Pravý klik na kolo");
         spawnWheel();
-        sign(new Location(world, -HALF + 4.5, Y + 6, 0.5), 1.6f, "<red><bold>SLOTS • AUTOMATY</bold>\n<gray>Classic • Drums");
-        sign(new Location(world, HALF - 3.5, Y + 6, 0.5), 1.6f, "<aqua><bold>ARCADE • ARKÁDA</bold>\n<gray>11 games • 11 her");
-        for (int ti = 0; ti < TABLES.length; ti++) {
-            int[] t = TABLES[ti];
-            String tableGame = TABLE_GAMES[ti];
-            sign(new Location(world, t[0] + 0.5, Y + 4.5, t[1] + 0.5), 1f, gameLabel(tableGame));
+        roulette.spawn(world);
+        sign(new Location(world, -HALF + 4.5, Y + 6, 0.5), 1.6f, "<red><bold>SLOTS • AUTOMATY</bold>\n<gray>10 - 500 :coin:");
+        sign(new Location(world, HALF - 3.5, Y + 6, 0.5), 1.6f, "<red><bold>SLOTS • AUTOMATY</bold>\n<gray>10 - 500 :coin:");
+        for (int[] t : TABLES) {
+            sign(new Location(world, t[0] + 0.5, Y + 4.5, t[1] + 0.5), 1f, "<dark_green><bold>BLACKJACK</bold>\n<gray>10 - 1000 :coin:");
             int side = t[0] < 0 ? -1 : 1;
             Location at = new Location(world, t[0] + side * 2 + 0.5, Y + 1, t[1] + 0.5, side > 0 ? 90f : -90f, 0);
             world.spawn(at, Mannequin.class, m -> {
@@ -593,7 +630,6 @@ public final class Casino implements Listener {
                 m.setDescription(null);
                 m.addScoreboardTag(TAG);
                 m.addScoreboardTag("casino_dealer");
-                m.addScoreboardTag("vegas:" + tableGame);
                 m.customName(Text.mm("<gold>Dealer"));
                 m.setCustomNameVisible(false);
                 m.getEquipment().setChestplate(Items.make(Material.LEATHER_CHESTPLATE, "Dealer"));
@@ -693,11 +729,36 @@ public final class Casino implements Listener {
         }
         seated(ROULETTES[0][0] + 0.5, Y + 1.5, ROULETTES[0][1] + 2.5, 180f, "noor", null);
         seated(ROULETTES[1][0] + 1.5, Y + 1.5, ROULETTES[1][1] + 2.5, 180f, "kai", null);
+        // standing guests: round the wheel, by the fountain and watching the blackjack {x, z, yaw}
+        double[][] stand = {{-6.5, 8.5, 200}, {7.5, 8.0, 150}, {-10.0, -2.5, 250}, {10.5, 1.5, 100}, {-4.5, -17.5, 270}, {5.5, -16.5, 90},
+                {-10.5, -12.5, 135}, {11.5, 12.5, 315}, {-11.5, 12.5, 45}, {-11.5, -19.5, 45}};
+        for (int i = 0; i < stand.length; i++) {
+            Mannequin g = person(new Location(world, stand[i][0], Y + 1, stand[i][1], (float) stand[i][2], 0f), SKINS[(i * 5 + 2) % SKINS.length], "casino_guest", null);
+            g.getEquipment().setItemInMainHand(new ItemStack(i % 3 == 0 ? Material.POTION : i % 3 == 1 ? Material.GOLD_NUGGET : Material.PAPER));
+            guests.add(g);
+        }
+        // two waiters going round the hall with drinks
+        waiters.clear();
+        for (int i = 0; i < 2; i++) {
+            Mannequin w = person(new Location(world, 13.7, Y + 1, 0.5), i == 0 ? "makena" : "kai", "casino_guest", null);
+            w.getEquipment().setChestplate(Items.make(Material.LEATHER_CHESTPLATE, "Waiter"));
+            w.getEquipment().setItemInMainHand(new ItemStack(Material.POTION));
+            waiters.add(w);
+        }
     }
 
     /** Twice a second: the car turns; now and then a slot machine rings, a guest cheers or looks round. */
     private void ambience() {
         if (world == null || world.getPlayers().isEmpty()) return;
+        // the marquee blinks, the fountain sprays, sparkles fall from the chandeliers, now and then confetti over the wheel
+        if (rnd.nextInt(2) == 0) marquee(false);
+        world.spawnParticle(Particle.FALLING_WATER, new Location(world, FOUNTAIN[0] + 0.5, Y + 3.6, FOUNTAIN[1] + 0.5), 10, 0.6, 0.3, 0.6, 0);
+        world.spawnParticle(Particle.SPLASH, new Location(world, FOUNTAIN[0] + 0.5, Y + 1.1, FOUNTAIN[1] + 0.5), 8, 1.2, 0.05, 1.2, 0);
+        int[][] lustres = {{-22, 0}, {22, 0}, {0, 21}, {0, -20}, {-22, -21}, {22, -21}, {-22, 21}, {22, 21}};
+        int[] c = lustres[rnd.nextInt(lustres.length)];
+        world.spawnParticle(Particle.END_ROD, new Location(world, c[0] + 0.5, Y + 6.5, c[1] + 0.5), 3, 1.2, 0.3, 1.2, 0.005);
+        if (rnd.nextInt(30) == 0) for (org.bukkit.Color col : new org.bukkit.Color[]{org.bukkit.Color.RED, org.bukkit.Color.YELLOW, org.bukkit.Color.AQUA, org.bukkit.Color.FUCHSIA})
+            world.spawnParticle(Particle.DUST, new Location(world, 0.5, Y + 9, 0.5), 25, 3, 0.5, 3, 0, new Particle.DustOptions(col, 1.4f));
         if (podiumCar != null && podiumCar.isValid()) {
             Location l = podiumCar.getLocation();
             l.setYaw(l.getYaw() + 3f);
@@ -808,9 +869,9 @@ public final class Casino implements Listener {
         Block b = e.getClickedBlock();
         if (b == null || !e.getAction().isRightClick()) return;
         long k = key(b.getX(), b.getY(), b.getZ());
-        // the games are Vegas's (VegasGames); the bar, the cashier and the Lucky Wheel are ours
-        String game = gameAt.get(k);
-        if (game != null) plugin.vegas().play(p, game);
+        if (slotBlocks.contains(k)) machine(p, machineKind.getOrDefault(k, 0));
+        else if (tableBlocks.contains(k)) blackjack(p);
+        else if (rouletteBlocks.contains(k)) roulette.open(p, roulette.nearest(b.getLocation()));
         else if (barBlocks.contains(k)) bar.open(p);
         else if (cashierBlocks.contains(k)) cashier(p);
         else if (Math.abs(b.getX()) <= 3 && Math.abs(b.getZ()) <= 3 && b.getY() >= Y + 1 && b.getY() <= Y + 3) wheel(p);
@@ -824,9 +885,7 @@ public final class Casino implements Listener {
             if (tags.contains("casino_wheel")) wheel(e.getPlayer());
             else if (tags.contains("casino_bar")) bar.open(e.getPlayer());
             else if (tags.contains("casino_cashier")) cashier(e.getPlayer());
-            else if (tags.contains("casino_dealer")) {
-                for (String t : tags) if (t.startsWith("vegas:")) plugin.vegas().play(e.getPlayer(), t.substring(6));
-            }
+            else if (tags.contains("casino_dealer")) blackjack(e.getPlayer());
             else if (tags.contains("casino_guest")) e.getPlayer().sendActionBar(Text.mm(Lang.t(e.getPlayer(), "casino.guest." + rnd.nextInt(5))));
         }
     }
