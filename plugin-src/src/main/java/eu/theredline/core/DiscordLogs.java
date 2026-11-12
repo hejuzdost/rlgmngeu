@@ -264,6 +264,7 @@ final class DiscordLogs extends ListenerAdapter implements Listener {
         watch("Speed Builders", pl.speedBuilders());
         watch("Block Party", pl.blockParty());
         watch("Party Games", pl.partyGames());
+        watch("Find the Spy", pl.spy());
     }
 
     private void watch(String game, Games<? extends Arena> g) {

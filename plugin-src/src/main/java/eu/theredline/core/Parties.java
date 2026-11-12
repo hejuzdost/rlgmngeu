@@ -163,7 +163,7 @@ public final class Parties implements Listener {
             {"ttt", Material.IRON_SWORD, "<red><bold>Murder Mystery"}, {"pg", Material.FIREWORK_ROCKET, "<gradient:#ff5fd2:#ffd36a><bold>Party Games"},
             {"br", Material.RED_TERRACOTTA, "<red><bold>The <blue><bold>Bridge"}, {"pl", Material.BEDROCK, "<light_purple><bold>Pillars"},
             {"bp", Material.MUSIC_DISC_CAT, "<light_purple><bold>Block Party"}, {"spb", Material.SEA_LANTERN, "<aqua><bold>Speed Builders"},
-            {"bb", Material.BRICKS, "<light_purple><bold>Build Battle"}, {"duels", Material.DIAMOND_SWORD, "<red><bold>Duels"},
+            {"bb", Material.BRICKS, "<light_purple><bold>Build Battle"}, {"spy", Material.SPYGLASS, "<aqua><bold>Find the Spy"}, {"duels", Material.DIAMOND_SWORD, "<red><bold>Duels"},
             {"survival", Material.GRASS_BLOCK, "<green><bold>Survival"}, {"bubble", Material.HEART_OF_THE_SEA, "<light_purple><bold>Bublina Survival"}, {"skyblock", Material.OAK_SAPLING, "<aqua><bold>Skyblock"},
             {"tycoon", Material.DROPPER, "<red><bold>Redline Factory"}, {"casino", Material.GOLD_INGOT, "<gold><bold>Casino"},
             {"lobby", Material.LODESTONE, "<white><bold>Lobby"}};
@@ -178,6 +178,7 @@ public final class Parties implements Listener {
             case "blockparty" -> "bp";
             case "speedbuilders" -> "spb";
             case "buildbattle" -> "bb";
+            case "findthespy", "fts", "spion" -> "spy";
             case "duel", "pvp" -> "duels";
             case "factory", "tovarna" -> "tycoon";
             case "kasino" -> "casino";
@@ -198,6 +199,7 @@ public final class Parties implements Listener {
             case "bp" -> plugin.blockParty();
             case "spb" -> plugin.speedBuilders();
             case "bb" -> plugin.buildBattle();
+            case "spy" -> plugin.spy();
             default -> null;
         };
     }

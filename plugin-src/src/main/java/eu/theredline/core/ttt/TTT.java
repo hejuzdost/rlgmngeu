@@ -243,6 +243,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
         plugin.duels().leaveQueue(p);
         plugin.blockParty().leaveQueue(p);
         plugin.partyGames().leaveQueue(p);
+        plugin.spy().leaveQueue(p);
         Lang.msg(p, "ttt.joined", queue.size(), max());
         if (phase == Phase.PLAYING || phase == Phase.ENDING) Lang.msg(p, "ttt.next");
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);

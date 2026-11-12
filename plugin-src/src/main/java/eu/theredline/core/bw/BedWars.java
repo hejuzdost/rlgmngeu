@@ -304,6 +304,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         plugin.pillars().leaveQueue(p);
         plugin.speedBuilders().leaveQueue(p);
         plugin.partyGames().leaveQueue(p);
+        plugin.spy().leaveQueue(p);
         if (!plugin.lobby().isLobby(p.getWorld())) {
             Lang.msg(p, "ttt.lobbyfirst");
             return;

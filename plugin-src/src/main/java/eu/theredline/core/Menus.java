@@ -154,6 +154,8 @@ public final class Menus {
                 e -> { click(p); Spectate.choose(p, "spb"); });
         m.set(21, queued(p, Items.make(Material.BRICKS, "<light_purple><bold>Build Battle", withJoin(p, Lang.lines(p, "menu.bb.lore", pl.buildBattle().statusLine(p)), pl.buildBattle().inQueue(p))), pl.buildBattle().inQueue(p)),
                 e -> { click(p); Spectate.choose(p, "bb"); });
+        m.set(22, queued(p, Items.make(Material.SPYGLASS, "<aqua><bold>Find the Spy", withJoin(p, Lang.lines(p, "menu.spy.lore", pl.spy().statusLine(p)), pl.spy().inQueue(p))), pl.spy().inQueue(p)),
+                e -> { click(p); Spectate.choose(p, "spy"); });
         m.set(23, Items.make(Material.LEATHER_BOOTS, "<green><bold>Parkour", Lang.lines(p, "menu.parkour.lore")), e -> { click(p); pl.parkour().menu(p); });
         m.set(24, Items.make(Material.FISHING_ROD, Lang.t(p, "menu.fishing.name"), Lang.lines(p, "menu.fishing.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().pondSpot()); });
 

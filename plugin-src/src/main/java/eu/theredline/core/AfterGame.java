@@ -66,6 +66,7 @@ public final class AfterGame implements Listener {
         if (plugin.speedBuilders().isPlaying(p)) return "spb";
         if (plugin.blockParty().isPlaying(p)) return "bp";
         if (plugin.partyGames().isPlaying(p)) return "pg";
+        if (plugin.spy().isPlaying(p)) return "spy";
         return null;
     }
 
@@ -112,6 +113,7 @@ public final class AfterGame implements Listener {
             case "spb" -> plugin.speedBuilders();
             case "bp" -> plugin.blockParty();
             case "pg" -> plugin.partyGames();
+            case "spy" -> plugin.spy();
             default -> null;
         };
     }

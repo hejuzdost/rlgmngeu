@@ -192,6 +192,10 @@ public final class DataStore {
             d.pgGames = s.getInt("partygames.games");
             d.pgWins = s.getInt("partygames.wins");
             d.pgPoints = s.getInt("partygames.points");
+            d.spyGames = s.getInt("spy.games");
+            d.spyWins = s.getInt("spy.wins");
+            d.spyCatches = s.getInt("spy.catches");
+            d.spyTasks = s.getInt("spy.tasks");
             try {
                 players.put(UUID.fromString(key), d);
             } catch (IllegalArgumentException ignored) {
@@ -394,6 +398,10 @@ public final class DataStore {
             s.set("partygames.games", d.pgGames == 0 ? null : d.pgGames);
             s.set("partygames.wins", d.pgWins == 0 ? null : d.pgWins);
             s.set("partygames.points", d.pgPoints == 0 ? null : d.pgPoints);
+            s.set("spy.games", d.spyGames == 0 ? null : d.spyGames);
+            s.set("spy.wins", d.spyWins == 0 ? null : d.spyWins);
+            s.set("spy.catches", d.spyCatches == 0 ? null : d.spyCatches);
+            s.set("spy.tasks", d.spyTasks == 0 ? null : d.spyTasks);
             s.set("lobby.fish-best-cm", d.bestFishCm);
             s.set("lobby.fish-best", d.bestFish);
             s.set("lobby.parkour.easy-day", d.pkEasyDay);

@@ -160,6 +160,7 @@ public final class Victory implements Listener {
             case "spb" -> "Speed Builders";
             case "bp" -> "Block Party";
             case "pg" -> "Party Games";
+            case "spy" -> "Find the Spy";
             default -> pd.game;
         };
         plugin.discord().gameLog("🏆 **" + String.join(", ", winners.stream().map(Player::getName).toList()) + "** `[" + gameName + "]` vyhrál");
@@ -1074,6 +1075,7 @@ public final class Victory implements Listener {
             case "spb" -> plugin.speedBuilders().join(p);
             case "bp" -> plugin.blockParty().join(p);
             case "pg" -> plugin.partyGames().join(p);
+            case "spy" -> plugin.spy().join(p);
             default -> {
                 return false;
             }

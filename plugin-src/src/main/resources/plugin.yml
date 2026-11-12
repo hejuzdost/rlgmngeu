@@ -104,6 +104,9 @@ commands:
   blockparty:
     description: Block Party queue
     aliases: [bp]
+  spy:
+    description: Find the Spy queue
+    aliases: [findthespy, fts]
   region:
     description: Pick the flag shown before your name
     aliases: [vlajka, flag, zeme]

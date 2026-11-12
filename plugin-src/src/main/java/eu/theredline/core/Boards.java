@@ -43,7 +43,7 @@ public final class Boards {
 
     public static void waiting(RedlineCore pl, Player p) {
         PlayerData d = pl.data(p);
-        boolean ttt = pl.ttt().inQueue(p), bw = pl.bedwars().inQueue(p), bb = pl.buildBattle().inQueue(p), br = pl.bridge().inQueue(p), pi = pl.pillars().inQueue(p), sp = pl.speedBuilders().inQueue(p), pg = pl.partyGames().inQueue(p);
+        boolean ttt = pl.ttt().inQueue(p), bw = pl.bedwars().inQueue(p), bb = pl.buildBattle().inQueue(p), br = pl.bridge().inQueue(p), pi = pl.pillars().inQueue(p), sp = pl.speedBuilders().inQueue(p), pg = pl.partyGames().inQueue(p), sy = pl.spy().inQueue(p);
         List<String> l = new ArrayList<>();
         l.add("<gray>" + LocalDate.now().format(DATE) + " <dark_gray>" + Lang.t(p, "sb.gamelobby"));
         l.add("");
@@ -54,9 +54,9 @@ public final class Boards {
         boostLine(pl, p, l);
         l.add(" ");
         l.add(Lang.t(p, "sb.h.game"));
-        l.add(arrow() + Lang.t(p, "sb.game", ttt ? "<red>Murder Mystery" : bw ? "<yellow>BedWars" : bb ? "<light_purple>Build Battle" : br ? "<red>The Bridge" : pi ? "<light_purple>Pillars" : sp ? "<aqua>Speed Builders" : pg ? "<gold>Party Games" : "<light_purple>Block Party"));
-        l.add(arrow() + Lang.t(p, "sb.map", ttt ? pl.ttt().mapName(p) : bw ? pl.bedwars().mapName(p) : bb ? eu.theredline.core.bb.BbMap.NAME : br ? pl.bridge().mapName(p) : pi ? pl.pillars().mapName(p) : sp ? eu.theredline.core.spb.SpeedBuilders.NAME : pg ? "Party Arena" : pl.blockParty().mapName(p)));
-        l.add(arrow() + Lang.t(p, "sb.status", ttt ? pl.ttt().lobbyStatus(p) : bw ? pl.bedwars().lobbyStatus(p) : bb ? pl.buildBattle().lobbyStatus(p) : br ? pl.bridge().lobbyStatus(p) : pi ? pl.pillars().lobbyStatus(p) : sp ? pl.speedBuilders().lobbyStatus(p) : pg ? pl.partyGames().lobbyStatus(p) : pl.blockParty().lobbyStatus(p)));
+        l.add(arrow() + Lang.t(p, "sb.game", ttt ? "<red>Murder Mystery" : bw ? "<yellow>BedWars" : bb ? "<light_purple>Build Battle" : br ? "<red>The Bridge" : pi ? "<light_purple>Pillars" : sp ? "<aqua>Speed Builders" : pg ? "<gold>Party Games" : sy ? "<aqua>Find the Spy" : "<light_purple>Block Party"));
+        l.add(arrow() + Lang.t(p, "sb.map", ttt ? pl.ttt().mapName(p) : bw ? pl.bedwars().mapName(p) : bb ? eu.theredline.core.bb.BbMap.NAME : br ? pl.bridge().mapName(p) : pi ? pl.pillars().mapName(p) : sp ? eu.theredline.core.spb.SpeedBuilders.NAME : pg ? "Party Arena" : sy ? pl.spy().mapName(p) : pl.blockParty().mapName(p)));
+        l.add(arrow() + Lang.t(p, "sb.status", ttt ? pl.ttt().lobbyStatus(p) : bw ? pl.bedwars().lobbyStatus(p) : bb ? pl.buildBattle().lobbyStatus(p) : br ? pl.bridge().lobbyStatus(p) : pi ? pl.pillars().lobbyStatus(p) : sp ? pl.speedBuilders().lobbyStatus(p) : pg ? pl.partyGames().lobbyStatus(p) : sy ? pl.spy().lobbyStatus(p) : pl.blockParty().lobbyStatus(p)));
         if (ttt) {
             var game = pl.ttt().of(p);
             if (game != null) {
@@ -84,6 +84,9 @@ public final class Boards {
         else if (pl.parkour().isCourseWorld(w)) section(pl, p, "Parkour", "<green><bold>⛰ PARKOUR", pl.parkour().board(p));
         else if (PartyGames.isWorld(w.getName())) {
             for (PartyGames a : pl.partyGames().all()) if (a.isArena(w)) game(p, "Party Games", "<gold><bold>★ PARTY GAMES", a.board(p));
+        }
+        else if (eu.theredline.core.spy.SpyGame.isWorld(w.getName())) {
+            for (eu.theredline.core.spy.SpyGame a : pl.spy().all()) if (a.isArena(w)) game(p, "Find the Spy", "<aqua><bold>✦ FIND THE SPY", a.board(p));
         }
         else if (eu.theredline.core.dis.Disasters.isWorld(w.getName())) {
             game(p, "Katastrofy", "<dark_red><bold>☄ KATASTROFY", pl.disasters().first().board(p));
@@ -154,7 +157,7 @@ public final class Boards {
         // a compact summary (a sidebar shows at most 15 lines); the compass and the NPCs have the details
         int inGames = pl.ttt().playingCount() + pl.bedwars().playingCount() + pl.buildBattle().playingCount()
                 + pl.bridge().playingCount() + pl.pillars().playingCount() + pl.speedBuilders().playingCount() + pl.blockParty().playingCount()
-                + pl.partyGames().playingCount() + pl.disasters().playingCount();
+                + pl.partyGames().playingCount() + pl.disasters().playingCount() + pl.spy().playingCount();
         l.add(arrow() + Lang.t(p, "sb.games.playing", inGames));
         l.add(arrow() + Lang.t(p, "sb.games.survival", pl.survival().playingCount() + pl.skyblock().playingCount()));
         l.add("  ");

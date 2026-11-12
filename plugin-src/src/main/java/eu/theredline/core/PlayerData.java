@@ -141,6 +141,8 @@ public final class PlayerData {
     public int questRerolls;
     // party games
     public int pgGames, pgWins, pgPoints;
+    /** Find the Spy: rounds, wins, spies cuffed (as police), tasks done (as a spy). */
+    public int spyGames, spyWins, spyCatches, spyTasks;
     /** Team notes: "time|by|text". */
     public final java.util.List<String> notes = new java.util.ArrayList<>();
     /** How many punishments for each preset reason, for the templates. */

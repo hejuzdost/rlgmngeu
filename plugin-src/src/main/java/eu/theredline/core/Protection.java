@@ -46,7 +46,7 @@ public final class Protection implements Listener {
     }
 
     private boolean protectedWorld(World w) {
-        return plugin.lobby().isLobby(w) || w.getName().startsWith("ttt_");
+        return plugin.lobby().isLobby(w) || w.getName().startsWith("ttt_") || eu.theredline.core.spy.SpyGame.isWorld(w.getName());
     }
 
     private static boolean builder(Entity e) {

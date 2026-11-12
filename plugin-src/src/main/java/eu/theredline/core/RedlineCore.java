@@ -40,6 +40,7 @@ public final class RedlineCore extends JavaPlugin {
     private eu.theredline.core.spb.SbBuilds speedBuilds;
     private Duels duels;
     private Games<BlockParty> blockParty;
+    private Games<eu.theredline.core.spy.SpyGame> spy;
     private Games<eu.theredline.core.dis.Disasters> disasters;
     private Games<PartyGames> partyGames;
     private Quests quests;
@@ -122,6 +123,10 @@ public final class RedlineCore extends JavaPlugin {
         getConfig().addDefault("ttt.max-players", 12);
         getConfig().addDefault("ttt.countdown-seconds", 20);
         getConfig().addDefault("ttt.round-seconds", 300);
+        getConfig().addDefault("spy.min-players", 3);
+        getConfig().addDefault("spy.max-players", 12);
+        getConfig().addDefault("spy.round-seconds", 300);
+        getConfig().addDefault("spy.npcs", 0);
 
         Lang.load(this);
         data = new DataStore(new File(getDataFolder(), "players.yml"), getLogger());
@@ -153,6 +158,8 @@ public final class RedlineCore extends JavaPlugin {
         blockParty = new Games<>(this, "Block Party", servers, id -> new BlockParty(this, id));
         disasters = new Games<>(this, "Katastrofy", 1, id -> new eu.theredline.core.dis.Disasters(this, id));
         partyGames = new Games<>(this, "Party Games", servers, id -> new PartyGames(this, id));
+        // every copy builds its three towns the first time it opens, so at most two
+        spy = new Games<>(this, "Find the Spy", Math.min(2, servers), id -> new eu.theredline.core.spy.SpyGame(this, id));
         quests = new Quests(this);
         dailyShop = new DailyShop(this);
         parties = new Parties(this);
@@ -291,6 +298,7 @@ public final class RedlineCore extends JavaPlugin {
         blockParty.start();
         disasters.start();
         partyGames.start();
+        spy.start();
         quests.start();
         tips.start();
         worldVotes.start();
@@ -367,6 +375,7 @@ public final class RedlineCore extends JavaPlugin {
         if (pillars != null) pillars.shutdown();
         if (speedBuilders != null) speedBuilders.shutdown();
         if (duels != null) duels.shutdown();
+        if (spy != null) spy.shutdown();
         if (pack != null) pack.stop();
         if (data != null) data.save();
         if (reports != null) reports.save();
@@ -500,7 +509,7 @@ public final class RedlineCore extends JavaPlugin {
 
     /** The minigame server this player is waiting for, or null. */
     public Arena queuedArena(Player p) {
-        for (Games<?> g : java.util.List.of(ttt, bedwars, buildBattle, bridge, pillars, speedBuilders, blockParty, partyGames)) {
+        for (Games<?> g : java.util.List.of(ttt, bedwars, buildBattle, bridge, pillars, speedBuilders, blockParty, partyGames, spy)) {
             Arena a = g.of(p);
             if (a != null && a.inQueue(p)) return a;
         }
@@ -510,6 +519,7 @@ public final class RedlineCore extends JavaPlugin {
     public Games<BlockParty> blockParty() { return blockParty; }
     public Games<eu.theredline.core.dis.Disasters> disasters() { return disasters; }
     public Games<PartyGames> partyGames() { return partyGames; }
+    public Games<eu.theredline.core.spy.SpyGame> spy() { return spy; }
     public Quests quests() { return quests; }
     public DailyShop dailyShop() { return dailyShop; }
     public Parties parties() { return parties; }
@@ -531,6 +541,7 @@ public final class RedlineCore extends JavaPlugin {
         else if (blockParty.isPlaying(p)) blockParty.leaveGame(p);
         else if (disasters.isPlaying(p)) disasters.leaveGame(p);
         else if (partyGames.isPlaying(p)) partyGames.leaveGame(p);
+        else if (spy.isPlaying(p)) spy.leaveGame(p);
         else if (parkour.inRun(p)) parkour.leave(p);
         else {
             if (gameLobby.inside(p.getLocation())) leaveQueues(p);
@@ -539,11 +550,11 @@ public final class RedlineCore extends JavaPlugin {
     }
 
     public boolean busy(Player p) {
-        return disasters.isPlaying(p) || ttt.isPlaying(p) || bedwars.isPlaying(p) || buildBattle.isPlaying(p) || bridge.isPlaying(p) || pillars.isPlaying(p) || speedBuilders.isPlaying(p) || duels.fighting(p) || blockParty.isPlaying(p) || partyGames.isPlaying(p) || parkour.inRun(p) || crates.inSession(p);
+        return disasters.isPlaying(p) || ttt.isPlaying(p) || bedwars.isPlaying(p) || buildBattle.isPlaying(p) || bridge.isPlaying(p) || pillars.isPlaying(p) || speedBuilders.isPlaying(p) || duels.fighting(p) || blockParty.isPlaying(p) || partyGames.isPlaying(p) || spy.isPlaying(p) || parkour.inRun(p) || crates.inSession(p);
     }
 
     public boolean inAnyQueue(Player p) {
-        return ttt.inQueue(p) || bedwars.inQueue(p) || buildBattle.inQueue(p) || bridge.inQueue(p) || pillars.inQueue(p) || speedBuilders.inQueue(p) || duels.inQueue(p) || blockParty.inQueue(p) || partyGames.inQueue(p);
+        return ttt.inQueue(p) || bedwars.inQueue(p) || buildBattle.inQueue(p) || bridge.inQueue(p) || pillars.inQueue(p) || speedBuilders.inQueue(p) || duels.inQueue(p) || blockParty.inQueue(p) || partyGames.inQueue(p) || spy.inQueue(p);
     }
 
     /** Leave every lobby queue (joining one game leaves the others). */
@@ -557,6 +568,7 @@ public final class RedlineCore extends JavaPlugin {
         duels.leaveQueue(p);
         blockParty.leaveQueue(p);
         partyGames.leaveQueue(p);
+        spy.leaveQueue(p);
     }
 
     public PlayerData data(Player p) {
@@ -1019,6 +1031,14 @@ public final class RedlineCore extends JavaPlugin {
                 if (sender instanceof Player p) {
                     if (disasters.isPlaying(p)) disasters.leaveGame(p);
                     else disasters.join(p);
+                }
+                return true;
+            }
+            case "spy" -> {
+                if (sender instanceof Player p) {
+                    if (spy.isPlaying(p)) spy.leaveGame(p);
+                    else if (spy.inQueue(p)) spy.leaveQueue(p);
+                    else spy.join(p);
                 }
                 return true;
             }

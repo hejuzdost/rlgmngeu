@@ -40,6 +40,7 @@ public final class Spectate {
             case "spb" -> new Game("<aqua><bold>Speed Builders", Material.SEA_LANTERN, pl.speedBuilders()::inQueue, pl.speedBuilders()::isPlaying, p -> pl.speedBuilders().join(p));
             case "bb" -> new Game("<light_purple><bold>Build Battle", Material.BRICKS, pl.buildBattle()::inQueue, pl.buildBattle()::isPlaying, p -> pl.buildBattle().join(p));
             case "pg" -> new Game("<gradient:#ff5fd2:#ffd36a><bold>Party Games", Material.CAKE, pl.partyGames()::inQueue, pl.partyGames()::isPlaying, p -> pl.partyGames().join(p));
+            case "spy" -> new Game("<aqua><bold>Find the Spy", Material.SPYGLASS, pl.spy()::inQueue, pl.spy()::isPlaying, p -> pl.spy().join(p));
             default -> new Game("<gradient:#ff5fd2:#5fd2ff><bold>Block Party", Material.MUSIC_DISC_CAT, pl.blockParty()::inQueue, pl.blockParty()::isPlaying, p -> pl.blockParty().join(p));
         };
     }
@@ -47,7 +48,7 @@ public final class Spectate {
     /** Every round running now on the server: the game's name, its icon and one player in it (to follow). */
     public static List<Object[]> allRounds() {
         List<Object[]> out = new ArrayList<>();
-        for (String key : new String[]{"bw", "ttt", "pl", "br", "spb", "bb", "pg", "bp"}) {
+        for (String key : new String[]{"bw", "ttt", "pl", "br", "spb", "bb", "pg", "bp", "spy"}) {
             Game g = game(key);
             for (Player p : runningRounds(g)) out.add(new Object[]{g.name(), g.icon(), p});
         }
@@ -108,6 +109,7 @@ public final class Spectate {
             case "spb" -> pl.speedBuilders().leaveQueue(p);
             case "bp" -> pl.blockParty().leaveQueue(p);
             case "pg" -> pl.partyGames().leaveQueue(p);
+            case "spy" -> pl.spy().leaveQueue(p);
             default -> {}
         }
     }

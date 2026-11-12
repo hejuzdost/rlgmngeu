@@ -49,7 +49,7 @@ public final class GameLobby implements Listener {
      * too (by the server you wait for). Chat, tab, visibility and join/quit/death messages go by this.
      */
     private final Map<UUID, String> rooms = new ConcurrentHashMap<>();
-    private static final java.util.Set<String> GAMES = java.util.Set.of("ttt", "bw", "bb", "br", "pl", "spb", "bp", "pg", "dis");
+    private static final java.util.Set<String> GAMES = java.util.Set.of("ttt", "bw", "bb", "br", "pl", "spb", "bp", "pg", "dis", "spy");
     private final Map<Language, TextDisplay> holos = new EnumMap<>(Language.class);
 
     /**
@@ -78,7 +78,8 @@ public final class GameLobby implements Listener {
             "pl", new GameStats("Pillars", d -> new long[]{d.plGames, d.plWins, d.plKills}, new String[]{"games", "wins", "kills"}, d -> d.plWins),
             "spb", new GameStats("Speed Builders", d -> new long[]{d.sbGames, d.sbWins, d.sbPerfect}, new String[]{"games", "wins", "perfect"}, d -> d.sbWins),
             "bp", new GameStats("Block Party", d -> new long[]{d.partyWins, d.partyRounds}, new String[]{"wins", "rounds"}, d -> d.partyWins),
-            "pg", new GameStats("Party Games", d -> new long[]{d.pgGames, d.pgWins, d.pgPoints}, new String[]{"games", "wins", "points"}, d -> d.pgWins));
+            "pg", new GameStats("Party Games", d -> new long[]{d.pgGames, d.pgWins, d.pgPoints}, new String[]{"games", "wins", "points"}, d -> d.pgWins),
+            "spy", new GameStats("Find the Spy", d -> new long[]{d.spyGames, d.spyWins, d.spyCatches, d.spyTasks}, new String[]{"games", "wins", "catches", "tasks"}, d -> d.spyWins));
     /** Each player's own stats card (only they see it) and the shared top 5 per game and language. */
     private final Map<UUID, TextDisplay> statCards = new java.util.HashMap<>();
     private final Map<String, TextDisplay> topBoards = new java.util.HashMap<>();
@@ -396,7 +397,7 @@ public final class GameLobby implements Listener {
         World world = p.getWorld();
         if (plugin.lobby().isLobby(world)) {
             if (!inside(p.getLocation())) return "lobby";
-            return plugin.ttt().inQueue(p) ? "ttt" : plugin.bedwars().inQueue(p) ? "bw" : plugin.buildBattle().inQueue(p) ? "bb" : plugin.bridge().inQueue(p) ? "br" : plugin.pillars().inQueue(p) ? "pl" : plugin.speedBuilders().inQueue(p) ? "spb" : plugin.blockParty().inQueue(p) ? "bp" : plugin.partyGames().inQueue(p) ? "pg" : "lobby";
+            return plugin.ttt().inQueue(p) ? "ttt" : plugin.bedwars().inQueue(p) ? "bw" : plugin.buildBattle().inQueue(p) ? "bb" : plugin.bridge().inQueue(p) ? "br" : plugin.pillars().inQueue(p) ? "pl" : plugin.speedBuilders().inQueue(p) ? "spb" : plugin.blockParty().inQueue(p) ? "bp" : plugin.partyGames().inQueue(p) ? "pg" : plugin.spy().inQueue(p) ? "spy" : "lobby";
         }
         if (world.getName().startsWith("ttt_")) return "ttt";
         if (BwMap.isWorld(world.getName())) return "bw";
@@ -412,6 +413,7 @@ public final class GameLobby implements Listener {
         if (BlockParty.isWorld(world.getName())) return "bp";
         if (eu.theredline.core.dis.Disasters.isWorld(world.getName())) return "dis";
         if (PartyGames.isWorld(world.getName())) return "pg";
+        if (eu.theredline.core.spy.SpyGame.isWorld(world.getName())) return "spy";
         if (plugin.duels().isWorld(world)) return plugin.duels().zone(p);
         if (plugin.afk().isJail(world)) return "afk";
         return world.getName();
@@ -475,7 +477,8 @@ public final class GameLobby implements Listener {
             String mine = rooms.get(p.getUniqueId());
             for (Player o : online) {
                 if (o == p) continue;
-                boolean same = mine.equals(rooms.get(o.getUniqueId())) && !plugin.duty().hiddenFrom(o, p);
+                boolean same = mine.equals(rooms.get(o.getUniqueId())) && !plugin.duty().hiddenFrom(o, p)
+                        && !eu.theredline.core.spy.SpyGame.hidden(plugin, p, o);
                 if (same && !p.canSee(o)) p.showPlayer(plugin, o);
                 else if (!same && p.canSee(o)) p.hidePlayer(plugin, o);
             }
@@ -499,6 +502,7 @@ public final class GameLobby implements Listener {
             case "spb" -> "Speed Builders";
             case "bp" -> "Block Party";
             case "pg" -> "Party Games";
+            case "spy" -> "Find the Spy";
             case "dis" -> "Katastrofy";
             case "afk" -> "AFK";
             case "survival" -> "Survival";
