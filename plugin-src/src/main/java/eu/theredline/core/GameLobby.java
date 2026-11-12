@@ -406,7 +406,9 @@ public final class GameLobby implements Listener {
         if (eu.theredline.core.spb.SpeedBuilders.isWorld(world.getName())) return "spb";
         if (plugin.survival().isBubble(world)) return "bubble";
         if (plugin.survival().isSurvival(world)) return "survival";
-        if (plugin.parkour().isCourseWorld(world) || plugin.casino().isCasino(world)) return "lobby";
+        // the casino and the parkour courses are servers of their own: their players see (and chat with) only each other
+        if (plugin.casino().isCasino(world)) return "casino";
+        if (plugin.parkour().isCourseWorld(world)) return "parkour";
         if (BlockParty.isWorld(world.getName())) return "bp";
         if (eu.theredline.core.dis.Disasters.isWorld(world.getName())) return "dis";
         if (PartyGames.isWorld(world.getName())) return "pg";
@@ -501,6 +503,8 @@ public final class GameLobby implements Listener {
             case "afk" -> "AFK";
             case "survival" -> "Survival";
             case "bubble" -> Lang.t(p, "bub.surv.plain");
+            case "casino" -> "Casino";
+            case "parkour" -> "Parkour";
             default -> zone.startsWith("duels") ? "Duels"
                     : plugin.skyblock().isSkyblock(w) ? "Skyblock"
                     : plugin.tycoon().isTycoon(w) ? "Redline Factory"

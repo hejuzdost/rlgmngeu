@@ -110,7 +110,7 @@ public final class ParkourWeekly {
                 String name = d.name == null || d.name.isEmpty() ? "?" : d.name;
                 int place = i + 1;
                 long ms = top.get(i).getValue();
-                for (Player o : plugin.gameLobby().inZone("lobby")) Lang.msg(o, "pk.weekly.winner", place, name, Lang.t(o, k.key()), Parkour.time(ms), Text.fmt(PRIZE[place - 1]));
+                for (Player o : hub()) Lang.msg(o, "pk.weekly.winner", place, name, Lang.t(o, k.key()), Parkour.time(ms), Text.fmt(PRIZE[place - 1]));
                 Player online = Bukkit.getPlayer(u);
                 if (online != null) plugin.lobby().refreshSidebar(online);
             }
@@ -119,6 +119,13 @@ public final class ParkourWeekly {
         plugin.dataStore().markDirty();
         week = now;
         save();
-        for (Player o : plugin.gameLobby().inZone("lobby")) Lang.msg(o, "pk.weekly.new");
+        for (Player o : hub()) Lang.msg(o, "pk.weekly.new");
+    }
+
+    /** Who hears about the weekly parkour: the hub and whoever is on a course. */
+    private java.util.List<Player> hub() {
+        java.util.List<Player> l = new java.util.ArrayList<>(plugin.gameLobby().inZone("lobby"));
+        l.addAll(plugin.gameLobby().inZone("parkour"));
+        return l;
     }
 }
