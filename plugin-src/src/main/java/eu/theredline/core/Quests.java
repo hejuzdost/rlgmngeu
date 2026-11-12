@@ -34,7 +34,7 @@ public final class Quests {
     }
 
     private static long games(PlayerData d) {
-        return d.bwGames + d.tttGames + d.brGames + d.plGames + d.bbGames + d.sbGames + d.pgGames + d.duelWins + d.duelLosses;
+        return d.bwGames + d.tttGames + d.brGames + d.plGames + d.bbGames + d.sbGames + d.pgGames + d.spyGames + d.duelWins + d.duelLosses;
     }
 
     private static long kills(PlayerData d) {
@@ -63,6 +63,7 @@ public final class Quests {
         daily("sb_games", d -> d.sbGames, 2, 120, 100, Material.SEA_LANTERN);
         daily("party_rounds", d -> d.partyRounds, 15, 120, 100, Material.MUSIC_DISC_CAT);
         daily("pg_games", d -> d.pgGames, 2, 150, 120, Material.CAKE);
+        daily("spy_games", d -> d.spyGames, 2, 150, 120, Material.SPYGLASS);
         daily("duel_wins", d -> d.duelWins, 3, 150, 120, Material.DIAMOND_SWORD);
         daily("fish", d -> d.fishCaught, 10, 100, 80, Material.FISHING_ROD);
         daily("play", d -> d.playMinutes, 60, 150, 100, Material.CLOCK);

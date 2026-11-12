@@ -51,10 +51,11 @@ final class DiscordCommunity {
     /** Self roles: key, emoji, name; the first three are pings. */
     static final String[][] SELF_ROLES = {
             {"news", "📢", "Oznámení"}, {"events", "🎉", "Eventy"}, {"giveaway", "🎁", "Giveaways"},
-            // every game on the server: the three of our own first, then the minigames, then the worlds (4 to a row, 4 rows)
+            // every game on the server: the three of our own first, then the minigames, then the worlds (5 to a row, 4 rows)
             {"bublina", "🫧", "Bublina"}, {"katastrofy", "🌪", "Katastrofy"}, {"factory", "🏭", "Redline Factory"}, {"bw", "🛏", "BedWars"},
             {"murder", "🔪", "Murder Mystery"}, {"duels", "⚔", "Duels"}, {"bridge", "🌉", "The Bridge"}, {"pillars", "🗼", "Pillars"},
             {"speedbuilders", "🧱", "Speed Builders"}, {"buildbattle", "🏗", "Build Battle"}, {"blockparty", "🎶", "Block Party"}, {"partygames", "🎊", "Party Games"},
+            {"spy", "🕵", "Find the Spy"},
             {"parkour", "🏃", "Parkour"}, {"survival", "🌲", "Survival"}, {"skyblock", "🏝", "Skyblock"}, {"casino", "🎰", "Casino"}};
     /** Level roles: from level, name, colour. */
     static final Object[][] LEVEL_ROLES = {{5, "⭐ Aktivní", 0x9AD0FF}, {10, "🔥 Stálice", 0xFF9F43}, {20, "💠 Veterán", 0x48DBFB},
@@ -148,7 +149,7 @@ final class DiscordCommunity {
             (i < 3 ? pings : games).add(b);
         }
         List<ActionRow> rows = new ArrayList<>(List.of(ActionRow.of(pings)));
-        for (int i = 0; i < games.size(); i += 4) rows.add(ActionRow.of(games.subList(i, Math.min(games.size(), i + 4))));
+        for (int i = 0; i < games.size(); i += 5) rows.add(ActionRow.of(games.subList(i, Math.min(games.size(), i + 5))));
         return rows;
     }
 

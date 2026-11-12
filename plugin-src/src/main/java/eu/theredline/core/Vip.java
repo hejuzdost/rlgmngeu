@@ -239,6 +239,7 @@ public final class Vip implements Listener {
                 new Game("<light_purple><bold>Build Battle", Material.BRICKS, List.of(COINS, REWARDS, PRIORITY, STYLES)),
                 new Game("<aqua><bold>Speed Builders", Material.SEA_LANTERN, List.of(COINS, REWARDS, PRIORITY, STYLES)),
                 new Game("<gradient:#ff5fd2:#ffd36a><bold>Party Games", Material.FIREWORK_ROCKET, List.of(COINS, REWARDS, PRIORITY)),
+                new Game("<aqua><bold>Find the Spy", Material.SPYGLASS, List.of(COINS, REWARDS, PRIORITY)),
                 new Game("<gradient:#ff5fd2:#5fd2ff><bold>Block Party", Material.MUSIC_DISC_CAT, List.of(COINS, REWARDS)),
                 new Game("<gold><bold>Duels", Material.DIAMOND_SWORD, List.of(COINS, REWARDS)),
                 new Game("<green><bold>Parkour", Material.LIGHT_WEIGHTED_PRESSURE_PLATE, List.of(COINS, REWARDS,
@@ -275,7 +276,7 @@ public final class Vip implements Listener {
         m.set(13, Items.glow(Items.make(Material.NETHER_STAR, Lang.t(p, "vip.everywhere"), Lang.lines(p, "vip.everywhere.lore"))),
                 e -> perks(p, Lang.t(p, "vip.everywhere"), everywhere(p)));
         List<Game> games = games();
-        int[] slots = {19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 39, 41};
+        int[] slots = {19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 39, 40, 41};
         for (int i = 0; i < games.size() && i < slots.length; i++) {
             Game g = games.get(i);
             m.set(slots[i], Items.make(g.icon(), text(p, g.name()), Lang.lines(p, "vip.game.lore", g.perks().size())), e -> perks(p, text(p, g.name()), g.perks()));

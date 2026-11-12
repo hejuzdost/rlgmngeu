@@ -55,7 +55,8 @@ public final class Tournaments {
                 new Game("spb", "Speed Builders", Material.BRICKS, plugin::speedBuilders),
                 new Game("bb", "Build Battle", Material.CRAFTING_TABLE, plugin::buildBattle),
                 new Game("bp", "Block Party", Material.JUKEBOX, plugin::blockParty),
-                new Game("pg", "Party Games", Material.FIREWORK_ROCKET, plugin::partyGames));
+                new Game("pg", "Party Games", Material.FIREWORK_ROCKET, plugin::partyGames),
+                new Game("spy", "Find the Spy", Material.SPYGLASS, plugin::spy));
     }
 
     public boolean running() {

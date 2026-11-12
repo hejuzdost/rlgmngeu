@@ -60,6 +60,7 @@ public final class Tips implements Listener {
             if (plugin.speedBuilders().inQueue(p)) return "spb";
             if (plugin.blockParty().inQueue(p)) return "bp";
             if (plugin.partyGames().inQueue(p)) return "pg";
+            if (plugin.spy().inQueue(p)) return "spy";
             return null;
         }
         if (plugin.duels().isWorld(w)) return "duels";
