@@ -101,6 +101,8 @@ public final class BlockParty implements Arena {
     private int mapIndex;
     private Phase phase = Phase.IDLE;
     private int ticks, round, color, song = -1, startedWith;
+    /** Who has been told where the music volume is (once per server run). */
+    private final java.util.Set<UUID> musicHint = new java.util.HashSet<>();
     private Power power;
     private int[] powerAt;
     private ItemDisplay powerDisplay;
@@ -684,6 +686,8 @@ public final class BlockParty implements Arena {
             p.showTitle(Title.title(Text.mm("<gradient:#ff5fd2:#5fd2ff>" + PackIcons.title("BLOCK PARTY")), Text.mm(Lang.t(p, "bp.howto")),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(700))));
             Lang.msg(p, "bp.map", theme.name);
+            // the songs play as records: a player with that slider at zero hears nothing
+            if (musicHint.add(p.getUniqueId())) Lang.msg(p, "bp.music.hint");
         }
         music();
     }
