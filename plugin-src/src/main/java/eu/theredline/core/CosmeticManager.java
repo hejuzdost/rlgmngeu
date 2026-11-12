@@ -172,8 +172,7 @@ public final class CosmeticManager implements Listener {
         heal(p);
         if (isOff(p)) return;
         PlayerData d = plugin.data(p);
-        // no morphs in the casino (the seats, tables and machines there want the player's own body): the hat and the rest instead
-        Cosmetic morph = plugin.casino().isCasino(p.getWorld()) ? null : Cosmetics.byId(d.morph);
+        Cosmetic morph = Cosmetics.byId(d.morph);
         Cosmetic hat = Cosmetics.byId(d.hat);
         // a morph hides the player, so a hat would float in the air
         if (hat != null && morph == null) {

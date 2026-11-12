@@ -584,7 +584,7 @@ public final class Casino implements Listener {
         p.teleport(spawn());
         p.getInventory().clear();
         p.getInventory().setItem(8, Items.tag(Items.make(Material.OAK_DOOR, Lang.t(p, "casino.item.exit")), "casino_exit"));
-        // the wardrobe works here too (no morphs or gadgets): what the player wears goes back on
+        // the wardrobe works here too (everything but the gadgets): what the player wears goes back on
         p.getInventory().setItem(7, Items.tag(Items.make(Material.ARMOR_STAND, Lang.t(p, "item.wardrobe.name"), Lang.lines(p, "item.wardrobe.lore")), "wardrobe"));
         p.setGameMode(GameMode.ADVENTURE);
         plugin.cosmetics().applyAll(p);
