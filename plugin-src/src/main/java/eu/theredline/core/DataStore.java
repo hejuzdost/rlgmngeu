@@ -125,6 +125,19 @@ public final class DataStore {
             }
             d.boostUntil = s.getLong("boost-until");
             d.boostFrozen = s.getLong("boost-frozen");
+            for (String b : s.getStringList("xp-boosts")) {
+                String[] parts = b.split(":");
+                if (parts.length == 2) d.xpBoosts.put(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
+            }
+            d.xpBoostUntil = s.getLong("xp-boost-until");
+            d.xpBoostFrozen = s.getLong("xp-boost-frozen");
+            // the boosts used to double coins and XP at once: whoever had some keeps them as both kinds
+            if (!s.getBoolean("boosts-split")) {
+                d.xpBoosts.putAll(d.boosts);
+                d.xpBoostUntil = d.boostUntil;
+                d.xpBoostFrozen = d.boostFrozen;
+                dirty = true;
+            }
             d.loginDay = s.getLong("login.day", -1);
             d.loginStreak = s.getInt("login.streak");
             d.level = Math.max(1, s.getInt("level.lvl", 1));
@@ -358,6 +371,10 @@ public final class DataStore {
             s.set("boosts", d.boosts.isEmpty() ? null : d.boosts.entrySet().stream().map(u -> u.getKey() + ":" + u.getValue()).toList());
             s.set("boost-until", d.boostUntil > System.currentTimeMillis() ? d.boostUntil : null);
             s.set("boost-frozen", d.boostFrozen > 0 ? d.boostFrozen : null);
+            s.set("xp-boosts", d.xpBoosts.isEmpty() ? null : d.xpBoosts.entrySet().stream().map(u -> u.getKey() + ":" + u.getValue()).toList());
+            s.set("xp-boost-until", d.xpBoostUntil > System.currentTimeMillis() ? d.xpBoostUntil : null);
+            s.set("xp-boost-frozen", d.xpBoostFrozen > 0 ? d.xpBoostFrozen : null);
+            s.set("boosts-split", true);
             s.set("login.day", d.loginDay);
             s.set("login.streak", d.loginStreak);
             s.set("level.lvl", d.level);

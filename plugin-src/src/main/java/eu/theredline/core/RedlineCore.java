@@ -643,11 +643,21 @@ public final class RedlineCore extends JavaPlugin {
     public static final double MAX_MULTIPLIER = 4;
 
     /**
-     * What a player's coins and XP from minigames are multiplied by. The boosts add up instead of multiplying
-     * each other (VIP+ x2 with a personal x2 boost = x3, not x4), and the total stops at x3.
+     * What a player's coins from minigames are multiplied by: the event, VIP and the coin boost. The boosts add up
+     * instead of multiplying each other (VIP+ x2 with a personal x2 boost = x3), and the total stops at MAX_MULTIPLIER.
      */
+    public double coinMultiplier(Player p) {
+        return Math.min(MAX_MULTIPLIER, 1 + (boost() - 1) + (Vip.multiplier(p) - 1) + (boosts.personal(p, Boosts.Kind.COINS) - 1));
+    }
+
+    /** The same for the level XP from minigames, with the XP boost. */
+    public double xpMultiplier(Player p) {
+        return Math.min(MAX_MULTIPLIER, 1 + (boost() - 1) + (Vip.multiplier(p) - 1) + (boosts.personal(p, Boosts.Kind.XP) - 1));
+    }
+
+    /** The coin multiplier (what most places mean by "the boost"). */
     public double multiplier(Player p) {
-        return Math.min(MAX_MULTIPLIER, 1 + (boost() - 1) + (Vip.multiplier(p) - 1) + (boosts.personal(p) - 1));
+        return coinMultiplier(p);
     }
 
     /**
@@ -655,9 +665,10 @@ public final class RedlineCore extends JavaPlugin {
      * the player's own boost. Shop sales, casino wins and refunds use addCoins (no XP, no boosts).
      */
     public void gameCoins(Player p, long amount, String reason) {
-        double ev = boost(), vip = Vip.multiplier(p), own = boosts.personal(p), all = multiplier(p);
+        double ev = boost(), vip = Vip.multiplier(p), own = boosts.personal(p, Boosts.Kind.COINS), all = coinMultiplier(p);
         long total = Math.round(amount * all);
-        Levels.add(this, p, total);
+        // the XP: the same base, with the XP boost instead of the coin boost
+        Levels.add(this, p, Math.round(amount * xpMultiplier(p)));
         String tag = (ev == 1 ? "" : " <gold>(⚡x" + times(ev) + ")") + (vip == 1 ? "" : " <green>(VIP x" + times(vip) + ")")
                 + (own == 1 ? "" : " <aqua>(boost x" + times(own) + ")")
                 + (all < ev + vip + own - 2 ? " <gray>(max x" + times(all) + ")" : "");

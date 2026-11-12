@@ -86,11 +86,14 @@ public final class PlayerData {
     /** Build Battle has its own: chosen and bought separately from Speed Builders. */
     public String bbStyle = "CLASSIC";
     public final Set<String> bbStylesOwned = new LinkedHashSet<>();
-    /** Collected double coins/XP boosts (minutes -> how many) and when the running one ends (0 = none). */
+    /** Collected coin boosts (minutes -> how many) and when the running one ends (0 = none). */
     public final java.util.Map<Integer, Integer> boosts = new java.util.TreeMap<>();
     public long boostUntil;
-    /** Time left (ms) of a boost frozen during a server event. */
+    /** Time left (ms) of a coin boost frozen during a server event. */
     public long boostFrozen;
+    /** The same for XP boosts (Boosts.Kind.XP). */
+    public final java.util.Map<Integer, Integer> xpBoosts = new java.util.TreeMap<>();
+    public long xpBoostUntil, xpBoostFrozen;
     // daily login bonus: epoch day of the last bonus and the streak of days in a row
     public long loginDay = -1;
     public int loginStreak;

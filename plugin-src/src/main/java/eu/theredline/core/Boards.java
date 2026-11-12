@@ -32,13 +32,11 @@ public final class Boards {
         return Lang.t(p, "sb.ping", ping(p));
     }
 
-    /** "Boost: x3 (12 min)" when anything multiplies the player's rewards right now. */
+    /** "Boost: coins x3 · XP x2" when anything multiplies the player's rewards right now. */
     private static void boostLine(RedlineCore pl, Player p, List<String> l) {
-        double m = pl.multiplier(p);
-        if (m <= 1) return;
-        long own = pl.boosts().minutesLeft(p);
-        String x = String.valueOf(m).replace(".0", "").replace('.', ',');
-        l.add(arrow() + Lang.t(p, own > 0 ? "sb.boost.time" : "sb.boost", x, Boosts.left(own)));
+        double c = pl.coinMultiplier(p), x = pl.xpMultiplier(p);
+        if (c <= 1 && x <= 1) return;
+        l.add(arrow() + Lang.t(p, "sb.boost", Boosts.times(c), Boosts.times(x)));
     }
 
     public static void waiting(RedlineCore pl, Player p) {

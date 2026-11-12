@@ -179,7 +179,7 @@ public final class Quests {
         String name = Lang.t(p, "quest." + def.id(), def.target());
         plugin.addCoins(p, def.coins(), Lang.t(p, "quest.reason"));
         Levels.add(plugin, p, def.xp());
-        if (weekly) plugin.boosts().give(p, WEEKLY_BOOST, 1, "boost.src.quest");
+        if (weekly) plugin.boosts().give(p, Boosts.Kind.COINS, WEEKLY_BOOST, 1, "boost.src.quest");
         Lang.msg(p, weekly ? "quest.done.weekly" : "quest.done", name, Text.fmt(def.coins()), def.xp());
         p.showTitle(Title.title(net.kyori.adventure.text.Component.empty(), Text.mm(Lang.t(p, weekly ? "quest.title.weekly" : "quest.title")),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(500))));

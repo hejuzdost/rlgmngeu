@@ -111,8 +111,8 @@ public final class Levels {
         Sfx.play(p, Sfx.CRATE_RARE, 0.7f, 1.1f);
         p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 40, 0.5, 0.8, 0.5, 0.3);
         if (level % 25 == 0) for (Player o : pl.gameLobby().around(p)) if (o != p) Lang.msg(o, "level.broadcast", Disguise.shown(p), color(level) + level);
-        if (level % 25 == 0) pl.boosts().give(p, 600, 1, "boost.src.level");
-        else if (level % 10 == 0) pl.boosts().give(p, 60, 1, "boost.src.level");
+        if (level % 25 == 0) pl.boosts().give(p, Boosts.Kind.XP, 600, 1, "boost.src.level");
+        else if (level % 10 == 0) pl.boosts().give(p, Boosts.Kind.XP, 60, 1, "boost.src.level");
     }
 
     /** The vanilla XP bar shows the network level in the lobby. */
@@ -197,7 +197,7 @@ public final class Levels {
         pl.dataStore().markDirty();
         long coins = prestigeCoins(d.prestige);
         pl.addCoins(p, coins, Lang.t(p, "level.prestige.reason"));
-        pl.boosts().give(p, 1440, 1, "boost.src.prestige");
+        pl.boosts().give(p, Boosts.Kind.XP, 1440, 1, "boost.src.prestige");
         p.showTitle(Title.title(Text.mm(Lang.t(p, "level.prestige.title")), Text.mm(Lang.t(p, "level.prestige.sub", star(d.prestige))),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(800))));
         Sfx.play(p, Sfx.CASINO_FANFARE);

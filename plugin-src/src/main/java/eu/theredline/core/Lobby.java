@@ -415,16 +415,18 @@ public final class Lobby implements Listener {
         return Items.tag(it, "daily");
     }
 
-    /** Double XP and coins: how many boosts the player has and the running one; opens /boost. */
+    /** The boosts (coins and XP apart): how many the player has and the running ones; opens /boost. */
     private ItemStack boostItem(Player p) {
-        int owned = 0;
-        for (int n : plugin.data(p).boosts.values()) owned += n;
-        long left = plugin.boosts().minutesLeft(p);
-        ItemStack it = Items.make(Material.EXPERIENCE_BOTTLE, Lang.t(p, "item.boost.name"), Lang.lines(p, "item.boost.lore", owned,
-                left > 0 ? "<green>x2 <gray>(" + Boosts.left(left) + ")"
-                        : plugin.boosts().frozenMinutes(p) > 0 ? Lang.t(p, "boost.frozen.state", Boosts.left(plugin.boosts().frozenMinutes(p))) : "<dark_gray>-"));
-        if (left > 0) Items.glow(it);
+        Boosts b = plugin.boosts();
+        ItemStack it = Items.make(Material.EXPERIENCE_BOTTLE, Lang.t(p, "item.boost.name"), Lang.lines(p, "item.boost.lore", b.ownedCount(p),
+                state(p, Boosts.Kind.COINS), state(p, Boosts.Kind.XP)));
+        if (b.minutesLeft(p, Boosts.Kind.COINS) > 0 || b.minutesLeft(p, Boosts.Kind.XP) > 0) Items.glow(it);
         return Items.tag(it, "boost_menu");
+    }
+
+    private String state(Player p, Boosts.Kind k) {
+        long left = plugin.boosts().minutesLeft(p, k), fr = plugin.boosts().frozenMinutes(p, k);
+        return left > 0 ? "<green>x2 <gray>(" + Boosts.left(left) + ")" : fr > 0 ? Lang.t(p, "boost.frozen.state", Boosts.left(fr)) : "<dark_gray>-";
     }
 
     public void refreshSidebar(Player p) {
