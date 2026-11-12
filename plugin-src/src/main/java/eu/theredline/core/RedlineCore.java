@@ -75,6 +75,7 @@ public final class RedlineCore extends JavaPlugin {
     private SurvivalExtras extras;
     private Market market;
     private Casino casino;
+    private VegasGames vegas;
     private Skyblock skyblock;
     private LaunchPads pads;
     private SurvivalSpawn sspawn;
@@ -196,6 +197,9 @@ public final class RedlineCore extends JavaPlugin {
         market = new Market(this);
         market.load();
         casino = new Casino(this);
+        // the casino's games: Vegas, betting our coins through Vault (both optional)
+        if (getServer().getPluginManager().getPlugin("Vault") != null) VaultEconomy.register(this);
+        vegas = new VegasGames(this);
         skyblock = new Skyblock(this);
         pads = new LaunchPads(this);
         sspawn = new SurvivalSpawn(this);
@@ -228,7 +232,7 @@ public final class RedlineCore extends JavaPlugin {
         PluginManager pm = getServer().getPluginManager();
         Protection protection = new Protection(this);
         for (org.bukkit.event.Listener l : new org.bukkit.event.Listener[]{afk, weekly, watch, accounts, new CommandGate(this), victory, afterGame, new Cages.NoFall(), jumpRun, discord, lobby, new Menu.Listen(), new Fishing(this), crates,
-                survival, protection, pack, names, chat, punishments, npcs, new Motd(this), new VanillaCommands(this), cosmetics, jobs, claims, duels, parkour, gameLobby, shop, antiCheat, reports, disguise, duty, help, extras, casino, skyblock, pads, sspawn, bspawn, packRoom, bubble, tycoon, devMode, buildMode, mapEdits, staffTools, parties, tips, new TeamChat(this), worldVotes, lobbyTutorial, new ChatFilter(this), new GameEnderChests(this), new Seats(this), new PrivateMessages(this), new DoubleJump(this), blockLog, perms, lobbyDecor, vip, oldPvp, staffRewards, leaderboards}) {
+                survival, protection, pack, names, chat, punishments, npcs, new Motd(this), new VanillaCommands(this), cosmetics, jobs, claims, duels, parkour, gameLobby, shop, antiCheat, reports, disguise, duty, help, extras, casino, skyblock, pads, sspawn, bspawn, packRoom, bubble, tycoon, devMode, buildMode, mapEdits, staffTools, parties, tips, new TeamChat(this), worldVotes, lobbyTutorial, new ChatFilter(this), new GameEnderChests(this), vegas, new Seats(this), new PrivateMessages(this), new DoubleJump(this), blockLog, perms, lobbyDecor, vip, oldPvp, staffRewards, leaderboards}) {
             pm.registerEvents(l, this);
         }
 
@@ -452,6 +456,7 @@ public final class RedlineCore extends JavaPlugin {
     public SurvivalExtras extras() { return extras; }
     public Market market() { return market; }
     public Casino casino() { return casino; }
+    public VegasGames vegas() { return vegas; }
     public Skyblock skyblock() { return skyblock; }
     public LaunchPads pads() { return pads; }
     public SurvivalSpawn sspawn() { return sspawn; }

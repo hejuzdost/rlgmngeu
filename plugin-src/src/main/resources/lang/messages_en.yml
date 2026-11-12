@@ -1544,6 +1544,8 @@ market.sold: "<green>Sold!</green> <white>{1}</white> bought your <white>{0}</wh
 market.cancelled: "Your item was taken off the market (collect it in <white>My items</white>)."
 casino.item.exit: "<red><bold>Back to the lobby"
 casino.welcome.sub: "<gray>Good luck!"
+casino.vegas.off: "<red>The casino games aren't running right now, try again in a moment. <gray>(Vegas is off)"
+casino.vegas.only: "<red>The casino games can only be played in the casino. <gray>Get there with the compass."
 casino.welcome: "Welcome to the <gold>casino</gold>! Click a slot machine, a blackjack table or the wheel in the middle. There are <white>6 kinds</white> of machines, each played differently, the name hangs above it. <dark_gray>(the house always wins in the end)"
 casino.reason: "casino"
 casino.bet: "<gold>Bet {0} coins"
