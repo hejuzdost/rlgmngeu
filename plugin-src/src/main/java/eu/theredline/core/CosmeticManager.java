@@ -159,9 +159,10 @@ public final class CosmeticManager implements Listener {
         off.remove(p.getUniqueId());
     }
 
-    /** Where the wardrobe opens besides the hub: the game lobby and the Duels lobby, until the game starts. */
+    /** Where the wardrobe opens besides the hub: the game lobby, the casino and the Duels lobby, until the game starts. */
     public boolean wardrobeHere(Player p) {
         if (isOff(p)) return false;
+        if (plugin.casino().isCasino(p.getWorld()) && !plugin.busy(p)) return true;
         if (plugin.lobby().isLobby(p.getWorld()) && plugin.gameLobby().inside(p.getLocation())) return true;
         return plugin.duels().isWorld(p.getWorld()) && !plugin.duels().fighting(p);
     }
@@ -171,7 +172,8 @@ public final class CosmeticManager implements Listener {
         heal(p);
         if (isOff(p)) return;
         PlayerData d = plugin.data(p);
-        Cosmetic morph = Cosmetics.byId(d.morph);
+        // no morphs in the casino (the seats, tables and machines there want the player's own body): the hat and the rest instead
+        Cosmetic morph = plugin.casino().isCasino(p.getWorld()) ? null : Cosmetics.byId(d.morph);
         Cosmetic hat = Cosmetics.byId(d.hat);
         // a morph hides the player, so a hat would float in the air
         if (hat != null && morph == null) {
@@ -368,6 +370,7 @@ public final class CosmeticManager implements Listener {
         List<Player> who = new java.util.ArrayList<>(plugin.lobby().world().getPlayers());
         World duels = plugin.duels().world();
         if (duels != null) for (Player p : duels.getPlayers()) if (!plugin.duels().fighting(p)) who.add(p);
+        for (Player p : Bukkit.getOnlinePlayers()) if (plugin.casino().isCasino(p.getWorld())) who.add(p);
         for (Player p : who) {
             if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR || isOff(p)) continue;
             PlayerData d = plugin.data(p);

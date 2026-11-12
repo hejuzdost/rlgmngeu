@@ -725,7 +725,10 @@ public final class Casino implements Listener {
         p.teleport(spawn());
         p.getInventory().clear();
         p.getInventory().setItem(8, Items.tag(Items.make(Material.OAK_DOOR, Lang.t(p, "casino.item.exit")), "casino_exit"));
+        // the wardrobe works here too (no morphs or gadgets): what the player wears goes back on
+        p.getInventory().setItem(7, Items.tag(Items.make(Material.ARMOR_STAND, Lang.t(p, "item.wardrobe.name"), Lang.lines(p, "item.wardrobe.lore")), "wardrobe"));
         p.setGameMode(GameMode.ADVENTURE);
+        plugin.cosmetics().applyAll(p);
         p.showTitle(Title.title(Text.mm("<gradient:#ffd36a:#ff7a1a>" + PackIcons.title("CASINO")), Text.mm(Lang.t(p, "casino.welcome.sub")),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(2), Duration.ofMillis(600))));
         Sfx.play(p, Sfx.CASINO_JINGLE, 0.7f, 1f);
@@ -749,6 +752,10 @@ public final class Casino implements Listener {
         if (p.getGameMode() != GameMode.CREATIVE) e.setCancelled(true);
         if ("casino_exit".equals(Items.tag(e.getItem())) && e.getAction().isRightClick()) {
             plugin.lobby().sendToLobby(p, true);
+            return;
+        }
+        if ("wardrobe".equals(Items.tag(e.getItem())) && e.getAction().isRightClick()) {
+            Menus.wardrobe(p);
             return;
         }
         Block b = e.getClickedBlock();

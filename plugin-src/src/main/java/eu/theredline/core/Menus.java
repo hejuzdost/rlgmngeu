@@ -520,7 +520,7 @@ public final class Menus {
         RedlineCore pl = RedlineCore.get();
         boolean lobby = pl.lobby().isLobby(p.getWorld()) && !pl.ttt().isPlaying(p) && !pl.crates().inSession(p);
         if (lobby && items) pl.lobby().giveLobbyItems(p);
-        else if (lobby || pl.duels().isWorld(p.getWorld()) && !pl.duels().fighting(p)) pl.cosmetics().applyAll(p);
+        else if (lobby || pl.duels().isWorld(p.getWorld()) && !pl.duels().fighting(p) || pl.casino().isCasino(p.getWorld())) pl.cosmetics().applyAll(p);
         // the client sometimes keeps a stale armour slot: send the inventory again next tick
         Bukkit.getScheduler().runTaskLater(pl, () -> { if (p.isOnline()) p.updateInventory(); }, 2L);
     }
