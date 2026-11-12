@@ -5999,7 +5999,7 @@ spy.title.police: "<blue><bold>POLICE"
 spy.title.police.sub: "<gray><white>{0}</white> spies hide among the people. Find them!"
 spy.title.spy: "<red><bold>SPY"
 spy.title.spy.sub: "<gray>Act like everyone else and do your tasks"
-spy.howto.police: "<blue><bold>You are the police!</bold>\n<gray>Lots of people walk the town and some of them are <red>spies</red>.\n<gray>They look exactly the same but <white>act differently</white>: they hurry, jump,\n<gray>look around or hang about the task stations.\n<gray>Click a suspect with the <white>handcuffs</white>. Get it wrong and you <red>can't cuff for 10 s</red>\n<gray>and everyone hears about it. Your eyes are shut for the first <white>{0} s</white>."
+spy.howto.police: "<blue><bold>You are the police!</bold>\n<gray>Lots of people walk the town and some of them are <red>spies</red>.\n<gray>They look exactly the same but <white>act differently</white>: they hurry, jump,\n<gray>look around or hang about the task stations.\n<gray>Click a suspect with the <white>handcuffs</white>. Get it wrong and you <red>can't cuff for 10 s</red>\n<gray>and everyone hears about it. Your eyes are shut for the first <white>{0} s</white>.\n<gray>The <aqua>scanner</aqua> tells you how many spies are near. The arrested end up <red>in a cell</red> in the jail."
 spy.howto.spy: "<red><bold>You are a spy!</bold>\n<gray>You look like any other person in town. <white>Act like one</white>: walk,\n<gray>stop, look around. Don't run or jump, the police are watching!\n<gray>The compass leads you to a <yellow>task station</yellow>. Click it and do the task:\n<gray>each one takes <white>{0} s</white> off the police's time. When it runs out, <green>you win</green>.
 <gray>Tasks give you <gold>tokens</gold> for the <green>black market</green> (emerald): a <light_purple>stun sword</light_purple> blinds a policeman for 5 s.
 <gray>If you get caught, you go to <gold>jail</gold>."
@@ -6089,3 +6089,9 @@ spy.watch.now: "<gray>You are watching the game. Go back to the lobby with <whit
 spy.sb.tokens: "<gray>Tokens: <gold>{0}"
 menu.spy.name: "<aqua><bold>✦ FIND THE SPY</bold> <gold>★ REDLINE ORIGINAL"
 duels.bridge.lore: "<gray>1 v 1 on a bridge: cross to the other\n<gray>side and jump into the enemy goal.\n<gray>First to 5 goals wins."
+spy.jail.all: "<red>⛓ <white>{0}</white> <gray>is in a cell."
+spy.scanner.name: "<aqua><bold>Scanner</bold> <gray>(click)"
+spy.scanner.lore: "<gray>Tells how many spies are within <white>{0} m</white>.\n<gray>Not who or where, that's your job.\n<dark_gray>Again in {1} s"
+spy.scanner.wait: "<red>The scanner is charging, {0} s left"
+spy.scanner.found: "<aqua>Scanner: <white>{0}</white> <aqua>spy(ies) within {1} m!"
+spy.scanner.none: "<gray>Scanner: no spy within {1} m."

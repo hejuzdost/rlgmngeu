@@ -82,7 +82,6 @@ public final class SpyGame implements Arena {
     private static final int HIDE_SECONDS = 15, CUFF_COOLDOWN = 200, WRONG_SLOW = 200, CHUNKS = 4;
     private static final double REACH = 4.5;
     /** The townspeople's (and the spies') clothes: Minecraft's own default skins. */
-    private static final String[] SKINS = {"steve", "alex", "kai", "noor", "sunny", "efe"};
     private static final Material[] HELD = {Material.PAPER, Material.BREAD, Material.BOOK, Material.APPLE, Material.POPPY, Material.COOKIE, Material.FILLED_MAP};
     private static final Color UNIFORM = Color.fromRGB(0x1d3b8f);
 
@@ -111,11 +110,22 @@ public final class SpyGame implements Arena {
     private int countdown, timeLeft, hideLeft, endTimer, spiesAtStart, bonus, played;
     /** Counts rounds, so timers of an old round stop. */
     private int roundNo;
+    /** Seconds since the round began, for the map's ambience loop. */
+    private int ambT;
 
     private final Map<Lang.Language, BossBar> queueBars = new EnumMap<>(Lang.Language.class);
     private final Map<Lang.Language, BossBar> gameBars = new EnumMap<>(Lang.Language.class);
 
-    private record Body(Mannequin m, TextDisplay mark) {}
+    private record Body(Mannequin m, TextDisplay mark, String skin) {}
+
+    /** Spies in each jail cell. */
+    private final Map<SpyMap.Cell, Integer> cellUse = new HashMap<>();
+
+    /** A skin of this map's people. */
+    private String skin() {
+        String[] s = map().def.skins();
+        return s[rnd.nextInt(s.length)];
+    }
 
     private record Label(TextDisplay d, Lang.Language lang) {}
 
@@ -329,6 +339,8 @@ public final class SpyGame implements Arena {
                 if (--endTimer <= 0) finish();
             }
         }
+        if ((phase == Phase.HIDE || phase == Phase.PLAYING) && ambT++ % map().def.ambienceSeconds() == 0)
+            for (Player p : world.getPlayers()) p.playSound(p.getLocation(), "rlgmng:" + map().def.ambience(), org.bukkit.SoundCategory.AMBIENT, 0.35f, 1f);
         updateQueueBar();
     }
 
@@ -349,7 +361,8 @@ public final class SpyGame implements Arena {
         }
         if (timeLeft == 60) {
             for (Player p : online()) Lang.msg(p, "spy.oneminute");
-            siren(map().carSpot(), 5);
+            siren(map().jailFront(), 6);
+            for (Player p : online()) p.playSound(p.getLocation(), "rlgmng:spy.alarm", org.bukkit.SoundCategory.BLOCKS, 0.8f, 1f);
             flash();
             announce("spy.news.minute");
         }
@@ -396,7 +409,7 @@ public final class SpyGame implements Arena {
 
     private int npcCount(int players) {
         int set = plugin.getConfig().getInt("spy.npcs", 0);
-        return set > 0 ? set : Math.max(45, Math.min(80, 45 + players * 3));
+        return set > 0 ? set : Math.max(110, Math.min(180, 110 + players * 6));
     }
 
     private void startGame() {
@@ -482,28 +495,17 @@ public final class SpyGame implements Arena {
             assign(p, -1);
             p.getInventory().setItem(8, shopItem(p));
         }
-        // the police car with its flashing light bar, and the jail's sign
-        Location car = m.carSpot();
-        world.spawn(car.clone().add(0, 1.0, 0), org.bukkit.entity.ItemDisplay.class, d -> {
-            ItemStack model = new ItemStack(Material.PAPER);
-            var meta = model.getItemMeta();
-            meta.setItemModel(new org.bukkit.NamespacedKey("rlgmng", "rf_car_police"));
-            model.setItemMeta(meta);
-            d.setItemStack(model);
-            d.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.NONE);
-            d.setRotation(car.getYaw(), 0f);
-            d.setPersistent(false);
-            d.setBrightness(new Display.Brightness(15, 15));
-            d.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.AxisAngle4f(),
-                    new org.joml.Vector3f(2.0f, 2.0f, 2.0f), new org.joml.AxisAngle4f()));
-            d.addScoreboardTag(TAG);
-        });
-        world.spawn(m.jailTop(), TextDisplay.class, t -> {
-            t.text(Text.mm("<gray>⛓ <white><bold>" + Lang.t(Lang.Language.CS, "spy.jail.sign") + "</bold> <gray>⛓"));
-            t.setBillboard(Display.Billboard.CENTER);
-            t.setPersistent(false);
-            t.addScoreboardTag(TAG);
-        });
+        // the room signs over the doors, and the jail's doors all shut
+        for (SpyMap.Label l : m.labels)
+            world.spawn(new Location(world, l.x(), l.y(), l.z(), l.yaw(), 0f), TextDisplay.class, t -> {
+                t.text(Text.mm("<bold>" + l.text()));
+                t.setBillboard(Display.Billboard.VERTICAL);
+                t.setBackgroundColor(Color.fromARGB(150, 10, 12, 20));
+                t.setPersistent(false);
+                t.addScoreboardTag(TAG);
+            });
+        for (SpyMap.Cell c : m.jail) m.door(c, false);
+        cellUse.clear();
         announce("spy.news.start", spiesAtStart);
         // the spies see the stations' names and the marks over each other's heads
         for (Player p : online(spies)) {
@@ -537,6 +539,7 @@ public final class SpyGame implements Arena {
         arresting.clear();
         played = 0;
         roundNo++;
+        ambT = 0;
     }
 
     private void prepare(Player p) {
@@ -587,6 +590,7 @@ public final class SpyGame implements Arena {
         dress(p, SpyArt.POLICE, "spy.uniform", true);
         p.getInventory().setItem(0, cuffs(p));
         p.getInventory().setItem(1, Items.make(Material.SPYGLASS, Lang.t(p, "spy.spyglass.name")));
+        p.getInventory().setItem(2, Items.tag(Items.make(Material.RECOVERY_COMPASS, Lang.t(p, "spy.scanner.name"), Lang.lines(p, "spy.scanner.lore", SCAN_RANGE, SCAN_COOLDOWN / 20)), "spy_scanner"));
         p.getInventory().setHeldItemSlot(0);
     }
 
@@ -648,7 +652,7 @@ public final class SpyGame implements Arena {
         cop.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, STUN_TICKS, 0, false, false));
         cop.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, STUN_TICKS, 2, false, false));
         cop.setCooldown(Material.TRIPWIRE_HOOK, Math.max(cop.getCooldown(Material.TRIPWIRE_HOOK), STUN_TICKS));
-        Sfx.at(cop.getLocation(), Sfx.F_ZAP, 1f, 1.3f);
+        Sfx.at(cop.getLocation(), "spy.taser", 1.4f, 1f);
         world.spawnParticle(Particle.ELECTRIC_SPARK, cop.getLocation().add(0, 1, 0), 30, 0.3, 0.6, 0.3, 0.2);
         cop.showTitle(Title.title(Text.mm(Lang.t(cop, "spy.stun.title")), Text.mm(Lang.t(cop, "spy.stun.sub", STUN_TICKS / 20)),
                 Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(3), Duration.ofMillis(500))));
@@ -658,7 +662,7 @@ public final class SpyGame implements Arena {
 
     // ---------------------------------------------------------------- sirens, lights, announcements
 
-    /** A two-tone siren ("ta-tü-ta-ta") from {@code at} for a few seconds, with red and blue flashes. */
+    /** The police siren (a recorded European two-tone) from {@code at}, with red and blue flashes; heard faintly everywhere. */
     private void siren(Location at, int seconds) {
         int round = roundNo;
         int[] t = {0};
@@ -667,34 +671,33 @@ public final class SpyGame implements Arena {
                 task.cancel();
                 return;
             }
-            boolean high = (t[0] / 10) % 2 == 0;
-            if (t[0] % 10 == 0) {
+            if (t[0] % 120 == 0) {
                 for (Player p : world.getPlayers()) {
-                    double d = p.getLocation().distance(at);
-                    float vol = d < 48 ? 1.2f : 0.35f;
-                    Location from = d < 48 ? at : p.getLocation();
-                    p.playSound(from, Sound.BLOCK_NOTE_BLOCK_BIT, vol, high ? 1.19f : 0.89f);
-                    p.playSound(from, Sound.BLOCK_NOTE_BLOCK_FLUTE, vol * 0.6f, high ? 1.19f : 0.89f);
+                    boolean near = p.getLocation().distanceSquared(at) < 48 * 48;
+                    p.playSound(near ? at : p.getLocation(), "rlgmng:spy.siren", org.bukkit.SoundCategory.BLOCKS, near ? 1.6f : 0.3f, 1f);
                 }
             }
-            if (t[0] % 4 == 0) lights(at, high);
+            if (t[0] % 5 == 0) lights(at, (t[0] / 5) % 2 == 0);
             t[0]++;
         }, 0L, 1L);
     }
 
-    /** Red and blue light flashes over a place (the police car's bar, the jail's corners). */
+    /** Red and blue flashes in front of the jail. */
     private void lights(Location at, boolean red) {
-        Particle.DustOptions c = new Particle.DustOptions(red ? Color.fromRGB(0xff2020) : Color.fromRGB(0x2050ff), 2.2f);
-        world.spawnParticle(Particle.DUST, at.clone().add(0, 1.9, 0), 6, 0.5, 0.15, 0.5, 0, c);
-        for (Location corner : map().jailCorners()) world.spawnParticle(Particle.DUST, corner, 3, 0.15, 0.15, 0.15, 0, c);
+        Particle.DustOptions c = new Particle.DustOptions(red ? Color.fromRGB(0xff2020) : Color.fromRGB(0x2050ff), 2.4f);
+        world.spawnParticle(Particle.DUST, at.clone().add(0, 3.2, 0), 8, 0.9, 0.15, 0.9, 0, c);
     }
 
-    /** The town's police radio: a framed message in everyone's chat in the round. */
+    /** The police radio: static and a beep, then a framed message in everyone's chat in the round. */
     private void announce(String key, Object... args) {
         for (Player p : online()) {
-            Text.msg(p, Lang.t(p, "spy.news.head"));
-            Text.msg(p, Lang.t(p, key, args));
-            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.5f, 0.6f);
+            p.playSound(p.getLocation(), "rlgmng:spy.radio_static", org.bukkit.SoundCategory.VOICE, 0.6f, 1f);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!p.isOnline()) return;
+                p.playSound(p.getLocation(), "rlgmng:spy.radio_beep", org.bukkit.SoundCategory.VOICE, 0.8f, 1f);
+                Text.msg(p, Lang.t(p, "spy.news.head"));
+                Text.msg(p, Lang.t(p, key, args));
+            }, 18L);
         }
     }
 
@@ -722,18 +725,18 @@ public final class SpyGame implements Arena {
             p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 1f, 1f);
         }
         for (Player p : online(spies)) p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 0.6f, 0.8f);
-        siren(map().carSpot(), 3);
+        siren(map().jailFront(), 6);
         announce("spy.news.go");
         updateGame();
     }
 
     // ---------------------------------------------------------------- bodies: townspeople and disguises
 
+    /** One of the map's people (SpySkins): the townspeople and the spies' disguises wear the same few looks. */
     private Mannequin person(Location at, String skin) {
-        boolean slim = !(skin.equals("steve") || skin.equals("kai") || skin.equals("efe"));
         return world.spawn(at, Mannequin.class, m -> {
-            m.setProfile(ResolvableProfile.resolvableProfile().skinPatch(s -> s.body(Key.key("minecraft", "entity/player/" + (slim ? "slim/" : "wide/") + skin))
-                    .model(slim ? PlayerTextures.SkinModel.SLIM : PlayerTextures.SkinModel.CLASSIC)).build());
+            m.setProfile(ResolvableProfile.resolvableProfile().skinPatch(s -> s.body(Key.key("rlgmng", "entity/npc/spy_" + skin))
+                    .model(PlayerTextures.SkinModel.CLASSIC)).build());
             m.setImmovable(true);
             m.setAI(false);
             m.setGravity(false);
@@ -750,14 +753,16 @@ public final class SpyGame implements Arena {
         int[] c = m.randomCell(rnd);
         Npc n = new Npc(c[0] + 0.3 + rnd.nextDouble() * 0.4, c[1] + 0.3 + rnd.nextDouble() * 0.4);
         n.yaw = n.goalYaw = rnd.nextFloat() * 360f - 180f;
-        n.m = person(new Location(world, n.x, SpyMap.Y + 1, n.z, n.yaw, 0f), SKINS[rnd.nextInt(SKINS.length)]);
+        n.skin = skin();
+        n.m = person(new Location(world, n.x, SpyMap.Y + 1, n.z, n.yaw, 0f), n.skin);
         n.wait = rnd.nextInt(80);
         npcs.add(n);
         npcByBody.put(n.m.getUniqueId(), n);
     }
 
     private void spawnBody(Player p) {
-        Mannequin m = person(p.getLocation(), SKINS[rnd.nextInt(SKINS.length)]);
+        String skin = skin();
+        Mannequin m = person(p.getLocation(), skin);
         TextDisplay mark = world.spawn(p.getLocation().add(0, 2.3, 0), TextDisplay.class, t -> {
             t.text(Text.mm("<red>◆ <white>" + eu.theredline.core.Disguise.shown(p)));
             t.setBillboard(Display.Billboard.CENTER);
@@ -767,7 +772,7 @@ public final class SpyGame implements Arena {
             t.addScoreboardTag(TAG);
         });
         p.hideEntity(plugin, m);
-        bodies.put(p.getUniqueId(), new Body(m, mark));
+        bodies.put(p.getUniqueId(), new Body(m, mark, skin));
         bodyOwner.put(m.getUniqueId(), p.getUniqueId());
     }
 
@@ -778,7 +783,7 @@ public final class SpyGame implements Arena {
         if (puff) {
             Location at = b.m().getLocation();
             world.spawnParticle(Particle.CLOUD, at.clone().add(0, 1, 0), 25, 0.3, 0.6, 0.3, 0.02);
-            world.playSound(at, Sound.BLOCK_CHAIN_PLACE, 1f, 0.8f);
+            world.playSound(at, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.6f, 1.2f);
         }
         b.m().remove();
         if (b.mark() != null) b.mark().remove();
@@ -798,6 +803,7 @@ public final class SpyGame implements Arena {
             Pose want = p.isSneaking() ? Pose.SNEAKING : Pose.STANDING;
             if (b.m().getPose() != want) b.m().setPose(want, true);
             if (b.mark() != null) b.mark().teleport(l.clone().add(0, 2.3, 0));
+            if (map().def.robot(b.skin()) && rnd.nextInt(900) == 0) world.playSound(l, "rlgmng:spy.robot", org.bukkit.SoundCategory.NEUTRAL, 0.5f, 0.9f + rnd.nextFloat() * 0.3f);
         }
         if (phase == Phase.HIDE || phase == Phase.PLAYING) {
             for (Player p : online()) {
@@ -817,32 +823,49 @@ public final class SpyGame implements Arena {
         if (b != null && b.m().isValid()) b.m().swingMainHand();
     }
 
-    /** A townsperson: wanders, stops, looks around, now and then works at a station for a while. */
+    /**
+     * A townsperson. Walks to places, stops and looks round, works at desks, counters and stations (moving its arm),
+     * and gets together with two or three others to chat (they turn to each other and gesture). Robots beep.
+     */
     private final class Npc {
         Mannequin m;
-        double x, z, speed = 0.17 + rnd.nextDouble() * 0.05;
+        String skin;
+        double x, z, speed = 0.16 + rnd.nextDouble() * 0.06;
         float yaw, goalYaw;
         List<double[]> path;
-        int pi, wait, station = -1, swingIn, panic;
+        /** What it does on arrival: 0 nothing, 1 work at {@link #goalYaw}, 2 chat with {@link #mate}. */
+        int pi, wait, plan, swingIn, panic;
+        float planYaw;
+        Npc mate;
 
         Npc(double x, double z) {
             this.x = x;
             this.z = z;
         }
 
+        boolean busy() {
+            return panic > 0 || plan == 2 || wait > 0 && plan != 0;
+        }
+
         void tick() {
             if (m == null || !m.isValid()) return;
             if (panic > 0) panic--;
+            if (map().def.robot(skin) && rnd.nextInt(900) == 0) world.playSound(m.getLocation(), "rlgmng:spy.robot", org.bukkit.SoundCategory.NEUTRAL, 0.5f, 0.9f + rnd.nextFloat() * 0.3f);
             if (wait > 0) {
                 wait--;
-                if (station >= 0) {
+                if (plan == 1 || plan == 2) {
                     if (--swingIn <= 0) {
                         m.swingMainHand();
-                        swingIn = 12 + rnd.nextInt(40);
+                        swingIn = plan == 1 ? 12 + rnd.nextInt(40) : 30 + rnd.nextInt(70);
                     }
+                    if (plan == 2 && mate != null && mate.m != null && rnd.nextInt(40) == 0)
+                        goalYaw = (float) Math.toDegrees(Math.atan2(-(mate.x - x), mate.z - z)) + rnd.nextFloat() * 20f - 10f;
                 } else if (rnd.nextInt(70) == 0) goalYaw = yaw + rnd.nextFloat() * 140f - 70f;
                 if (turn()) place();
-                if (wait == 0) station = -1;
+                if (wait == 0) {
+                    plan = 0;
+                    mate = null;
+                }
                 return;
             }
             if (path == null || pi >= path.size()) {
@@ -884,32 +907,79 @@ public final class SpyGame implements Arena {
 
         void arrived() {
             path = null;
-            if (station >= 0 && station < map().stations.size()) {
-                goalYaw = map().stations.get(station).yaw();
-                wait = 90 + rnd.nextInt(170);
+            if (plan == 1) {
+                goalYaw = planYaw;
+                wait = 90 + rnd.nextInt(200);
                 swingIn = 8;
-            } else {
-                station = -1;
-                wait = rnd.nextInt(4) == 0 ? 0 : 10 + rnd.nextInt(90);
-            }
+            } else if (plan == 2) {
+                if (mate != null) goalYaw = (float) Math.toDegrees(Math.atan2(-(mate.x - x), mate.z - z));
+                wait = 120 + rnd.nextInt(180);
+                swingIn = 20 + rnd.nextInt(30);
+            } else wait = rnd.nextInt(4) == 0 ? 0 : 10 + rnd.nextInt(90);
         }
 
         void decide() {
             SpyMap mp = map();
             int roll = rnd.nextInt(100);
-            if (roll < 22 && !mp.stations.isEmpty()) {
-                int si = rnd.nextInt(mp.stations.size());
-                SpyMap.Station s = mp.stations.get(si);
+            plan = 0;
+            mate = null;
+            if (roll < 16 && !mp.stations.isEmpty()) {
+                SpyMap.Station s = mp.stations.get(rnd.nextInt(mp.stations.size()));
                 if (go(s.sx(), s.sz())) {
-                    station = si;
+                    plan = 1;
+                    planYaw = s.yaw();
                     return;
                 }
             }
-            if (roll < 78) {
+            if (roll < 46 && !mp.spots.isEmpty()) {
+                // a desk, a counter, a workbench nearby
+                for (int k = 0; k < 6; k++) {
+                    SpyMap.Spot s = mp.spots.get(rnd.nextInt(mp.spots.size()));
+                    if (Math.abs(s.x() - x) + Math.abs(s.z() - z) > 45) continue;
+                    if (go(s.x(), s.z())) {
+                        plan = 1;
+                        planYaw = s.yaw();
+                        return;
+                    }
+                }
+            }
+            if (roll < 60 && chat()) return;
+            if (roll < 88) {
                 int[] c = mp.randomCellNear(rnd, x, z, 6, 32);
                 if (go(c[0], c[1])) return;
             }
             wait = 40 + rnd.nextInt(120);
+        }
+
+        /** Finds one or two others close by who are free, and they all meet to chat. */
+        boolean chat() {
+            List<Npc> near = new ArrayList<>();
+            for (int k = 0; k < 25 && near.size() < 2; k++) {
+                Npc o = npcs.get(rnd.nextInt(npcs.size()));
+                if (o == this || o.busy() || o.m == null || Math.abs(o.x - x) + Math.abs(o.z - z) > 14) continue;
+                if (!near.contains(o)) near.add(o);
+            }
+            if (near.isEmpty()) return false;
+            int cx = (int) Math.floor(x), cz = (int) Math.floor(z);
+            int[][] around = {{1, 0}, {-1, 1}, {-1, -1}};
+            List<Npc> group = new ArrayList<>(near);
+            group.add(0, this);
+            int placed = 0;
+            for (int i = 0; i < group.size(); i++) {
+                Npc g = group.get(i);
+                int tx = cx + around[i][0], tz = cz + around[i][1];
+                if (!map().walkable(tx, tz)) {
+                    tx = cx;
+                    tz = cz;
+                }
+                if (i > 0 && !g.go(tx, tz)) continue;
+                if (i == 0 && !g.go(tx, tz)) return false;
+                g.plan = 2;
+                g.wait = 0;
+                g.mate = i == 0 ? group.get(1) : this;
+                placed++;
+            }
+            return placed > 1;
         }
 
         boolean go(int tx, int tz) {
@@ -922,7 +992,8 @@ public final class SpyGame implements Arena {
 
         void flee() {
             panic = 50;
-            station = -1;
+            plan = 0;
+            mate = null;
             wait = 0;
             int[] c = map().randomCellNear(rnd, x, z, 12, 40);
             if (!go(c[0], c[1])) path = null;
@@ -981,6 +1052,7 @@ public final class SpyGame implements Arena {
         tokens.merge(u, 1, Integer::sum);
         timeLeft = Math.max(0, timeLeft - bonus);
         Lang.msg(p, "spy.task.done", bonus);
+        Sfx.play(p, "spy.task", 0.9f, 1f);
         for (Player o : online()) {
             if (o.equals(p)) continue;
             o.sendActionBar(Text.mm(Lang.t(o, "spy.task.done.all", bonus)));
@@ -989,6 +1061,41 @@ public final class SpyGame implements Arena {
         assign(p, si);
         updateGame();
         checkWin();
+    }
+
+    // ---------------------------------------------------------------- the police scanner
+
+    private static final int SCAN_RANGE = 12, SCAN_COOLDOWN = 800;
+
+    /** How many spies are within range: a number, not who or where (the police still have to work it out). */
+    private void scan(Player cop) {
+        if (cop.hasCooldown(Material.RECOVERY_COMPASS)) {
+            cop.sendActionBar(Text.mm(Lang.t(cop, "spy.scanner.wait", (cop.getCooldown(Material.RECOVERY_COMPASS) + 19) / 20)));
+            Sfx.play(cop, Sfx.ERROR, 0.5f, 1f);
+            return;
+        }
+        cop.setCooldown(Material.RECOVERY_COMPASS, SCAN_COOLDOWN);
+        int n = 0;
+        for (UUID u : spies) {
+            Body b = bodies.get(u);
+            if (b != null && b.m().isValid() && b.m().getLocation().distanceSquared(cop.getLocation()) <= SCAN_RANGE * SCAN_RANGE) n++;
+        }
+        int found = n;
+        cop.swingMainHand();
+        for (int i = 0; i < 3; i++) {
+            int k = i;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> cop.playSound(cop.getLocation(), "rlgmng:spy.keypad", org.bukkit.SoundCategory.PLAYERS, 0.6f, 1.2f + k * 0.15f), i * 6L);
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!cop.isOnline()) return;
+            cop.sendActionBar(Text.mm(Lang.t(cop, found > 0 ? "spy.scanner.found" : "spy.scanner.none", found, SCAN_RANGE)));
+            cop.playSound(cop.getLocation(), found > 0 ? "rlgmng:spy.alarm" : "rlgmng:spy.radio_beep", org.bukkit.SoundCategory.PLAYERS, found > 0 ? 0.5f : 0.8f, 1f);
+        }, 20L);
+        // a wave of light round the policeman: everyone sees that he scanned
+        for (int a = 0; a < 360; a += 15) {
+            double r = Math.toRadians(a);
+            world.spawnParticle(Particle.DUST, cop.getLocation().add(Math.cos(r) * 2, 0.3, Math.sin(r) * 2), 1, 0, 0, 0, 0, new Particle.DustOptions(Color.fromRGB(0x40c8ff), 1f));
+        }
     }
 
     // ---------------------------------------------------------------- the handcuffs
@@ -1020,6 +1127,7 @@ public final class SpyGame implements Arena {
                 Title.Times.times(Duration.ofMillis(150), Duration.ofSeconds(2), Duration.ofMillis(500))));
         Location at = n.m.getLocation();
         world.playSound(at, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
+        Sfx.at(cop.getLocation(), "spy.denied", 1.2f, 1f);
         world.spawnParticle(Particle.ANGRY_VILLAGER, at.clone().add(0, 2, 0), 4, 0.3, 0.2, 0.3, 0);
         n.flee();
         for (Player o : online()) {
@@ -1056,8 +1164,11 @@ public final class SpyGame implements Arena {
             b.m().getEquipment().setItemInOffHand(cuffs(null));
         }
         cop.swingMainHand();
-        world.playSound(at, Sound.BLOCK_CHAIN_PLACE, 1.2f, 0.7f);
-        world.playSound(at, Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 1f, 0.6f);
+        Sfx.at(at, "spy.cuffs", 1.5f, 1f);
+        world.playSound(at, "rlgmng:spy.radio_beep", org.bukkit.SoundCategory.VOICE, 1f, 1f);
+        // the spy's own screen goes dark while they are led away
+        spy.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 70, 0, false, false));
+        spy.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 6, false, false));
         TextDisplay tag = world.spawn(at.clone().add(0, 2.4, 0), TextDisplay.class, t -> {
             t.text(Text.mm("<red><bold>⛓ " + Lang.t(Lang.Language.CS, "spy.cuffed.tag")));
             t.setBillboard(Display.Billboard.CENTER);
@@ -1065,7 +1176,7 @@ public final class SpyGame implements Arena {
             t.setSeeThrough(true);
             t.addScoreboardTag(TAG);
         });
-        siren(at, 4);
+        siren(map().jailFront(), 6);
         flash();
         spy.showTitle(Title.title(Text.mm(Lang.t(spy, "spy.caught.title")), Text.mm(Lang.t(spy, "spy.caught.sub", eu.theredline.core.Disguise.shown(cop))),
                 Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(3), Duration.ofMillis(800))));
@@ -1089,14 +1200,23 @@ public final class SpyGame implements Arena {
                 return;
             }
             t[0]++;
-            // red and blue lights spinning round the cuffed person
-            double a = t[0] * 0.35;
-            for (int k = 0; k < 2; k++) {
-                double ang = a + k * Math.PI;
-                Location l = at.clone().add(Math.cos(ang) * 0.9, 1.1 + Math.sin(t[0] * 0.2) * 0.4, Math.sin(ang) * 0.9);
-                world.spawnParticle(Particle.DUST, l, 2, 0.02, 0.02, 0.02, 0,
-                        new Particle.DustOptions(k == 0 ? Color.fromRGB(0xff2020) : Color.fromRGB(0x2050ff), 1.4f));
+            // the cuffed person: first holds out the hands, then the head goes down; a second click of the cuffs
+            if (b != null && b.m().isValid()) {
+                if (t[0] == 1) b.m().setPose(Pose.STANDING, true);
+                if (t[0] == 10) {
+                    b.m().setPose(Pose.SNEAKING, true);
+                    Sfx.at(at, "spy.cuffs", 1.2f, 1.15f);
+                }
+                if (t[0] > 22 && t[0] < 40) {
+                    // led a few steps towards the policeman
+                    Location l = b.m().getLocation();
+                    org.bukkit.util.Vector to = cop.getLocation().toVector().subtract(l.toVector()).setY(0);
+                    if (to.lengthSquared() > 2.2) b.m().teleport(l.add(to.normalize().multiply(0.08)));
+                }
             }
+            if (t[0] % 10 == 0 || t[0] % 10 == 5)
+                world.spawnParticle(Particle.DUST, at.clone().add(0, 2.1, 0), 3, 0.25, 0.05, 0.25, 0,
+                        new Particle.DustOptions(t[0] % 10 == 0 ? Color.fromRGB(0xff2020) : Color.fromRGB(0x2050ff), 1.2f));
             if (t[0] % 5 == 0) tag.text(Text.mm(((t[0] / 5) % 2 == 0 ? "<red>" : "<blue>") + "<bold>⛓ " + Lang.t(Lang.Language.CS, "spy.cuffed.tag")));
             if (t[0] < 45) return;
             task.cancel();
@@ -1110,20 +1230,45 @@ public final class SpyGame implements Arena {
         }, 1L, 1L);
     }
 
-    /** Into the cage, in an orange jumpsuit; an eye lets them watch the rest of the round as a spectator. */
+    /**
+     * Into a cell, in an orange jumpsuit: the cell door swings open, the prisoner is put in, the door slams shut
+     * (everyone near the jail hears it). An eye lets them watch the rest of the round as a spectator.
+     */
     private void toJail(Player p) {
+        SpyMap m = map();
         p.setWalkSpeed(0.2f);
         p.closeInventory();
         p.getInventory().clear();
         p.setGameMode(GameMode.ADVENTURE);
+        p.removePotionEffect(PotionEffectType.DARKNESS);
         dress(p, SpyArt.PRISONER, "spy.prisoner", false);
         p.getInventory().setItem(4, Items.tag(Items.make(Material.ENDER_EYE, Lang.t(p, "spy.watch.name"), Lang.lines(p, "spy.watch.lore")), "spy_watch"));
         p.getInventory().setHeldItemSlot(4);
-        p.teleport(map().jailSpot(rnd));
-        world.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, 1.2f, 0.7f);
+        SpyMap.Cell cell = null;
+        for (SpyMap.Cell c : m.jail) if (cell == null || cellUse.getOrDefault(c, 0) < cellUse.getOrDefault(cell, 0)) cell = c;
+        if (cell == null) {
+            p.teleport(m.police());
+        } else {
+            SpyMap.Cell c = cell;
+            cellUse.merge(c, 1, Integer::sum);
+            m.door(c, true);
+            Location in = m.at(c.sx(), c.sz());
+            in.setDirection(new org.bukkit.util.Vector(c.dx() - c.sx(), 0, c.dz() - c.sz()));
+            p.teleport(in);
+            Location door = m.at(c.dx(), c.dz());
+            world.playSound(door, Sound.BLOCK_IRON_DOOR_OPEN, 1f, 0.8f);
+            int round = roundNo;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (round != roundNo) return;
+                m.door(c, false);
+                Sfx.at(door, "spy.cell", 1.5f, 1f);
+                world.spawnParticle(Particle.CRIT, door.clone().add(0, 1, 0), 12, 0.2, 0.6, 0.2, 0.1);
+            }, 12L);
+        }
         p.showTitle(Title.title(Text.mm(Lang.t(p, "spy.jail.title")), Text.mm(Lang.t(p, "spy.jail.sub")),
-                Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(800))));
+                Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(800))));
         Lang.msg(p, "spy.jail.msg");
+        for (Player o : online()) if (!o.equals(p)) o.sendActionBar(Text.mm(Lang.t(o, "spy.jail.all", eu.theredline.core.Disguise.shown(p))));
     }
 
     // ---------------------------------------------------------------- the end
@@ -1294,12 +1439,17 @@ public final class SpyGame implements Arena {
                 shop(p);
                 return;
             }
+            if ("spy_scanner".equals(tag) && police.contains(p.getUniqueId()) && phase == Phase.PLAYING) {
+                e.setCancelled(true);
+                scan(p);
+                return;
+            }
             if ("spy_watch".equals(tag) && caught.contains(p.getUniqueId())) {
                 e.setCancelled(true);
                 p.getInventory().clear();
                 p.getInventory().setArmorContents(null);
                 p.setGameMode(GameMode.SPECTATOR);
-                p.teleport(map().jailTop().add(0, 8, 0));
+                p.teleport(map().jailFront().add(0, 6, 0));
                 Lang.msg(p, "spy.watch.now");
                 return;
             }

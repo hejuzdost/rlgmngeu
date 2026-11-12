@@ -5999,7 +5999,7 @@ spy.title.police: "<blue><bold>POLICIE"
 spy.title.police.sub: "<gray>Mezi lidmi se skrývá <white>{0}</white> špionů. Najdi je!"
 spy.title.spy: "<red><bold>ŠPION"
 spy.title.spy.sub: "<gray>Chovej se jako ostatní a plň úkoly"
-spy.howto.police: "<blue><bold>Jsi policie!</bold>\n<gray>Ve městě chodí spousta lidí a někteří z nich jsou <red>špioni</red>.\n<gray>Vypadají úplně stejně, ale <white>chovají se jinak</white>: pospíchají, skáčou,\n<gray>rozhlížejí se nebo se motají u stanic s úkoly.\n<gray>Klikni na podezřelého <white>pouty</white>. Když se spleteš, <red>10 s nemůžeš zatýkat</red>\n<gray>a všichni se to dozví. Na začátku máš <white>{0} s</white> zavřené oči."
+spy.howto.police: "<blue><bold>Jsi policie!</bold>\n<gray>Ve městě chodí spousta lidí a někteří z nich jsou <red>špioni</red>.\n<gray>Vypadají úplně stejně, ale <white>chovají se jinak</white>: pospíchají, skáčou,\n<gray>rozhlížejí se nebo se motají u stanic s úkoly.\n<gray>Klikni na podezřelého <white>pouty</white>. Když se spleteš, <red>10 s nemůžeš zatýkat</red>\n<gray>a všichni se to dozví. Na začátku máš <white>{0} s</white> zavřené oči.\n<gray><aqua>Skener</aqua> ti řekne, kolik špionů je poblíž. Zatčení skončí <red>v cele</red> ve věznici."
 spy.howto.spy: "<red><bold>Jsi špion!</bold>\n<gray>Vypadáš jako obyčejný člověk z města. <white>Chovej se tak</white>: choď,\n<gray>zastav se, rozhlédni se. Neběhej a neskákej, policie tě sleduje!\n<gray>Kompas tě vede ke <yellow>stanici s úkolem</yellow>. Klikni na ni a splň úkol:\n<gray>každý ubere policii <white>{0} s</white>. Když policii dojde čas, <green>vyhráváte</green>.
 <gray>Za úkoly dostáváš <gold>žetony</gold> na <green>černý trh</green> (smaragd): <light_purple>omračovací meč</light_purple> policajta na 5 s oslepí.
 <gray>Když tě zatknou, skončíš <gold>ve vězení</gold>."
@@ -6089,3 +6089,9 @@ spy.watch.now: "<gray>Sleduješ hru jako divák. Do lobby se vrátíš přes <wh
 spy.sb.tokens: "<gray>Žetony: <gold>{0}"
 menu.spy.name: "<aqua><bold>✦ FIND THE SPY</bold> <gold>★ REDLINE ORIGINAL"
 duels.bridge.lore: "<gray>1 na 1 na mostě: přejdi na druhou\n<gray>stranu a skoč do soupeřovy brány.\n<gray>Kdo dá 5 gólů, vyhrává."
+spy.jail.all: "<red>⛓ <white>{0}</white> <gray>sedí v cele."
+spy.scanner.name: "<aqua><bold>Skener</bold> <gray>(klikni)"
+spy.scanner.lore: "<gray>Zjistí, kolik špionů je do <white>{0} m</white>.\n<gray>Neřekne kdo ani kde, to je na tobě.\n<dark_gray>Znovu za {1} s"
+spy.scanner.wait: "<red>Skener se nabíjí, ještě {0} s"
+spy.scanner.found: "<aqua>Skener: <white>{0}</white> <aqua>špion(ů) do {1} m!"
+spy.scanner.none: "<gray>Skener: do {1} m žádný špion."

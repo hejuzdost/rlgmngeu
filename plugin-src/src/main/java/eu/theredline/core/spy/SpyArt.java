@@ -26,6 +26,8 @@ public final class SpyArt {
         m.put("assets/rlgmng/textures/entity/equipment/humanoid_leggings/" + PRISONER + ".png", prisonerLegs());
         m.put("assets/rlgmng/items/" + CUFFS + ".json", "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"rlgmng:item/" + CUFFS + "\"}}");
         m.put("assets/rlgmng/models/item/" + CUFFS + ".json", cuffs());
+        // the people of the maps
+        for (var skin : SpySkins.all().entrySet()) m.put("assets/rlgmng/textures/entity/npc/spy_" + skin.getKey() + ".png", skin.getValue());
         return m;
     }
 
@@ -74,81 +76,119 @@ public final class SpyArt {
         return new BufferedImage(64, 32, BufferedImage.TYPE_INT_ARGB);
     }
 
-    // ---------------------------------------------------------------- the police
+    // ---------------------------------------------------------------- the police (drawn at twice the resolution: 128x64)
 
-    private static final int NAVY = 0x22345f, NAVY_DARK = 0x172440, CAP = 0x1a2747, GOLD = 0xd9b13b, BLACK = 0x161616, SILVER = 0xc8ccd2,
-            REFLECT = 0xe6f04a, PIPING = 0x6f8fd0, WHITE = 0xf2f2f2, RED = 0xd22b2b, BLUE = 0x2b5fd2;
+    private static final int NAVY = 0x1f2f55, NAVY_DARK = 0x141f3a, CAP = 0x18264a, GOLD = 0xd9b13b, GOLD_DARK = 0x9c7a1e, BLACK = 0x151515,
+            SILVER = 0xc8ccd2, REFLECT = 0xd8e84a, REFLECT_LIGHT = 0xf1f7a8, PIPING = 0x6f8fd0, WHITE = 0xf2f2f2, RED = 0xd22b2b, BLUE = 0x2b5fd2;
 
-    /** Cap (helmet), shirt with badge and the POLICIE band on the back (chestplate), boots. */
+    /** Cap (helmet), uniform jacket with badge, radio and reflective bands (chestplate), boots. */
     private static BufferedImage policeTop() {
-        BufferedImage img = layer();
-        // the cap: crown and band all round, a black peak at the front, the badge above it; the face stays clear
-        box(img, 0, 0, 8, 8, 8, (f, x, y, w, h) -> {
-            if (f == 4) return cloth(CAP, x, y, 9);
+        BufferedImage img = new BufferedImage(128, 64, BufferedImage.TYPE_INT_ARGB);
+        // the peaked cap: crown, a chequered band, a black peak at the front with the badge above it
+        box(img, 0, 0, 16, 16, 16, (f, x, y, w, h) -> {
+            if (f == 4) return x == 0 || x == 15 || y == 0 || y == 15 ? solid(0x101a33) : cloth(CAP, x, y, 9);
             if (f == 5) return 0;
-            if (y <= 1) return cloth(CAP, x, y, f);
-            if (y == 2) return f == 1 && (x == 3 || x == 4) ? solid(GOLD) : solid(BLACK);
-            if (y == 3 && f == 1) return solid(0x0c0c0c);
+            if (y <= 3) {
+                if (f == 1 && x >= 6 && x <= 9 && y >= 0) return badge(x - 6, y);
+                return cloth(CAP, x, y, f);
+            }
+            if (y <= 5) return ((x / 2) + (y / 2)) % 2 == 0 ? solid(WHITE) : solid(0x1d3a8a); // the chequered band
+            if (f == 1 && y <= 7) return y == 6 ? solid(0x0c0c0c) : solid(0x2a2a2a); // the peak
             return 0;
         });
-        // the shirt: collar, buttons, badge on the chest, shoulder straps; the bottom rows show the belt (leggings)
-        box(img, 16, 16, 8, 12, 4, (f, x, y, w, h) -> {
+        // the jacket
+        box(img, 32, 32, 16, 24, 8, (f, x, y, w, h) -> {
             if (f == 5) return 0;
-            if (f == 4) return cloth(NAVY, x, y, 4);
-            if (y >= 9) return 0;
+            if (f == 4) return (x <= 2 || x >= 13) ? solid(NAVY_DARK) : cloth(NAVY, x, y, 4); // epaulettes on the shoulders
+            if (y >= 18) return 0; // the belt (leggings) shows below
+            // reflective bands round the chest and the waist
+            if (y == 11 || y == 12 || y == 16) return (x % 4 == 0) ? solid(REFLECT_LIGHT) : solid(REFLECT);
             if (f == 1) {
-                if (y == 0 && (x <= 1 || x >= 6)) return solid(NAVY_DARK);
-                if (y == 0) return solid(0xdfe6f2); // shirt collar under the jacket
-                if (x == 4 && y % 2 == 1) return solid(SILVER);
-                if ((x == 1 || x == 2) && (y == 2 || y == 3)) return solid(GOLD);
-                if (y == 5 && x != 4) return solid(NAVY_DARK); // pockets
+                if (y <= 1) return x >= 6 && x <= 9 ? solid(0xdfe6f2) : solid(NAVY_DARK); // collar, shirt under it
+                if (x == 8 && y < 18) return solid(SILVER); // the zip
+                // the badge on the left chest: a golden shield with a lion
+                if (x >= 2 && x <= 5 && y >= 3 && y <= 8) return shield(x - 2, y - 3);
+                // the radio on the right chest with its antenna
+                if (x >= 11 && x <= 13 && y >= 3 && y <= 8) return y == 3 && x == 13 ? solid(0x444444) : (y == 5 && x == 12 ? solid(0x33ff55) : solid(0x1c1c1c));
+                if (x == 13 && y <= 2) return solid(0x2a2a2a);
+                if (x >= 10 && x <= 14 && y == 14) return solid(WHITE); // name tag
                 return cloth(NAVY, x, y, f);
             }
             if (f == 3) {
-                if (y == 3 || y == 5) return solid(REFLECT);
-                // POLICIE in tiny dark letters on a reflective band
-                if (y == 4) return x % 2 == 0 ? solid(0x2a2a2a) : solid(REFLECT);
+                // POLICIE on a reflective panel across the back
+                if (y >= 3 && y <= 7) return letters(x, y - 3) ? solid(0x14213d) : solid(REFLECT);
                 return cloth(NAVY, x, y, f);
             }
             return cloth(NAVY, x, y, f);
         });
-        // sleeves with a flag patch on the shoulder; hands stay bare
-        box(img, 40, 16, 4, 12, 4, (f, x, y, w, h) -> {
+        // sleeves: a shoulder patch with the flag, a reflective band, gloves stay bare hands
+        box(img, 80, 32, 8, 24, 8, (f, x, y, w, h) -> {
             if (f == 5) return 0;
             if (f == 4) return cloth(NAVY, x, y, 7);
-            if (y >= 10) return 0;
-            if (y == 9) return solid(NAVY_DARK);
-            if ((f == 0 || f == 2) && y >= 1 && y <= 2 && x >= 1 && x <= 2)
-                return solid(y == 1 ? WHITE : (x == 1 ? BLUE : RED));
+            if (y >= 20) return 0;
+            if (y == 19) return solid(NAVY_DARK);
+            if (y == 13 || y == 14) return x % 4 == 0 ? solid(REFLECT_LIGHT) : solid(REFLECT);
+            if ((f == 0 || f == 2) && y >= 2 && y <= 7 && x >= 1 && x <= 6) {
+                if (y == 2 || y == 7 || x == 1 || x == 6) return solid(GOLD_DARK);
+                return y <= 4 ? solid(WHITE) : (x <= 3 ? solid(BLUE) : solid(RED));
+            }
             return cloth(NAVY, x, y, f + 10);
         });
-        // boots: the lowest third of the legs
-        box(img, 0, 16, 4, 12, 4, (f, x, y, w, h) -> {
+        // boots, laced, over the lowest third of the leg
+        box(img, 0, 32, 8, 24, 8, (f, x, y, w, h) -> {
             if (f == 4) return 0;
             if (f == 5) return solid(0x0b0b0b);
-            if (y < 8) return 0;
-            if (y == 11) return solid(0x0b0b0b);
-            if (y == 8) return solid(0x2a2a2a);
-            return cloth(BLACK, x, y, f + 20);
+            if (y < 16) return 0;
+            if (y >= 22) return solid(0x0b0b0b);
+            if (f == 1 && x >= 3 && x <= 4 && y % 2 == 0) return solid(0x3a3a3a);
+            return y == 16 ? solid(0x2a2a2a) : cloth(BLACK, x, y, f + 20);
         });
         return img;
     }
 
-    /** Trousers with light piping on the sides and a belt with a buckle and a holster. */
+    /** Trousers with a reflective stripe, a duty belt with buckle, holster and pouches. */
     private static BufferedImage policeLegs() {
-        BufferedImage img = layer();
-        box(img, 16, 16, 8, 12, 4, (f, x, y, w, h) -> {
-            if (f >= 4 || y < 9) return 0;
-            if (y == 10 && f == 1 && (x == 3 || x == 4)) return solid(SILVER);
-            if (y >= 9 && f == 0 && x >= 1 && x <= 2) return solid(0x2b2b2b); // holster
-            return y == 9 ? solid(0x0e0e0e) : cloth(BLACK, x, y, f + 30);
+        BufferedImage img = new BufferedImage(128, 64, BufferedImage.TYPE_INT_ARGB);
+        box(img, 32, 32, 16, 24, 8, (f, x, y, w, h) -> {
+            if (f >= 4 || y < 18) return 0;
+            if (y >= 19 && y <= 22) {
+                if (f == 1 && x >= 6 && x <= 9 && y >= 19 && y <= 21) return x == 6 || x == 9 || y == 19 || y == 21 ? solid(SILVER) : solid(0x8a8f96);
+                if (f == 0 && x >= 1 && x <= 5) return y == 19 ? solid(0x0e0e0e) : solid(0x262626); // the holster
+                if (f == 2 && x >= 2 && x <= 5) return solid(0x2e2e2e); // the cuff pouch
+                if (f == 3 && x >= 5 && x <= 10) return solid(0x2a2a2a);
+                return y == 19 || y == 22 ? solid(0x0a0a0a) : cloth(BLACK, x, y, f + 30);
+            }
+            return cloth(NAVY_DARK, x, y, f + 35);
         });
-        box(img, 0, 16, 4, 12, 4, (f, x, y, w, h) -> {
+        box(img, 0, 32, 8, 24, 8, (f, x, y, w, h) -> {
             if (f >= 4) return 0;
-            if (f == 0 && x == 1 || f == 2 && x == 2) return solid(PIPING);
+            if (y >= 12 && y <= 13) return x % 4 == 0 ? solid(REFLECT_LIGHT) : solid(REFLECT);
+            if ((f == 0 && (x == 2 || x == 3)) || (f == 2 && (x == 4 || x == 5))) return solid(PIPING);
+            if (f == 1 && x == 4 && y < 10) return solid(0x101a33); // the crease
             return cloth(NAVY_DARK, x, y, f + 40);
         });
         return img;
+    }
+
+    /** The cap badge: a 4x4 golden emblem. */
+    private static int badge(int x, int y) {
+        if ((x == 0 || x == 3) && (y == 0 || y == 3)) return solid(CAP);
+        return (x == 1 || x == 2) && (y == 1 || y == 2) ? solid(0xf6dc72) : solid(GOLD);
+    }
+
+    /** The chest badge: a 4x6 golden shield with a dark middle. */
+    private static int shield(int x, int y) {
+        if (y == 5 && (x == 0 || x == 3)) return solid(NAVY);
+        if (y >= 1 && y <= 3 && (x == 1 || x == 2)) return solid(0x8a1f1f);
+        return y == 0 ? solid(0xf6dc72) : solid(GOLD);
+    }
+
+    /** "POLICIE" in a 2-row-high pixel font squeezed onto a 16 x 5 panel. */
+    private static boolean letters(int x, int y) {
+        // 3 columns per letter would not fit 7 letters; draw a strong dark bar with gaps, so the panel reads as lettering
+        if (y == 0 || y == 4) return false;
+        int[] cols = {1, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1};
+        return cols[x] == 1 && !(y == 2 && x % 3 == 0);
     }
 
     // ---------------------------------------------------------------- the prisoner
@@ -195,42 +235,65 @@ public final class SpyArt {
 
     // ---------------------------------------------------------------- handcuffs
 
-    /** Two steel rings joined by a short chain, with key locks; held like a tool. */
+    /**
+     * Real handcuffs: two round steel rings (eight bars each, the slanted ones turned by 45 degrees), each with
+     * its lock box and swing arm, joined by a short chain of three links. Held upright like a tool.
+     */
     private static String cuffs() {
         StringBuilder e = new StringBuilder();
-        for (double cx : new double[]{4.5, 11.5}) {
-            double a = cx - 3, b = cx + 3;
-            el(e, a, 5, 7.5, b, 6, 8.5, "m");
-            el(e, a, 11, 7.5, b, 12, 8.5, "m");
-            el(e, a, 6, 7.5, a + 1, 11, 8.5, "m");
-            el(e, b - 1, 6, 7.5, b, 11, 8.5, "m");
-            // the lock on the ring
-            el(e, cx - 1, 11.5, 7.2, cx + 1, 13, 8.8, "d");
+        for (double cx : new double[]{4.25, 11.75}) {
+            double cy = 7.5, rad = 3.0, t = 0.45;
+            // straight bars: top, bottom, outer side, inner side
+            el(e, cx - 1.3, cy + rad - t, 7.55, cx + 1.3, cy + rad + t, 8.45, "m", null, 0, 0, 0);
+            el(e, cx - 1.3, cy - rad - t, 7.55, cx + 1.3, cy - rad + t, 8.45, "m", null, 0, 0, 0);
+            el(e, cx - rad - t, cy - 1.3, 7.55, cx - rad + t, cy + 1.3, 8.45, "m", null, 0, 0, 0);
+            el(e, cx + rad - t, cy - 1.3, 7.55, cx + rad + t, cy + 1.3, 8.45, "m", null, 0, 0, 0);
+            // slanted bars, each turned 45 degrees about its own middle
+            double o = rad * 0.7071;
+            for (int[] s : new int[][]{{1, 1}, {-1, 1}, {1, -1}, {-1, -1}}) {
+                double mx = cx + s[0] * o, my = cy + s[1] * o;
+                el(e, mx - 1.3, my - t, 7.6, mx + 1.3, my + t, 8.4, "m", "z", s[0] * s[1] > 0 ? -45 : 45, mx, my);
+            }
+            // the lock box on the outer side and the ratchet arm across the ring
+            double side = cx < 8 ? -1 : 1;
+            el(e, cx + side * rad - 1.0, cy - 1.6, 7.2, cx + side * rad + 1.0, cy + 1.6, 8.8, "d", null, 0, 0, 0);
+            el(e, cx + side * (rad + 0.6) - 0.3, cy - 0.3, 7.1, cx + side * (rad + 0.6) + 0.3, cy + 0.3, 7.25, "k", null, 0, 0, 0);
         }
-        // the chain: three links
-        el(e, 7.5, 8, 7.75, 8.5, 9, 8.25, "d");
-        el(e, 7, 8.25, 7.6, 7.75, 8.75, 8.4, "m");
-        el(e, 8.25, 8.25, 7.6, 9, 8.75, 8.4, "m");
-        return "{\"textures\":{\"m\":\"minecraft:block/iron_block\",\"d\":\"minecraft:block/gray_concrete\",\"particle\":\"minecraft:block/iron_block\"},"
+        // the chain: three links between the rings, alternately turned
+        el(e, 7.0, 7.2, 7.75, 7.9, 7.8, 8.25, "m", null, 0, 0, 0);
+        el(e, 7.6, 7.2, 7.7, 8.4, 7.8, 8.3, "d", "x", 45, 8, 7.5);
+        el(e, 8.1, 7.2, 7.75, 9.0, 7.8, 8.25, "m", null, 0, 0, 0);
+        return "{\"textures\":{\"m\":\"minecraft:block/iron_block\",\"d\":\"minecraft:block/gray_concrete\",\"k\":\"minecraft:block/black_concrete\","
+                + "\"particle\":\"minecraft:block/iron_block\"},"
                 + "\"elements\":[" + e.substring(0, e.length() - 1) + "],"
                 + "\"display\":{"
-                + "\"thirdperson_righthand\":{\"rotation\":[0,90,-35],\"translation\":[0,1.5,-1],\"scale\":[0.8,0.8,0.8]},"
-                + "\"thirdperson_lefthand\":{\"rotation\":[0,-90,35],\"translation\":[0,1.5,-1],\"scale\":[0.8,0.8,0.8]},"
-                + "\"firstperson_righthand\":{\"rotation\":[0,-70,20],\"translation\":[1.5,3.5,0],\"scale\":[0.7,0.7,0.7]},"
-                + "\"firstperson_lefthand\":{\"rotation\":[0,70,-20],\"translation\":[1.5,3.5,0],\"scale\":[0.7,0.7,0.7]},"
-                + "\"gui\":{\"rotation\":[20,-30,0],\"translation\":[0,0,0],\"scale\":[1.05,1.05,1.05]},"
+                + "\"thirdperson_righthand\":{\"rotation\":[-20,90,0],\"translation\":[0,2.5,0.5],\"scale\":[0.6,0.6,0.6]},"
+                + "\"thirdperson_lefthand\":{\"rotation\":[-20,-90,0],\"translation\":[0,2.5,0.5],\"scale\":[0.6,0.6,0.6]},"
+                + "\"firstperson_righthand\":{\"rotation\":[0,-75,15],\"translation\":[1.5,3.8,0.5],\"scale\":[0.6,0.6,0.6]},"
+                + "\"firstperson_lefthand\":{\"rotation\":[0,75,-15],\"translation\":[1.5,3.8,0.5],\"scale\":[0.6,0.6,0.6]},"
+                + "\"gui\":{\"rotation\":[0,0,0],\"translation\":[0,0,0],\"scale\":[1.1,1.1,1.1]},"
                 + "\"ground\":{\"rotation\":[0,0,0],\"translation\":[0,2,0],\"scale\":[0.5,0.5,0.5]},"
+                + "\"head\":{\"rotation\":[0,0,0],\"translation\":[0,0,0],\"scale\":[1,1,1]},"
                 + "\"fixed\":{\"rotation\":[0,0,0],\"translation\":[0,0,0],\"scale\":[1,1,1]}}}";
     }
 
-    private static void el(StringBuilder sb, double x1, double y1, double z1, double x2, double y2, double z2, String tex) {
-        sb.append("{\"from\":[").append(x1).append(',').append(y1).append(',').append(z1).append("],\"to\":[")
-                .append(x2).append(',').append(y2).append(',').append(z2).append("],\"faces\":{");
+    /** One box of a model; {@code axis} != null turns it by {@code angle} round (ox, oy, 8). */
+    private static void el(StringBuilder sb, double x1, double y1, double z1, double x2, double y2, double z2, String tex,
+                           String axis, double angle, double ox, double oy) {
+        sb.append("{\"from\":[").append(r(x1)).append(',').append(r(y1)).append(',').append(r(z1)).append("],\"to\":[")
+                .append(r(x2)).append(',').append(r(y2)).append(',').append(r(z2)).append("],");
+        if (axis != null) sb.append("\"rotation\":{\"origin\":[").append(r(ox)).append(',').append(r(oy)).append(",8],\"axis\":\"").append(axis)
+                .append("\",\"angle\":").append(angle).append("},");
+        sb.append("\"faces\":{");
         String[] faces = {"north", "south", "east", "west", "up", "down"};
         for (int i = 0; i < faces.length; i++) {
             sb.append('"').append(faces[i]).append("\":{\"texture\":\"#").append(tex).append("\"}");
             if (i < faces.length - 1) sb.append(',');
         }
         sb.append("}},");
+    }
+
+    private static String r(double v) {
+        return String.valueOf(Math.round(v * 1000) / 1000.0);
     }
 }

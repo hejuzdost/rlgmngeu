@@ -58,7 +58,6 @@ final class SpyTasks {
             if (over) return;
             over = true;
             stop();
-            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.6f);
             Bukkit.getScheduler().runTask(RedlineCore.get(), () -> {
                 p.closeInventory();
                 done.run();
@@ -179,7 +178,7 @@ final class SpyTasks {
             m.set(slot, named(Material.STONE_BUTTON, "<white><bold>" + d, d), e -> {
                 if (!hidden[0]) return;
                 run.hit();
-                p.playSound(p.getLocation(), Sound.BLOCK_STONE_BUTTON_CLICK_ON, 0.6f, 1.2f);
+                p.playSound(p.getLocation(), "rlgmng:spy.keypad", org.bukkit.SoundCategory.PLAYERS, 0.5f, 0.9f + digit * 0.04f);
                 if (code[typed[0]] != digit) {
                     run.wrong();
                     show.run();

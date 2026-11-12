@@ -110,6 +110,9 @@ public final class Sfx {
         FILES.put(ACHIEVEMENT, List.of("ui_achievement"));
         FILES.put(COIN, List.of("pk_checkpoint"));
         FILES.put(LEVELUP, List.of("pk_finish"));
+        // Find the Spy (CC0, Freesound.org; see credits.txt)
+        for (String s : new String[]{"siren", "cuffs", "cell", "taser", "radio_beep", "radio_static", "alarm", "task", "keypad", "denied", "robot", "lab", "crowd", "space"})
+            FILES.put("spy." + s, List.of("spy_" + s));
         // Bublina's tutorial, one recording a shot
         for (int i = 1; i <= 11; i++) {
             FILES.put("voice.bub." + i, List.of(String.format("bub_tut_%02d", i)));

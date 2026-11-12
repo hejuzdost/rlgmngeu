@@ -18,9 +18,13 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * A Find the Spy map: a town built by code in a void world (once; the world keeps it), flat at {@link #Y}.
- * Everything a person can walk on is a cell of a 2D grid; the NPCs find their way over it, and the
- * stations (where the spies do their tasks) stand on it.
+ * A Find the Spy map, built by code in a void world (once; the world keeps it), flat at {@link #Y}: a research
+ * lab, a village and a space station, each with rooms to walk through, a jail with real cells and its own kind
+ * of people (skins). Everything a person can walk on is a cell of a 2D grid; the townspeople find their way over
+ * it, work at the "spots" (desks, counters, workbenches) and the stations (where the spies do their tasks).
+ * <p>
+ * Every choice here comes from a random generator seeded by the map, never from the world, so the layout is the
+ * same whether the map is being built or only loaded.
  */
 public final class SpyMap {
     /** The kinds of task; each station is one of them (its block is what you click). */
@@ -37,51 +41,69 @@ public final class SpyMap {
         }
     }
 
-    public record Def(String key, String name, Material icon) {}
+    /**
+     * One map: its people ({@link SpyArt} skins, all looking alike), the robots among them (they beep now and then),
+     * the time of day and the ambience played in a loop.
+     */
+    public record Def(String key, String name, Material icon, long time, String[] skins, String[] robots, String ambience, int ambienceSeconds) {
+        public boolean robot(String skin) {
+            for (String s : robots) if (s.equals(skin)) return true;
+            return false;
+        }
+    }
 
     public static final List<Def> ALL = List.of(
-            new Def("oldtown", "Staré Město", Material.BELL),
-            new Def("station", "Nádraží", Material.RAIL),
-            new Def("park", "Městský park", Material.OAK_SAPLING));
+            new Def("lab", "Laboratoř Helix", Material.BREWING_STAND, 6000, new String[]{"scientist", "hazmat", "robot", "technician"}, new String[]{"robot"}, "spy.lab", 7),
+            new Def("village", "Vesnice Dubová", Material.HAY_BLOCK, 5000, new String[]{"farmer", "farmwife", "baker", "monk"}, new String[0], "spy.crowd", 12),
+            new Def("space", "Stanice Orion", Material.END_ROD, 18000, new String[]{"astronaut", "droid", "alien", "engineer"}, new String[]{"droid"}, "spy.space", 20));
 
-    /** A task station: the block (bx, bz) on the ground and the cell in front of it (sx, sz) where you stand. */
+    /** A task station: the block (bx, bz) on the floor and the cell in front of it (sx, sz) where you stand. */
     public record Station(Kind kind, int bx, int bz, int sx, int sz) {
         public float yaw() {
             return (float) Math.toDegrees(Math.atan2(-(bx - sx), bz - sz));
         }
     }
 
-    /** The ground's top block layer; people walk at Y + 1. */
+    /** Where a townsperson stands to work (at a desk, a counter...), looking at {@code yaw}. */
+    public record Spot(int x, int z, float yaw) {}
+
+    /** A jail cell: where the prisoner stands and its iron door (the lower half; it faces {@code facing}). */
+    public record Cell(int sx, int sz, int dx, int dz, String facing) {}
+
+    /** A sign over a door: a TextDisplay the game puts up every round. */
+    public record Label(double x, double y, double z, float yaw, String text) {}
+
+    /** The floor's top block layer; people walk at Y + 1. */
     public static final int Y = 64;
-    static final int HALF = 60, SIZE = HALF * 2 + 1;
+    static final int HALF = 70, SIZE = HALF * 2 + 1;
+    /** The outer wall of every map. */
+    private static final int E = 64;
     /** Bump to build the maps again. */
-    private static final int VERSION = 2;
-    private static final String[] WALLS = {"white_terracotta", "yellow_terracotta", "orange_terracotta", "pink_terracotta", "light_blue_terracotta",
-            "lime_terracotta", "red_terracotta", "white_concrete", "smooth_sandstone", "bricks", "light_gray_terracotta", "cyan_terracotta"};
-    private static final String[] TRIMS = {"stone_bricks", "polished_andesite", "smooth_quartz", "dark_oak_planks", "polished_diorite"};
-    private static final String[] AWNINGS = {"red", "green", "blue", "orange", "purple", "cyan"};
+    private static final int VERSION = 3;
 
     public final Def def;
     public final World world;
     private final boolean[] walk = new boolean[SIZE * SIZE];
     private int[] cells = new int[0];
     public final List<Station> stations = new ArrayList<>();
+    public final List<Spot> spots = new ArrayList<>();
+    public final List<Cell> jail = new ArrayList<>();
+    public final List<Label> labels = new ArrayList<>();
     private int policeX, policeZ;
     private float policeYaw;
-    /** The jail cage: its inside (x1..x2, z1..z2). */
-    private int jx1, jz1, jx2, jz2;
-    /** The police car: its centre and whether it lies along x. */
-    private double carX, carZ;
-    private boolean carAlongX;
 
     private boolean building;
     private final Random r;
     private final Map<String, BlockData> data = new HashMap<>();
+    /** What stands at feet height (Y + 1), as placed by this code: furniture, walls... */
+    private final boolean[] occ = new boolean[SIZE * SIZE];
+    /** Places a station could go (block, stand cell, kind); some of them become stations. */
+    private final List<Station> candidates = new ArrayList<>();
 
     private SpyMap(Def def, World world) {
         this.def = def;
         this.world = world;
-        this.r = new Random(def.key().hashCode());
+        this.r = new Random(def.key().hashCode() * 31L + VERSION);
     }
 
     public static boolean isWorld(String name) {
@@ -89,7 +111,7 @@ public final class SpyMap {
     }
 
     public static SpyMap load(RedlineCore plugin, Def d, int id) {
-        World w = Worlds.arena("spy_" + d.key() + (id > 1 ? "_" + id : ""), 6000);
+        World w = Worlds.arena("spy_" + d.key() + (id > 1 ? "_" + id : ""), d.time());
         w.setSpawnLocation(0, Y + 1, 0);
         // the spies' stun swords hit the police (every hit is still cancelled and handled by the game)
         w.setGameRule(org.bukkit.GameRules.PVP, true);
@@ -98,10 +120,11 @@ public final class SpyMap {
         long t = System.currentTimeMillis();
         if (m.building) m.clear();
         switch (d.key()) {
-            case "station" -> m.trainStation();
-            case "park" -> m.park();
-            default -> m.oldTown();
+            case "village" -> m.village();
+            case "space" -> m.station();
+            default -> m.lab();
         }
+        m.pickStations(12);
         for (Station s : m.stations) m.placeStation(s);
         if (m.building) {
             w.save();
@@ -119,20 +142,34 @@ public final class SpyMap {
     }
 
     private void set(int x, int y, int z, String s) {
+        if (y == Y + 1 && in(x, z)) occ[idx(x, z)] = !passable(s);
         if (building) world.getBlockAt(x, y, z).setBlockData(bd(s), false);
     }
 
     private void fill(int x1, int y1, int z1, int x2, int y2, int z2, String s) {
-        if (!building) return;
-        BlockData b = bd(s);
         for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++)
             for (int y = Math.min(y1, y2); y <= Math.max(y1, y2); y++)
-                for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) world.getBlockAt(x, y, z).setBlockData(b, false);
+                for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) set(x, y, z, s);
+    }
+
+    /** Blocks people walk through (for the occupancy grid; the real grid is scanned from the world). */
+    private static boolean passable(String s) {
+        return s.equals("air") || s.startsWith("light[") || s.endsWith("_flower") || s.equals("poppy") || s.equals("dandelion") || s.equals("short_grass")
+                || s.equals("fern") || s.startsWith("wheat") || s.startsWith("carrots") || s.startsWith("potatoes") || s.endsWith("_tulip")
+                || s.equals("cornflower") || s.equals("allium") || s.equals("azure_bluet") || s.equals("oxeye_daisy") || s.startsWith("lantern[hanging=true");
+    }
+
+    private static boolean in(int x, int z) {
+        return Math.abs(x) <= HALF && Math.abs(z) <= HALF;
+    }
+
+    private boolean free(int x, int z) {
+        return in(x, z) && !occ[idx(x, z)];
     }
 
     private void clear() {
         BlockData air = bd("air");
-        int e = HALF + 10;
+        int e = HALF + 4;
         for (int x = -e; x <= e; x++)
             for (int z = -e; z <= e; z++)
                 for (int y = Y - 3; y <= Y + 30; y++) {
@@ -145,150 +182,57 @@ public final class SpyMap {
         return a[r.nextInt(a.length)];
     }
 
-    /** A closed house with windows, doors on every side, a cornice and a flat roof with a parapet. */
-    private void house(int x1, int z1, int x2, int z2, int h, String wall, String trim, boolean awning) {
-        int ax = Math.min(x1, x2), bx = Math.max(x1, x2), az = Math.min(z1, z2), bz = Math.max(z1, z2);
-        int top = Y + h;
-        for (int x = ax; x <= bx; x++)
-            for (int z = az; z <= bz; z++) {
-                boolean edge = x == ax || x == bx || z == az || z == bz;
-                if (edge) fill(x, Y + 1, z, x, top, z, wall);
-                set(x, top + 1, z, trim);
-            }
-        for (int x = ax; x <= bx; x++) {
-            set(x, top + 2, az, trim.endsWith("planks") ? "dark_oak_slab" : "stone_brick_slab");
-            set(x, top + 2, bz, trim.endsWith("planks") ? "dark_oak_slab" : "stone_brick_slab");
+    private static String face(int dx, int dz) {
+        return dx > 0 ? "east" : dx < 0 ? "west" : dz > 0 ? "south" : "north";
+    }
+
+    private static String opposite(String f) {
+        return switch (f) {
+            case "east" -> "west";
+            case "west" -> "east";
+            case "south" -> "north";
+            default -> "south";
+        };
+    }
+
+    private static float yawTo(int dx, int dz) {
+        return (float) Math.toDegrees(Math.atan2(-dx, dz));
+    }
+
+    /** A spot in front of a piece of furniture at (fx, fz), standing at (x, z). */
+    private void spot(int x, int z, int fx, int fz) {
+        if (free(x, z)) spots.add(new Spot(x, z, yawTo(fx - x, fz - z)));
+    }
+
+    /** A place where a station could stand: its block at (bx, bz), worked from (sx, sz). */
+    private void candidate(Kind k, int bx, int bz, int sx, int sz) {
+        candidates.add(new Station(k, bx, bz, sx, sz));
+    }
+
+    /** Keeps {@code n} candidates spread over the map (every kind about as often) as the stations. */
+    private void pickStations(int n) {
+        List<Station> pool = new ArrayList<>(candidates);
+        java.util.Collections.shuffle(pool, r);
+        stations.clear();
+        for (Station c : pool) {
+            if (stations.size() >= n) break;
+            boolean near = false;
+            for (Station s : stations) if (Math.abs(s.bx() - c.bx()) + Math.abs(s.bz() - c.bz()) < 22) near = true;
+            long same = stations.stream().filter(s -> s.kind() == c.kind()).count();
+            if (!near && same < (n + Kind.values().length - 1) / Kind.values().length) stations.add(c);
         }
-        for (int z = az; z <= bz; z++) {
-            set(ax, top + 2, z, trim.endsWith("planks") ? "dark_oak_slab" : "stone_brick_slab");
-            set(bx, top + 2, z, trim.endsWith("planks") ? "dark_oak_slab" : "stone_brick_slab");
-        }
-        // windows, the cornice between the floors and a door in the middle of each side
-        for (int side = 0; side < 4; side++) {
-            boolean alongX = side < 2;
-            int fixed = side == 0 ? az : side == 1 ? bz : side == 2 ? ax : bx;
-            int from = alongX ? ax : az, to = alongX ? bx : bz;
-            String face = side == 0 ? "north" : side == 1 ? "south" : side == 2 ? "west" : "east";
-            String pane = alongX ? "glass_pane[east=true,west=true]" : "glass_pane[north=true,south=true]";
-            int mid = (from + to) / 2;
-            for (int c = from + 1; c < to; c++) {
-                int x = alongX ? c : fixed, z = alongX ? fixed : c;
-                set(x, Y + 4, z, trim);
-                if (Math.floorMod(c - from, 3) == 1 || Math.floorMod(c - from, 3) == 2) {
-                    if (c != mid && c != mid - 1 && c != mid + 1) set(x, Y + 2, z, pane);
-                    for (int fy = Y + 5; fy + 1 < top; fy += 3) {
-                        set(x, fy, z, pane);
-                        set(x, fy + 1, z, pane);
-                    }
-                }
-            }
-            if (to - from >= 4) {
-                int x = alongX ? mid : fixed, z = alongX ? fixed : mid;
-                set(x, Y + 1, z, "dark_oak_door[facing=" + face + ",half=lower,hinge=left,open=false]");
-                set(x, Y + 2, z, "dark_oak_door[facing=" + face + ",half=upper,hinge=left,open=false]");
-                set(x, Y + 3, z, trim);
-                if (awning) {
-                    int ox = side == 2 ? -1 : side == 3 ? 1 : 0, oz = side == 0 ? -1 : side == 1 ? 1 : 0;
-                    String col = AWNINGS[Math.floorMod(x * 7 + z * 13, AWNINGS.length)];
-                    for (int k = -1; k <= 1; k++) {
-                        int wx = x + ox + (alongX ? k : 0), wz = z + oz + (alongX ? 0 : k);
-                        set(wx, Y + 4, wz, (k == 0 ? "white" : col) + "_wool");
-                    }
-                }
-            }
-        }
-    }
-
-    /** A row of houses filling a rectangle, split along its long side. */
-    private void houses(int x1, int z1, int x2, int z2, int minH, int maxH, boolean awnings) {
-        int ax = Math.min(x1, x2), bx = Math.max(x1, x2), az = Math.min(z1, z2), bz = Math.max(z1, z2);
-        boolean alongX = bx - ax >= bz - az;
-        int from = alongX ? ax : az, end = alongX ? bx : bz;
-        while (from <= end) {
-            int w = 6 + r.nextInt(4);
-            int to = end - (from + w) < 5 ? end : from + w;
-            int h = minH + r.nextInt(maxH - minH + 1);
-            if (alongX) house(from, az, to, bz, h, pick(WALLS), pick(TRIMS), awnings && r.nextInt(3) == 0);
-            else house(ax, from, bx, to, h, pick(WALLS), pick(TRIMS), awnings && r.nextInt(3) == 0);
-            from = to + 1;
-        }
-    }
-
-    private void lamp(int x, int z) {
-        fill(x, Y + 1, z, x, Y + 3, z, "dark_oak_fence");
-        set(x, Y + 4, z, "lantern[hanging=false]");
-    }
-
-    private void tree(int x, int z, int h, String log, String leaves) {
-        fill(x, Y + 1, z, x, Y + h, z, log);
-        for (int dx = -2; dx <= 2; dx++)
-            for (int dz = -2; dz <= 2; dz++)
-                for (int dy = -1; dy <= 2; dy++) {
-                    int d = dx * dx + dz * dz + dy * dy;
-                    if (d > 6 || dx == 0 && dz == 0 && dy <= 0) continue;
-                    if (Y + h + dy < Y + 3) continue;
-                    set(x + dx, Y + h + dy, z + dz, leaves + "[persistent=true]");
-                }
-    }
-
-    /** A bench of stairs; the sitter looks the other way than {@code back}. */
-    private void bench(int x, int z, int len, boolean alongX, String back) {
-        for (int i = 0; i < len; i++) set(x + (alongX ? i : 0), Y + 1, z + (alongX ? 0 : i), "spruce_stairs[facing=" + back + "]");
-    }
-
-    /** A market stall: a counter at (x, z) three wide, posts, a striped roof; customers come from {@code dir}. */
-    private void stall(int x, int z, int dx, int dz, String color) {
-        boolean alongX = dz != 0;
-        for (int k = -1; k <= 1; k++) {
-            int cx = x + (alongX ? k : 0), cz = z + (alongX ? 0 : k);
-            set(cx, Y + 1, cz, k == 0 ? "barrel[facing=up]" : "spruce_planks");
-            set(cx, Y + 2, cz, pick("melon", "pumpkin", "hay_block", "air", "air"));
-        }
-        for (int k : new int[]{-2, 2})
-            for (int d : new int[]{0, 2}) {
-                int px = x + (alongX ? k : dx * d), pz = z + (alongX ? dz * d : k);
-                fill(px, Y + 1, pz, px, Y + 3, pz, "spruce_fence");
-            }
-        for (int k = -2; k <= 2; k++)
-            for (int d = -1; d <= 2; d++) {
-                int px = x + (alongX ? k : dx * d), pz = z + (alongX ? dz * d : k);
-                set(px, Y + 4, pz, (Math.floorMod(k, 2) == 0 ? color : "white") + "_wool");
-            }
-    }
-
-    private void fountain(int cx, int cz, int rad) {
-        for (int x = -rad; x <= rad; x++)
-            for (int z = -rad; z <= rad; z++) {
-                double d = Math.sqrt(x * x + z * z);
-                if (d > rad + 0.5) continue;
-                if (d > rad - 0.5) set(cx + x, Y + 1, cz + z, "stone_brick_wall");
-                else {
-                    set(cx + x, Y - 1, cz + z, "stone_bricks");
-                    set(cx + x, Y, cz + z, "water");
-                    set(cx + x, Y + 1, cz + z, "water");
-                }
-            }
-        fill(cx, Y, cz, cx, Y + 3, cz, "chiseled_stone_bricks");
-        set(cx, Y + 4, cz, "water");
-    }
-
-    private void station(Kind kind, int bx, int bz, int dx, int dz) {
-        stations.add(new Station(kind, bx, bz, bx + dx, bz + dz));
+        for (Station c : pool) if (stations.size() < n && !stations.contains(c)) stations.add(c);
     }
 
     private void placeStation(Station s) {
+        String f = face(s.sx() - s.bx(), s.sz() - s.bz());
         set(s.bx(), Y + 1, s.bz(), switch (s.kind()) {
-            case ORDER -> "lectern[facing=" + face(s.sx() - s.bx(), s.sz() - s.bz()) + "]";
-            case WIRES -> "observer[facing=" + face(s.sx() - s.bx(), s.sz() - s.bz()) + "]";
+            case ORDER -> "lectern[facing=" + f + "]";
+            case WIRES -> "observer[facing=" + f + "]";
             default -> s.kind().block.name().toLowerCase();
         });
         fill(s.bx(), Y + 2, s.bz(), s.bx(), Y + 3, s.bz(), "air");
         fill(s.sx(), Y + 1, s.sz(), s.sx(), Y + 3, s.sz(), "air");
-        if (building && !world.getBlockAt(s.sx(), Y, s.sz()).getType().isSolid()) set(s.sx(), Y, s.sz(), "stone_bricks");
-    }
-
-    private static String face(int dx, int dz) {
-        return dx > 0 ? "east" : dx < 0 ? "west" : dz > 0 ? "south" : "north";
     }
 
     private void police(int x, int z, float yaw) {
@@ -297,368 +241,936 @@ public final class SpyMap {
         policeYaw = yaw;
     }
 
-    /** A jail cage of iron bars with a 5 x 5 inside whose corner is (x, z); the bars face the street. */
-    private void jail(int x, int z) {
-        jx1 = x + 1;
-        jz1 = z + 1;
-        jx2 = x + 5;
-        jz2 = z + 5;
-        for (int a = x; a <= x + 6; a++)
-            for (int b = z; b <= z + 6; b++) {
-                set(a, Y, b, "polished_andesite");
-                boolean cornerPost = (a == x || a == x + 6) && (b == z || b == z + 6);
-                boolean edgeX = b == z || b == z + 6, edgeZ = a == x || a == x + 6;
-                if (cornerPost) fill(a, Y + 1, b, a, Y + 3, b, "polished_deepslate");
-                else if (edgeX) fill(a, Y + 1, b, a, Y + 3, b, "iron_bars[east=true,west=true]");
-                else if (edgeZ) fill(a, Y + 1, b, a, Y + 3, b, "iron_bars[north=true,south=true]");
-                else fill(a, Y + 1, b, a, Y + 3, b, "air");
-                set(a, Y + 4, b, cornerPost ? "sea_lantern" : "polished_deepslate_slab");
-            }
-        set(x + 3, Y, z + 3, "polished_deepslate");
+    private void label(double x, double y, double z, float yaw, String text) {
+        labels.add(new Label(x, y, z, yaw, text));
     }
 
-    /** A parked police car (the factory's model): barriers under it, so people walk round it. */
-    private void car(double cx, double cz, boolean alongX) {
-        carX = cx;
-        carZ = cz;
-        carAlongX = alongX;
-        double hw = 0.8, hl = 1.8;
-        double ax = alongX ? hl : hw, az = alongX ? hw : hl;
-        for (int x = (int) Math.floor(cx - ax); x <= (int) Math.floor(cx + ax - 0.01); x++)
-            for (int z = (int) Math.floor(cz - az); z <= (int) Math.floor(cz + az - 0.01); z++) {
-                set(x, Y + 1, z, "barrier");
-                set(x, Y + 2, z, "barrier");
-            }
-    }
+    // ---------------------------------------------------------------- the jail
 
-    /** A random spot inside the jail. */
-    public Location jailSpot(Random rnd) {
-        return new Location(world, jx1 + 0.5 + rnd.nextInt(jx2 - jx1 + 1), Y + 1, jz1 + 0.5 + rnd.nextInt(jz2 - jz1 + 1), rnd.nextFloat() * 360f, 0f);
-    }
-
-    /** Over the middle of the jail's roof. */
-    public Location jailTop() {
-        return new Location(world, (jx1 + jx2) / 2.0 + 0.5, Y + 5.6, (jz1 + jz2) / 2.0 + 0.5);
-    }
-
-    /** The jail's four roof corners (where its lamps flash). */
-    public List<Location> jailCorners() {
-        List<Location> l = new ArrayList<>();
-        for (int a : new int[]{jx1 - 1, jx2 + 1}) for (int b : new int[]{jz1 - 1, jz2 + 1}) l.add(new Location(world, a + 0.5, Y + 5.2, b + 0.5));
-        return l;
-    }
-
-    /** Where the police car model stands (on the ground), turned along its length. */
-    public Location carSpot() {
-        return new Location(world, carX, Y + 1, carZ, carAlongX ? 90f : 0f, 0f);
-    }
-
-    // ---------------------------------------------------------------- map 1: the old town square
-
-    private void oldTown() {
-        int e = 56;
-        for (int x = -e; x <= e; x++)
-            for (int z = -e; z <= e; z++) {
-                boolean plaza = Math.abs(x) <= 20 && Math.abs(z) <= 20;
-                String g = plaza ? ((x + z) % 4 == 0 || (x - z) % 4 == 0 ? "polished_diorite" : "polished_andesite")
-                        : pick("stone_bricks", "stone_bricks", "andesite", "cracked_stone_bricks", "cobblestone");
-                set(x, Y, z, g);
-            }
-        // the town wall of houses all round, and the blocks between the streets
-        houses(-e, -e, e, -51, 9, 15, false);
-        houses(-e, 51, e, e, 9, 15, false);
-        houses(-e, -50, -51, 50, 9, 15, false);
-        houses(51, -50, e, 50, 9, 15, false);
-        int[][] xs = {{-44, -24}, {24, 44}}, zs = {{-44, -24}, {-20, -6}, {6, 20}, {24, 44}}, mids = {{-20, -6}, {6, 20}};
-        for (int[] bx : xs)
-            for (int[] bz : zs) {
-                if (bx[0] == 24 && bz[0] == 6) continue; // the police station
-                houses(bx[0], bz[0], bx[1], bz[1], 8, 13, true);
-            }
-        for (int[] bx : mids)
-            for (int[] bz : new int[][]{{-44, -24}, {24, 44}}) houses(bx[0], bz[0], bx[1], bz[1], 8, 13, true);
-        // the police station, its jail cage and a police car in the yard in front of it
-        house(31, 6, 44, 20, 9, "light_blue_concrete", "white_concrete", false);
-        fill(31, Y + 6, 6, 31, Y + 6, 20, "blue_concrete");
-        for (int x = 24; x <= 30; x++) for (int z = 6; z <= 20; z++) set(x, Y, z, "smooth_stone");
-        jail(24, 10);
-        car(27.5, 18.5, true);
-        police(22, 13, 90f);
-        // the square: a fountain, market stalls, trees, benches and lamps
-        fountain(0, 0, 4);
-        String[] cols = {"red", "yellow", "green", "blue", "orange", "purple", "cyan", "lime"};
-        int[][] st = {{0, -14, 0, 1}, {0, 14, 0, -1}, {-14, 0, 1, 0}, {14, 0, -1, 0}, {-10, -15, 0, 1}, {10, 15, 0, -1}, {-15, 10, 1, 0}, {15, -10, -1, 0}};
-        for (int i = 0; i < st.length; i++) stall(st[i][0], st[i][1], st[i][2], st[i][3], cols[i]);
-        for (int sx : new int[]{-16, 16}) for (int sz : new int[]{-16, 16}) tree(sx, sz, 5, "oak_log", "oak_leaves");
-        bench(-1, -7, 3, true, "north");
-        bench(-1, 7, 3, true, "south");
-        bench(-7, -1, 3, false, "west");
-        bench(7, -1, 3, false, "east");
-        for (int k = -20; k <= 20; k += 10) {
-            lamp(k, -20);
-            lamp(k, 20);
-            lamp(-20, k);
-            lamp(20, k);
-        }
-        for (int k = 26; k <= 46; k += 10) {
-            for (int s : new int[]{-1, 1}) {
-                lamp(-5, k * s);
-                lamp(5, k * s);
-                lamp(k * s, -5);
-                lamp(k * s, 5);
+    /**
+     * A row of {@code n} cells. Their fronts (iron bars and an iron door) stand on the line {@code front} (x = front
+     * when {@code alongZ}, else z = front) and face away from {@code depth} (+1 / -1); the row starts at {@code start}.
+     * Each cell is 3 x 3 inside with a bed, a toilet and a lamp.
+     */
+    private void cells(boolean alongZ, int front, int start, int n, int depth) {
+        for (int i = 0; i <= n; i++) {
+            int w = start + i * 4;
+            for (int d = 0; d <= 4; d++) {
+                int x = alongZ ? front + d * depth : w, z = alongZ ? w : front + d * depth;
+                fill(x, Y + 1, z, x, Y + 4, z, "deepslate_bricks");
             }
         }
-        for (int k = -40; k <= 40; k += 20) {
-            set(k, Y + 1, -48, "potted_red_tulip");
-            set(k, Y + 1, 48, "potted_poppy");
-        }
-        station(Kind.WIRES, -5, 32, 1, 0);
-        station(Kind.CODE, 5, -32, -1, 0);
-        station(Kind.ORDER, -18, 6, 1, 0);
-        station(Kind.MEMORY, 18, -6, -1, 0);
-        station(Kind.CATCH, 32, -5, 0, 1);
-        station(Kind.CODE, -32, 5, 0, -1);
-        station(Kind.ORDER, 50, 30, -1, 0);
-        station(Kind.MEMORY, -50, -30, 1, 0);
-        station(Kind.CATCH, -8, -20, 0, 1);
-        station(Kind.WIRES, 30, 50, 0, -1);
-    }
-
-    // ---------------------------------------------------------------- map 2: the railway station
-
-    private void trainStation() {
-        int e = 56;
-        for (int x = -e; x <= e; x++)
-            for (int z = -e; z <= e; z++) {
-                String g = z < -5 ? (z % 2 == 0 ? "smooth_stone" : "polished_andesite") : pick("stone_bricks", "polished_andesite", "polished_andesite", "andesite");
-                set(x, Y, z, g);
-            }
-        // north: a wall with houses behind it; three tracks with platforms between them
-        houses(-e, -e, e, -49, 10, 16, false);
-        fill(-e, Y + 1, -48, e, Y + 3, -48, "stone_brick_wall");
-        // houses close both ends of the platforms
-        houses(-62, -48, -57, 6, 10, 16, false);
-        houses(57, -48, 62, 6, 10, 16, false);
-        int[] tracks = {-46, -34, -22};
-        for (int t : tracks) {
-            for (int x = -e; x <= e; x++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    set(x, Y - 1, t + dz, "gravel");
-                    set(x, Y, t + dz, "air");
+        for (int i = 0; i < n; i++) {
+            int a = start + i * 4 + 1;
+            // the back wall and the floor
+            for (int k = 0; k < 3; k++) {
+                int x = alongZ ? front + 4 * depth : a + k, z = alongZ ? a + k : front + 4 * depth;
+                fill(x, Y + 1, z, x, Y + 4, z, "deepslate_bricks");
+                for (int d = 1; d <= 3; d++) {
+                    int fx = alongZ ? front + d * depth : a + k, fz = alongZ ? a + k : front + d * depth;
+                    set(fx, Y, fz, "smooth_stone");
+                    fill(fx, Y + 1, fz, fx, Y + 3, fz, "air");
+                    set(fx, Y + 4, fz, "deepslate_bricks");
                 }
-                set(x, Y, t, "rail[shape=east_west]");
-                set(x, Y, t - 2, "yellow_concrete");
-                set(x, Y, t + 2, "yellow_concrete");
             }
-            // level crossings
-            for (int cx : new int[]{-36, 0, 36})
-                for (int x = cx - 1; x <= cx + 1; x++)
-                    for (int dz = -1; dz <= 1; dz++) set(x, Y, t + dz, "spruce_planks");
-        }
-        // a train waits at the middle platform (between the level crossings)
-        for (int x = -32; x <= -4; x++) {
-            boolean gap = Math.floorMod(x + 32, 14) == 13;
-            if (gap) continue;
-            for (int dz = -1; dz <= 1; dz++) {
-                fill(x, Y, -34 + dz, x, Y + 3, -34 + dz, "white_concrete");
-                set(x, Y + 2, -34 + dz, dz == 0 ? "white_concrete" : (x % 2 == 0 ? "glass" : "red_concrete"));
-                set(x, Y + 4, -34 + dz, "light_gray_concrete");
+            // the front: bars, the door in the middle
+            String outward = alongZ ? face(-depth, 0) : face(0, -depth);
+            String bars = alongZ ? "iron_bars[north=true,south=true]" : "iron_bars[east=true,west=true]";
+            for (int k = 0; k < 3; k++) {
+                int x = alongZ ? front : a + k, z = alongZ ? a + k : front;
+                if (k == 1) {
+                    set(x, Y + 1, z, "iron_door[facing=" + outward + ",half=lower,hinge=left,open=false]");
+                    set(x, Y + 2, z, "iron_door[facing=" + outward + ",half=upper,hinge=left,open=false]");
+                    set(x, Y + 3, z, bars);
+                    jail.add(new Cell(alongZ ? front + 2 * depth : a + 1, alongZ ? a + 1 : front + 2 * depth, x, z, outward));
+                } else fill(x, Y + 1, z, x, Y + 3, z, bars);
             }
+            // a bed along the back wall, a toilet, a lamp
+            int bx1 = alongZ ? front + 3 * depth : a, bz1 = alongZ ? a : front + 3 * depth;
+            int bx2 = alongZ ? front + 3 * depth : a + 1, bz2 = alongZ ? a + 1 : front + 3 * depth;
+            String bedFacing = alongZ ? "south" : "east";
+            set(bx1, Y + 1, bz1, "gray_bed[facing=" + bedFacing + ",part=foot]");
+            set(bx2, Y + 1, bz2, "gray_bed[facing=" + bedFacing + ",part=head]");
+            int tx = alongZ ? front + 3 * depth : a + 2, tz = alongZ ? a + 2 : front + 3 * depth;
+            set(tx, Y + 1, tz, "cauldron");
+            set(alongZ ? front + 2 * depth : a + 1, Y + 3, alongZ ? a + 1 : front + 2 * depth, "lantern[hanging=true]");
         }
-        // canopies over the platforms
-        int[][] platforms = {{-44, -36}, {-32, -24}, {-20, -6}};
-        for (int[] pf : platforms) {
-            int mid = (pf[0] + pf[1]) / 2;
-            for (int x = -50; x <= 50; x += 10) fill(x, Y + 1, mid, x, Y + 5, mid, "polished_deepslate_wall");
-            for (int x = -e; x <= e; x++)
-                for (int z = pf[0]; z <= pf[1]; z++) set(x, Y + 6, z, (x % 6 == 0) ? "glass" : "smooth_stone_slab");
-            for (int x = -45; x <= 45; x += 10) {
-                bench(x, mid, 3, true, "north");
-            }
-        }
-        // the station building with three passages to the platforms, a tower over the middle one
-        house(-e, -4, e, 4, 11, "bricks", "stone_bricks", false);
-        house(-5, -4, 5, 4, 17, "bricks", "stone_bricks", false);
-        for (int[] p : new int[][]{{-24, -20}, {-2, 2}, {20, 24}}) {
-            fill(p[0], Y + 1, -4, p[1], Y + 4, 4, "air");
-            fill(p[0] - 1, Y + 1, -4, p[0] - 1, Y + 5, 4, "stone_bricks");
-            fill(p[1] + 1, Y + 1, -4, p[1] + 1, Y + 5, 4, "stone_bricks");
-            fill(p[0], Y + 5, -4, p[1], Y + 5, 4, "stone_bricks");
-            for (int z = -4; z <= 4; z++) for (int x = p[0]; x <= p[1]; x++) set(x, Y, z, "polished_granite");
-        }
-        // the square in front: houses around it, trees, a bus stop, a taxi rank, a kiosk and a clock column
-        houses(-e, 51, e, e, 9, 14, true);
-        houses(-e, 7, -51, 50, 9, 14, true);
-        houses(51, 7, e, 50, 9, 14, true);
-        for (int x : new int[]{-12, 12})
-            for (int z = 18; z <= 42; z += 12) tree(x, z, 5, "birch_log", "birch_leaves");
-        fill(0, Y + 1, 28, 0, Y + 6, 28, "chiseled_stone_bricks");
-        set(0, Y + 7, 28, "lantern[hanging=false]");
-        for (int k : new int[]{-1, 1}) {
-            set(k, Y + 1, 28, "stone_brick_stairs[facing=" + (k < 0 ? "east" : "west") + "]");
-            set(0, Y + 1, 28 + k, "stone_brick_stairs[facing=" + (k < 0 ? "south" : "north") + "]");
-        }
-        // bus stop
-        fill(-40, Y + 1, 10, -34, Y + 3, 10, "glass");
-        fill(-40, Y + 4, 10, -34, Y + 4, 12, "smooth_stone_slab");
-        fill(-40, Y + 1, 12, -40, Y + 3, 12, "iron_bars");
-        fill(-34, Y + 1, 12, -34, Y + 3, 12, "iron_bars");
-        bench(-38, 11, 3, true, "north");
-        // taxis
-        for (int tx = 30; tx <= 42; tx += 6) {
-            fill(tx, Y + 1, 12, tx + 3, Y + 1, 13, "yellow_concrete");
-            fill(tx + 1, Y + 2, 12, tx + 2, Y + 2, 13, "glass");
-        }
-        // kiosk
-        house(-22, 30, -18, 34, 3, "green_terracotta", "dark_oak_planks", true);
-        for (int x = -40; x <= 40; x += 16) {
-            lamp(x, 8);
-            lamp(x, 48);
-        }
-        for (int z = 16; z <= 44; z += 14) {
-            lamp(-48, z);
-            lamp(48, z);
-        }
-        // police booth
-        house(42, 34, 47, 40, 4, "light_blue_concrete", "white_concrete", false);
-        jail(40, 42);
-        car(36.5, 45, false);
-        police(40, 37, 90f);
-        station(Kind.CODE, -2, 0, 1, 0);
-        station(Kind.CODE, 24, 0, -1, 0);
-        station(Kind.WIRES, -48, -38, 1, 0);
-        station(Kind.MEMORY, 22, -26, 0, -1);
-        station(Kind.ORDER, -15, -10, 0, -1);
-        station(Kind.CATCH, 30, -12, -1, 0);
-        station(Kind.ORDER, -30, 20, 0, -1);
-        station(Kind.MEMORY, 15, 40, 0, -1);
-        station(Kind.WIRES, -48, 40, 1, 0);
-        station(Kind.CATCH, 5, -42, 0, 1);
     }
 
-    // ---------------------------------------------------------------- map 3: the city park
+    // ---------------------------------------------------------------- indoor complexes (the lab, the station)
 
-    private void park() {
-        int e = 52;
-        boolean[] path = new boolean[SIZE * SIZE];
-        for (int x = -e; x <= e; x++)
-            for (int z = -e; z <= e; z++) {
+    /** The materials of an indoor map. */
+    private record Pal(String floor, String accent, String roomFloor, String wall, String base, String top, String ceiling, String light,
+                       String outer, String window, String pane, boolean outerWindows) {}
+
+    /** The grid of an indoor map: corridors 5 wide at these lines, blocks of rooms between them. */
+    private static final int[] CORRIDORS = {-40, -14, 14, 40};
+    private static final int[][] SPANS = {{-63, -43}, {-37, -17}, {-11, 11}, {17, 37}, {43, 63}};
+
+    private final class Room {
+        final String type;
+        final int x1, z1, x2, z2;
+        /** Doors: {x, z of the opening's middle on the wall, outward dx, dz}. */
+        final List<int[]> doors = new ArrayList<>();
+
+        Room(String type, int x1, int z1, int x2, int z2) {
+            this.type = type;
+            this.x1 = x1;
+            this.z1 = z1;
+            this.x2 = x2;
+            this.z2 = z2;
+        }
+
+        int ix1() { return x1 + 1; }
+        int ix2() { return x2 - 1; }
+        int iz1() { return z1 + 1; }
+        int iz2() { return z2 - 1; }
+        int cx() { return (x1 + x2) / 2; }
+        int cz() { return (z1 + z2) / 2; }
+
+        /** Inside, and not in the way of a door. */
+        boolean ok(int x, int z) {
+            if (x < ix1() || x > ix2() || z < iz1() || z > iz2()) return false;
+            for (int[] d : doors) if (Math.abs(x - d[0]) <= 2 && Math.abs(z - d[1]) <= 2) return false;
+            return true;
+        }
+    }
+
+    /**
+     * A building of rooms: corridors, the outer wall, a ceiling with lights and 24 blocks of rooms around the middle
+     * one (an atrium). {@code plan[row][column]} names each block's rooms: "a" one room, "a|b" north and south halves,
+     * "a/b" west and east halves.
+     */
+    private void complex(Pal p, String[][] plan) {
+        for (int x = -E; x <= E; x++)
+            for (int z = -E; z <= E; z++) {
+                set(x, Y, z, p.floor());
+                set(x, Y - 1, z, "stone");
+                boolean lamp = Math.floorMod(x, 4) == 2 && Math.floorMod(z, 4) == 2;
+                set(x, Y + 6, z, lamp ? p.light() : p.ceiling());
+            }
+        // the stripe down the middle of every corridor
+        for (int c : CORRIDORS)
+            for (int k = -E + 1; k < E; k++) {
+                set(c, Y, k, p.accent());
+                set(k, Y, c, p.accent());
+            }
+        // the outer wall (windows to the outside on the station)
+        for (int k = -E; k <= E; k++)
+            for (int[] c : new int[][]{{k, -E}, {k, E}, {-E, k}, {E, k}}) {
+                fill(c[0], Y + 1, c[1], c[0], Y + 5, c[1], p.outer());
+                set(c[0], Y + 1, c[1], p.base());
+                if (p.outerWindows() && Math.floorMod(k, 6) >= 1 && Math.floorMod(k, 6) <= 4 && Math.abs(k) < E - 1) fill(c[0], Y + 2, c[1], c[0], Y + 4, c[1], p.window());
+            }
+        for (int bz = 0; bz < 5; bz++)
+            for (int bx = 0; bx < 5; bx++) {
+                if (bx == 2 && bz == 2) continue;
+                int x1 = SPANS[bx][0], x2 = SPANS[bx][1], z1 = SPANS[bz][0], z2 = SPANS[bz][1];
+                String s = plan[bz][bx];
+                List<Room> rooms = new ArrayList<>();
+                if (s.contains("|")) {
+                    int mid = (z1 + z2) / 2;
+                    rooms.add(new Room(s.split("\\|")[0], x1, z1, x2, mid));
+                    rooms.add(new Room(s.split("\\|")[1], x1, mid, x2, z2));
+                } else if (s.contains("/")) {
+                    int mid = (x1 + x2) / 2;
+                    rooms.add(new Room(s.split("/")[0], x1, z1, mid, z2));
+                    rooms.add(new Room(s.split("/")[1], mid, z1, x2, z2));
+                } else rooms.add(new Room(s, x1, z1, x2, z2));
+                for (Room room : rooms) {
+                    // doors on every side that faces a corridor (not the outer wall)
+                    boolean jail = room.type.equals("detention") || room.type.equals("brig");
+                    String jailSide = jail ? sideToMiddle(room) : "";
+                    if (room.z1 == z1 && z1 > -63 && !jailSide.equals("n")) room.doors.add(new int[]{room.cx(), room.z1, 0, -1});
+                    if (room.z2 == z2 && z2 < 63 && !jailSide.equals("s")) room.doors.add(new int[]{room.cx(), room.z2, 0, 1});
+                    if (room.x1 == x1 && x1 > -63 && !jailSide.equals("w")) room.doors.add(new int[]{room.x1, room.cz(), -1, 0});
+                    if (room.x2 == x2 && x2 < 63 && !jailSide.equals("e")) room.doors.add(new int[]{room.x2, room.cz(), 1, 0});
+                }
+                // the two halves of a block open into each other (both get the door, the second one's walls would shut it)
+                if (rooms.size() == 2) {
+                    Room a = rooms.get(0), b = rooms.get(1);
+                    if (s.contains("|")) {
+                        a.doors.add(new int[]{a.cx() + 5, a.z2, 0, 1, 1});
+                        b.doors.add(new int[]{a.cx() + 5, a.z2, 0, -1, 1});
+                    } else {
+                        a.doors.add(new int[]{a.x2, a.cz() + 5, 1, 0, 1});
+                        b.doors.add(new int[]{a.x2, a.cz() + 5, -1, 0, 1});
+                    }
+                }
+                for (Room room : rooms) shell(p, room);
+                for (Room room : rooms) furnish(p, room);
+            }
+    }
+
+    /** Which side of a room faces the middle of the map ("n", "s", "w", "e"): the jail's bars go there. */
+    private static String sideToMiddle(Room room) {
+        int dx = room.cx(), dz = room.cz();
+        if (Math.abs(dx) >= Math.abs(dz)) return dx > 0 ? "w" : "e";
+        return dz > 0 ? "n" : "s";
+    }
+
+    /** A room's walls, floor, doors and the windows next to its doors. */
+    private void shell(Pal p, Room room) {
+        for (int x = room.ix1(); x <= room.ix2(); x++)
+            for (int z = room.iz1(); z <= room.iz2(); z++) set(x, Y, z, roomFloor(p, room.type, x, z));
+        for (int x = room.x1; x <= room.x2; x++)
+            for (int z = room.z1; z <= room.z2; z++) {
+                if (x != room.x1 && x != room.x2 && z != room.z1 && z != room.z2) continue;
+                set(x, Y + 1, z, p.base());
+                fill(x, Y + 2, z, x, Y + 4, z, p.wall());
+                set(x, Y + 5, z, p.top());
+            }
+        for (int[] d : room.doors) {
+            // d: the opening's middle on the wall, the outward direction (along x when d[2] != 0), 1 = between two rooms
+            boolean wallAlongX = d[2] == 0;
+            boolean inner = d.length > 4;
+            for (int k = -1; k <= 1; k++) {
+                int x = d[0] + (wallAlongX ? k : 0), z = d[1] + (wallAlongX ? 0 : k);
+                fill(x, Y + 1, z, x, Y + 3, z, "air");
+                set(x, Y, z, p.floor());
+            }
+            if (inner) continue;
+            // windows into the corridor on both sides of the door (not at the room's corners)
+            String pane = p.pane() + (wallAlongX ? "[east=true,west=true]" : "[north=true,south=true]");
+            for (int k = 4; k <= 7; k++)
+                for (int s : new int[]{-1, 1}) {
+                    int x = d[0] + (wallAlongX ? k * s : 0), z = d[1] + (wallAlongX ? 0 : k * s);
+                    if (wallAlongX ? x <= room.x1 + 1 || x >= room.x2 - 1 : z <= room.z1 + 1 || z >= room.z2 - 1) continue;
+                    fill(x, Y + 2, z, x, Y + 3, z, pane);
+                }
+            // the room's name over the door, on the corridor side
+            label(d[0] + 0.5 + d[2] * 0.55, Y + 4.4, d[1] + 0.5 + d[3] * 0.55, yawTo(d[2], d[3]), roomName(room.type));
+        }
+        // light inside
+        for (int x = room.ix1() + 1; x < room.ix2(); x += 4)
+            for (int z = room.iz1() + 1; z < room.iz2(); z += 4) set(x, Y + 6, z, p.light());
+    }
+
+    private String roomFloor(Pal p, String type, int x, int z) {
+        boolean checker = Math.floorMod(x + z, 2) == 0;
+        return switch (type) {
+            case "chem", "lab" -> checker ? "white_concrete" : "light_gray_concrete";
+            case "bio", "greenhouse", "hydro" -> checker ? "moss_block" : "mossy_stone_bricks";
+            case "server", "comms" -> Math.floorMod(x, 3) == 0 ? "cyan_terracotta" : "light_blue_terracotta";
+            case "office", "conference", "archive" -> "dark_oak_planks";
+            case "cafeteria", "mess" -> checker ? "white_terracotta" : "red_terracotta";
+            case "storage", "cargo", "docking" -> "polished_andesite";
+            case "reactor", "engine" -> (Math.floorMod(x - z, 4) < 2) ? "yellow_concrete" : "black_concrete";
+            case "robotics", "gym" -> "gray_concrete";
+            case "medical", "medbay" -> checker ? "white_concrete" : "light_blue_concrete";
+            case "lounge", "observation", "crew" -> checker ? "light_gray_wool" : "gray_wool";
+            case "containment" -> "polished_deepslate";
+            case "bridge" -> "polished_blackstone_bricks";
+            case "detention", "brig" -> "polished_andesite";
+            default -> p.roomFloor();
+        };
+    }
+
+    private static String roomName(String type) {
+        return switch (type) {
+            case "chem" -> "<aqua>⚗ CHEMICKÁ LABORATOŘ";
+            case "lab" -> "<aqua>⚗ LABORATOŘ";
+            case "bio" -> "<green>☘ BIOLOGIE";
+            case "greenhouse" -> "<green>☘ SKLENÍK";
+            case "hydro" -> "<green>☘ HYDROPONIE";
+            case "server" -> "<blue>▤ SERVEROVNA";
+            case "comms" -> "<blue>▤ SPOJOVACÍ CENTRUM";
+            case "office" -> "<gray>✎ KANCELÁŘE";
+            case "conference" -> "<gray>✎ ZASEDAČKA";
+            case "archive" -> "<gold>✎ ARCHIV";
+            case "cafeteria" -> "<gold>☕ JÍDELNA";
+            case "mess" -> "<gold>☕ JÍDELNA POSÁDKY";
+            case "storage" -> "<gray>▣ SKLAD";
+            case "cargo" -> "<gray>▣ NÁKLADOVÝ PROSTOR";
+            case "reactor" -> "<yellow>☢ REAKTOR";
+            case "engine" -> "<yellow>☢ STROJOVNA";
+            case "robotics" -> "<white>⚙ ROBOTIKA";
+            case "gym" -> "<white>⚙ POSILOVNA";
+            case "medical" -> "<red>✚ OŠETŘOVNA";
+            case "medbay" -> "<red>✚ ZDRAVOTNÍ MODUL";
+            case "lounge" -> "<light_purple>☺ ODPOČÍVÁRNA";
+            case "observation" -> "<light_purple>✦ VYHLÍDKA";
+            case "crew" -> "<light_purple>☾ KAJUTY";
+            case "containment" -> "<red>⚠ IZOLACE";
+            case "bridge" -> "<aqua>✦ MŮSTEK";
+            case "docking" -> "<aqua>➹ DOK";
+            case "detention" -> "<red>⛓ OCHRANKA A CELY";
+            case "brig" -> "<red>⛓ BRIGA";
+            default -> "<gray>" + type.toUpperCase();
+        };
+    }
+
+    // ---------------------------------------------------------------- furniture
+
+    /** One piece of furniture at feet height (and what stands on it), with a work spot in front. */
+    private void piece(Room room, int x, int z, String block, String onTop, int fx, int fz, Kind kind) {
+        if (block == null || !room.ok(x, z) || !free(x, z)) return;
+        set(x, Y + 1, z, block);
+        if (onTop != null) set(x, Y + 2, z, onTop);
+        int sx = x + fx, sz = z + fz;
+        if (room.ok(sx, sz) || inside(room, sx, sz)) {
+            if (r.nextInt(3) == 0) spot(sx, sz, x, z);
+            if (kind != null && r.nextInt(4) == 0) candidate(kind, x, z, sx, sz);
+        }
+    }
+
+    private static boolean inside(Room room, int x, int z) {
+        return x >= room.ix1() && x <= room.ix2() && z >= room.iz1() && z <= room.iz2();
+    }
+
+    /** Furniture all along the inside of the walls (not in front of doors); {@code look} gives each piece. */
+    private void alongWalls(Room room, java.util.function.IntFunction<String[]> look, Kind kind) {
+        int i = 0;
+        for (int x = room.ix1() + 1; x < room.ix2(); x++) {
+            String[] a = look.apply(i++);
+            piece(room, x, room.iz1(), a[0], a[1], 0, 1, kind);
+            a = look.apply(i++);
+            piece(room, x, room.iz2(), a[0], a[1], 0, -1, kind);
+        }
+        for (int z = room.iz1() + 1; z < room.iz2(); z++) {
+            String[] a = look.apply(i++);
+            piece(room, room.ix1(), z, a[0], a[1], 1, 0, kind);
+            a = look.apply(i++);
+            piece(room, room.ix2(), z, a[0], a[1], -1, 0, kind);
+        }
+    }
+
+    /** Islands in the middle of a room: rows of {@code len} with aisles of 2 between them. */
+    private void islands(Room room, int len, java.util.function.IntFunction<String[]> look, Kind kind) {
+        int w = room.ix2() - room.ix1() + 1, d = room.iz2() - room.iz1() + 1;
+        boolean alongX = w >= d;
+        int a1 = (alongX ? room.iz1() : room.ix1()) + 3, a2 = (alongX ? room.iz2() : room.ix2()) - 3;
+        int b1 = (alongX ? room.ix1() : room.iz1()) + 3, b2 = (alongX ? room.ix2() : room.iz2()) - 3;
+        int i = 0;
+        for (int a = a1; a <= a2; a += 3)
+            for (int b = b1; b + len - 1 <= b2; b += len + 2)
+                for (int k = 0; k < len; k++) {
+                    String[] l = look.apply(i++);
+                    int x = alongX ? b + k : a, z = alongX ? a : b + k;
+                    piece(room, x, z, l[0], l[1], alongX ? 0 : 1, alongX ? 1 : 0, kind);
+                }
+    }
+
+    private void furnish(Pal p, Room room) {
+        switch (room.type) {
+            case "chem", "lab" -> {
+                alongWalls(room, i -> new String[]{"white_concrete", i % 5 == 0 ? "brewing_stand" : i % 5 == 2 ? "cauldron" : i % 7 == 3 ? "potted_blue_orchid" : null}, Kind.MEMORY);
+                islands(room, 4, i -> new String[]{"smooth_quartz", i % 3 == 0 ? "brewing_stand" : i % 4 == 1 ? "lightning_rod" : null}, Kind.ORDER);
+            }
+            case "bio" -> {
+                alongWalls(room, i -> new String[]{"prismarine_bricks", i % 2 == 0 ? "light_blue_stained_glass" : "sea_lantern"}, Kind.MEMORY);
+                islands(room, 3, i -> new String[]{"smooth_quartz", i % 3 == 1 ? "slime_block" : "glass"}, Kind.ORDER);
+            }
+            case "greenhouse", "hydro" -> {
+                for (int x = room.ix1(); x <= room.ix2(); x++)
+                    for (int z = room.iz1(); z <= room.iz2(); z++) set(x, Y + 6, z, "glass");
+                if (room.type.equals("hydro")) for (int x = room.ix1() + 2; x < room.ix2(); x += 4) for (int z = room.iz1() + 2; z < room.iz2(); z += 4) set(x, Y + 6, z, "glowstone");
+                islands(room, 5, i -> new String[]{room.type.equals("hydro") ? "light_gray_concrete" : "rooted_dirt",
+                        pick("azalea", "flowering_azalea", "fern", "sweet_berry_bush[age=3]", "potted_cactus")}, Kind.MEMORY);
+                alongWalls(room, i -> new String[]{"mud_bricks", i % 2 == 0 ? "moss_block" : "flowering_azalea_leaves[persistent=true]"}, null);
+            }
+            case "server", "comms" -> {
+                islands(room, 5, i -> new String[]{"polished_blackstone_bricks", "observer[facing=" + (i % 2 == 0 ? "south" : "north") + "]"}, Kind.WIRES);
+                alongWalls(room, i -> new String[]{"black_concrete", i % 3 == 0 ? "redstone_lamp" : "polished_deepslate"}, Kind.WIRES);
+            }
+            case "office", "conference", "archive" -> {
+                if (room.type.equals("archive")) {
+                    islands(room, 5, i -> new String[]{"bookshelf", "bookshelf"}, Kind.ORDER);
+                    alongWalls(room, i -> new String[]{i % 4 == 0 ? "lectern" : "chiseled_bookshelf", null}, Kind.ORDER);
+                } else if (room.type.equals("conference")) {
+                    int cx = room.cx(), cz = room.cz();
+                    boolean alongX = room.ix2() - room.ix1() >= room.iz2() - room.iz1();
+                    for (int k = -4; k <= 4; k++) {
+                        int x = cx + (alongX ? k : 0), z = cz + (alongX ? 0 : k);
+                        piece(room, x, z, "dark_oak_slab[type=top]", k % 2 == 0 ? "potted_fern" : null, alongX ? 0 : 1, alongX ? 1 : 0, Kind.CODE);
+                        int ox = alongX ? 0 : 2, oz = alongX ? 2 : 0;
+                        if (free(x + ox, z + oz)) spot(x + ox - (alongX ? 0 : 1), z + oz - (alongX ? 1 : 0), x, z);
+                    }
+                    alongWalls(room, i -> new String[]{i % 6 == 0 ? "potted_bamboo" : "dark_oak_planks", i % 3 == 0 ? "black_concrete" : null}, Kind.CODE);
+                } else {
+                    islands(room, 2, i -> new String[]{"spruce_slab[type=top]", i % 2 == 0 ? "black_stained_glass_pane[east=true,west=true]" : "potted_fern"}, Kind.CODE);
+                    alongWalls(room, i -> new String[]{i % 5 == 0 ? "dropper[facing=up]" : "bookshelf", i % 5 == 0 ? null : (i % 3 == 0 ? "potted_oak_sapling" : null)}, Kind.CODE);
+                }
+            }
+            case "cafeteria", "mess" -> {
+                islands(room, 3, i -> new String[]{"birch_slab[type=top]", i % 3 == 1 ? "cake" : null}, Kind.CATCH);
+                alongWalls(room, i -> new String[]{i % 4 == 0 ? "smoker[facing=north]" : i % 4 == 2 ? "red_concrete" : "smooth_stone",
+                        i % 4 == 2 ? "glass" : i % 5 == 1 ? "barrel[facing=up]" : null}, Kind.CATCH);
+            }
+            case "storage", "cargo" -> {
+                islands(room, 5, i -> new String[]{i % 2 == 0 ? "barrel[facing=up]" : "spruce_planks", i % 3 == 0 ? "chest[facing=south]" : "barrel[facing=up]"}, Kind.CODE);
+                alongWalls(room, i -> new String[]{"dark_oak_planks", i % 2 == 0 ? "iron_trapdoor[half=bottom,open=false]" : null}, Kind.CODE);
+            }
+            case "reactor", "engine" -> {
+                int cx = room.cx(), cz = room.cz();
+                for (int dx = -2; dx <= 2; dx++)
+                    for (int dz = -2; dz <= 2; dz++) {
+                        boolean ring = Math.abs(dx) == 2 || Math.abs(dz) == 2;
+                        if (Math.abs(dx) == 2 && Math.abs(dz) == 2) {
+                            fill(cx + dx, Y + 1, cz + dz, cx + dx, Y + 5, cz + dz, "iron_block");
+                            continue;
+                        }
+                        if (ring) continue;
+                        set(cx + dx, Y + 1, cz + dz, "polished_deepslate");
+                        fill(cx + dx, Y + 2, cz + dz, cx + dx, Y + 4, cz + dz, dx == 0 && dz == 0 ? "sea_lantern" : "cyan_stained_glass");
+                        set(cx + dx, Y + 5, cz + dz, "iron_block");
+                    }
+                for (int[] c : new int[][]{{-2, 0}, {2, 0}, {0, -2}, {0, 2}}) set(cx + c[0], Y + 1, cz + c[1], "end_rod[facing=up]");
+                alongWalls(room, i -> new String[]{i % 3 == 0 ? "target" : "polished_blackstone", i % 3 == 0 ? "lever[face=floor,facing=north]" : "light_blue_stained_glass_pane"}, Kind.WIRES);
+            }
+            case "robotics", "gym" -> {
+                if (room.type.equals("gym")) islands(room, 2, i -> new String[]{"black_concrete", i % 2 == 0 ? "iron_bars" : null}, Kind.CATCH);
+                else islands(room, 3, i -> new String[]{i % 3 == 1 ? "smithing_table" : "iron_block", i % 3 == 1 ? null : (i % 2 == 0 ? "observer[facing=south]" : "lightning_rod")}, Kind.WIRES);
+                alongWalls(room, i -> new String[]{i % 4 == 0 ? "anvil[facing=north]" : "crafter[orientation=north_up]", i % 3 == 0 ? "lightning_rod" : null}, Kind.WIRES);
+            }
+            case "medical", "medbay" -> {
+                alongWalls(room, i -> new String[]{i % 3 == 2 ? "quartz_bricks" : "white_wool", i % 3 == 2 ? "brewing_stand" : (i % 3 == 0 ? "white_carpet" : null)}, Kind.MEMORY);
+                islands(room, 2, i -> new String[]{"white_concrete", i % 2 == 0 ? "potted_white_tulip" : null}, Kind.ORDER);
+            }
+            case "lounge", "observation", "crew" -> {
+                if (room.type.equals("crew")) alongWalls(room, i -> new String[]{i % 3 == 0 ? "iron_block" : "light_gray_wool", i % 3 == 0 ? "iron_trapdoor[half=top,open=false]" : "light_gray_wool"}, Kind.CATCH);
+                else alongWalls(room, i -> new String[]{i % 4 == 0 ? "potted_flowering_azalea_bush" : (room.type.equals("lounge") ? "red_wool" : "cyan_wool"), null}, Kind.CATCH);
+                islands(room, 2, i -> new String[]{"spruce_slab[type=top]", i % 2 == 0 ? "potted_red_tulip" : null}, Kind.CATCH);
+            }
+            case "containment" -> {
+                islands(room, 3, i -> new String[]{"glass", i % 3 == 1 ? "slime_block" : "glass"}, Kind.MEMORY);
+                alongWalls(room, i -> new String[]{"polished_deepslate", i % 2 == 0 ? "crying_obsidian" : "sculk"}, Kind.MEMORY);
+            }
+            case "bridge" -> {
+                int cx = room.cx(), cz = room.cz();
+                for (int k = -5; k <= 5; k++) {
+                    piece(room, cx + k, room.iz1() + 2, "polished_blackstone_slab[type=top]", "light_blue_stained_glass_pane[east=true,west=true]", 0, 1, Kind.CATCH);
+                    piece(room, cx + k, room.iz2() - 2, "polished_blackstone_slab[type=top]", "light_blue_stained_glass_pane[east=true,west=true]", 0, -1, Kind.CATCH);
+                }
+                set(cx, Y + 1, cz, "quartz_stairs[facing=north]");
+                alongWalls(room, i -> new String[]{"polished_blackstone", i % 2 == 0 ? "light_blue_stained_glass" : "black_stained_glass"}, Kind.CATCH);
+            }
+            case "docking" -> {
+                // a shuttle in the middle of the bay
+                int cx = room.cx(), cz = room.cz();
+                for (int dx = -6; dx <= 6; dx++)
+                    for (int dz = -2; dz <= 2; dz++) {
+                        if (Math.abs(dz) == 2 && Math.abs(dx) > 4) continue;
+                        fill(cx + dx, Y + 1, cz + dz, cx + dx, Y + 3, cz + dz, Math.abs(dx) == 6 ? "gray_concrete" : "white_concrete");
+                        if (dx >= 4 && Math.abs(dz) <= 1) set(cx + dx, Y + 3, cz + dz, "light_blue_stained_glass");
+                        if (Math.abs(dz) <= 1 && Math.abs(dx) <= 4) set(cx + dx, Y + 4, cz + dz, "light_gray_concrete");
+                    }
+                set(cx - 7, Y + 2, cz, "orange_concrete");
+                alongWalls(room, i -> new String[]{i % 3 == 0 ? "barrel[facing=up]" : "iron_block", null}, Kind.CODE);
+            }
+            case "detention", "brig" -> detention(room);
+            default -> alongWalls(room, i -> new String[]{"smooth_stone", null}, Kind.CODE);
+        }
+    }
+
+    /** The jail room: cells whose bars face the corridor towards the middle, a guard office behind them. */
+    private void detention(Room room) {
+        String side = sideToMiddle(room);
+        boolean alongZ = side.equals("w") || side.equals("e");
+        int front = switch (side) {
+            case "w" -> room.x1;
+            case "e" -> room.x2;
+            case "n" -> room.z1;
+            default -> room.z2;
+        };
+        int depth = side.equals("w") || side.equals("n") ? 1 : -1;
+        int start = alongZ ? room.z1 : room.x1;
+        int len = alongZ ? room.z2 - room.z1 : room.x2 - room.x1;
+        int n = Math.min(6, len / 4);
+        start += (len - n * 4) / 2;
+        cells(alongZ, front, start, n, depth);
+        // the guard office: desks with screens, the police start in the middle of it
+        int ox = alongZ ? front + 6 * depth : room.cx(), oz = alongZ ? room.cz() : front + 6 * depth;
+        for (int k = -3; k <= 3; k += 2) {
+            int x = ox + (alongZ ? 0 : k), z = oz + (alongZ ? k : 0);
+            set(x, Y + 1, z, "polished_blackstone_slab[type=top]");
+            set(x, Y + 2, z, alongZ ? "black_stained_glass_pane[north=true,south=true]" : "black_stained_glass_pane[east=true,west=true]");
+        }
+        int px = alongZ ? front + 9 * depth : room.cx(), pz = alongZ ? room.cz() : front + 9 * depth;
+        police(px, pz, alongZ ? yawTo(-depth, 0) : yawTo(0, -depth));
+        alongWalls(room, i -> new String[]{i % 3 == 0 ? "iron_block" : "polished_andesite", i % 4 == 0 ? "redstone_lamp" : null}, null);
+    }
+
+    /** The middle of an indoor map: a tall hall open to the corridors with a showpiece in the middle. */
+    private void atrium(Pal p, boolean helix) {
+        int a = 12;
+        for (int x = -a; x <= a; x++)
+            for (int z = -a; z <= a; z++) {
+                set(x, Y + 6, z, "air");
                 double d = Math.sqrt(x * x + z * z);
-                boolean p = Math.abs(x) <= 2 || Math.abs(z) <= 2 || d >= 25 && d <= 29 || Math.abs(x) >= 44 && Math.abs(x) <= 47 || Math.abs(z) >= 44 && Math.abs(z) <= 47
-                        || Math.abs(Math.abs(x) - Math.abs(z)) <= 1 && d > 29 && d < 62;
-                path[idx(x, z)] = p;
-                set(x, Y, z, p ? pick("gravel", "gravel", "coarse_dirt") : "grass_block");
+                set(x, Y, z, d < 4 ? "polished_diorite" : ((int) d) % 3 == 0 ? p.accent() : p.floor());
+                set(x, Y + 11, z, Math.floorMod(x, 4) == 0 || Math.floorMod(z, 4) == 0 ? "iron_block" : "glass");
+                if (Math.abs(x) == a || Math.abs(z) == a) fill(x, Y + 7, z, x, Y + 10, z, Math.floorMod(x + z, 2) == 0 ? p.window() : "iron_block");
+            }
+        if (helix) {
+            // the Helix: a DNA double strand around a glass column
+            fill(0, Y + 1, 0, 0, Y + 10, 0, "glass");
+            for (int y = 1; y <= 10; y++) {
+                double ang = y * Math.PI / 4.5;
+                int ax = (int) Math.round(Math.cos(ang) * 2), az = (int) Math.round(Math.sin(ang) * 2);
+                set(ax, Y + y, az, "lime_concrete");
+                set(-ax, Y + y, -az, "magenta_concrete");
+                if (y % 2 == 0) {
+                    set(ax / 2, Y + y, az / 2, "white_concrete");
+                    set(-ax / 2, Y + y, -az / 2, "white_concrete");
+                }
+            }
+            for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) if (dx * dx + dz * dz <= 10 && dx * dx + dz * dz > 4) set(dx, Y + 1, dz, "smooth_quartz_slab");
+        } else {
+            // a hologram of the planet over a round console
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) if (dx * dx + dz * dz <= 5) set(dx, Y + 1, dz, "polished_blackstone");
+            for (int dx = -2; dx <= 2; dx++)
+                for (int dy = -2; dy <= 2; dy++)
+                    for (int dz = -2; dz <= 2; dz++)
+                        if (dx * dx + dy * dy + dz * dz <= 5) set(dx, Y + 6 + dy, dz, dy > 0 ? "light_blue_stained_glass" : "cyan_stained_glass");
+        }
+        // planters with trees in the corners, benches round the middle
+        for (int sx : new int[]{-8, 8})
+            for (int sz : new int[]{-8, 8}) {
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) set(sx + dx, Y + 1, sz + dz, "mud_bricks");
+                set(sx, Y + 1, sz, "moss_block");
+                fill(sx, Y + 2, sz, sx, Y + 4, sz, "stripped_birch_log");
+                for (int dx = -2; dx <= 2; dx++)
+                    for (int dz = -2; dz <= 2; dz++)
+                        for (int dy = 4; dy <= 6; dy++) if (dx * dx + dz * dz + (dy - 5) * (dy - 5) <= 5 && !(dx == 0 && dz == 0 && dy < 6)) set(sx + dx, Y + dy, sz + dz, "flowering_azalea_leaves[persistent=true]");
+                spot(sx + (sx < 0 ? 2 : -2), sz, sx, sz);
+            }
+        for (int k = -1; k <= 1; k++) {
+            set(k, Y + 1, -5, "quartz_stairs[facing=north]");
+            set(k, Y + 1, 5, "quartz_stairs[facing=south]");
+            set(-5, Y + 1, k, "quartz_stairs[facing=west]");
+            set(5, Y + 1, k, "quartz_stairs[facing=east]");
+        }
+        for (int[] c : new int[][]{{0, -7}, {0, 7}, {-7, 0}, {7, 0}}) spot(c[0], c[1], 0, 0);
+        label(0.5, Y + 10.8, 0.5, 0, helix ? "<aqua><bold>LABORATOŘ HELIX" : "<aqua><bold>STANICE ORION");
+    }
+
+    // ---------------------------------------------------------------- map 1: the lab
+
+    private void lab() {
+        Pal p = new Pal("light_gray_concrete", "cyan_terracotta", "white_concrete", "white_concrete", "light_gray_concrete", "smooth_quartz",
+                "smooth_quartz", "sea_lantern", "white_concrete", "glass", "glass_pane", false);
+        complex(p, new String[][]{
+                {"storage", "chem|office", "greenhouse", "server", "reactor"},
+                {"office|office", "bio", "cafeteria", "chem", "robotics"},
+                {"conference|medical", "chem", "", "detention", "server|storage"},
+                {"robotics", "containment", "archive", "office/office", "bio"},
+                {"reactor", "storage|office", "lounge", "greenhouse", "chem|medical"}});
+        atrium(p, true);
+    }
+
+    // ---------------------------------------------------------------- map 3: the space station
+
+    private void station() {
+        Pal p = new Pal("gray_concrete", "light_blue_concrete", "light_gray_concrete", "light_gray_concrete", "iron_block", "polished_andesite",
+                "polished_andesite", "verdant_froglight", "white_concrete", "light_blue_stained_glass", "light_gray_stained_glass_pane", true);
+        complex(p, new String[][]{
+                {"cargo", "observation", "bridge", "comms", "engine"},
+                {"crew|crew", "hydro", "mess", "lab", "docking"},
+                {"medbay|crew", "lab", "", "brig", "cargo|comms"},
+                {"gym", "containment", "observation", "crew/crew", "hydro"},
+                {"engine", "cargo|crew", "mess", "docking", "lab|medbay"}});
+        atrium(p, false);
+        // a planet and its moon outside the windows
+        sphere(0, Y + 30, 150, 40, new String[]{"blue_concrete", "light_blue_concrete", "lime_concrete", "white_concrete"});
+        sphere(-120, Y + 60, -40, 14, new String[]{"light_gray_concrete", "gray_concrete", "white_concrete"});
+    }
+
+    /** A hollow ball (a planet seen through the windows). */
+    private void sphere(int cx, int cy, int cz, int rad, String[] mats) {
+        if (!building) return;
+        for (int x = -rad; x <= rad; x++)
+            for (int y = -rad; y <= rad; y++)
+                for (int z = -rad; z <= rad; z++) {
+                    double d = Math.sqrt(x * x + y * y + z * z);
+                    if (d > rad || d < rad - 1.5) continue;
+                    long h = (long) (x * 73856093L ^ y * 19349663L ^ z * 83492791L);
+                    String m = mats[(int) Math.floorMod(h / 7 + (y / 4), mats.length)];
+                    world.getBlockAt(cx + x, cy + y, cz + z).setBlockData(bd(m), false);
+                }
+    }
+
+    // ---------------------------------------------------------------- map 2: the village
+
+    private void village() {
+        // meadow, roads, the square
+        for (int x = -E; x <= E; x++)
+            for (int z = -E; z <= E; z++) {
                 set(x, Y - 1, z, "dirt");
+                boolean square = Math.abs(x) <= 14 && Math.abs(z) <= 14;
+                boolean road = Math.abs(x) <= 2 || Math.abs(z) <= 2 || Math.abs(Math.abs(x) - 34) <= 1 && Math.abs(z) <= 50 || Math.abs(Math.abs(z) - 34) <= 1 && Math.abs(x) <= 50;
+                set(x, Y, z, square ? pick("cobblestone", "stone_bricks", "andesite", "mossy_cobblestone", "cobblestone")
+                        : road ? pick("coarse_dirt", "gravel", "packed_mud", "coarse_dirt") : "grass_block");
             }
-        // a hedge and an iron fence round the park, the town behind it
-        for (int k = -e - 2; k <= e + 2; k++)
-            for (int[] c : new int[][]{{k, -e - 1}, {k, e + 1}, {-e - 1, k}, {e + 1, k}}) {
-                set(c[0], Y, c[1], "grass_block");
-                fill(c[0], Y + 1, c[1], c[0], Y + 2, c[1], "oak_leaves[persistent=true]");
-                set(c[0], Y + 3, c[1], "oak_leaves[persistent=true]");
+        // the palisade round the village
+        for (int k = -E; k <= E; k++)
+            for (int[] c : new int[][]{{k, -E}, {k, E}, {-E, k}, {E, k}}) {
+                fill(c[0], Y + 1, c[1], c[0], Y + 4, c[1], "spruce_log");
+                set(c[0], Y + 5, c[1], Math.floorMod(k, 2) == 0 ? "spruce_fence" : "air");
             }
-        houses(-62, -62, 62, -56, 10, 16, false);
-        houses(-62, 56, 62, 62, 10, 16, false);
-        houses(-62, -55, -56, 55, 10, 16, false);
-        houses(56, -55, 62, 55, 10, 16, false);
-        for (int k = -60; k <= 60; k++)
-            for (int[] c : new int[][]{{k, -55}, {k, 55}, {-55, k}, {55, k}}) set(c[0], Y, c[1], "stone_bricks");
-        // the pond with a bridge
-        for (int x = 14; x <= 38; x++)
-            for (int z = -38; z <= -14; z++) {
-                double dx = (x - 26) / 9.0, dz = (z + 26) / 7.0;
-                double d = dx * dx + dz * dz;
-                if (d > 1.25 || path[idx(x, z)]) continue;
+        // the well in the middle of the square, market stalls round it
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) set(dx, Y + 1, dz, dx == 0 && dz == 0 ? "water" : "cobblestone");
+        set(0, Y, 0, "water");
+        for (int[] c : new int[][]{{-1, -1}, {1, -1}, {-1, 1}, {1, 1}}) fill(c[0], Y + 2, c[1], c[0], Y + 3, c[1], "oak_fence");
+        fill(-1, Y + 4, -1, 1, Y + 4, 1, "spruce_slab");
+        set(0, Y + 4, 0, "spruce_planks");
+        for (int[] c : new int[][]{{0, -3}, {0, 3}, {-3, 0}, {3, 0}}) spot(c[0], c[1], 0, 0);
+        String[] cols = {"red", "yellow", "green", "blue", "orange", "purple"};
+        int[][] st = {{-9, -10, 0, 1}, {9, -10, 0, 1}, {-9, 10, 0, -1}, {9, 10, 0, -1}, {-11, 0, 1, 0}, {11, 6, -1, 0}};
+        for (int i = 0; i < st.length; i++) stall(st[i][0], st[i][1], st[i][2], st[i][3], cols[i]);
+        for (int[] c : new int[][]{{-14, -14}, {14, -14}, {-14, 14}, {14, 14}}) lamp(c[0], c[1]);
+
+        // the church (north), the jail (east of the square), the tavern (west), shops and houses
+        church(-9, -56, 9, -30);
+        jailhouse(17, -10, 31, 10);
+        cottage(-31, -9, -18, 9, 'E', "tavern");
+        cottage(-31, 18, -18, 30, 'N', "bakery");
+        forge(18, 18, 30, 28);
+        cottage(-56, -56, -44, -46, 'S', "home");
+        cottage(-40, -56, -28, -46, 'S', "home");
+        cottage(-56, -26, -44, -16, 'E', "home");
+        cottage(-56, 18, -44, 28, 'E', "home");
+        cottage(-56, 40, -44, 50, 'N', "home");
+        cottage(-40, 40, -28, 50, 'N', "home");
+        cottage(18, 40, 28, 50, 'N', "home");
+        cottage(44, 18, 56, 28, 'W', "home");
+        cottage(18, -56, 30, -46, 'S', "home");
+        cottage(-40, -38, -28, -28, 'S', "home");
+        cottage(18, -30, 30, -20, 'S', "home");
+        cottage(40, -6, 52, 6, 'W', "home");
+        cottage(-14, 36, -5, 46, 'E', "home");
+        cottage(5, 22, 14, 32, 'W', "home");
+        barn(40, -56, 58, -40);
+        // fields with wheat and carrots, fenced
+        for (int x = 40; x <= 58; x++)
+            for (int z = -28; z <= -12; z++) {
+                boolean edge = x == 40 || x == 58 || z == -28 || z == -12;
+                if (edge) {
+                    set(x, Y + 1, z, z == -12 && x >= 48 && x <= 50 ? "air" : "oak_fence");
+                    continue;
+                }
+                if (Math.floorMod(x, 4) == 0) {
+                    set(x, Y, z, "water");
+                    continue;
+                }
+                set(x, Y, z, "farmland[moisture=7]");
+                set(x, Y + 1, z, x < 49 ? "wheat[age=7]" : "carrots[age=7]");
+            }
+        // the pond with a jetty
+        for (int x = 36; x <= 60; x++)
+            for (int z = 36; z <= 60; z++) {
+                double dx = (x - 48) / 11.0, dz = (z - 48) / 10.0, d = dx * dx + dz * dz;
+                if (d > 1.2) continue;
                 if (d > 1.0) set(x, Y, z, "sand");
                 else {
                     set(x, Y - 1, z, "clay");
                     set(x, Y, z, "water");
-                    if (r.nextInt(12) == 0) set(x, Y + 1, z, "lily_pad");
+                    if (r.nextInt(14) == 0) set(x, Y + 1, z, "lily_pad");
                 }
             }
-        for (int x = 15; x <= 37; x++) for (int z = -27; z <= -25; z++) {
-            set(x, Y, z, "spruce_planks");
-            set(x, Y + 1, z, "air");
+        for (int z = 38; z <= 48; z++) {
+            set(48, Y, z, "spruce_planks");
+            set(48, Y + 1, z, "air");
         }
-        for (int x = 15; x <= 37; x += 2) {
-            set(x, Y + 1, -28, "spruce_fence");
-            set(x, Y + 1, -24, "spruce_fence");
-        }
-        // the gazebo
-        int gx = -26, gz = 26;
-        for (int x = gx - 3; x <= gx + 3; x++) for (int z = gz - 3; z <= gz + 3; z++) set(x, Y, z, "spruce_planks");
-        for (int[] c : new int[][]{{-3, -3}, {3, -3}, {-3, 3}, {3, 3}}) fill(gx + c[0], Y + 1, gz + c[1], gx + c[0], Y + 3, gz + c[1], "oak_fence");
-        for (int x = gx - 4; x <= gx + 4; x++) for (int z = gz - 4; z <= gz + 4; z++) set(x, Y + 4, z, "dark_oak_slab");
-        for (int x = gx - 2; x <= gx + 2; x++) for (int z = gz - 2; z <= gz + 2; z++) set(x, Y + 5, z, "dark_oak_slab");
-        set(gx, Y + 6, gz, "lantern[hanging=false]");
-        // the playground
-        int px = 26, pz = 26;
-        for (int x = px - 6; x <= px + 6; x++)
-            for (int z = pz - 6; z <= pz + 6; z++) {
-                set(x, Y, z, "sand");
-                boolean edge = Math.abs(x - px) == 6 || Math.abs(z - pz) == 6;
-                if (edge && Math.abs(x - px) > 1 && Math.abs(z - pz) > 1) set(x, Y + 1, z, "oak_fence");
-            }
-        fill(px - 2, Y + 1, pz, px - 2, Y + 3, pz, "oak_fence");
-        fill(px + 2, Y + 1, pz, px + 2, Y + 3, pz, "oak_fence");
-        fill(px - 2, Y + 4, pz, px + 2, Y + 4, pz, "oak_slab");
-        set(px - 1, Y + 3, pz, "oak_fence");
-        set(px + 1, Y + 3, pz, "oak_fence");
-        set(px + 3, Y + 1, pz + 3, "oak_log");
-        set(px - 3, Y + 1, pz - 3, "oak_log");
-        // a fountain in the middle, benches, lamps
-        fountain(0, 0, 5);
-        for (int s : new int[]{-1, 1}) {
-            bench(-1, 8 * s, 3, true, s < 0 ? "north" : "south");
-            bench(8 * s, -1, 3, false, s < 0 ? "west" : "east");
-        }
-        for (int k = 10; k <= 40; k += 10)
+        for (int z = 40; z <= 48; z += 4) spot(48, z, 49, z);
+        // the orchard and trees round the village
+        for (int x = -58; x <= -40; x += 5) for (int z = 2; z <= 14; z += 5) tree(x, z, 4, "oak_log", "oak_leaves");
+        int[][] trees = {{-20, -40}, {22, -36}, {-22, 44}, {6, 40}, {-6, 56}, {58, 8}, {60, -6}, {-60, -36}, {-30, 58}, {30, 58}, {-58, -4}, {40, 4}};
+        for (int[] t : trees) tree(t[0], t[1], 5, r.nextBoolean() ? "oak_log" : "birch_log", r.nextBoolean() ? "oak_leaves" : "birch_leaves");
+        // hay, carts, barrels and lamps along the roads
+        for (int k = -50; k <= 50; k += 10)
             for (int s : new int[]{-1, 1}) {
-                lamp(3, k * s);
-                lamp(k * s, 3);
+                if (Math.abs(k) <= 16) continue;
+                if (free(4 * s, k) && free(4 * s, k + 1)) lamp(4 * s, k);
+                if (free(k, 4 * s) && free(k + 1, 4 * s)) lamp(k, 4 * s);
             }
-        for (int a = 0; a < 360; a += 30) {
-            int lx = (int) Math.round(Math.cos(Math.toRadians(a)) * 30), lz = (int) Math.round(Math.sin(Math.toRadians(a)) * 30);
-            if (!path[idx(lx, lz)]) lamp(lx, lz);
-        }
-        // stations (before the trees, so no tree grows on them)
-        station(Kind.CATCH, -4, 12, 1, 0);
-        station(Kind.WIRES, 40, -3, 0, -1);
-        station(Kind.CODE, -36, 4, 0, 1);
-        station(Kind.ORDER, -26, 22, 0, 1);
-        station(Kind.MEMORY, 22, 26, -1, 0);
-        station(Kind.CODE, 26, -16, 0, -1);
-        station(Kind.ORDER, 4, -35, 1, 0);
-        station(Kind.MEMORY, -30, -30, 1, 0);
-        station(Kind.WIRES, 30, 42, 0, 1);
-        station(Kind.CATCH, -42, -48, 0, 1);
-        police(0, 49, 180f);
-        jail(6, 36);
-        car(15.5, 39.5, false);
-        // trees and bushes on the grass, flowers along the paths
-        String[] flowers = {"poppy", "dandelion", "cornflower", "allium", "azure_bluet", "oxeye_daisy", "red_tulip", "orange_tulip"};
-        for (int i = 0; i < 900; i++) {
-            int x = r.nextInt(e * 2 + 1) - e, z = r.nextInt(e * 2 + 1) - e;
-            if (!grassFree(path, x, z, 3)) continue;
-            int kind = r.nextInt(10);
-            if (kind < 2 && grassFree(path, x, z, 4)) tree(x, z, 5 + r.nextInt(2), r.nextBoolean() ? "oak_log" : "birch_log", r.nextBoolean() ? "oak_leaves" : "birch_leaves");
-            else if (kind < 3) set(x, Y + 1, z, "azalea_leaves[persistent=true]");
-            else if (kind < 7 && building && world.getBlockAt(x, Y + 1, z).getType().isAir()) set(x, Y + 1, z, pick(flowers));
+        for (int[] h : new int[][]{{36, -36}, {37, -36}, {36, -35}, {-14, 22}, {14, -24}, {-36, 34}, {16, -18}}) if (free(h[0], h[1])) set(h[0], Y + 1, h[1], r.nextBoolean() ? "hay_block" : "barrel[facing=up]");
+        // flowers on the meadow
+        String[] flowers = {"poppy", "dandelion", "cornflower", "allium", "azure_bluet", "oxeye_daisy", "short_grass", "short_grass", "fern"};
+        for (int i = 0; i < 1400; i++) {
+            int x = r.nextInt(E * 2 - 1) - E + 1, z = r.nextInt(E * 2 - 1) - E + 1;
+            String f = pick(flowers);
+            if (Math.abs(x) <= 15 && Math.abs(z) <= 15 || Math.abs(x) <= 2 || Math.abs(z) <= 2) continue;
+            if (Math.abs(Math.abs(x) - 34) <= 1 || Math.abs(Math.abs(z) - 34) <= 1) continue;
+            if (!free(x, z) || grass[idx(x, z)]) continue;
+            grass[idx(x, z)] = true;
+            if (building && world.getBlockAt(x, Y, z).getType() == Material.GRASS_BLOCK && world.getBlockAt(x, Y + 1, z).getType().isAir())
+                world.getBlockAt(x, Y + 1, z).setBlockData(bd(f), false);
         }
     }
 
-    /** Grass with no path, pond, station or building within {@code d} blocks. */
-    private boolean grassFree(boolean[] path, int x, int z, int d) {
-        if (!building) return false;
-        for (int dx = -d; dx <= d; dx++)
-            for (int dz = -d; dz <= d; dz++) {
-                int ax = x + dx, az = z + dz;
-                if (Math.abs(ax) > HALF || Math.abs(az) > HALF || path[idx(ax, az)]) return false;
-                if (world.getBlockAt(ax, Y, az).getType() != Material.GRASS_BLOCK) return false;
-                if (dx * dx + dz * dz <= 4 && !world.getBlockAt(ax, Y + 1, az).getType().isAir() && !world.getBlockAt(ax, Y + 1, az).isPassable()) return false;
+    private final boolean[] grass = new boolean[SIZE * SIZE];
+
+    private void lamp(int x, int z) {
+        fill(x, Y + 1, z, x, Y + 3, z, "spruce_fence");
+        set(x, Y + 4, z, "lantern[hanging=false]");
+    }
+
+    private void tree(int x, int z, int h, String log, String leaves) {
+        if (!free(x, z)) return;
+        fill(x, Y + 1, z, x, Y + h, z, log);
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++)
+                for (int dy = -1; dy <= 2; dy++) {
+                    int d = dx * dx + dz * dz + dy * dy;
+                    if (d > 6 || dx == 0 && dz == 0 && dy <= 0 || Y + h + dy < Y + 3) continue;
+                    if (building && !world.getBlockAt(x + dx, Y + h + dy, z + dz).getType().isAir()) continue;
+                    set(x + dx, Y + h + dy, z + dz, leaves + "[persistent=true]");
+                }
+        spot(x + 1, z + 1, x, z);
+    }
+
+    /** A market stall: a counter at (x, z) three wide, posts and a striped roof; customers come from (dx, dz). */
+    private void stall(int x, int z, int dx, int dz, String color) {
+        boolean alongX = dz != 0;
+        for (int k = -1; k <= 1; k++) {
+            int cx = x + (alongX ? k : 0), cz = z + (alongX ? 0 : k);
+            set(cx, Y + 1, cz, k == 0 ? "barrel[facing=up]" : "spruce_planks");
+            set(cx, Y + 2, cz, pick("melon", "pumpkin", "hay_block", "air"));
+            spot(cx + dx, cz + dz, cx, cz);
+            spot(cx - dx, cz - dz, cx, cz);
+            if (k == 0) candidate(Kind.CATCH, cx, cz, cx + dx, cz + dz);
+        }
+        for (int k : new int[]{-2, 2})
+            for (int d : new int[]{-1, 1}) {
+                int px = x + (alongX ? k : dx * d), pz = z + (alongX ? dz * d : k);
+                fill(px, Y + 1, pz, px, Y + 3, pz, "spruce_fence");
             }
-        for (Station s : stations) if (Math.abs(s.bx() - x) <= d + 1 && Math.abs(s.bz() - z) <= d + 1) return false;
-        return true;
+        for (int k = -2; k <= 2; k++)
+            for (int d = -1; d <= 1; d++) {
+                int px = x + (alongX ? k : dx * d), pz = z + (alongX ? dz * d : k);
+                set(px, Y + 4, pz, (Math.floorMod(k, 2) == 0 ? color : "white") + "_wool");
+            }
+    }
+
+    /**
+     * A cottage with a pitched roof, a doorway on side {@code door} (N, S, E, W) and a real inside: a home, the
+     * tavern or the bakery. Light comes from invisible light blocks.
+     */
+    private void cottage(int x1, int z1, int x2, int z2, char door, String kind) {
+        String plaster = pick("white_terracotta", "smooth_sandstone", "white_concrete", "light_gray_terracotta", "mud_bricks");
+        String frame = pick("spruce_log", "oak_log", "dark_oak_log");
+        String roof = pick("dark_oak", "spruce", "brick", "mangrove");
+        String roofBlock = roof.equals("brick") ? "bricks" : roof + "_planks";
+        for (int x = x1; x <= x2; x++)
+            for (int z = z1; z <= z2; z++) {
+                boolean edge = x == x1 || x == x2 || z == z1 || z == z2;
+                boolean corner = (x == x1 || x == x2) && (z == z1 || z == z2);
+                set(x, Y, z, edge ? "cobblestone" : "spruce_planks");
+                if (edge) {
+                    fill(x, Y + 1, z, x, Y + 4, z, corner ? frame + "[axis=y]" : plaster);
+                    set(x, Y + 1, z, corner ? frame + "[axis=y]" : "cobblestone");
+                } else fill(x, Y + 1, z, x, Y + 4, z, "air");
+            }
+        // windows
+        for (int x = x1 + 2; x < x2 - 1; x += 3) {
+            fill(x, Y + 2, z1, x, Y + 3, z1, "glass_pane[east=true,west=true]");
+            fill(x, Y + 2, z2, x, Y + 3, z2, "glass_pane[east=true,west=true]");
+        }
+        for (int z = z1 + 2; z < z2 - 1; z += 3) {
+            fill(x1, Y + 2, z, x1, Y + 3, z, "glass_pane[north=true,south=true]");
+            fill(x2, Y + 2, z, x2, Y + 3, z, "glass_pane[north=true,south=true]");
+        }
+        // the doorway (2 wide) with a lamp beside it
+        int dx = door == 'E' ? 1 : door == 'W' ? -1 : 0, dz = door == 'S' ? 1 : door == 'N' ? -1 : 0;
+        int mx = door == 'E' ? x2 : door == 'W' ? x1 : (x1 + x2) / 2, mz = door == 'S' ? z2 : door == 'N' ? z1 : (z1 + z2) / 2;
+        for (int k = 0; k <= 1; k++) {
+            int x = mx + (dz != 0 ? k : 0), z = mz + (dx != 0 ? k : 0);
+            fill(x, Y + 1, z, x, Y + 3, z, "air");
+            set(x, Y, z, "spruce_planks");
+        }
+        set(mx + (dz != 0 ? -1 : 0), Y + 3, mz + (dx != 0 ? -1 : 0), "lantern[hanging=false]");
+        // a gable roof along the longer side
+        boolean alongX = x2 - x1 >= z2 - z1;
+        int a1 = alongX ? z1 - 1 : x1 - 1, a2 = alongX ? z2 + 1 : x2 + 1, b1 = alongX ? x1 - 1 : z1 - 1, b2 = alongX ? x2 + 1 : z2 + 1;
+        for (int k = 0; a1 + k <= a2 - k; k++) {
+            int y = Y + 5 + k;
+            for (int b = b1; b <= b2; b++) {
+                int lo = a1 + k, hi = a2 - k;
+                if (lo == hi) {
+                    set(alongX ? b : lo, y, alongX ? lo : b, roof.equals("brick") ? "brick_slab[type=bottom]" : roof + "_slab[type=bottom]");
+                    continue;
+                }
+                set(alongX ? b : lo, y, alongX ? lo : b, roof + "_stairs[facing=" + (alongX ? "south" : "east") + "]");
+                set(alongX ? b : hi, y, alongX ? hi : b, roof + "_stairs[facing=" + (alongX ? "north" : "west") + "]");
+                if (b == b1 || b == b2) continue;
+                for (int m = lo + 1; m < hi; m++) if (b == b1 + 1 || b == b2 - 1) set(alongX ? b : m, y, alongX ? m : b, plaster);
+            }
+        }
+        // the inside
+        int ix1 = x1 + 1, ix2 = x2 - 1, iz1 = z1 + 1, iz2 = z2 - 1;
+        set((x1 + x2) / 2, Y + 4, (z1 + z2) / 2, "light[level=13]");
+        Room room = new Room(kind, x1, z1, x2, z2);
+        room.doors.add(new int[]{mx, mz, dx, dz});
+        room.doors.add(new int[]{mx + (dz != 0 ? 1 : 0), mz + (dx != 0 ? 1 : 0), dx, dz});
+        switch (kind) {
+            case "tavern" -> {
+                // the bar along the back wall, tables with stools
+                alongWalls(room, i -> new String[]{i % 3 == 0 ? "barrel[facing=east]" : "spruce_planks", i % 4 == 1 ? "potted_red_mushroom" : null}, Kind.ORDER);
+                islands(room, 2, i -> new String[]{"spruce_slab[type=top]", i % 2 == 0 ? "candle[candles=3,lit=true]" : null}, Kind.CATCH);
+                label(mx + 0.5 + dx * 0.6, Y + 4.2, mz + 0.5 + dz * 0.6, yawTo(dx, dz), "<gold>🍺 HOSPODA U DUBU");
+            }
+            case "bakery" -> {
+                alongWalls(room, i -> new String[]{i % 3 == 0 ? "furnace[facing=north,lit=true]" : i % 3 == 1 ? "smoker[facing=north,lit=true]" : "smooth_stone", i % 3 == 2 ? "cake" : null}, Kind.MEMORY);
+                islands(room, 3, i -> new String[]{"spruce_slab[type=top]", i % 2 == 0 ? "hay_block" : null}, Kind.ORDER);
+                label(mx + 0.5 + dx * 0.6, Y + 4.2, mz + 0.5 + dz * 0.6, yawTo(dx, dz), "<gold>🍞 PEKAŘSTVÍ");
+            }
+            default -> {
+                // a bed, a table, a chest, a stove
+                int bx = ix1, bz = iz1;
+                String bed = pick("red", "blue", "green", "yellow");
+                if (room.ok(bx, bz) && room.ok(bx, bz + 1)) {
+                    set(bx, Y + 1, bz, bed + "_bed[facing=north,part=head]");
+                    set(bx, Y + 1, bz + 1, bed + "_bed[facing=north,part=foot]");
+                }
+                piece(room, ix2, iz1, "crafting_table", null, -1, 0, Kind.MEMORY);
+                piece(room, ix2, iz2, "furnace[facing=west,lit=true]", null, -1, 0, Kind.CODE);
+                piece(room, ix1, iz2, "chest[facing=east]", null, 1, 0, Kind.CODE);
+                piece(room, (ix1 + ix2) / 2, (iz1 + iz2) / 2, "oak_slab[type=top]", "potted_poppy", 1, 0, Kind.ORDER);
+                piece(room, ix2, (iz1 + iz2) / 2, "bookshelf", null, -1, 0, null);
+            }
+        }
+    }
+
+    /** The church: nave with pews and an altar, a bell tower over the door. */
+    private void church(int x1, int z1, int x2, int z2) {
+        for (int x = x1; x <= x2; x++)
+            for (int z = z1; z <= z2; z++) {
+                boolean edge = x == x1 || x == x2 || z == z1 || z == z2;
+                set(x, Y, z, edge ? "stone_bricks" : (x == (x1 + x2) / 2 ? "red_concrete" : "polished_andesite"));
+                if (edge) fill(x, Y + 1, z, x, Y + 7, z, "stone_bricks");
+                else fill(x, Y + 1, z, x, Y + 7, z, "air");
+                set(x, Y + 8, z, "dark_oak_planks");
+            }
+        // stained glass windows
+        String[] glass = {"red_stained_glass_pane", "blue_stained_glass_pane", "yellow_stained_glass_pane", "purple_stained_glass_pane"};
+        for (int z = z1 + 3; z < z2 - 2; z += 4)
+            for (int x : new int[]{x1, x2}) fill(x, Y + 2, z, x, Y + 6, z, glass[Math.floorMod(z, 4)] + "[north=true,south=true]");
+        // a steep roof
+        for (int k = 0; x1 - 1 + k <= x2 + 1 - k; k++)
+            for (int z = z1 - 1; z <= z2 + 1; z++) {
+                int lo = x1 - 1 + k, hi = x2 + 1 - k;
+                if (lo == hi) set(lo, Y + 9 + k, z, "dark_oak_slab[type=bottom]");
+                else {
+                    set(lo, Y + 9 + k, z, "dark_oak_stairs[facing=east]");
+                    set(hi, Y + 9 + k, z, "dark_oak_stairs[facing=west]");
+                }
+            }
+        // the door (south), the tower over it with a bell
+        int cx = (x1 + x2) / 2;
+        for (int k = -1; k <= 1; k++) {
+            fill(cx + k, Y + 1, z2, cx + k, Y + 4, z2, "air");
+            set(cx + k, Y, z2, "stone_bricks");
+        }
+        for (int x = cx - 2; x <= cx + 2; x++)
+            for (int z = z2 - 4; z <= z2; z++) {
+                boolean edge = x == cx - 2 || x == cx + 2 || z == z2 - 4 || z == z2;
+                if (edge) fill(x, Y + 9, z, x, Y + 20, z, "stone_bricks");
+            }
+        fill(cx - 1, Y + 16, z2 - 4, cx + 1, Y + 18, z2 - 4, "air");
+        fill(cx - 1, Y + 16, z2, cx + 1, Y + 18, z2, "air");
+        set(cx, Y + 18, z2 - 2, "bell[attachment=ceiling,facing=south]");
+        set(cx, Y + 19, z2 - 2, "stone_bricks");
+        for (int y = 21; y <= 25; y++) {
+            int s = Math.max(0, 2 - (y - 21) / 2);
+            for (int x = cx - s; x <= cx + s; x++) for (int z = z2 - 2 - s; z <= z2 - 2 + s; z++) set(x, Y + y, z, "dark_oak_planks");
+        }
+        set(cx, Y + 26, z2 - 2, "lightning_rod");
+        // pews and the altar
+        Room room = new Room("church", x1, z1, x2, z2);
+        room.doors.add(new int[]{cx, z2, 0, 1});
+        for (int z = z1 + 6; z <= z2 - 4; z += 2)
+            for (int x = x1 + 2; x <= x2 - 2; x++) {
+                if (Math.abs(x - cx) <= 1) continue;
+                set(x, Y + 1, z, "spruce_stairs[facing=south]");
+                if (r.nextInt(5) == 0) spot(x, z + 1, x, z1);
+            }
+        for (int x = cx - 2; x <= cx + 2; x++) set(x, Y + 1, z1 + 3, "quartz_block");
+        set(cx, Y + 2, z1 + 3, "candle[candles=4,lit=true]");
+        set(cx - 2, Y + 2, z1 + 3, "candle[candles=2,lit=true]");
+        set(cx + 2, Y + 2, z1 + 3, "candle[candles=2,lit=true]");
+        candidate(Kind.ORDER, cx - 3, z1 + 3, cx - 3, z1 + 4);
+        candidate(Kind.MEMORY, cx + 3, z1 + 3, cx + 3, z1 + 4);
+        spot(cx, z1 + 5, cx, z1 + 3);
+        for (int z = z1 + 3; z < z2; z += 6) set(cx, Y + 6, z, "light[level=14]");
+        for (int z = z1 + 3; z < z2; z += 6) for (int x : new int[]{x1 + 2, x2 - 2}) set(x, Y + 5, z, "light[level=12]");
+        label(cx + 0.5, Y + 5.3, z2 + 1.1, 0, "<gold>✝ KOSTEL SV. VÁCLAVA");
+    }
+
+    /** The jail ("šatlava") on the square: cells barred towards the square, the police office behind them. */
+    private void jailhouse(int x1, int z1, int x2, int z2) {
+        for (int x = x1; x <= x2; x++)
+            for (int z = z1; z <= z2; z++) {
+                boolean edge = x == x1 || x == x2 || z == z1 || z == z2;
+                set(x, Y, z, "polished_andesite");
+                fill(x, Y + 1, z, x, Y + 5, z, edge ? "stone_bricks" : "air");
+                set(x, Y + 6, z, "stone_brick_slab[type=bottom]");
+                set(x, Y + 5, z, edge ? "stone_bricks" : "air");
+            }
+        for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) if (x == x1 || x == x2 || z == z1 || z == z2) set(x, Y + 6, z, "stone_brick_wall");
+        // the cells face the square (west), 5 of them
+        cells(true, x1, z1, 5, 1);
+        // the office: its door on the north side, desks, the police start here
+        Room room = new Room("office", x1 + 4, z1, x2, z2);
+        int dx = (x1 + 5 + x2) / 2;
+        room.doors.add(new int[]{dx, z1, 0, -1});
+        for (int k = -1; k <= 1; k++) {
+            fill(dx + k, Y + 1, z1, dx + k, Y + 3, z1, "air");
+            set(dx + k, Y, z1, "polished_andesite");
+        }
+        for (int z = z1 + 3; z < z2 - 1; z += 4) {
+            set(x2 - 2, Y + 1, z, "dark_oak_slab[type=top]");
+            set(x2 - 2, Y + 2, z, "lantern[hanging=false]");
+        }
+        alongWalls(room, i -> new String[]{i % 3 == 0 ? "barrel[facing=up]" : null, null}, null);
+        for (int z = z1 + 2; z < z2; z += 4) set(x1 + 7, Y + 4, z, "light[level=13]");
+        police(x1 + 9, (z1 + z2) / 2, yawTo(-1, 0));
+        label(dx + 0.5, Y + 4.4, z1 - 0.6, 180, "<blue><bold>⚑ POLICIE</bold> <gray>· <red>ŠATLAVA");
+        label(x1 - 0.6, Y + 5.3, (z1 + z2) / 2 + 0.5, 90, "<red><bold>⛓ ŠATLAVA ⛓");
+    }
+
+    /** The blacksmith: an open workshop (north side open) with an anvil, a forge and tools. */
+    private void forge(int x1, int z1, int x2, int z2) {
+        for (int x = x1; x <= x2; x++)
+            for (int z = z1; z <= z2; z++) {
+                boolean back = z == z2, side = x == x1 || x == x2;
+                set(x, Y, z, "cobblestone");
+                if (back || side) fill(x, Y + 1, z, x, Y + 4, z, (side && (z == z1 || z == z2)) ? "dark_oak_log" : back ? "cobblestone" : "air");
+                if (side && z == z1) fill(x, Y + 1, z, x, Y + 4, z, "dark_oak_log");
+                set(x, Y + 5, z, "dark_oak_slab[type=bottom]");
+            }
+        Room room = new Room("forge", x1, z1 - 1, x2, z2);
+        piece(room, x1 + 3, z2 - 1, "blast_furnace[facing=north,lit=true]", null, 0, -1, Kind.WIRES);
+        piece(room, x1 + 4, z2 - 1, "lava_cauldron", null, 0, -1, null);
+        piece(room, x1 + 5, z2 - 1, "blast_furnace[facing=north,lit=true]", null, 0, -1, Kind.WIRES);
+        piece(room, x1 + 8, z2 - 1, "smithing_table", null, 0, -1, Kind.WIRES);
+        piece(room, x1 + 10, z2 - 1, "grindstone[face=floor,facing=north]", null, 0, -1, Kind.CODE);
+        piece(room, (x1 + x2) / 2, (z1 + z2) / 2, "anvil[facing=east]", null, 0, -1, Kind.WIRES);
+        piece(room, x1 + 2, z1 + 2, "barrel[facing=up]", null, 1, 0, null);
+        set((x1 + x2) / 2, Y + 4, (z1 + z2) / 2, "light[level=13]");
+        label((x1 + x2) / 2 + 0.5, Y + 4.6, z1 - 0.2, 180, "<gray>⚒ KOVÁRNA");
+    }
+
+    /** A big barn with hay bales, open to the south. */
+    private void barn(int x1, int z1, int x2, int z2) {
+        for (int x = x1; x <= x2; x++)
+            for (int z = z1; z <= z2; z++) {
+                boolean edge = x == x1 || x == x2 || z == z1 || z == z2;
+                set(x, Y, z, "spruce_planks");
+                fill(x, Y + 1, z, x, Y + 6, z, edge ? "stripped_spruce_log" : "air");
+                set(x, Y + 7, z, "red_terracotta");
+            }
+        int cx = (x1 + x2) / 2;
+        for (int k = -2; k <= 2; k++) {
+            fill(cx + k, Y + 1, z2, cx + k, Y + 4, z2, "air");
+            set(cx + k, Y, z2, "spruce_planks");
+        }
+        Room room = new Room("barn", x1, z1, x2, z2);
+        room.doors.add(new int[]{cx, z2, 0, 1});
+        alongWalls(room, i -> new String[]{"hay_block", i % 2 == 0 ? "hay_block" : null}, Kind.CATCH);
+        islands(room, 3, i -> new String[]{i % 3 == 1 ? "composter" : "hay_block", null}, Kind.MEMORY);
+        set(cx, Y + 5, (z1 + z2) / 2, "light[level=12]");
+        label(cx + 0.5, Y + 5.5, z2 + 1.1, 0, "<gold>STODOLA");
     }
 
     // ---------------------------------------------------------------- the walking grid
@@ -668,14 +1180,14 @@ public final class SpyMap {
     }
 
     public boolean walkable(int x, int z) {
-        return Math.abs(x) <= HALF && Math.abs(z) <= HALF && walk[idx(x, z)];
+        return in(x, z) && walk[idx(x, z)];
     }
 
     private static boolean clear(Block b) {
         return b.isPassable() && !b.isLiquid() && b.getType() != Material.COBWEB && b.getType() != Material.POWDER_SNOW;
     }
 
-    /** Every cell people can stand on that is reachable from the police spawn. */
+    /** Every cell people can stand on that is reachable from the police start. */
     private void scan() {
         boolean[] can = new boolean[SIZE * SIZE];
         for (int x = -HALF; x <= HALF; x++)
@@ -695,7 +1207,7 @@ public final class SpyMap {
             list.add(idx(c[0], c[1]));
             for (int[] d : DIRS4) {
                 int nx = c[0] + d[0], nz = c[1] + d[1];
-                if (Math.abs(nx) > HALF || Math.abs(nz) > HALF) continue;
+                if (!in(nx, nz)) continue;
                 int i = idx(nx, nz);
                 if (!can[i] || walk[i]) continue;
                 walk[i] = true;
@@ -704,6 +1216,7 @@ public final class SpyMap {
         }
         cells = list.stream().mapToInt(Integer::intValue).toArray();
         stations.removeIf(s -> !walkable(s.sx(), s.sz()));
+        spots.removeIf(s -> !walkable(s.x(), s.z()));
     }
 
     private static final int[][] DIRS4 = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -736,6 +1249,21 @@ public final class SpyMap {
 
     public Location at(int x, int z) {
         return new Location(world, x + 0.5, Y + 1, z + 0.5);
+    }
+
+    /** Opens or shuts a cell's iron door (both halves). */
+    public void door(Cell c, boolean open) {
+        for (String half : new String[]{"lower", "upper"})
+            world.getBlockAt(c.dx(), Y + (half.equals("lower") ? 1 : 2), c.dz())
+                    .setBlockData(bd("iron_door[facing=" + c.facing() + ",half=" + half + ",hinge=left,open=" + open + "]"), false);
+    }
+
+    /** Where the siren and the lights of the jail are: in front of its middle cell. */
+    public Location jailFront() {
+        if (jail.isEmpty()) return police();
+        Cell c = jail.get(jail.size() / 2);
+        int ox = c.dx() - c.sx(), oz = c.dz() - c.sz();
+        return new Location(world, c.dx() + 0.5 + Integer.signum(ox) * 1.5, Y + 1, c.dz() + 0.5 + Integer.signum(oz) * 1.5);
     }
 
     private int[] prev = new int[SIZE * SIZE];
@@ -782,7 +1310,7 @@ public final class SpyMap {
         while (i < raw.size() - 1) {
             int j = raw.size() - 1;
             while (j > i + 1 && !sight(cx, cz, raw.get(j)[0] + 0.5, raw.get(j)[1] + 0.5)) j--;
-            double nx = raw.get(j)[0] + 0.5 + (r.nextDouble() - 0.5) * 0.4, nz = raw.get(j)[1] + 0.5 + (r.nextDouble() - 0.5) * 0.4;
+            double nx = raw.get(j)[0] + 0.5 + (walkRnd.nextDouble() - 0.5) * 0.4, nz = raw.get(j)[1] + 0.5 + (walkRnd.nextDouble() - 0.5) * 0.4;
             if (j == raw.size() - 1) {
                 nx = raw.get(j)[0] + 0.5;
                 nz = raw.get(j)[1] + 0.5;
@@ -795,6 +1323,8 @@ public final class SpyMap {
         if (out.isEmpty()) out.add(new double[]{tx + 0.5, tz + 0.5});
         return out;
     }
+
+    private final Random walkRnd = new Random();
 
     /** A straight walk from a to b stays on walkable cells (with a little room to the sides). */
     private boolean sight(double ax, double az, double bx, double bz) {
