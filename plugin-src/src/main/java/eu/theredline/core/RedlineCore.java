@@ -640,7 +640,7 @@ public final class RedlineCore extends JavaPlugin {
     }
 
     /** The most any mix of boosts can give, so nobody earns several times what others do. */
-    public static final double MAX_MULTIPLIER = 2.5;
+    public static final double MAX_MULTIPLIER = 4;
 
     /**
      * What a player's coins and XP from minigames are multiplied by. The boosts add up instead of multiplying

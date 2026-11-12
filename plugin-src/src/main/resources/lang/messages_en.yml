@@ -4385,7 +4385,7 @@ br.mode.lore.2: "<gray>2 versus 2, chat goes to your team\n<gray>(a message with
 
 boost.title: "<dark_gray>Your boosts"
 boost.info.name: "<aqua><bold>What multiplies your rewards now"
-boost.info.lore: "<gray>VIP: <white>x{0}\n<gray>Your boost: {1}\n<gray>Server event: {2}\n\n<gray>Total: {3} <gray>coins and XP\n<dark_gray>Boosts add up, at most x2.5."
+boost.info.lore: "<gray>VIP: <white>x{0}\n<gray>Your boost: {1}\n<gray>Server event: {2}\n\n<gray>Total: {3} <gray>coins and XP\n<dark_gray>Boosts add up, at most x4."
 boost.item.name: "<aqua><bold>2× boost · {0}"
 boost.item.lore: "<gray>2× coins and 2× XP in every minigame\n<gray>for <white>{1}</white>.\n\n<gray>You have: <white>{0}×\n\n<yellow>Click to switch it on (lobby only)\n<dark_gray>A running boost gets longer."
 boost.item.none: "<gray>You don't have this boost.\n\n<gray>Get it by playing, at level 10, 20…\n<gray>or from the Mystery crate."
@@ -4514,7 +4514,7 @@ vip.you.lore: "<green>Thank you for supporting the server!\n<gray>All perks belo
 vip.perk.votes: "Stronger map vote"
 vip.perk.votes.lore: "<gray>Your vote for the map counts several times"
 vip.perk.coins: "Coins and XP boost"
-vip.perk.coins.lore: "<gray>A permanent coins and XP boost in every game\n<gray>(adds up with your own boost and events, at most x2.5)"
+vip.perk.coins.lore: "<gray>A permanent coins and XP boost in every game\n<gray>(adds up with your own boost and events, at most x4)"
 vip.perk.daily: "Bigger daily bonus"
 vip.perk.daily.lore: "<gray>The daily login bonus is multiplied"
 vip.perk.weekly: "Weekly reward"
