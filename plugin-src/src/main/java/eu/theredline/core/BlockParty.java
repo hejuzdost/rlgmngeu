@@ -81,10 +81,42 @@ public final class BlockParty implements Arena {
 
     private static final String[] COLORS = {"red", "orange", "yellow", "lime", "light_blue", "blue", "purple", "pink", "white", "black"};
     private static final String[] TAGS = {"<red>", "<gold>", "<yellow>", "<green>", "<aqua>", "<blue>", "<dark_purple>", "<light_purple>", "<white>", "<dark_gray>"};
-    /** Real recorded songs (music discs), a different one every round. */
-    private static final Sound[] SONGS = {Sound.MUSIC_DISC_PIGSTEP, Sound.MUSIC_DISC_OTHERSIDE, Sound.MUSIC_DISC_CREATOR,
-            Sound.MUSIC_DISC_LAVA_CHICKEN, Sound.MUSIC_DISC_CAT, Sound.MUSIC_DISC_BLOCKS, Sound.MUSIC_DISC_CHIRP, Sound.MUSIC_DISC_MALL,
-            Sound.MUSIC_DISC_PRECIPICE, Sound.MUSIC_DISC_TEARS};
+    /**
+     * The music (CC0 dance tracks from OpenGameArt, see sounds/credits.txt): {id, title}. Each is in the pack as
+     * {@link #PARTS} parts of 10 s; every round plays the next part, so a track runs on from round to round.
+     */
+    static final String[][] TRACKS = {
+            {"ascend", "Ascend"},
+            {"starting_over", "Starting Over"},
+            {"bow_for_me", "Bow For Me"},
+            {"the_lab", "The Lab"},
+            {"flying_temple", "Flying Temple"},
+            {"glory_days", "Glory Days"},
+            {"lost_utopia", "Lost Utopia"},
+            {"passing_timeline", "Passing Timeline"},
+            {"vessel_of_eternity", "Vessel of Eternity"},
+            {"psychic", "Psychic"},
+            {"party_sector", "Party Sector"},
+            {"melodic_edm", "Melodic EDM"},
+            {"hyperflight", "Hyperflight Racing"},
+            {"bouncy_hamster", "Bouncy Hamster Dancing"},
+            {"hyper_ultra", "Hyper Ultra-Racing"},
+            {"vaporwave", "Trance / Trap"},
+            {"catchy", "Catchy"},
+            {"tech_rave", "Tech Rave"},
+            {"free_fall", "Free Fall"},
+            {"liquid_flame", "Liquid Flame"},
+            {"zenostar", "ZenoStar"},
+            {"dance_field", "Dance Field"},
+            {"drum_and_bass", "Drum and Bass"},
+            {"synth_wave", "80's Synth Wave"},
+            {"electric_stream", "Electric Stream"},
+            {"new_factory", "New Factory"},
+            {"system_overload", "System Overload"},
+            {"ai_fight", "AI Fight"},
+            {"the_casino", "The Casino"},
+            {"jumping_cyborg", "Jumping Cyborg"}};
+    static final int PARTS = 3;
 
     private final RedlineCore plugin;
     private final int id;
@@ -100,7 +132,7 @@ public final class BlockParty implements Arena {
     private World world;
     private int mapIndex;
     private Phase phase = Phase.IDLE;
-    private int ticks, round, color, song = -1, startedWith;
+    private int ticks, round, color, song = -1, part = PARTS, startedWith;
     /** Who has been told where the music volume is (once per server run). */
     private final java.util.Set<UUID> musicHint = new java.util.HashSet<>();
     private Power power;
@@ -705,10 +737,17 @@ public final class BlockParty implements Arena {
         for (Player p : online(playing)) p.getInventory().clear();
         for (UUID u : alive) plugin.dataStore().get(u).partyRounds++;
         plugin.dataStore().markDirty();
-        song = (song + 1 + rnd.nextInt(SONGS.length - 1)) % SONGS.length;
+        // the next part of the track, or a new track once this one has run out (and at the start of a game)
+        boolean fresh = part >= PARTS || round == 1;
+        if (fresh) {
+            song = (song + 1 + rnd.nextInt(TRACKS.length - 1)) % TRACKS.length;
+            part = 0;
+        }
+        String sound = "rlgmng:music.bp." + TRACKS[song][0] + "." + (++part);
         for (Player p : online(playing)) {
             p.stopSound(SoundCategory.RECORDS);
-            p.playSound(p, SONGS[song], SoundCategory.RECORDS, 1f, 1f);
+            p.playSound(p, sound, SoundCategory.RECORDS, 1f, 1f);
+            if (fresh) p.sendActionBar(Text.mm(Lang.t(p, "bp.nowplaying", TRACKS[song][1])));
         }
     }
 

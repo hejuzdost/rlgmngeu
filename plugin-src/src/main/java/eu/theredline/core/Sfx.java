@@ -39,7 +39,24 @@ public final class Sfx {
             CASINO_FANFARE, 0.35f, CASINO_JINGLE, 0.35f, TYCOON_CASH, 0.35f, DJ_INTRO, 0.4f);
 
     static {
-        // lobby music from the wardrobe (CC0 chiptunes by Aureolus_Omicron), streamed
+        // lobby music from the wardrobe (CC0: chiptunes by Aureolus_Omicron, electronic tracks from OpenGameArt), streamed
+        FILES.put("music.oldskool", List.of("music_oldskool"));
+        FILES.put("music.revelation", List.of("music_revelation"));
+        FILES.put("music.start_of_rise", List.of("music_start_of_rise"));
+        FILES.put("music.techno_5", List.of("music_techno_5"));
+        FILES.put("music.night_club", List.of("music_night_club"));
+        FILES.put("music.glitch_stairs", List.of("music_glitch_stairs"));
+        FILES.put("music.futuristic", List.of("music_futuristic"));
+        FILES.put("music.welcome_mix", List.of("music_welcome_mix"));
+        FILES.put("music.space_collisions", List.of("music_space_collisions"));
+        FILES.put("music.caves", List.of("music_caves"));
+        FILES.put("music.currents", List.of("music_currents"));
+        FILES.put("music.simulation_unknown", List.of("music_simulation_unknown"));
+        FILES.put("music.moonlight_sonata", List.of("music_moonlight_sonata"));
+        FILES.put("music.bass_future", List.of("music_bass_future"));
+        FILES.put("music.anti_matter", List.of("music_anti_matter"));
+        // Block Party: every track in parts of 10 s, one a round
+        for (String[] t : BlockParty.TRACKS) for (int k = 1; k <= BlockParty.PARTS; k++) FILES.put("music.bp." + t[0] + "." + k, List.of("bp_" + t[0] + "_" + k));
         FILES.put("music.title_screen", List.of("music_title_screen"));
         FILES.put("music.town", List.of("music_town"));
         FILES.put("music.pavane", List.of("music_pavane"));
@@ -142,7 +159,8 @@ public final class Sfx {
             if (i++ > 0) sb.append(',');
             sb.append('"').append(e.getKey()).append("\":{\"sounds\":[");
             // speech isn't mastered loud like the effects: it plays as it is
-            float vol = e.getKey().startsWith("voice.") ? 1f : LOUDER_THAN_REST.getOrDefault(e.getKey(), VOLUME);
+            // speech isn't mastered loud, and the Block Party music plays under its own slider (Jukebox/Note Blocks)
+            float vol = e.getKey().startsWith("voice.") ? 1f : e.getKey().startsWith("music.bp.") ? 0.7f : LOUDER_THAN_REST.getOrDefault(e.getKey(), VOLUME);
             for (int k = 0; k < e.getValue().size(); k++)
                 sb.append(k > 0 ? "," : "").append("{\"name\":\"rlgmng:sfx/").append(e.getValue().get(k)).append("\",\"volume\":").append(vol)
                         .append((STREAM.contains(e.getKey()) || e.getKey().startsWith("music.")) ? ",\"stream\":true" : "").append('}');

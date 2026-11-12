@@ -3,6 +3,7 @@ package eu.theredline.core;
 import org.bukkit.Material;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -28,6 +29,30 @@ public final class Cosmetics {
     }
 
     /** VOUCHER is not worn: VIP for a few days ({@code extra} = days), used up when won. */
+    /** Wardrobe discs that were taken out -> what their owners have instead. */
+    static final Map<String, String> RETIRED_MUSIC = Map.ofEntries(
+            Map.entry("music_cat", "music_oldskool"),
+            Map.entry("music_blocks", "music_revelation"),
+            Map.entry("music_chirp", "music_start_of_rise"),
+            Map.entry("music_far", "music_techno_5"),
+            Map.entry("music_mall", "music_night_club"),
+            Map.entry("music_mellohi", "music_oldskool"),
+            Map.entry("music_stal", "music_revelation"),
+            Map.entry("music_strad", "music_start_of_rise"),
+            Map.entry("music_wait", "music_techno_5"),
+            Map.entry("music_13", "music_glitch_stairs"),
+            Map.entry("music_ward", "music_futuristic"),
+            Map.entry("music_11", "music_welcome_mix"),
+            Map.entry("music_5", "music_space_collisions"),
+            Map.entry("music_creator_box", "music_glitch_stairs"),
+            Map.entry("music_pigstep", "music_caves"),
+            Map.entry("music_otherside", "music_currents"),
+            Map.entry("music_relic", "music_simulation_unknown"),
+            Map.entry("music_precipice", "music_caves"),
+            Map.entry("music_creator", "music_moonlight_sonata"),
+            Map.entry("music_tears", "music_bass_future"),
+            Map.entry("music_lava_chicken", "music_anti_matter"));
+
     public enum Kind { HAT, TRAIL, BOOTS, CAPE, MORPH, GADGET, CAGE, BADGE, WIN_SOUND, WIN_ANIM, VOUCHER, MUSIC }
 
     /**
@@ -199,28 +224,22 @@ public final class Cosmetics {
             cage("redline_cage", Rarity.RELIC, Material.REDSTONE_BLOCK, "RED_STAINED_GLASS|RED_NETHER_BRICKS|REDLINE"),
             // badges after the name (the RLGMNG shield with a pictogram)
             // the winner's sound and animation in the victory show
-            // music for the lobby (the game's own discs): extra = sound key | length in seconds
-            new Cosmetic("music_cat", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_CAT, "minecraft:music_disc.cat|185"),
-            new Cosmetic("music_blocks", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_BLOCKS, "minecraft:music_disc.blocks|345"),
-            new Cosmetic("music_chirp", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_CHIRP, "minecraft:music_disc.chirp|185"),
-            new Cosmetic("music_far", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_FAR, "minecraft:music_disc.far|174"),
-            new Cosmetic("music_mall", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_MALL, "minecraft:music_disc.mall|197"),
-            new Cosmetic("music_mellohi", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_MELLOHI, "minecraft:music_disc.mellohi|96"),
-            new Cosmetic("music_stal", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_STAL, "minecraft:music_disc.stal|150"),
-            new Cosmetic("music_strad", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_STRAD, "minecraft:music_disc.strad|188"),
-            new Cosmetic("music_wait", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_WAIT, "minecraft:music_disc.wait|238"),
-            new Cosmetic("music_13", Kind.MUSIC, Rarity.RARE, Material.MUSIC_DISC_13, "minecraft:music_disc.13|178"),
-            new Cosmetic("music_ward", Kind.MUSIC, Rarity.RARE, Material.MUSIC_DISC_WARD, "minecraft:music_disc.ward|251"),
-            new Cosmetic("music_11", Kind.MUSIC, Rarity.RARE, Material.MUSIC_DISC_11, "minecraft:music_disc.11|71"),
-            new Cosmetic("music_5", Kind.MUSIC, Rarity.RARE, Material.MUSIC_DISC_5, "minecraft:music_disc.5|178"),
-            new Cosmetic("music_creator_box", Kind.MUSIC, Rarity.RARE, Material.MUSIC_DISC_CREATOR_MUSIC_BOX, "minecraft:music_disc.creator_music_box|73"),
-            new Cosmetic("music_pigstep", Kind.MUSIC, Rarity.EPIC, Material.MUSIC_DISC_PIGSTEP, "minecraft:music_disc.pigstep|148"),
-            new Cosmetic("music_otherside", Kind.MUSIC, Rarity.EPIC, Material.MUSIC_DISC_OTHERSIDE, "minecraft:music_disc.otherside|195"),
-            new Cosmetic("music_relic", Kind.MUSIC, Rarity.EPIC, Material.MUSIC_DISC_RELIC, "minecraft:music_disc.relic|218"),
-            new Cosmetic("music_precipice", Kind.MUSIC, Rarity.EPIC, Material.MUSIC_DISC_PRECIPICE, "minecraft:music_disc.precipice|299"),
-            new Cosmetic("music_creator", Kind.MUSIC, Rarity.LEGENDARY, Material.MUSIC_DISC_CREATOR, "minecraft:music_disc.creator|176"),
-            new Cosmetic("music_tears", Kind.MUSIC, Rarity.LEGENDARY, Material.MUSIC_DISC_TEARS, "minecraft:music_disc.tears|175"),
-            new Cosmetic("music_lava_chicken", Kind.MUSIC, Rarity.LEGENDARY, Material.MUSIC_DISC_LAVA_CHICKEN, "minecraft:music_disc.lava_chicken|134"),
+            // music for the lobby and the casino (CC0 electronic tracks from OpenGameArt): extra = sound key | length in seconds
+            new Cosmetic("music_oldskool", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_CAT, "rlgmng:music.oldskool|32"),
+            new Cosmetic("music_revelation", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_FAR, "rlgmng:music.revelation|60"),
+            new Cosmetic("music_start_of_rise", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_MALL, "rlgmng:music.start_of_rise|60"),
+            new Cosmetic("music_techno_5", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_BLOCKS, "rlgmng:music.techno_5|60"),
+            new Cosmetic("music_night_club", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_CHIRP, "rlgmng:music.night_club|60"),
+            new Cosmetic("music_glitch_stairs", Kind.MUSIC, Rarity.RARE, Material.MUSIC_DISC_WARD, "rlgmng:music.glitch_stairs|60"),
+            new Cosmetic("music_futuristic", Kind.MUSIC, Rarity.RARE, Material.MUSIC_DISC_13, "rlgmng:music.futuristic|51"),
+            new Cosmetic("music_welcome_mix", Kind.MUSIC, Rarity.RARE, Material.MUSIC_DISC_STRAD, "rlgmng:music.welcome_mix|60"),
+            new Cosmetic("music_space_collisions", Kind.MUSIC, Rarity.RARE, Material.MUSIC_DISC_STAL, "rlgmng:music.space_collisions|60"),
+            new Cosmetic("music_caves", Kind.MUSIC, Rarity.EPIC, Material.MUSIC_DISC_RELIC, "rlgmng:music.caves|60"),
+            new Cosmetic("music_currents", Kind.MUSIC, Rarity.EPIC, Material.MUSIC_DISC_OTHERSIDE, "rlgmng:music.currents|60"),
+            new Cosmetic("music_simulation_unknown", Kind.MUSIC, Rarity.EPIC, Material.MUSIC_DISC_PRECIPICE, "rlgmng:music.simulation_unknown|60"),
+            new Cosmetic("music_moonlight_sonata", Kind.MUSIC, Rarity.LEGENDARY, Material.MUSIC_DISC_CREATOR, "rlgmng:music.moonlight_sonata|60"),
+            new Cosmetic("music_bass_future", Kind.MUSIC, Rarity.LEGENDARY, Material.MUSIC_DISC_PIGSTEP, "rlgmng:music.bass_future|60"),
+            new Cosmetic("music_anti_matter", Kind.MUSIC, Rarity.LEGENDARY, Material.MUSIC_DISC_TEARS, "rlgmng:music.anti_matter|60"),
             // free chiptunes (CC0, Aureolus_Omicron) in the resource pack
             new Cosmetic("music_title_screen", Kind.MUSIC, Rarity.COMMON, Material.NOTE_BLOCK, "rlgmng:music.title_screen|54"),
             new Cosmetic("music_town", Kind.MUSIC, Rarity.COMMON, Material.BELL, "rlgmng:music.town|108"),
