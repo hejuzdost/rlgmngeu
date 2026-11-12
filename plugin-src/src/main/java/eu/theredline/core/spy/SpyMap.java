@@ -55,7 +55,7 @@ public final class SpyMap {
     public static final int Y = 64;
     static final int HALF = 60, SIZE = HALF * 2 + 1;
     /** Bump to build the maps again. */
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static final String[] WALLS = {"white_terracotta", "yellow_terracotta", "orange_terracotta", "pink_terracotta", "light_blue_terracotta",
             "lime_terracotta", "red_terracotta", "white_concrete", "smooth_sandstone", "bricks", "light_gray_terracotta", "cyan_terracotta"};
     private static final String[] TRIMS = {"stone_bricks", "polished_andesite", "smooth_quartz", "dark_oak_planks", "polished_diorite"};
@@ -68,6 +68,11 @@ public final class SpyMap {
     public final List<Station> stations = new ArrayList<>();
     private int policeX, policeZ;
     private float policeYaw;
+    /** The jail cage: its inside (x1..x2, z1..z2). */
+    private int jx1, jz1, jx2, jz2;
+    /** The police car: its centre and whether it lies along x. */
+    private double carX, carZ;
+    private boolean carAlongX;
 
     private boolean building;
     private final Random r;
@@ -86,6 +91,8 @@ public final class SpyMap {
     public static SpyMap load(RedlineCore plugin, Def d, int id) {
         World w = Worlds.arena("spy_" + d.key() + (id > 1 ? "_" + id : ""), 6000);
         w.setSpawnLocation(0, Y + 1, 0);
+        // the spies' stun swords hit the police (every hit is still cancelled and handled by the game)
+        w.setGameRule(org.bukkit.GameRules.PVP, true);
         SpyMap m = new SpyMap(d, w);
         m.building = Worlds.needsBuild(plugin, w, "spy_version", VERSION);
         long t = System.currentTimeMillis();
@@ -290,6 +297,62 @@ public final class SpyMap {
         policeYaw = yaw;
     }
 
+    /** A jail cage of iron bars with a 5 x 5 inside whose corner is (x, z); the bars face the street. */
+    private void jail(int x, int z) {
+        jx1 = x + 1;
+        jz1 = z + 1;
+        jx2 = x + 5;
+        jz2 = z + 5;
+        for (int a = x; a <= x + 6; a++)
+            for (int b = z; b <= z + 6; b++) {
+                set(a, Y, b, "polished_andesite");
+                boolean cornerPost = (a == x || a == x + 6) && (b == z || b == z + 6);
+                boolean edgeX = b == z || b == z + 6, edgeZ = a == x || a == x + 6;
+                if (cornerPost) fill(a, Y + 1, b, a, Y + 3, b, "polished_deepslate");
+                else if (edgeX) fill(a, Y + 1, b, a, Y + 3, b, "iron_bars[east=true,west=true]");
+                else if (edgeZ) fill(a, Y + 1, b, a, Y + 3, b, "iron_bars[north=true,south=true]");
+                else fill(a, Y + 1, b, a, Y + 3, b, "air");
+                set(a, Y + 4, b, cornerPost ? "sea_lantern" : "polished_deepslate_slab");
+            }
+        set(x + 3, Y, z + 3, "polished_deepslate");
+    }
+
+    /** A parked police car (the factory's model): barriers under it, so people walk round it. */
+    private void car(double cx, double cz, boolean alongX) {
+        carX = cx;
+        carZ = cz;
+        carAlongX = alongX;
+        double hw = 0.8, hl = 1.8;
+        double ax = alongX ? hl : hw, az = alongX ? hw : hl;
+        for (int x = (int) Math.floor(cx - ax); x <= (int) Math.floor(cx + ax - 0.01); x++)
+            for (int z = (int) Math.floor(cz - az); z <= (int) Math.floor(cz + az - 0.01); z++) {
+                set(x, Y + 1, z, "barrier");
+                set(x, Y + 2, z, "barrier");
+            }
+    }
+
+    /** A random spot inside the jail. */
+    public Location jailSpot(Random rnd) {
+        return new Location(world, jx1 + 0.5 + rnd.nextInt(jx2 - jx1 + 1), Y + 1, jz1 + 0.5 + rnd.nextInt(jz2 - jz1 + 1), rnd.nextFloat() * 360f, 0f);
+    }
+
+    /** Over the middle of the jail's roof. */
+    public Location jailTop() {
+        return new Location(world, (jx1 + jx2) / 2.0 + 0.5, Y + 5.6, (jz1 + jz2) / 2.0 + 0.5);
+    }
+
+    /** The jail's four roof corners (where its lamps flash). */
+    public List<Location> jailCorners() {
+        List<Location> l = new ArrayList<>();
+        for (int a : new int[]{jx1 - 1, jx2 + 1}) for (int b : new int[]{jz1 - 1, jz2 + 1}) l.add(new Location(world, a + 0.5, Y + 5.2, b + 0.5));
+        return l;
+    }
+
+    /** Where the police car model stands (on the ground), turned along its length. */
+    public Location carSpot() {
+        return new Location(world, carX, Y + 1, carZ, carAlongX ? 90f : 0f, 0f);
+    }
+
     // ---------------------------------------------------------------- map 1: the old town square
 
     private void oldTown() {
@@ -314,8 +377,12 @@ public final class SpyMap {
             }
         for (int[] bx : mids)
             for (int[] bz : new int[][]{{-44, -24}, {24, 44}}) houses(bx[0], bz[0], bx[1], bz[1], 8, 13, true);
-        house(24, 6, 44, 20, 9, "light_blue_concrete", "white_concrete", false);
-        fill(24, Y + 6, 6, 24, Y + 6, 20, "blue_concrete");
+        // the police station, its jail cage and a police car in the yard in front of it
+        house(31, 6, 44, 20, 9, "light_blue_concrete", "white_concrete", false);
+        fill(31, Y + 6, 6, 31, Y + 6, 20, "blue_concrete");
+        for (int x = 24; x <= 30; x++) for (int z = 6; z <= 20; z++) set(x, Y, z, "smooth_stone");
+        jail(24, 10);
+        car(27.5, 18.5, true);
         police(22, 13, 90f);
         // the square: a fountain, market stalls, trees, benches and lamps
         fountain(0, 0, 4);
@@ -454,6 +521,8 @@ public final class SpyMap {
         }
         // police booth
         house(42, 34, 47, 40, 4, "light_blue_concrete", "white_concrete", false);
+        jail(40, 42);
+        car(36.5, 45, false);
         police(40, 37, 90f);
         station(Kind.CODE, -2, 0, 1, 0);
         station(Kind.CODE, 24, 0, -1, 0);
@@ -564,6 +633,8 @@ public final class SpyMap {
         station(Kind.WIRES, 30, 42, 0, 1);
         station(Kind.CATCH, -42, -48, 0, 1);
         police(0, 49, 180f);
+        jail(6, 36);
+        car(15.5, 39.5, false);
         // trees and bushes on the grass, flowers along the paths
         String[] flowers = {"poppy", "dandelion", "cornflower", "allium", "azure_bluet", "oxeye_daisy", "red_tulip", "orange_tulip"};
         for (int i = 0; i < 900; i++) {
