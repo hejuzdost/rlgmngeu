@@ -142,6 +142,16 @@ public final class Bridge implements Listener, eu.theredline.core.Arena {
 
     /** Players per team: 1 Solos, 2 Duos. */
     private int teamSize = 1;
+    /** Joined from the Duels lobby (The Bridge is a Duels mode): they go back there afterwards. */
+    private final java.util.Set<UUID> fromDuels = new java.util.HashSet<>();
+
+    /** Back to the Duels lobby a tick later, unless they are already waiting for or playing something else. */
+    private void backToDuels(Player p) {
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!p.isOnline() || plugin.victory().holds(p) || plugin.busy(p) || plugin.inAnyQueue(p)) return;
+            plugin.duels().toggle(p);
+        });
+    }
     private final LinkedHashSet<UUID> queue = new LinkedHashSet<>();
     private final Map<UUID, Team> team = new LinkedHashMap<>();
     private final Map<Team, Integer> score = new EnumMap<>(Team.class);
@@ -435,12 +445,9 @@ public final class Bridge implements Listener, eu.theredline.core.Arena {
 
     @Override public int mode() { return teamSize; }
 
-    /** Switches between Solos and Duos while nobody waits and no round runs. */
+    /** Solos only (Duos were dropped when The Bridge moved into Duels). */
     @Override public boolean mode(int size) {
-        if (size == teamSize) return true;
-        if (size != 1 && size != 2 || !queue.isEmpty() || phase != Phase.IDLE) return false;
-        teamSize = size;
-        return true;
+        return size == teamSize;
     }
 
     public static String modeName(int size) { return size == 2 ? "Duos" : "Solos"; }
@@ -488,7 +495,7 @@ public final class Bridge implements Listener, eu.theredline.core.Arena {
 
     public void join(Player p) {
         if (plugin.busy(p)) return;
-        if (!plugin.lobby().isLobby(p.getWorld())) {
+        if (!plugin.lobby().isLobby(p.getWorld()) && !(plugin.duels().isWorld(p.getWorld()) && !plugin.duels().fighting(p))) {
             Lang.msg(p, "ttt.lobbyfirst");
             return;
         }
@@ -496,8 +503,11 @@ public final class Bridge implements Listener, eu.theredline.core.Arena {
             Lang.msg(p, "br.already");
             return;
         }
+        boolean duels = plugin.duels().isWorld(p.getWorld());
         plugin.leaveQueues(p);
         queue.add(p.getUniqueId());
+        if (duels) fromDuels.add(p.getUniqueId());
+        else fromDuels.remove(p.getUniqueId());
         Lang.msg(p, "br.joined", queue.size(), max());
         if (phase != Phase.IDLE && phase != Phase.COUNTDOWN) Lang.msg(p, "ttt.next");
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);
@@ -508,7 +518,8 @@ public final class Bridge implements Listener, eu.theredline.core.Arena {
         if (!queue.remove(p.getUniqueId())) return;
         Lang.msg(p, "br.leftqueue");
         plugin.lobby().giveLobbyItems(p);
-        plugin.gameLobby().exitIfIdle(p);
+        if (fromDuels.remove(p.getUniqueId())) backToDuels(p);
+        else plugin.gameLobby().exitIfIdle(p);
     }
 
     public void forceStart(CommandSender s) {
@@ -768,6 +779,7 @@ public final class Bridge implements Listener, eu.theredline.core.Arena {
         p.setAllowFlight(false);
         plugin.names().setGameTag(p, null, null);
         plugin.lobby().sendToLobby(p, true);
+        if (fromDuels.remove(p.getUniqueId())) backToDuels(p);
     }
 
     public void leaveGame(Player p) {

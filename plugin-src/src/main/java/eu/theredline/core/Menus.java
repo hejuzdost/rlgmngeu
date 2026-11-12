@@ -127,13 +127,15 @@ public final class Menus {
         // inventory: the compass is only for going somewhere. Rows: the three main games, the minigames (two rows),
         // a divider, the worlds, and a bar with the spawn, quests, the daily offer, the crate and the hall of fame.
 
-        // row 1: the three main games of the server, made by hand
-        m.set(3, Items.glow(Bubble.icon(Lang.t(p, "menu.bubble.name"), Lang.lines(p, "menu.bubble.lore", pl.survival().bubbleCount()))),
+        // row 1: the Redline Originals, the server's own games made by hand
+        m.set(1, Items.glow(Bubble.icon(Lang.t(p, "menu.bubble.name"), Lang.lines(p, "menu.bubble.lore", pl.survival().bubbleCount()))),
                 e -> { click(p); p.closeInventory(); pl.survival().enterBubble(p); });
-        m.set(4, Items.glow(Items.make(Material.TNT, Lang.t(p, "menu.dis.name"), Lang.lines(p, "menu.dis.lore", pl.disasters().first().statusLine(p)))),
+        m.set(3, Items.glow(Items.make(Material.TNT, Lang.t(p, "menu.dis.name"), Lang.lines(p, "menu.dis.lore", pl.disasters().first().statusLine(p)))),
                 e -> { click(p); p.closeInventory(); pl.disasters().join(p); });
         m.set(5, Items.glow(Items.make(Material.DROPPER, Lang.t(p, "menu.tycoon.name"), Lang.lines(p, "menu.tycoon.lore"))),
                 e -> { click(p); p.closeInventory(); pl.tycoon().enter(p); });
+        m.set(7, queued(p, Items.glow(Items.make(Material.SPYGLASS, Lang.t(p, "menu.spy.name"), withJoin(p, Lang.lines(p, "menu.spy.lore", pl.spy().statusLine(p)), pl.spy().inQueue(p)))), pl.spy().inQueue(p)),
+                e -> { click(p); Spectate.choose(p, "spy"); });
 
         // rows 2 and 3: the minigames
         m.set(10, queued(p, Items.make(Material.RED_BED, "<yellow><bold>BedWars", withJoin(p, Lang.lines(p, "menu.bedwars.lore", pl.bedwars().statusLine(p)), pl.bedwars().inQueue(p))), pl.bedwars().inQueue(p)),
@@ -144,20 +146,16 @@ public final class Menus {
                 e -> { click(p); p.closeInventory(); pl.duels().toggle(p); });
         m.set(13, queued(p, Items.make(Material.FIREWORK_ROCKET, "<gradient:#ff5fd2:#ffd36a><bold>Party Games", withJoin(p, Lang.lines(p, "menu.pg.lore", pl.partyGames().statusLine(p)), pl.partyGames().inQueue(p))), pl.partyGames().inQueue(p)),
                 e -> { click(p); Spectate.choose(p, "pg"); });
-        m.set(14, queued(p, Items.make(Material.RED_TERRACOTTA, "<red><bold>The <blue><bold>Bridge", withJoin(p, Lang.lines(p, "menu.bridge.lore", pl.bridge().statusLine(p)), pl.bridge().inQueue(p))), pl.bridge().inQueue(p)),
-                e -> { click(p); Spectate.choose(p, "br"); });
-        m.set(15, queued(p, Items.make(Material.BEDROCK, "<light_purple><bold>Pillars", withJoin(p, Lang.lines(p, "menu.pillars.lore", pl.pillars().statusLine(p)), pl.pillars().inQueue(p))), pl.pillars().inQueue(p)),
+        m.set(14, queued(p, Items.make(Material.BEDROCK, "<light_purple><bold>Pillars", withJoin(p, Lang.lines(p, "menu.pillars.lore", pl.pillars().statusLine(p)), pl.pillars().inQueue(p))), pl.pillars().inQueue(p)),
                 e -> { click(p); Spectate.choose(p, "pl"); });
-        m.set(16, queued(p, Items.make(Material.MUSIC_DISC_CAT, "<gradient:#ff5fd2:#5fd2ff><bold>Block Party", withJoin(p, Lang.lines(p, "menu.blockparty.lore", pl.blockParty().statusLine(p)), pl.blockParty().inQueue(p))), pl.blockParty().inQueue(p)),
+        m.set(15, queued(p, Items.make(Material.MUSIC_DISC_CAT, "<gradient:#ff5fd2:#5fd2ff><bold>Block Party", withJoin(p, Lang.lines(p, "menu.blockparty.lore", pl.blockParty().statusLine(p)), pl.blockParty().inQueue(p))), pl.blockParty().inQueue(p)),
                 e -> { click(p); Spectate.choose(p, "bp"); });
-        m.set(20, queued(p, Items.make(Material.SEA_LANTERN, "<aqua><bold>Speed Builders", withJoin(p, Lang.lines(p, "menu.spb.lore", pl.speedBuilders().statusLine(p)), pl.speedBuilders().inQueue(p))), pl.speedBuilders().inQueue(p)),
+        m.set(16, queued(p, Items.make(Material.SEA_LANTERN, "<aqua><bold>Speed Builders", withJoin(p, Lang.lines(p, "menu.spb.lore", pl.speedBuilders().statusLine(p)), pl.speedBuilders().inQueue(p))), pl.speedBuilders().inQueue(p)),
                 e -> { click(p); Spectate.choose(p, "spb"); });
         m.set(21, queued(p, Items.make(Material.BRICKS, "<light_purple><bold>Build Battle", withJoin(p, Lang.lines(p, "menu.bb.lore", pl.buildBattle().statusLine(p)), pl.buildBattle().inQueue(p))), pl.buildBattle().inQueue(p)),
                 e -> { click(p); Spectate.choose(p, "bb"); });
-        m.set(22, queued(p, Items.make(Material.SPYGLASS, "<aqua><bold>Find the Spy", withJoin(p, Lang.lines(p, "menu.spy.lore", pl.spy().statusLine(p)), pl.spy().inQueue(p))), pl.spy().inQueue(p)),
-                e -> { click(p); Spectate.choose(p, "spy"); });
-        m.set(23, Items.make(Material.LEATHER_BOOTS, "<green><bold>Parkour", Lang.lines(p, "menu.parkour.lore")), e -> { click(p); pl.parkour().menu(p); });
-        m.set(24, Items.make(Material.FISHING_ROD, Lang.t(p, "menu.fishing.name"), Lang.lines(p, "menu.fishing.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().pondSpot()); });
+        m.set(22, Items.make(Material.LEATHER_BOOTS, "<green><bold>Parkour", Lang.lines(p, "menu.parkour.lore")), e -> { click(p); pl.parkour().menu(p); });
+        m.set(23, Items.make(Material.FISHING_ROD, Lang.t(p, "menu.fishing.name"), Lang.lines(p, "menu.fishing.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().pondSpot()); });
 
         // row 5: the worlds of their own
         m.set(38, Items.make(Material.GRASS_BLOCK, Lang.t(p, "menu.survival.name"), Lang.lines(p, "menu.survival.lore")), e -> { click(p); p.closeInventory(); pl.survival().enter(p); });
@@ -321,32 +319,6 @@ public final class Menus {
     }
 
     /** The Bridge: Solos (1v1) or Duos (2v2). */
-    public static void brMenu(Player p) {
-        RedlineCore pl = RedlineCore.get();
-        Menu m = new Menu(3, Lang.t(p, "br.modes.title"));
-        var mine = pl.bridge().of(p);
-        Material[] icons = {Material.RED_TERRACOTTA, Material.BLUE_TERRACOTTA};
-        for (int i = 0; i < 2; i++) {
-            int size = i + 1;
-            String name = "The Bridge " + eu.theredline.core.br.Bridge.modeName(size);
-            boolean queued = mine != null && mine.inQueue(p) && mine.mode() == size;
-            ItemStack it = modeItem(p, icons[i], "<red><bold>" + name, "br.mode.lore." + size, pl.bridge().waiting(size), queued);
-            it.setAmount(size);
-            m.set(11 + i * 4, it, e -> {
-                click(p);
-                p.closeInventory();
-                if (queued) pl.bridge().leaveQueue(p);
-                else {
-                    pl.bridge().join(p, size);
-                    if (pl.bridge().inQueue(p)) Lang.msg(p, "mode.joined", name);
-                }
-            });
-        }
-        m.set(22, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> game(p));
-        m.fill(Material.BLACK_STAINED_GLASS_PANE);
-        p.openInventory(m.getInventory());
-    }
-
     /** Survival: choose a server. */
     public static void survivalServers(Player p) {
         RedlineCore pl = RedlineCore.get();

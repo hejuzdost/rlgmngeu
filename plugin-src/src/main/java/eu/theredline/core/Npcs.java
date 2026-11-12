@@ -138,9 +138,10 @@ public final class Npcs implements Listener {
         if (at("bb") != null) defs.add(new Def("npc:builder", false, at("bb"), 0, Material.BRICKS, null,
                 l -> Lang.t(l, "npc.update") + "\n<light_purple>" + PackIcons.title("BUILD BATTLE") + "\n" + Lang.t(l, "npc.playing", plugin.buildBattle().playingCount()),
                 p -> Spectate.choose(p, "bb")));
-        if (at("bridge") != null) defs.add(new Def("npc:cowboy", false, at("bridge"), 0, Material.RED_TERRACOTTA, null,
-                l -> Lang.t(l, "npc.update") + "\n<red>" + PackIcons.title("THE BRIDGE") + "\n" + Lang.t(l, "npc.playing", plugin.bridge().playingCount()),
-                p -> Spectate.choose(p, "br")));
+        // The Bridge moved into Duels: its stand now holds Find the Spy, a Redline Original
+        if (at("bridge") != null) defs.add(new Def("npc:detective", false, at("bridge"), 0, Material.SPYGLASS, null,
+                l -> Lang.t(l, "npc.main") + "\n<aqua>" + PackIcons.title("FIND THE SPY") + "\n" + Lang.t(l, "npc.playing", plugin.spy().playingCount()),
+                p -> Spectate.choose(p, "spy")));
         if (at("spb") != null) defs.add(new Def("npc:builder", false, at("spb"), 0, Material.SEA_LANTERN, Material.GOLDEN_HELMET,
                 l -> Lang.t(l, "npc.update") + "\n<aqua>" + PackIcons.title("SPEED BUILDERS") + "\n" + Lang.t(l, "npc.playing", plugin.speedBuilders().playingCount()),
                 p -> Spectate.choose(p, "spb")));
