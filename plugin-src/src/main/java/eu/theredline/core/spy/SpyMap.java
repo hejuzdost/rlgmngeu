@@ -79,7 +79,7 @@ public final class SpyMap {
     /** The outer wall of every map. */
     private static final int E = 64;
     /** Bump to build the maps again. */
-    private static final int VERSION = 3;
+    private static final int VERSION = 4;
 
     public final Def def;
     public final World world;
@@ -125,6 +125,7 @@ public final class SpyMap {
             default -> m.lab();
         }
         m.pickStations(12);
+        m.decor.removeIf(dc -> m.stations.stream().anyMatch(s -> Math.floor(dc.x()) == s.bx() && Math.floor(dc.z()) == s.bz()));
         for (Station s : m.stations) m.placeStation(s);
         if (m.building) {
             w.save();
@@ -199,6 +200,37 @@ public final class SpyMap {
         return (float) Math.toDegrees(Math.atan2(-dx, dz));
     }
 
+    /** A piece of furniture shown by an item display (SpyModels): where its base stands, turned to {@code yaw}. */
+    public record Decor(double x, double y, double z, float yaw, String model) {}
+
+    public final List<Decor> decor = new ArrayList<>();
+    /** Two blocks tall, two cells wide (the second one to the model's right), two cells long (the second in front). */
+    private static final java.util.Set<String> TALL = java.util.Set.of("spy_rack", "spy_vending", "spy_cryopod", "spy_bunk", "spy_board", "spy_plant", "spy_cooler"),
+            WIDE = java.util.Set.of("spy_sofa", "spy_cart"), LONG = java.util.Set.of("spy_bed", "spy_bunk");
+
+    /**
+     * Furniture standing on the floor at (x, z) with its front towards {@code yaw}; invisible barriers under it make it
+     * solid (people walk round it). False when it doesn't fit there.
+     */
+    private boolean furniture(int x, int z, String id, float yaw, Room room) {
+        double a = Math.toRadians(yaw);
+        int fx = (int) Math.round(-Math.sin(a)), fz = (int) Math.round(Math.cos(a));
+        int rx = (int) Math.round(Math.cos(a)), rz = (int) Math.round(Math.sin(a));
+        int[][] cells = WIDE.contains(id) ? new int[][]{{x, z}, {x + rx, z + rz}} : LONG.contains(id) ? new int[][]{{x, z}, {x + fx, z + fz}} : new int[][]{{x, z}};
+        for (int[] c : cells) if (!free(c[0], c[1]) || room != null && !room.ok(c[0], c[1])) return false;
+        for (int[] c : cells) {
+            set(c[0], Y + 1, c[1], "barrier");
+            if (TALL.contains(id)) set(c[0], Y + 2, c[1], "barrier");
+        }
+        decor.add(new Decor(x + 0.5, Y + 1, z + 0.5, yaw, id));
+        return true;
+    }
+
+    /** A small model standing on a counter at (x, z). */
+    private void onCounter(int x, int z, String id, float yaw) {
+        decor.add(new Decor(x + 0.5, Y + 2, z + 0.5, yaw, id));
+    }
+
     /** A spot in front of a piece of furniture at (fx, fz), standing at (x, z). */
     private void spot(int x, int z, int fx, int fz) {
         if (free(x, z)) spots.add(new Spot(x, z, yawTo(fx - x, fz - z)));
@@ -241,8 +273,63 @@ public final class SpyMap {
         policeYaw = yaw;
     }
 
+    /**
+     * A sign with {@code text} (one colour tag, then words; "\n" starts a new line, long names are split) on the wall:
+     * a real glowing wall sign in the block at (x, y, z), facing {@code yaw}. Built into the map (no floating text).
+     */
     private void label(double x, double y, double z, float yaw, String text) {
         labels.add(new Label(x, y, z, yaw, text));
+        String facing = switch (Math.floorMod(Math.round(yaw / 90f), 4)) {
+            case 0 -> "south";
+            case 1 -> "west";
+            case 2 -> "north";
+            default -> "east";
+        };
+        sign((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z), wood() + "_wall_sign[facing=" + facing + "]", text);
+    }
+
+    /** The wood of the map's signs. */
+    private String wood() {
+        return switch (def.key()) {
+            case "village" -> "spruce";
+            case "space" -> "warped";
+            default -> "birch";
+        };
+    }
+
+    /** Puts a sign block and writes up to four glowing lines on its front. */
+    private void sign(int x, int y, int z, String block, String text) {
+        if (!building) return;
+        Block b = world.getBlockAt(x, y, z);
+        b.setBlockData(bd(block), false);
+        if (!(b.getState() instanceof org.bukkit.block.Sign s)) return;
+        var side = s.getSide(org.bukkit.block.sign.Side.FRONT);
+        List<String> lines = signLines(text);
+        for (int i = 0; i < lines.size() && i < 4; i++) side.line(i + (lines.size() <= 2 ? 1 : 0), eu.theredline.core.Text.mm(lines.get(i)));
+        side.setGlowingText(true);
+        s.setWaxed(true);
+        s.update(true, false);
+    }
+
+    /** "<aqua>⚗ CHEMICKÁ LABORATOŘ" -> lines of at most 15 letters, each with the colour. */
+    private static List<String> signLines(String text) {
+        List<String> out = new ArrayList<>();
+        for (String part : text.split("\n")) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^((?:<[^>]+>)*)(.*)$").matcher(part);
+            m.find();
+            String color = m.group(1).replaceAll("</?bold>", ""), words = m.group(2).replaceAll("<[^>]+>", "");
+            StringBuilder line = new StringBuilder();
+            for (String w : words.trim().split(" +")) {
+                if (line.length() > 0 && line.length() + 1 + w.length() > 15) {
+                    out.add(color + line);
+                    line.setLength(0);
+                }
+                if (line.length() > 0) line.append(' ');
+                line.append(w);
+            }
+            if (line.length() > 0) out.add(color + line);
+        }
+        return out;
     }
 
     // ---------------------------------------------------------------- the jail
@@ -253,6 +340,12 @@ public final class SpyMap {
      * Each cell is 3 x 3 inside with a bed, a toilet and a lamp.
      */
     private void cells(boolean alongZ, int front, int start, int n, int depth) {
+        // nothing is put in front of the bars: everyone walking past sees the prisoners
+        for (int w = start; w <= start + n * 4; w++)
+            for (int o = 1; o <= 2; o++) {
+                int x = alongZ ? front - o * depth : w, z = alongZ ? w : front - o * depth;
+                if (in(x, z)) doorway[idx(x, z)] = true;
+            }
         for (int i = 0; i <= n; i++) {
             int w = start + i * 4;
             for (int d = 0; d <= 4; d++) {
@@ -300,8 +393,11 @@ public final class SpyMap {
     // ---------------------------------------------------------------- indoor complexes (the lab, the station)
 
     /** The materials of an indoor map. */
-    private record Pal(String floor, String accent, String roomFloor, String wall, String base, String top, String ceiling, String light,
-                       String outer, String window, String pane, boolean outerWindows) {}
+    private record Pal(String floor, String floor2, String accent, String roomFloor, String wall, String base, String top, String ceiling, String light,
+                       String outer, String window, String pane, boolean outerWindows, String frame, String lintel, String[] wings) {}
+
+    /** Cells of the corridors right outside a door (kept free of benches and machines). */
+    private final boolean[] doorway = new boolean[SIZE * SIZE];
 
     /** The grid of an indoor map: corridors 5 wide at these lines, blocks of rooms between them. */
     private static final int[] CORRIDORS = {-40, -14, 14, 40};
@@ -344,7 +440,7 @@ public final class SpyMap {
     private void complex(Pal p, String[][] plan) {
         for (int x = -E; x <= E; x++)
             for (int z = -E; z <= E; z++) {
-                set(x, Y, z, p.floor());
+                set(x, Y, z, (Math.floorMod(x, 4) < 2) == (Math.floorMod(z, 4) < 2) ? p.floor() : p.floor2());
                 set(x, Y - 1, z, "stone");
                 boolean lamp = Math.floorMod(x, 4) == 2 && Math.floorMod(z, 4) == 2;
                 set(x, Y + 6, z, lamp ? p.light() : p.ceiling());
@@ -400,6 +496,69 @@ public final class SpyMap {
                 for (Room room : rooms) shell(p, room);
                 for (Room room : rooms) furnish(p, room);
             }
+        corridors(p);
+    }
+
+    /**
+     * Life in the corridors: pipes under the ceiling along both walls and, against the walls every few metres,
+     * benches, plants, drink machines, water coolers, bins and info points (never in front of a door); fire
+     * extinguishers hang on the walls between them.
+     */
+    private void corridors(Pal p) {
+        String pipe = def.key().equals("lab") ? "waxed_cut_copper_slab[type=top]" : "polished_andesite_slab[type=top]";
+        int n = 0;
+        for (int c : CORRIDORS)
+            for (int side : new int[]{-2, 2})
+                for (boolean alongZ : new boolean[]{true, false}) {
+                    int line = c + side, out = Integer.signum(side);
+                    for (int k = -E + 2; k <= E - 2; k++) {
+                        if (crossing(k) || Math.abs(line) <= 12 && Math.abs(k) <= 13) continue;
+                        int x = alongZ ? line : k, z = alongZ ? k : line;
+                        set(x, Y + 5, z, pipe);
+                        if (Math.floorMod(k + c * 3 + side, 8) != 0 || nearDoor(line, k, alongZ, 2)) continue;
+                        int ix = alongZ ? line - out : k, iz = alongZ ? k : line - out;   // one step into the corridor
+                        int wx = alongZ ? line + out : k, wz = alongZ ? k : line + out;   // the wall behind
+                        String toWall = alongZ ? face(out, 0) : face(0, out);
+                        switch (n++ % 6) {
+                            case 0 -> {
+                                if (nearDoor(line, k + 1, alongZ, 0) || crossing(k + 1)) break;
+                                set(x, Y + 1, z, "quartz_stairs[facing=" + toWall + "]");
+                                set(alongZ ? x : x + 1, Y + 1, alongZ ? z + 1 : z, "quartz_stairs[facing=" + toWall + "]");
+                            }
+                            case 1 -> furniture(x, z, "spy_plant", yawTo(ix - x, iz - z), null);
+                            case 2 -> {
+                                if (furniture(x, z, "spy_vending", yawTo(ix - x, iz - z), null)) spot(ix, iz, x, z);
+                            }
+                            case 3 -> {
+                                if (furniture(x, z, "spy_cooler", yawTo(ix - x, iz - z), null)) spot(ix, iz, x, z);
+                            }
+                            case 4 -> set(x, Y + 1, z, r.nextBoolean() ? "cauldron" : "composter");
+                            default -> {
+                                set(x, Y + 1, z, "polished_blackstone");
+                                set(x, Y + 2, z, alongZ ? "light_blue_stained_glass_pane[north=true,south=true]" : "light_blue_stained_glass_pane[east=true,west=true]");
+                                spot(ix, iz, x, z);
+                            }
+                        }
+                        // a fire extinguisher on the wall a little further on
+                        int fk = k + 4;
+                        if (!crossing(fk) && !nearDoor(line, fk, alongZ, 8)) set(alongZ ? wx : fk, Y + 2, alongZ ? fk : wz, "red_terracotta");
+                    }
+                }
+    }
+
+    /** Where another corridor crosses (props and pipes stop there). */
+    private static boolean crossing(int k) {
+        for (int c : CORRIDORS) if (Math.abs(k - c) <= 3) return true;
+        return false;
+    }
+
+    /** A door within {@code range} of the corridor edge cell at k (its windows reach 7 further). */
+    private boolean nearDoor(int line, int k, boolean alongZ, int range) {
+        for (int d = -range; d <= range; d++) {
+            int x = alongZ ? line : k + d, z = alongZ ? k + d : line;
+            if (in(x, z) && doorway[idx(x, z)]) return true;
+        }
+        return false;
     }
 
     /** Which side of a room faces the middle of the map ("n", "s", "w", "e"): the jail's bars go there. */
@@ -413,10 +572,12 @@ public final class SpyMap {
     private void shell(Pal p, Room room) {
         for (int x = room.ix1(); x <= room.ix2(); x++)
             for (int z = room.iz1(); z <= room.iz2(); z++) set(x, Y, z, roomFloor(p, room.type, x, z));
+        // the wing's colour runs along the foot of the walls (one colour per quarter of the map)
+        String base = p.wings()[(room.cx() < 0 ? 0 : 1) + (room.cz() < 0 ? 0 : 2)];
         for (int x = room.x1; x <= room.x2; x++)
             for (int z = room.z1; z <= room.z2; z++) {
                 if (x != room.x1 && x != room.x2 && z != room.z1 && z != room.z2) continue;
-                set(x, Y + 1, z, p.base());
+                set(x, Y + 1, z, base);
                 fill(x, Y + 2, z, x, Y + 4, z, p.wall());
                 set(x, Y + 5, z, p.top());
             }
@@ -430,6 +591,17 @@ public final class SpyMap {
                 set(x, Y, z, p.floor());
             }
             if (inner) continue;
+            // a door frame and a lintel; the corridor in front of it stays clear
+            for (int k : new int[]{-2, 2}) {
+                int x = d[0] + (wallAlongX ? k : 0), z = d[1] + (wallAlongX ? 0 : k);
+                fill(x, Y + 1, z, x, Y + 4, z, p.frame());
+            }
+            for (int k = -1; k <= 1; k++) set(d[0] + (wallAlongX ? k : 0), Y + 4, d[1] + (wallAlongX ? 0 : k), p.lintel());
+            for (int k = -3; k <= 3; k++)
+                for (int o = 1; o <= 2; o++) {
+                    int x = d[0] + (wallAlongX ? k : d[2] * o), z = d[1] + (wallAlongX ? d[3] * o : k);
+                    if (in(x, z)) doorway[idx(x, z)] = true;
+                }
             // windows into the corridor on both sides of the door (not at the room's corners)
             String pane = p.pane() + (wallAlongX ? "[east=true,west=true]" : "[north=true,south=true]");
             for (int k = 4; k <= 7; k++)
@@ -504,13 +676,27 @@ public final class SpyMap {
 
     /** One piece of furniture at feet height (and what stands on it), with a work spot in front. */
     private void piece(Room room, int x, int z, String block, String onTop, int fx, int fz, Kind kind) {
+        piece(room, x, z, block, onTop, null, fx, fz, kind);
+    }
+
+    /** The same, three blocks high when {@code above} is set (fume hoods, racks, tall shelves). */
+    private void piece(Room room, int x, int z, String block, String onTop, String above, int fx, int fz, Kind kind) {
         if (block == null || !room.ok(x, z) || !free(x, z)) return;
-        set(x, Y + 1, z, block);
-        if (onTop != null) set(x, Y + 2, z, onTop);
+        float yaw = yawTo(fx, fz);
+        boolean model = block.startsWith("@");
+        // "@id" is a SpyModels piece: on the floor in place of the block, or standing on the counter
+        if (model) {
+            if (!furniture(x, z, block.substring(1), yaw, room)) return;
+        } else set(x, Y + 1, z, block);
+        if (onTop != null) {
+            if (onTop.startsWith("@")) onCounter(x, z, onTop.substring(1), yaw);
+            else set(x, Y + 2, z, onTop);
+        }
+        if (above != null) set(x, Y + 3, z, above);
         int sx = x + fx, sz = z + fz;
         if (room.ok(sx, sz) || inside(room, sx, sz)) {
             if (r.nextInt(3) == 0) spot(sx, sz, x, z);
-            if (kind != null && r.nextInt(4) == 0) candidate(kind, x, z, sx, sz);
+            if (kind != null && !model && r.nextInt(4) == 0) candidate(kind, x, z, sx, sz);
         }
     }
 
@@ -523,15 +709,15 @@ public final class SpyMap {
         int i = 0;
         for (int x = room.ix1() + 1; x < room.ix2(); x++) {
             String[] a = look.apply(i++);
-            piece(room, x, room.iz1(), a[0], a[1], 0, 1, kind);
+            piece(room, x, room.iz1(), a[0], a[1], a.length > 2 ? a[2] : null, 0, 1, kind);
             a = look.apply(i++);
-            piece(room, x, room.iz2(), a[0], a[1], 0, -1, kind);
+            piece(room, x, room.iz2(), a[0], a[1], a.length > 2 ? a[2] : null, 0, -1, kind);
         }
         for (int z = room.iz1() + 1; z < room.iz2(); z++) {
             String[] a = look.apply(i++);
-            piece(room, room.ix1(), z, a[0], a[1], 1, 0, kind);
+            piece(room, room.ix1(), z, a[0], a[1], a.length > 2 ? a[2] : null, 1, 0, kind);
             a = look.apply(i++);
-            piece(room, room.ix2(), z, a[0], a[1], -1, 0, kind);
+            piece(room, room.ix2(), z, a[0], a[1], a.length > 2 ? a[2] : null, -1, 0, kind);
         }
     }
 
@@ -547,19 +733,30 @@ public final class SpyMap {
                 for (int k = 0; k < len; k++) {
                     String[] l = look.apply(i++);
                     int x = alongX ? b + k : a, z = alongX ? a : b + k;
-                    piece(room, x, z, l[0], l[1], alongX ? 0 : 1, alongX ? 1 : 0, kind);
+                    piece(room, x, z, l[0], l[1], l.length > 2 ? l[2] : null, alongX ? 0 : 1, alongX ? 1 : 0, kind);
                 }
     }
 
     private void furnish(Pal p, Room room) {
         switch (room.type) {
             case "chem", "lab" -> {
-                alongWalls(room, i -> new String[]{"white_concrete", i % 5 == 0 ? "brewing_stand" : i % 5 == 2 ? "cauldron" : i % 7 == 3 ? "potted_blue_orchid" : null}, Kind.MEMORY);
-                islands(room, 4, i -> new String[]{"smooth_quartz", i % 3 == 0 ? "brewing_stand" : i % 4 == 1 ? "lightning_rod" : null}, Kind.ORDER);
+                // benches with flasks and microscopes, sinks, fume hoods (glass under a hood), cabinets, a whiteboard
+                alongWalls(room, i -> switch (i % 8) {
+                    case 0 -> new String[]{"iron_block", "glass", "iron_trapdoor[half=top,open=false]"};
+                    case 1 -> new String[]{"white_concrete", "@spy_flasks"};
+                    case 2 -> new String[]{"water_cauldron[level=3]", null};
+                    case 3 -> new String[]{"white_concrete", "@spy_microscope"};
+                    case 4 -> new String[]{"@spy_cabinet", null};
+                    case 5 -> new String[]{"smooth_quartz", "brewing_stand"};
+                    case 6 -> new String[]{"white_concrete", "decorated_pot"};
+                    default -> new String[]{"@spy_board", null};
+                }, Kind.MEMORY);
+                islands(room, 4, i -> new String[]{"smooth_quartz", i % 4 == 0 ? "@spy_microscope" : i % 4 == 2 ? "@spy_flasks" : i % 4 == 1 ? "brewing_stand" : null}, Kind.ORDER);
             }
             case "bio" -> {
-                alongWalls(room, i -> new String[]{"prismarine_bricks", i % 2 == 0 ? "light_blue_stained_glass" : "sea_lantern"}, Kind.MEMORY);
-                islands(room, 3, i -> new String[]{"smooth_quartz", i % 3 == 1 ? "slime_block" : "glass"}, Kind.ORDER);
+                alongWalls(room, i -> i % 4 == 3 ? new String[]{"@spy_plant", null}
+                        : new String[]{"prismarine_bricks", i % 2 == 0 ? "light_blue_stained_glass" : "sea_lantern", i % 2 == 0 ? "light_blue_stained_glass" : null}, Kind.MEMORY);
+                islands(room, 3, i -> new String[]{"smooth_quartz", i % 3 == 1 ? "@spy_microscope" : i % 3 == 0 ? "@spy_flasks" : "slime_block"}, Kind.ORDER);
             }
             case "greenhouse", "hydro" -> {
                 for (int x = room.ix1(); x <= room.ix2(); x++)
@@ -567,39 +764,57 @@ public final class SpyMap {
                 if (room.type.equals("hydro")) for (int x = room.ix1() + 2; x < room.ix2(); x += 4) for (int z = room.iz1() + 2; z < room.iz2(); z += 4) set(x, Y + 6, z, "glowstone");
                 islands(room, 5, i -> new String[]{room.type.equals("hydro") ? "light_gray_concrete" : "rooted_dirt",
                         pick("azalea", "flowering_azalea", "fern", "sweet_berry_bush[age=3]", "potted_cactus")}, Kind.MEMORY);
-                alongWalls(room, i -> new String[]{"mud_bricks", i % 2 == 0 ? "moss_block" : "flowering_azalea_leaves[persistent=true]"}, null);
+                alongWalls(room, i -> i % 3 == 0 ? new String[]{"@spy_plant", null} : new String[]{"mud_bricks", i % 2 == 0 ? "moss_block" : "flowering_azalea_leaves[persistent=true]"}, Kind.MEMORY);
             }
             case "server", "comms" -> {
-                islands(room, 5, i -> new String[]{"polished_blackstone_bricks", "observer[facing=" + (i % 2 == 0 ? "south" : "north") + "]"}, Kind.WIRES);
-                alongWalls(room, i -> new String[]{"black_concrete", i % 3 == 0 ? "redstone_lamp" : "polished_deepslate"}, Kind.WIRES);
+                // rows of tall racks, consoles and cable trays along the walls
+                islands(room, 5, i -> new String[]{"@spy_rack", null}, null);
+                alongWalls(room, i -> i % 3 == 0 ? new String[]{"@spy_console", null}
+                        : new String[]{"black_concrete", i % 2 == 0 ? "verdant_froglight" : "polished_deepslate", "iron_bars"}, Kind.WIRES);
             }
-            case "office", "conference", "archive" -> {
-                if (room.type.equals("archive")) {
-                    islands(room, 5, i -> new String[]{"bookshelf", "bookshelf"}, Kind.ORDER);
-                    alongWalls(room, i -> new String[]{i % 4 == 0 ? "lectern" : "chiseled_bookshelf", null}, Kind.ORDER);
-                } else if (room.type.equals("conference")) {
-                    int cx = room.cx(), cz = room.cz();
-                    boolean alongX = room.ix2() - room.ix1() >= room.iz2() - room.iz1();
-                    for (int k = -4; k <= 4; k++) {
-                        int x = cx + (alongX ? k : 0), z = cz + (alongX ? 0 : k);
-                        piece(room, x, z, "dark_oak_slab[type=top]", k % 2 == 0 ? "potted_fern" : null, alongX ? 0 : 1, alongX ? 1 : 0, Kind.CODE);
-                        int ox = alongX ? 0 : 2, oz = alongX ? 2 : 0;
-                        if (free(x + ox, z + oz)) spot(x + ox - (alongX ? 0 : 1), z + oz - (alongX ? 1 : 0), x, z);
+            case "office" -> {
+                islands(room, 2, i -> new String[]{"@spy_desk", null}, null);
+                alongWalls(room, i -> switch (i % 5) {
+                    case 0 -> new String[]{"@spy_cabinet", null};
+                    case 1 -> new String[]{"bookshelf", "potted_oak_sapling"};
+                    case 2 -> new String[]{"@spy_plant", null};
+                    case 3 -> new String[]{"bookshelf", "bookshelf"};
+                    default -> new String[]{"dropper[facing=up]", null};
+                }, Kind.CODE);
+            }
+            case "archive" -> {
+                islands(room, 5, i -> new String[]{"bookshelf", "bookshelf", "chiseled_bookshelf"}, Kind.ORDER);
+                alongWalls(room, i -> i % 4 == 0 ? new String[]{"lectern", null} : i % 4 == 2 ? new String[]{"@spy_cabinet", null} : new String[]{"chiseled_bookshelf", "bookshelf"}, Kind.ORDER);
+            }
+            case "conference" -> {
+                int cx = room.cx(), cz = room.cz();
+                boolean alongX = room.ix2() - room.ix1() >= room.iz2() - room.iz1();
+                for (int k = -4; k <= 4; k++) {
+                    int x = cx + (alongX ? k : 0), z = cz + (alongX ? 0 : k);
+                    piece(room, x, z, "dark_oak_slab[type=top]", k % 3 == 0 ? "potted_fern" : null, alongX ? 0 : 1, alongX ? 1 : 0, Kind.CODE);
+                    if (k % 2 == 0) {
+                        int ox = alongX ? 0 : 1, oz = alongX ? 1 : 0;
+                        furniture(x + ox, z + oz, "spy_chair", yawTo(-ox, -oz), room);
+                        furniture(x - ox, z - oz, "spy_chair", yawTo(ox, oz), room);
                     }
-                    alongWalls(room, i -> new String[]{i % 6 == 0 ? "potted_bamboo" : "dark_oak_planks", i % 3 == 0 ? "black_concrete" : null}, Kind.CODE);
-                } else {
-                    islands(room, 2, i -> new String[]{"spruce_slab[type=top]", i % 2 == 0 ? "black_stained_glass_pane[east=true,west=true]" : "potted_fern"}, Kind.CODE);
-                    alongWalls(room, i -> new String[]{i % 5 == 0 ? "dropper[facing=up]" : "bookshelf", i % 5 == 0 ? null : (i % 3 == 0 ? "potted_oak_sapling" : null)}, Kind.CODE);
                 }
+                alongWalls(room, i -> i % 4 == 0 ? new String[]{"@spy_board", null} : i % 4 == 2 ? new String[]{"@spy_plant", null} : new String[]{"dark_oak_planks", "black_concrete"}, Kind.CODE);
             }
             case "cafeteria", "mess" -> {
-                islands(room, 3, i -> new String[]{"birch_slab[type=top]", i % 3 == 1 ? "cake" : null}, Kind.CATCH);
-                alongWalls(room, i -> new String[]{i % 4 == 0 ? "smoker[facing=north]" : i % 4 == 2 ? "red_concrete" : "smooth_stone",
-                        i % 4 == 2 ? "glass" : i % 5 == 1 ? "barrel[facing=up]" : null}, Kind.CATCH);
+                islands(room, 3, i -> new String[]{"@spy_table", null}, null);
+                alongWalls(room, i -> switch (i % 6) {
+                    case 0 -> new String[]{"@spy_vending", null};
+                    case 1 -> new String[]{"@spy_cooler", null};
+                    case 2 -> new String[]{"smoker[facing=north,lit=true]", null};
+                    case 3 -> new String[]{"smooth_stone", "cake"};
+                    case 4 -> new String[]{"barrel[facing=up]", null};
+                    default -> new String[]{"smooth_stone", "@spy_apples"};
+                }, Kind.CATCH);
             }
             case "storage", "cargo" -> {
-                islands(room, 5, i -> new String[]{i % 2 == 0 ? "barrel[facing=up]" : "spruce_planks", i % 3 == 0 ? "chest[facing=south]" : "barrel[facing=up]"}, Kind.CODE);
-                alongWalls(room, i -> new String[]{"dark_oak_planks", i % 2 == 0 ? "iron_trapdoor[half=bottom,open=false]" : null}, Kind.CODE);
+                islands(room, 5, i -> i % 2 == 0 ? new String[]{"@spy_crates", null}
+                        : new String[]{"barrel[facing=up]", i % 3 == 0 ? "chest[facing=south]" : "barrel[facing=up]", "spruce_slab"}, Kind.CODE);
+                alongWalls(room, i -> i % 3 == 0 ? new String[]{"@spy_sacks", null} : new String[]{"dark_oak_planks", i % 2 == 0 ? "iron_trapdoor[half=bottom,open=false]" : "barrel[facing=up]"}, Kind.CODE);
             }
             case "reactor", "engine" -> {
                 int cx = room.cx(), cz = room.cz();
@@ -616,33 +831,44 @@ public final class SpyMap {
                         set(cx + dx, Y + 5, cz + dz, "iron_block");
                     }
                 for (int[] c : new int[][]{{-2, 0}, {2, 0}, {0, -2}, {0, 2}}) set(cx + c[0], Y + 1, cz + c[1], "end_rod[facing=up]");
-                alongWalls(room, i -> new String[]{i % 3 == 0 ? "target" : "polished_blackstone", i % 3 == 0 ? "lever[face=floor,facing=north]" : "light_blue_stained_glass_pane"}, Kind.WIRES);
+                alongWalls(room, i -> i % 2 == 0 ? new String[]{"@spy_console", null} : new String[]{"target", "lever[face=floor,facing=north]"}, Kind.WIRES);
             }
             case "robotics", "gym" -> {
                 if (room.type.equals("gym")) islands(room, 2, i -> new String[]{"black_concrete", i % 2 == 0 ? "iron_bars" : null}, Kind.CATCH);
-                else islands(room, 3, i -> new String[]{i % 3 == 1 ? "smithing_table" : "iron_block", i % 3 == 1 ? null : (i % 2 == 0 ? "observer[facing=south]" : "lightning_rod")}, Kind.WIRES);
-                alongWalls(room, i -> new String[]{i % 4 == 0 ? "anvil[facing=north]" : "crafter[orientation=north_up]", i % 3 == 0 ? "lightning_rod" : null}, Kind.WIRES);
+                else islands(room, 3, i -> new String[]{i % 3 == 1 ? "smithing_table" : "iron_block", i % 3 == 1 ? null : "@spy_arm"}, Kind.WIRES);
+                alongWalls(room, i -> i % 3 == 0 ? new String[]{"@spy_console", null} : new String[]{i % 3 == 1 ? "anvil[facing=north]" : "crafter[orientation=north_up]", null}, Kind.WIRES);
             }
             case "medical", "medbay" -> {
-                alongWalls(room, i -> new String[]{i % 3 == 2 ? "quartz_bricks" : "white_wool", i % 3 == 2 ? "brewing_stand" : (i % 3 == 0 ? "white_carpet" : null)}, Kind.MEMORY);
-                islands(room, 2, i -> new String[]{"white_concrete", i % 2 == 0 ? "potted_white_tulip" : null}, Kind.ORDER);
+                boolean space = room.type.equals("medbay");
+                alongWalls(room, i -> switch (i % 4) {
+                    case 0 -> new String[]{space ? "@spy_cryopod" : "@spy_bed", null};
+                    case 1 -> new String[]{"quartz_bricks", "brewing_stand"};
+                    case 2 -> new String[]{"@spy_cabinet", null};
+                    default -> new String[]{space ? "@spy_bed" : "@spy_plant", null};
+                }, Kind.MEMORY);
+                islands(room, 2, i -> new String[]{"white_concrete", i % 2 == 0 ? "potted_white_tulip" : "@spy_microscope"}, Kind.ORDER);
             }
-            case "lounge", "observation", "crew" -> {
-                if (room.type.equals("crew")) alongWalls(room, i -> new String[]{i % 3 == 0 ? "iron_block" : "light_gray_wool", i % 3 == 0 ? "iron_trapdoor[half=top,open=false]" : "light_gray_wool"}, Kind.CATCH);
-                else alongWalls(room, i -> new String[]{i % 4 == 0 ? "potted_flowering_azalea_bush" : (room.type.equals("lounge") ? "red_wool" : "cyan_wool"), null}, Kind.CATCH);
-                islands(room, 2, i -> new String[]{"spruce_slab[type=top]", i % 2 == 0 ? "potted_red_tulip" : null}, Kind.CATCH);
+            case "lounge", "observation" -> {
+                alongWalls(room, i -> switch (i % 5) {
+                    case 0 -> new String[]{"@spy_sofa", null};
+                    case 2 -> new String[]{"@spy_plant", null};
+                    case 4 -> new String[]{"@spy_vending", null};
+                    default -> new String[]{"spruce_slab[type=top]", i % 2 == 0 ? "potted_red_tulip" : null};
+                }, Kind.CATCH);
+                islands(room, 2, i -> new String[]{"spruce_slab[type=top]", i % 2 == 0 ? "potted_azure_bluet" : null}, Kind.CATCH);
             }
+            case "crew" -> alongWalls(room, i -> i % 3 == 0 ? new String[]{"iron_block", "iron_trapdoor[half=top,open=false]"} : new String[]{"@spy_bunk", null}, Kind.CATCH);
             case "containment" -> {
-                islands(room, 3, i -> new String[]{"glass", i % 3 == 1 ? "slime_block" : "glass"}, Kind.MEMORY);
-                alongWalls(room, i -> new String[]{"polished_deepslate", i % 2 == 0 ? "crying_obsidian" : "sculk"}, Kind.MEMORY);
+                islands(room, 3, i -> new String[]{"glass", i % 3 == 1 ? "slime_block" : "glass", "glass"}, Kind.MEMORY);
+                alongWalls(room, i -> i % 3 == 0 ? new String[]{"@spy_console", null} : new String[]{"polished_deepslate", i % 2 == 0 ? "crying_obsidian" : "sculk"}, Kind.MEMORY);
             }
             case "bridge" -> {
                 int cx = room.cx(), cz = room.cz();
                 for (int k = -5; k <= 5; k++) {
-                    piece(room, cx + k, room.iz1() + 2, "polished_blackstone_slab[type=top]", "light_blue_stained_glass_pane[east=true,west=true]", 0, 1, Kind.CATCH);
-                    piece(room, cx + k, room.iz2() - 2, "polished_blackstone_slab[type=top]", "light_blue_stained_glass_pane[east=true,west=true]", 0, -1, Kind.CATCH);
+                    piece(room, cx + k, room.iz1() + 2, k % 2 == 0 ? "@spy_console" : "polished_blackstone_slab[type=top]", k % 2 == 0 ? null : "light_blue_stained_glass_pane[east=true,west=true]", 0, 1, Kind.CATCH);
+                    piece(room, cx + k, room.iz2() - 2, k % 2 == 0 ? "@spy_console" : "polished_blackstone_slab[type=top]", k % 2 == 0 ? null : "light_blue_stained_glass_pane[east=true,west=true]", 0, -1, Kind.CATCH);
                 }
-                set(cx, Y + 1, cz, "quartz_stairs[facing=north]");
+                furniture(cx, cz, "spy_chair", 180f, room);
                 alongWalls(room, i -> new String[]{"polished_blackstone", i % 2 == 0 ? "light_blue_stained_glass" : "black_stained_glass"}, Kind.CATCH);
             }
             case "docking" -> {
@@ -656,7 +882,7 @@ public final class SpyMap {
                         if (Math.abs(dz) <= 1 && Math.abs(dx) <= 4) set(cx + dx, Y + 4, cz + dz, "light_gray_concrete");
                     }
                 set(cx - 7, Y + 2, cz, "orange_concrete");
-                alongWalls(room, i -> new String[]{i % 3 == 0 ? "barrel[facing=up]" : "iron_block", null}, Kind.CODE);
+                alongWalls(room, i -> i % 2 == 0 ? new String[]{"@spy_crates", null} : new String[]{"iron_block", "barrel[facing=up]"}, Kind.CODE);
             }
             case "detention", "brig" -> detention(room);
             default -> alongWalls(room, i -> new String[]{"smooth_stone", null}, Kind.CODE);
@@ -683,8 +909,7 @@ public final class SpyMap {
         int ox = alongZ ? front + 6 * depth : room.cx(), oz = alongZ ? room.cz() : front + 6 * depth;
         for (int k = -3; k <= 3; k += 2) {
             int x = ox + (alongZ ? 0 : k), z = oz + (alongZ ? k : 0);
-            set(x, Y + 1, z, "polished_blackstone_slab[type=top]");
-            set(x, Y + 2, z, alongZ ? "black_stained_glass_pane[north=true,south=true]" : "black_stained_glass_pane[east=true,west=true]");
+            furniture(x, z, "spy_desk", alongZ ? yawTo(depth, 0) : yawTo(0, depth), null);
         }
         int px = alongZ ? front + 9 * depth : room.cx(), pz = alongZ ? room.cz() : front + 9 * depth;
         police(px, pz, alongZ ? yawTo(-depth, 0) : yawTo(0, -depth));
@@ -742,14 +967,14 @@ public final class SpyMap {
             set(5, Y + 1, k, "quartz_stairs[facing=east]");
         }
         for (int[] c : new int[][]{{0, -7}, {0, 7}, {-7, 0}, {7, 0}}) spot(c[0], c[1], 0, 0);
-        label(0.5, Y + 10.8, 0.5, 0, helix ? "<aqua><bold>LABORATOŘ HELIX" : "<aqua><bold>STANICE ORION");
     }
 
     // ---------------------------------------------------------------- map 1: the lab
 
     private void lab() {
-        Pal p = new Pal("light_gray_concrete", "cyan_terracotta", "white_concrete", "white_concrete", "light_gray_concrete", "smooth_quartz",
-                "smooth_quartz", "sea_lantern", "white_concrete", "glass", "glass_pane", false);
+        Pal p = new Pal("light_gray_concrete", "smooth_stone", "cyan_terracotta", "white_concrete", "white_concrete", "light_gray_concrete", "smooth_quartz",
+                "smooth_quartz", "sea_lantern", "white_concrete", "glass", "glass_pane", false, "quartz_pillar[axis=y]", "light_blue_stained_glass",
+                new String[]{"cyan_terracotta", "lime_terracotta", "orange_terracotta", "purple_terracotta"});
         complex(p, new String[][]{
                 {"storage", "chem|office", "greenhouse", "server", "reactor"},
                 {"office|office", "bio", "cafeteria", "chem", "robotics"},
@@ -762,8 +987,9 @@ public final class SpyMap {
     // ---------------------------------------------------------------- map 3: the space station
 
     private void station() {
-        Pal p = new Pal("gray_concrete", "light_blue_concrete", "light_gray_concrete", "light_gray_concrete", "iron_block", "polished_andesite",
-                "polished_andesite", "verdant_froglight", "white_concrete", "light_blue_stained_glass", "light_gray_stained_glass_pane", true);
+        Pal p = new Pal("gray_concrete", "polished_andesite", "light_blue_concrete", "light_gray_concrete", "light_gray_concrete", "iron_block", "polished_andesite",
+                "polished_andesite", "verdant_froglight", "white_concrete", "light_blue_stained_glass", "light_gray_stained_glass_pane", true, "iron_block", "cyan_stained_glass",
+                new String[]{"light_blue_concrete", "yellow_concrete", "red_concrete", "lime_concrete"});
         complex(p, new String[][]{
                 {"cargo", "observation", "bridge", "comms", "engine"},
                 {"crew|crew", "hydro", "mess", "lab", "docking"},
@@ -819,6 +1045,12 @@ public final class SpyMap {
         int[][] st = {{-9, -10, 0, 1}, {9, -10, 0, 1}, {-9, 10, 0, -1}, {9, 10, 0, -1}, {-11, 0, 1, 0}, {11, 6, -1, 0}};
         for (int i = 0; i < st.length; i++) stall(st[i][0], st[i][1], st[i][2], st[i][3], cols[i]);
         for (int[] c : new int[][]{{-14, -14}, {14, -14}, {-14, 14}, {14, 14}}) lamp(c[0], c[1]);
+        // carts and crates of goods round the market
+        furniture(-6, -13, "spy_cart", 0f, null);
+        furniture(5, 12, "spy_cart", 180f, null);
+        furniture(-13, -6, "spy_crates", 90f, null);
+        furniture(12, -3, "spy_sacks", -90f, null);
+        furniture(-12, 8, "spy_sacks", 90f, null);
 
         // the church (north), the jail (east of the square), the tavern (west), shops and houses
         church(-9, -56, 9, -30);
@@ -926,7 +1158,8 @@ public final class SpyMap {
         for (int k = -1; k <= 1; k++) {
             int cx = x + (alongX ? k : 0), cz = z + (alongX ? 0 : k);
             set(cx, Y + 1, cz, k == 0 ? "barrel[facing=up]" : "spruce_planks");
-            set(cx, Y + 2, cz, pick("melon", "pumpkin", "hay_block", "air"));
+            if (k == 0) set(cx, Y + 2, cz, pick("melon", "pumpkin", "hay_block"));
+            else onCounter(cx, cz, pick("spy_apples", "spy_sacks", "spy_apples"), yawTo(dx, dz));
             spot(cx + dx, cz + dz, cx, cz);
             spot(cx - dx, cz - dz, cx, cz);
             if (k == 0) candidate(Kind.CATCH, cx, cz, cx + dx, cz + dz);
@@ -962,6 +1195,17 @@ public final class SpyMap {
                     set(x, Y + 1, z, corner ? frame + "[axis=y]" : "cobblestone");
                 } else fill(x, Y + 1, z, x, Y + 4, z, "air");
             }
+        // half-timbering: dark posts every three blocks and a beam under the roof
+        String beam = frame.replace("_log", "");
+        for (int x = x1; x <= x2; x++)
+            for (int z = z1; z <= z2; z++) {
+                boolean edge = x == x1 || x == x2 || z == z1 || z == z2, corner = (x == x1 || x == x2) && (z == z1 || z == z2);
+                if (!edge || corner) continue;
+                boolean alongWallX = z == z1 || z == z2;
+                int along = alongWallX ? x - x1 : z - z1;
+                if (along % 3 == 0) fill(x, Y + 2, z, x, Y + 3, z, frame + "[axis=y]");
+                set(x, Y + 4, z, "stripped_" + beam + "_log[axis=" + (alongWallX ? "x" : "z") + "]");
+            }
         // windows
         for (int x = x1 + 2; x < x2 - 1; x += 3) {
             fill(x, Y + 2, z1, x, Y + 3, z1, "glass_pane[east=true,west=true]");
@@ -983,6 +1227,13 @@ public final class SpyMap {
         // a gable roof along the longer side
         boolean alongX = x2 - x1 >= z2 - z1;
         int a1 = alongX ? z1 - 1 : x1 - 1, a2 = alongX ? z2 + 1 : x2 + 1, b1 = alongX ? x1 - 1 : z1 - 1, b2 = alongX ? x2 + 1 : z2 + 1;
+        // a brick chimney at one gable end, smoke from a campfire on top
+        {
+            int top = Y + 5 + (a2 - a1) / 2 + 2;
+            int chx = alongX ? x2 : (x1 + x2) / 2, chz = alongX ? (z1 + z2) / 2 : z2;
+            fill(chx, Y + 4, chz, chx, top, chz, "bricks");
+            set(chx, top + 1, chz, "campfire[lit=true,signal_fire=false,facing=north]");
+        }
         for (int k = 0; a1 + k <= a2 - k; k++) {
             int y = Y + 5 + k;
             for (int b = b1; b <= b2; b++) {
@@ -1007,13 +1258,21 @@ public final class SpyMap {
             case "tavern" -> {
                 // the bar along the back wall, tables with stools
                 alongWalls(room, i -> new String[]{i % 3 == 0 ? "barrel[facing=east]" : "spruce_planks", i % 4 == 1 ? "potted_red_mushroom" : null}, Kind.ORDER);
-                islands(room, 2, i -> new String[]{"spruce_slab[type=top]", i % 2 == 0 ? "candle[candles=3,lit=true]" : null}, Kind.CATCH);
-                label(mx + 0.5 + dx * 0.6, Y + 4.2, mz + 0.5 + dz * 0.6, yawTo(dx, dz), "<gold>🍺 HOSPODA U DUBU");
+                // wooden tables with stools round them
+                for (int x = ix1 + 2; x <= ix2 - 2; x += 4)
+                    for (int z = iz1 + 2; z <= iz2 - 2; z += 4) {
+                        if (!furniture(x, z, "spy_table", 0f, room)) continue;
+                        furniture(x + 1, z, "spy_stool", 90f, room);
+                        furniture(x - 1, z, "spy_stool", -90f, room);
+                        spot(x, z + 1, x, z);
+                        spot(x, z - 1, x, z);
+                    }
+                label(mx + 0.5 + dx * 0.6, Y + 4.2, mz + 0.5 + dz * 0.6, yawTo(dx, dz), "<gold>HOSPODA\n<gold>U DUBU");
             }
             case "bakery" -> {
                 alongWalls(room, i -> new String[]{i % 3 == 0 ? "furnace[facing=north,lit=true]" : i % 3 == 1 ? "smoker[facing=north,lit=true]" : "smooth_stone", i % 3 == 2 ? "cake" : null}, Kind.MEMORY);
-                islands(room, 3, i -> new String[]{"spruce_slab[type=top]", i % 2 == 0 ? "hay_block" : null}, Kind.ORDER);
-                label(mx + 0.5 + dx * 0.6, Y + 4.2, mz + 0.5 + dz * 0.6, yawTo(dx, dz), "<gold>🍞 PEKAŘSTVÍ");
+                islands(room, 3, i -> i % 3 == 1 ? new String[]{"@spy_sacks", null} : new String[]{"spruce_slab[type=top]", i % 2 == 0 ? "cake" : null}, Kind.ORDER);
+                label(mx + 0.5 + dx * 0.6, Y + 4.2, mz + 0.5 + dz * 0.6, yawTo(dx, dz), "<gold>PEKAŘSTVÍ");
             }
             default -> {
                 // a bed, a table, a chest, a stove
@@ -1026,7 +1285,13 @@ public final class SpyMap {
                 piece(room, ix2, iz1, "crafting_table", null, -1, 0, Kind.MEMORY);
                 piece(room, ix2, iz2, "furnace[facing=west,lit=true]", null, -1, 0, Kind.CODE);
                 piece(room, ix1, iz2, "chest[facing=east]", null, 1, 0, Kind.CODE);
-                piece(room, (ix1 + ix2) / 2, (iz1 + iz2) / 2, "oak_slab[type=top]", "potted_poppy", 1, 0, Kind.ORDER);
+                int tx = (ix1 + ix2) / 2, tz = (iz1 + iz2) / 2;
+                if (furniture(tx, tz, "spy_table", 0f, room)) {
+                    furniture(tx + 1, tz, "spy_stool", 90f, room);
+                    furniture(tx - 1, tz, "spy_stool", -90f, room);
+                    spot(tx, tz + 1, tx, tz);
+                }
+                if (room.ok(ix1 + 1, iz2)) furniture(ix1 + 1, iz2, r.nextBoolean() ? "spy_sacks" : "spy_crates", 180f, room);
                 piece(room, ix2, (iz1 + iz2) / 2, "bookshelf", null, -1, 0, null);
             }
         }
@@ -1094,7 +1359,7 @@ public final class SpyMap {
         spot(cx, z1 + 5, cx, z1 + 3);
         for (int z = z1 + 3; z < z2; z += 6) set(cx, Y + 6, z, "light[level=14]");
         for (int z = z1 + 3; z < z2; z += 6) for (int x : new int[]{x1 + 2, x2 - 2}) set(x, Y + 5, z, "light[level=12]");
-        label(cx + 0.5, Y + 5.3, z2 + 1.1, 0, "<gold>✝ KOSTEL SV. VÁCLAVA");
+        label(cx + 0.5, Y + 5.3, z2 + 1.1, 0, "<gold>✝ KOSTEL\n<gold>SV. VÁCLAVA");
     }
 
     /** The jail ("šatlava") on the square: cells barred towards the square, the police office behind them. */
@@ -1125,8 +1390,8 @@ public final class SpyMap {
         alongWalls(room, i -> new String[]{i % 3 == 0 ? "barrel[facing=up]" : null, null}, null);
         for (int z = z1 + 2; z < z2; z += 4) set(x1 + 7, Y + 4, z, "light[level=13]");
         police(x1 + 9, (z1 + z2) / 2, yawTo(-1, 0));
-        label(dx + 0.5, Y + 4.4, z1 - 0.6, 180, "<blue><bold>⚑ POLICIE</bold> <gray>· <red>ŠATLAVA");
-        label(x1 - 0.6, Y + 5.3, (z1 + z2) / 2 + 0.5, 90, "<red><bold>⛓ ŠATLAVA ⛓");
+        label(dx + 0.5, Y + 4.4, z1 - 0.6, 180, "<blue>⚑ POLICIE");
+        label(x1 - 0.6, Y + 5.3, (z1 + z2) / 2 + 0.5, 90, "<red>⛓ ŠATLAVA ⛓");
     }
 
     /** The blacksmith: an open workshop (north side open) with an anvil, a forge and tools. */
@@ -1148,7 +1413,7 @@ public final class SpyMap {
         piece(room, (x1 + x2) / 2, (z1 + z2) / 2, "anvil[facing=east]", null, 0, -1, Kind.WIRES);
         piece(room, x1 + 2, z1 + 2, "barrel[facing=up]", null, 1, 0, null);
         set((x1 + x2) / 2, Y + 4, (z1 + z2) / 2, "light[level=13]");
-        label((x1 + x2) / 2 + 0.5, Y + 4.6, z1 - 0.2, 180, "<gray>⚒ KOVÁRNA");
+        sign((x1 + x2) / 2, Y + 4, z1, "spruce_hanging_sign[rotation=8,attached=false]", "<gold>⚒ KOVÁRNA");
     }
 
     /** A big barn with hay bales, open to the south. */
@@ -1167,8 +1432,9 @@ public final class SpyMap {
         }
         Room room = new Room("barn", x1, z1, x2, z2);
         room.doors.add(new int[]{cx, z2, 0, 1});
-        alongWalls(room, i -> new String[]{"hay_block", i % 2 == 0 ? "hay_block" : null}, Kind.CATCH);
+        alongWalls(room, i -> i % 4 == 0 ? new String[]{"@spy_sacks", null} : new String[]{"hay_block", i % 2 == 0 ? "hay_block" : null}, Kind.CATCH);
         islands(room, 3, i -> new String[]{i % 3 == 1 ? "composter" : "hay_block", null}, Kind.MEMORY);
+        furniture(cx - 4, z2 - 3, "spy_cart", 0f, room);
         set(cx, Y + 5, (z1 + z2) / 2, "light[level=12]");
         label(cx + 0.5, Y + 5.5, z2 + 1.1, 0, "<gold>STODOLA");
     }
@@ -1217,10 +1483,19 @@ public final class SpyMap {
         cells = list.stream().mapToInt(Integer::intValue).toArray();
         stations.removeIf(s -> !walkable(s.sx(), s.sz()));
         spots.removeIf(s -> !walkable(s.x(), s.z()));
+        // the townspeople never stand at the stations: only the spies do
+        spots.removeIf(s -> nearStation(s.x(), s.z()));
     }
 
     private static final int[][] DIRS4 = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     private static final int[][] DIRS8 = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+
+    /** Within two blocks of a station (its block or where it is worked from). */
+    public boolean nearStation(int x, int z) {
+        for (Station s : stations)
+            if (Math.abs(s.sx() - x) <= 2 && Math.abs(s.sz() - z) <= 2 || Math.abs(s.bx() - x) <= 2 && Math.abs(s.bz() - z) <= 2) return true;
+        return false;
+    }
 
     public int cellCount() {
         return cells.length;

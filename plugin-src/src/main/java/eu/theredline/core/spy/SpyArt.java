@@ -26,6 +26,11 @@ public final class SpyArt {
         m.put("assets/rlgmng/textures/entity/equipment/humanoid_leggings/" + PRISONER + ".png", prisonerLegs());
         m.put("assets/rlgmng/items/" + CUFFS + ".json", "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"rlgmng:item/" + CUFFS + "\"}}");
         m.put("assets/rlgmng/models/item/" + CUFFS + ".json", cuffs());
+        // the furniture of the maps (shown by item displays)
+        for (var model : SpyModels.all().entrySet()) {
+            m.put("assets/rlgmng/items/" + model.getKey() + ".json", "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"rlgmng:item/" + model.getKey() + "\"}}");
+            m.put("assets/rlgmng/models/item/" + model.getKey() + ".json", model.getValue());
+        }
         // the people of the maps
         for (var skin : SpySkins.all().entrySet()) m.put("assets/rlgmng/textures/entity/npc/spy_" + skin.getKey() + ".png", skin.getValue());
         return m;

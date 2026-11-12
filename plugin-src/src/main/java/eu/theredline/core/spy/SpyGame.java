@@ -450,17 +450,6 @@ public final class SpyGame implements Arena {
         timeLeft = round();
 
         for (int i = 0, n = npcCount(ps.size()); i < n; i++) spawnNpc(m);
-        for (SpyMap.Station s : m.stations)
-            for (Lang.Language l : Lang.Language.values()) {
-                TextDisplay d = world.spawn(m.at(s.bx(), s.bz()).add(0, 1.6, 0), TextDisplay.class, t -> {
-                    t.text(Text.mm("<yellow>✦ <white>" + Lang.t(l, s.kind().key())));
-                    t.setBillboard(Display.Billboard.CENTER);
-                    t.setVisibleByDefault(false);
-                    t.setPersistent(false);
-                    t.addScoreboardTag(TAG);
-                });
-                labels.add(new Label(d, l));
-            }
 
         Location ps0 = m.police();
         for (Player p : ps) {
@@ -495,16 +484,21 @@ public final class SpyGame implements Arena {
             assign(p, -1);
             p.getInventory().setItem(8, shopItem(p));
         }
-        // the room signs over the doors, and the jail's doors all shut
-        for (SpyMap.Label l : m.labels)
-            world.spawn(new Location(world, l.x(), l.y(), l.z(), l.yaw(), 0f), TextDisplay.class, t -> {
-                t.text(Text.mm("<bold>" + l.text()));
-                t.setBillboard(Display.Billboard.VERTICAL);
-                t.setBackgroundColor(Color.fromARGB(150, 10, 12, 20));
-                t.setPersistent(false);
-                t.addScoreboardTag(TAG);
-            });
+        // the jail's doors all shut (the room signs are real signs, built into the map)
         for (SpyMap.Cell c : m.jail) m.door(c, false);
+        // the furniture: resource pack models on item displays (barriers in the map make them solid)
+        for (SpyMap.Decor d : m.decor)
+            world.spawn(new Location(world, d.x(), d.y() + 0.5, d.z(), d.yaw(), 0f), org.bukkit.entity.ItemDisplay.class, it -> {
+                ItemStack model = new ItemStack(Material.PAPER);
+                var meta = model.getItemMeta();
+                meta.setItemModel(new org.bukkit.NamespacedKey("rlgmng", d.model()));
+                model.setItemMeta(meta);
+                it.setItemStack(model);
+                it.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.NONE);
+                it.setRotation(d.yaw(), 0f);
+                it.setPersistent(false);
+                it.addScoreboardTag(TAG);
+            });
         cellUse.clear();
         announce("spy.news.start", spiesAtStart);
         // the spies see the stations' names and the marks over each other's heads
@@ -847,10 +841,15 @@ public final class SpyGame implements Arena {
             return panic > 0 || plan == 2 || wait > 0 && plan != 0;
         }
 
+        /** Head pitch (looking up or down), a crouch, a hop and a burst of punches in progress (ticks left). */
+        float pitch, goalPitch;
+        int crouch, hop, punches, punchIn;
+
         void tick() {
             if (m == null || !m.isValid()) return;
             if (panic > 0) panic--;
             if (map().def.robot(skin) && rnd.nextInt(900) == 0) world.playSound(m.getLocation(), "rlgmng:spy.robot", org.bukkit.SoundCategory.NEUTRAL, 0.5f, 0.9f + rnd.nextFloat() * 0.3f);
+            boolean moved = animate();
             if (wait > 0) {
                 wait--;
                 if (plan == 1 || plan == 2) {
@@ -858,11 +857,13 @@ public final class SpyGame implements Arena {
                         m.swingMainHand();
                         swingIn = plan == 1 ? 12 + rnd.nextInt(40) : 30 + rnd.nextInt(70);
                     }
+                    if (plan == 1 && rnd.nextInt(260) == 0) startCrouch(20 + rnd.nextInt(30)); // reaching for a low shelf
+                    if (plan == 1 && rnd.nextInt(120) == 0) goalPitch = 10f + rnd.nextFloat() * 35f;
                     if (plan == 2 && mate != null && mate.m != null && rnd.nextInt(40) == 0)
                         goalYaw = (float) Math.toDegrees(Math.atan2(-(mate.x - x), mate.z - z)) + rnd.nextFloat() * 20f - 10f;
-                } else if (rnd.nextInt(70) == 0) goalYaw = yaw + rnd.nextFloat() * 140f - 70f;
-                if (turn()) place();
-                if (wait == 0) {
+                } else fidget();
+                if (turn() || moved) place();
+                if (wait == 0 && path == null) {
                     plan = 0;
                     mate = null;
                 }
@@ -872,14 +873,21 @@ public final class SpyGame implements Arena {
                 decide();
                 return;
             }
+            // now and then stop for a moment on the way (and look round)
+            if (plan == 0 && panic == 0 && rnd.nextInt(320) == 0) {
+                wait = 15 + rnd.nextInt(45);
+                if (rnd.nextBoolean()) goalYaw = yaw + (rnd.nextBoolean() ? 1 : -1) * (60f + rnd.nextFloat() * 120f);
+                return;
+            }
             double[] wp = path.get(pi);
             double dx = wp[0] - x, dz = wp[1] - z, d = Math.hypot(dx, dz);
-            double step = panic > 0 ? 0.28 : speed;
+            double step = panic > 0 ? 0.28 : crouch > 0 ? speed * 0.4 : speed;
             if (d < 1e-4) {
                 pi++;
                 return;
             }
             goalYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            if (goalPitch > 20f) goalPitch = 0f;
             if (d <= step) {
                 x = wp[0];
                 z = wp[1];
@@ -893,6 +901,48 @@ public final class SpyGame implements Arena {
             if (pi >= path.size()) arrived();
         }
 
+        /** Standing about: turn, look up or down, turn round, crouch, punch at something, hop. */
+        void fidget() {
+            int roll = rnd.nextInt(1000);
+            if (roll < 14) goalYaw = yaw + rnd.nextFloat() * 140f - 70f;
+            else if (roll < 18) goalYaw = yaw + 160f + rnd.nextFloat() * 40f;        // turns round
+            else if (roll < 28) goalPitch = rnd.nextFloat() * 70f - 35f;              // looks up or down
+            else if (roll < 31 && crouch == 0) startCrouch(15 + rnd.nextInt(45));     // crouches
+            else if (roll < 34 && punches == 0) punches = 2 + rnd.nextInt(5);         // punches at something
+            else if (roll < 35 && hop == 0) hop = 8;                                  // a little jump
+            else if (roll < 37 && rnd.nextBoolean()) {
+                m.swingMainHand();                                                    // waves
+            }
+        }
+
+        void startCrouch(int ticks) {
+            crouch = ticks;
+            m.setPose(Pose.SNEAKING, true);
+        }
+
+        /** Runs the crouch, the hop, the punches and the head; true when the body has to move. */
+        boolean animate() {
+            boolean moved = false;
+            if (crouch > 0 && --crouch == 0) m.setPose(Pose.STANDING, true);
+            if (hop > 0) {
+                hop--;
+                moved = true;
+            }
+            if (punches > 0 && --punchIn <= 0) {
+                m.swingMainHand();
+                punches--;
+                punchIn = 5 + rnd.nextInt(3);
+                if (punches == 0) goalPitch = 0f;
+                else goalPitch = 15f + rnd.nextFloat() * 20f;
+            }
+            float dp = goalPitch - pitch;
+            if (Math.abs(dp) > 0.5f) {
+                pitch += Math.max(-6f, Math.min(6f, dp));
+                moved = true;
+            }
+            return moved;
+        }
+
         boolean turn() {
             float diff = wrap(goalYaw - yaw);
             if (Math.abs(diff) < 0.5f) return false;
@@ -901,7 +951,8 @@ public final class SpyGame implements Arena {
         }
 
         void place() {
-            m.teleport(new Location(world, x, SpyMap.Y + 1, z, yaw, 0f));
+            double y = SpyMap.Y + 1 + (hop > 0 ? Math.sin(Math.PI * hop / 8.0) * 0.45 : 0);
+            m.teleport(new Location(world, x, y, z, yaw, pitch));
             m.setBodyYaw(yaw);
         }
 
@@ -915,7 +966,7 @@ public final class SpyGame implements Arena {
                 if (mate != null) goalYaw = (float) Math.toDegrees(Math.atan2(-(mate.x - x), mate.z - z));
                 wait = 120 + rnd.nextInt(180);
                 swingIn = 20 + rnd.nextInt(30);
-            } else wait = rnd.nextInt(4) == 0 ? 0 : 10 + rnd.nextInt(90);
+            } else wait = rnd.nextInt(5) == 0 ? 0 : 20 + rnd.nextInt(120);
         }
 
         void decide() {
@@ -923,15 +974,8 @@ public final class SpyGame implements Arena {
             int roll = rnd.nextInt(100);
             plan = 0;
             mate = null;
-            if (roll < 16 && !mp.stations.isEmpty()) {
-                SpyMap.Station s = mp.stations.get(rnd.nextInt(mp.stations.size()));
-                if (go(s.sx(), s.sz())) {
-                    plan = 1;
-                    planYaw = s.yaw();
-                    return;
-                }
-            }
-            if (roll < 46 && !mp.spots.isEmpty()) {
+            // (they never go to the task stations: only the spies do)
+            if (roll < 40 && !mp.spots.isEmpty()) {
                 // a desk, a counter, a workbench nearby
                 for (int k = 0; k < 6; k++) {
                     SpyMap.Spot s = mp.spots.get(rnd.nextInt(mp.spots.size()));
@@ -943,10 +987,10 @@ public final class SpyGame implements Arena {
                     }
                 }
             }
-            if (roll < 60 && chat()) return;
-            if (roll < 88) {
+            if (roll < 58 && chat()) return;
+            if (roll < 85) {
                 int[] c = mp.randomCellNear(rnd, x, z, 6, 32);
-                if (go(c[0], c[1])) return;
+                if (!mp.nearStation(c[0], c[1]) && go(c[0], c[1])) return;
             }
             wait = 40 + rnd.nextInt(120);
         }
