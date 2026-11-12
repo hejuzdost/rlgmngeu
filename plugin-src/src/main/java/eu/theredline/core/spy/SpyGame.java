@@ -1062,13 +1062,79 @@ public final class SpyGame implements Arena {
         do i = rnd.nextInt(st.size()); while (i == not && st.size() > 1);
         target.put(p.getUniqueId(), i);
         SpyMap.Station s = st.get(i);
-        ItemStack it = Items.tag(Items.make(Material.COMPASS, Lang.t(p, "spy.compass.name", Lang.t(p, s.kind().key())), Lang.lines(p, "spy.compass.lore")), "spy_compass");
-        CompassMeta cm = (CompassMeta) it.getItemMeta();
-        cm.setLodestone(map().at(s.bx(), s.bz()));
-        cm.setLodestoneTracked(false);
-        it.setItemMeta(cm);
+        // the task map: the whole map drawn from above, you as an arrow, a red cross where the task is
+        ItemStack it = Items.tag(Items.make(Material.FILLED_MAP, Lang.t(p, "spy.compass.name", Lang.t(p, s.kind().key())), Lang.lines(p, "spy.compass.lore")), "spy_compass");
+        org.bukkit.inventory.meta.MapMeta mm = (org.bukkit.inventory.meta.MapMeta) it.getItemMeta();
+        mm.setMapView(taskMap());
+        it.setItemMeta(mm);
         p.getInventory().setItem(0, it);
         Lang.msg(p, "spy.task.new", Lang.t(p, s.kind().key()));
+    }
+
+    // ---------------------------------------------------------------- the spies' task map
+
+    private org.bukkit.map.MapView taskView;
+    /** Which round's map each spy's canvas already shows (the floor plan is drawn once, the markers every frame). */
+    private final Map<UUID, Integer> drawn = new HashMap<>();
+
+    /** One map item for the whole game; what it shows depends on who holds it. */
+    private org.bukkit.map.MapView taskMap() {
+        if (taskView != null) return taskView;
+        taskView = Bukkit.createMap(world);
+        new ArrayList<>(taskView.getRenderers()).forEach(taskView::removeRenderer);
+        taskView.setTrackingPosition(false);
+        taskView.setUnlimitedTracking(false);
+        taskView.setLocked(true);
+        taskView.addRenderer(new org.bukkit.map.MapRenderer(true) {
+            @Override
+            public void render(org.bukkit.map.MapView view, org.bukkit.map.MapCanvas canvas, Player p) {
+                drawTaskMap(canvas, p);
+            }
+        });
+        return taskView;
+    }
+
+    private static final java.awt.Color PLAN_FLOOR = new java.awt.Color(0xd9cfb4), PLAN_WALL = new java.awt.Color(0x3b3a46),
+            PLAN_OUT = new java.awt.Color(0x1d1c24), PLAN_STATION = new java.awt.Color(0xe0a020), PLAN_JAIL = new java.awt.Color(0xb02a2a);
+
+    /** One pixel per block (x and z from -64 to 63), the top of the map is north. */
+    private void drawTaskMap(org.bukkit.map.MapCanvas canvas, Player p) {
+        if (open() || !spies.contains(p.getUniqueId())) return;
+        SpyMap m = map();
+        int stamp = roundNo * 31 + mapIndex;
+        if (!Integer.valueOf(stamp).equals(drawn.get(p.getUniqueId()))) {
+            drawn.put(p.getUniqueId(), stamp);
+            for (int px = 0; px < 128; px++)
+                for (int pz = 0; pz < 128; pz++) {
+                    int x = px - 64, z = pz - 64;
+                    boolean inside = Math.abs(x) < 64 && Math.abs(z) < 64;
+                    canvas.setPixelColor(px, pz, !inside ? PLAN_OUT : m.walkable(x, z) ? PLAN_FLOOR : PLAN_WALL);
+                }
+            // the other stations as small dots, the jail cells red
+            for (SpyMap.Station s : m.stations) dot(canvas, s.bx() + 64, s.bz() + 64, PLAN_STATION);
+            for (SpyMap.Cell c : m.jail) dot(canvas, c.sx() + 64, c.sz() + 64, PLAN_JAIL);
+        }
+        org.bukkit.map.MapCursorCollection cursors = canvas.getCursors();
+        while (cursors.size() > 0) cursors.removeCursor(cursors.getCursor(0));
+        Integer t = target.get(p.getUniqueId());
+        if (t != null && t < m.stations.size()) {
+            SpyMap.Station s = m.stations.get(t);
+            cursors.addCursor(new org.bukkit.map.MapCursor(cursorPos(s.bx()), cursorPos(s.bz()), (byte) 0, org.bukkit.map.MapCursor.Type.RED_X, true));
+        }
+        Location l = p.getLocation();
+        byte dir = (byte) Math.floorMod(Math.round(l.getYaw() / 22.5f) + 8, 16); // yaw 0 = south, cursor 0 = up (north)
+        cursors.addCursor(new org.bukkit.map.MapCursor(cursorPos(l.getBlockX()), cursorPos(l.getBlockZ()), dir, org.bukkit.map.MapCursor.Type.PLAYER, true));
+    }
+
+    /** Map cursors use -128..127 for the 128 pixels. */
+    private static byte cursorPos(int block) {
+        return (byte) Math.max(-128, Math.min(127, (block + 64) * 2 - 128 + 1));
+    }
+
+    private static void dot(org.bukkit.map.MapCanvas canvas, int px, int pz, java.awt.Color c) {
+        for (int dx = 0; dx <= 1; dx++)
+            for (int dz = 0; dz <= 1; dz++)
+                if (px + dx >= 0 && px + dx < 128 && pz + dz >= 0 && pz + dz < 128) canvas.setPixelColor(px + dx, pz + dz, c);
     }
 
     private int stationAt(Block b) {
