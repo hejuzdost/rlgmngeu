@@ -483,6 +483,7 @@ public final class SpyGame implements Arena {
             spawnBody(p);
             assign(p, -1);
             p.getInventory().setItem(8, shopItem(p));
+            p.getInventory().setItem(7, tauntItem(p));
         }
         // the jail's doors all shut (the room signs are real signs, built into the map)
         for (SpyMap.Cell c : m.jail) m.door(c, false);
@@ -1109,7 +1110,7 @@ public final class SpyGame implements Arena {
 
     // ---------------------------------------------------------------- the police scanner
 
-    private static final int SCAN_RANGE = 12, SCAN_COOLDOWN = 800;
+    private static final int SCAN_RANGE = 12, SCAN_COOLDOWN = 400;
 
     /** How many spies are within range: a number, not who or where (the police still have to work it out). */
     private void scan(Player cop) {
@@ -1286,8 +1287,6 @@ public final class SpyGame implements Arena {
         p.setGameMode(GameMode.ADVENTURE);
         p.removePotionEffect(PotionEffectType.DARKNESS);
         dress(p, SpyArt.PRISONER, "spy.prisoner", false);
-        p.getInventory().setItem(4, Items.tag(Items.make(Material.ENDER_EYE, Lang.t(p, "spy.watch.name"), Lang.lines(p, "spy.watch.lore")), "spy_watch"));
-        p.getInventory().setHeldItemSlot(4);
         SpyMap.Cell cell = null;
         for (SpyMap.Cell c : m.jail) if (cell == null || cellUse.getOrDefault(c, 0) < cellUse.getOrDefault(cell, 0)) cell = c;
         if (cell == null) {
@@ -1311,8 +1310,80 @@ public final class SpyGame implements Arena {
         }
         p.showTitle(Title.title(Text.mm(Lang.t(p, "spy.jail.title")), Text.mm(Lang.t(p, "spy.jail.sub")),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(800))));
-        Lang.msg(p, "spy.jail.msg");
+        Lang.msg(p, "spy.jail.msg", TURN_SECONDS);
         for (Player o : online()) if (!o.equals(p)) o.sendActionBar(Text.mm(Lang.t(o, "spy.jail.all", eu.theredline.core.Disguise.shown(p))));
+        // a few seconds in the cell, then they change sides and hunt the spies that are left
+        SpyMap.Cell from = cell;
+        int round = roundNo;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (round == roundNo && phase == Phase.PLAYING && p.isOnline() && players.contains(p.getUniqueId())) turnPolice(p, from);
+        }, TURN_SECONDS * 20L);
+    }
+
+    private static final int TURN_SECONDS = 5;
+
+    /** A caught spy joins the police: the cell door opens, out they come in uniform with cuffs and a scanner. */
+    private void turnPolice(Player p, SpyMap.Cell cell) {
+        SpyMap m = map();
+        UUID u = p.getUniqueId();
+        police.add(u);
+        if (cell != null) {
+            m.door(cell, true);
+            world.playSound(m.at(cell.dx(), cell.dz()), Sound.BLOCK_IRON_DOOR_OPEN, 1f, 1f);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!open()) m.door(cell, false);
+            }, 30L);
+        }
+        p.getInventory().clear();
+        p.getInventory().setArmorContents(null);
+        p.teleport(m.police());
+        uniform(p);
+        p.removePotionEffect(PotionEffectType.SLOWNESS);
+        p.showTitle(Title.title(Text.mm(Lang.t(p, "spy.turned.title")), Text.mm(Lang.t(p, "spy.turned.sub")),
+                Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(700))));
+        p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 1f, 1.2f);
+        announce("spy.turned.all", eu.theredline.core.Disguise.shown(p));
+        updateGame();
+    }
+
+    // ---------------------------------------------------------------- the spies' taunt
+
+    private static final int TAUNT_COOLDOWN = 300, TAUNT_COINS = 5;
+
+    private ItemStack tauntItem(Player p) {
+        return Items.tag(Items.make(Material.AMETHYST_SHARD, Lang.t(p, "spy.taunt.name"), Lang.lines(p, "spy.taunt.lore", TAUNT_COINS, TAUNT_COOLDOWN / 20)), "spy_taunt");
+    }
+
+    /** A cheeky sound from the spy's disguise: everyone near hears where it came from, the spy gets coins for the risk. */
+    private void taunt(Player p) {
+        if (p.hasCooldown(Material.AMETHYST_SHARD)) {
+            p.sendActionBar(Text.mm(Lang.t(p, "spy.taunt.wait", (p.getCooldown(Material.AMETHYST_SHARD) + 19) / 20)));
+            return;
+        }
+        Body b = bodies.get(p.getUniqueId());
+        Location at = b != null && b.m().isValid() ? b.m().getLocation().add(0, 1.6, 0) : p.getEyeLocation();
+        p.setCooldown(Material.AMETHYST_SHARD, TAUNT_COOLDOWN);
+        swing(p.getUniqueId());
+        switch (rnd.nextInt(5)) {
+            case 0 -> {
+                // a whistle: three notes up
+                for (int i = 0; i < 3; i++) {
+                    float pitch = 1.0f + i * 0.26f;
+                    Bukkit.getScheduler().runTaskLater(plugin, () -> world.playSound(at, Sound.BLOCK_NOTE_BLOCK_FLUTE, 2f, pitch), i * 4L);
+                }
+            }
+            case 1 -> world.playSound(at, Sound.ENTITY_VILLAGER_CELEBRATE, 2f, 1.1f);
+            case 2 -> world.playSound(at, Sound.ENTITY_GOAT_SCREAMING_AMBIENT, 2f, 1f);
+            case 3 -> {
+                world.playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 2f, 1.5f);
+                Bukkit.getScheduler().runTaskLater(plugin, () -> world.playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 2f, 1.0f), 5L);
+            }
+            default -> world.playSound(at, Sound.ENTITY_WITCH_CELEBRATE, 2f, 1.2f);
+        }
+        world.spawnParticle(Particle.NOTE, at.clone().add(0, 0.6, 0), 3, 0.3, 0.2, 0.3, 1);
+        for (Player o : online(police)) o.sendActionBar(Text.mm(Lang.t(o, "spy.taunt.heard")));
+        plugin.gameCoins(p, TAUNT_COINS, Lang.t(p, "spy.taunt.reason"));
+        p.sendActionBar(Text.mm(Lang.t(p, "spy.taunt.done", TAUNT_COINS)));
     }
 
     // ---------------------------------------------------------------- the end
@@ -1478,6 +1549,11 @@ public final class SpyGame implements Arena {
         if (e.getAction() == Action.RIGHT_CLICK_BLOCK) e.setUseInteractedBlock(Event.Result.DENY);
         if (e.getHand() == EquipmentSlot.HAND && (e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK)) {
             String tag = Items.tag(p.getInventory().getItemInMainHand());
+            if ("spy_taunt".equals(tag) && spies.contains(p.getUniqueId()) && phase == Phase.PLAYING) {
+                e.setCancelled(true);
+                taunt(p);
+                return;
+            }
             if ("spy_shop".equals(tag) && spies.contains(p.getUniqueId())) {
                 e.setCancelled(true);
                 shop(p);
