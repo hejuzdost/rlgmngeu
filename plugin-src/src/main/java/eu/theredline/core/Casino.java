@@ -155,202 +155,24 @@ public final class Casino implements Listener {
 
     /** The bar along the north wall (counter x -10..10 at z -20), the cashier's cage by the door, the podium. */
     private static final int BAR_Z = -30, BAR_X = 10;
-    /** The fountain between the wheel and the roulettes. */
-    private static final int[] FOUNTAIN = {0, -17};
+    /** The fountain in the foyer, between the doors and the rotunda. */
+    private static final int[] FOUNTAIN = {0, 24};
     private static final int[] CASHIER = {13, 19, 28}, PODIUM = {-13, 27};
     private final Set<Long> barBlocks = new HashSet<>(), cashierBlocks = new HashSet<>();
 
-    /**
-     * The floor in the style of a grand casino: cream marble walkways (the cross to the doors and the ring round
-     * the wheel) with small dark insets and a thin gold edge, and everywhere else a deep teal carpet with a muted
-     * gold diamond lattice.
-     */
-    private static String floor(int x, int z) {
-        double ring = Math.abs(Math.hypot(x, z) - 10.5);
-        boolean marble = Math.abs(x) <= 2 || Math.abs(z) <= 2 || ring < 1.2;
-        if (marble) return Math.floorMod(x + z, 4) == 0 && Math.floorMod(x - z, 4) == 0 ? "polished_blackstone" : "smooth_quartz";
-        if (Math.abs(x) == 3 || Math.abs(z) == 3 || ring < 1.75) return "gold_block";
-        int a = Math.floorMod(x + z, 8), b = Math.floorMod(x - z, 8);
-        if (a == 0 || b == 0) return "yellow_terracotta";
-        if (a == 4 && b == 4) return "black_terracotta";
-        return "cyan_terracotta";
-    }
-
-    /**
-     * The hall, built like a grand casino: marble and carpet below, dark wood panelling with cream pilasters and a
-     * gold cornice, a coffered ceiling with warm recessed lights and crystal chandeliers; the Lucky Wheel on its
-     * stage in the middle, slot banks with neon along the side walls, blackjack and roulette pits behind velvet
-     * ropes, a long bar with a glowing back bar, lounges, the cashier's cage and a podium car by the door.
-     * Clickable spots stay where the games expect them.
-     */
+    /** The hall itself is CasinoHall (a building of its own, checked offline); then the marquee's lights go on. */
     private void build() {
-        int top = Y + 14;
-        for (int x = -HALF; x <= HALF; x++) for (int z = -HALF; z <= HALF; z++) {
-            boolean wall = Math.abs(x) == HALF || Math.abs(z) == HALF;
-            put(x, Y - 1, z, "polished_blackstone");
-            put(x, Y, z, floor(x, z));
-            int mx = Math.floorMod(x, 6), mz = Math.floorMod(z, 6);
-            boolean beam = mx == 0 || mz == 0;
-            put(x, top, z, beam ? "stripped_dark_oak_wood" : mx == 3 && mz == 3 ? "ochre_froglight" : "black_concrete");
-            if (wall) {
-                for (int y = Y + 1; y < top; y++) {
-                    boolean pilaster = Math.floorMod(x + z, 6) == 0, bay = Math.floorMod(x + z, 6) == 3;
-                    String b;
-                    if (y == top - 1) b = "gold_block";
-                    else if (pilaster) b = y <= Y + 1 ? "chiseled_quartz_block" : y == Y + 4 ? "gold_block" : "quartz_pillar";
-                    else if (y <= Y + 2) b = "dark_oak_planks";
-                    else if (y == Y + 3) b = "stripped_dark_oak_wood";
-                    else if (y == Y + 4) b = "polished_blackstone";
-                    else if (bay && y == Y + 7) b = "ochre_froglight";
-                    else if (y == Y + 5 || y == top - 2) b = "stripped_spruce_wood";
-                    else b = "dark_oak_planks";
-                    put(x, y, z, b);
-                }
-            } else {
-                for (int y = Y + 1; y < top; y++) put(x, y, z, "air");
-                if (beam) put(x, top - 1, z, "dark_oak_slab[type=top]");
+        CasinoHall.build(new CasinoHall.Sink() {
+            @Override
+            public void put(int x, int y, int z, String b) {
+                Casino.this.put(x, y, z, b);
             }
-        }
-        // sconces: a lantern in front of each glowing wall bay
-        for (int i = -33; i <= 33; i += 6) {
-            if (Math.abs(i) > 10) {
-                put(i, Y + 6, -HALF + 1, "lantern[hanging=false]");
-            }
-            if (Math.abs(i) > 3) put(i, Y + 6, HALF - 1, "lantern[hanging=false]");
-        }
-        // crystal chandeliers
-        for (int[] c : new int[][]{{-22, 0}, {22, 0}, {0, 21}, {0, -20}, {-22, -21}, {22, -21}, {-22, 21}, {22, 21}}) chandelier(c[0], c[1], top);
-        // the Lucky Wheel's stage in the middle (the coloured ring of prizes), ringed by eight cream columns
-        for (int x = -WHEEL_R - 2; x <= WHEEL_R + 2; x++) for (int z = -WHEEL_R - 2; z <= WHEEL_R + 2; z++) {
-            double d = Math.hypot(x, z);
-            if (d > WHEEL_R + 1.5) continue;
-            String b;
-            if (d > WHEEL_R + 0.5) b = "gold_block";
-            else if (d < 3.5) b = d < 1.5 ? "lodestone" : "polished_blackstone_bricks";
-            else {
-                double a = Math.atan2(z, x);
-                int i = (int) Math.floor(((a < 0 ? a + Math.PI * 2 : a) + Math.PI / PRIZES.length) / (Math.PI * 2 / PRIZES.length)) % PRIZES.length;
-                b = prizeBlock(PRIZES[i]);
-            }
-            put(x, Y + 1, z, b);
-        }
-        for (int k = 0; k < 8; k++) {
-            double a = k * Math.PI / 4 + Math.PI / 8;
-            int x = (int) Math.round(Math.cos(a) * 11.5), z = (int) Math.round(Math.sin(a) * 11.5);
-            put(x, Y + 1, z, "chiseled_quartz_block");
-            for (int y = Y + 2; y < top - 1; y++) put(x, y, z, y == Y + 4 || y == Y + 8 ? "gold_block" : "quartz_pillar");
-            put(x, top - 1, z, "chiseled_quartz_block");
-            put(x, Y + 9, z, "air");
-            put(x, Y + 9, z, "quartz_pillar");
-        }
-        // slot banks: a dark back wall with a neon light over each machine, dividers, a stool, a dark mat
-        for (int[] m : machines()) {
-            int x = m[0], z = m[1];
-            int back = x - m[2];
-            for (int dz = -1; dz <= 1; dz++) {
-                put(back, Y + 1, z + dz, "polished_blackstone_bricks");
-                put(back, Y + 2, z + dz, "polished_blackstone_bricks");
-                put(back, Y + 3, z + dz, dz == 0 ? "sea_lantern" : "polished_blackstone");
-                put(back, Y + 4, z + dz, "gold_block");
-            }
-            put(x, Y + 1, z, "barrier");
-            put(x, Y + 2, z, "barrier");
-            if (z + 2 <= HALF - 5) for (int y = Y + 1; y <= Y + 4; y++) put(x, y, z + 2, y == Y + 4 ? "gold_block" : "polished_blackstone_wall");
-            put(x + m[2] * 2, Y + 1, z, "dark_oak_stairs[facing=" + (m[2] > 0 ? "east" : "west") + "]");
-            for (int dz = 0; dz <= 2 && z + dz <= HALF - 5; dz++) {
-                put(x + m[2], Y, z + dz, "polished_blackstone");
-                put(x + m[2] * 2, Y, z + dz, "black_terracotta");
-            }
-        }
-        // blackjack pits: felt tables, a dark border, chairs, a velvet rope round them, a lamp overhead
-        for (int[] t : TABLES) {
-            int side = t[0] < 0 ? 1 : -1;
-            for (int dx = -1; dx <= 1; dx++) for (int dz = -2; dz <= 2; dz++) put(t[0] + dx, Y + 1, t[1] + dz, "barrier");
-            for (int dx = -2; dx <= 2; dx++) for (int dz = -3; dz <= 3; dz++)
-                if (Math.abs(dx) == 2 || Math.abs(dz) == 3) put(t[0] + dx, Y, t[1] + dz, "polished_blackstone_bricks");
-            for (int dz = -2; dz <= 2; dz += 2) put(t[0] + side * 3, Y + 1, t[1] + dz, "dark_oak_stairs[facing=" + (side > 0 ? "east" : "west") + "]");
-            for (int y = Y + 6; y < top; y++) put(t[0], y, t[1], "iron_chain");
-            put(t[0], Y + 5, t[1], "lantern[hanging=true]");
-            rope(t[0] - side * 3, t[1] - 4, t[0] - side * 3, t[1] + 4);
-        }
-        // two roulette tables in front of the bar, with stools and a rope behind them
-        for (int[] r : ROULETTES) {
-            for (int dx = 0; dx <= 1; dx++) {
-                put(r[0] + dx, Y + 1, r[1], "barrier");
-                put(r[0] + dx, Y + 1, r[1] + 2, "dark_oak_stairs[facing=south]");
-            }
-            for (int dx = -1; dx <= 2; dx++) for (int dz = -1; dz <= 1; dz++)
-                if (dx == -1 || dx == 2 || dz != 0) put(r[0] + dx, Y, r[1] + dz, "polished_blackstone_bricks");
-            for (int y = Y + 6; y < top; y++) put(r[0], y, r[1], "iron_chain");
-            put(r[0], Y + 5, r[1], "lantern[hanging=true]");
-        }
-        bar(top);
-        lounge(-22);
-        lounge(22);
-        cashier();
-        podium();
-        // the doors back to the lobby, framed in gold, a runner to the wheel, palms and the guards' posts
-        put(0, Y + 1, HALF, "crimson_door[facing=north,half=lower,hinge=left]");
-        put(0, Y + 2, HALF, "crimson_door[facing=north,half=upper,hinge=left]");
-        put(1, Y + 1, HALF, "crimson_door[facing=north,half=lower,hinge=right]");
-        put(1, Y + 2, HALF, "crimson_door[facing=north,half=upper,hinge=right]");
-        for (int y = Y + 1; y <= Y + 3; y++) {
-            put(-1, y, HALF, "gold_block");
-            put(2, y, HALF, "gold_block");
-        }
-        for (int x = -1; x <= 2; x++) put(x, Y + 3, HALF, "gold_block");
-        for (int z = WHEEL_R + 3; z < HALF; z++) for (int x = 0; x <= 1; x++) put(x, Y + 1, z, "red_carpet");
-        for (int[] c : new int[][]{{-3, HALF - 2}, {4, HALF - 2}, {-3, -9}, {4, -9}}) {
-            put(c[0], Y + 1, c[1], "gold_block");
-            put(c[0], Y + 2, c[1], "potted_bamboo");
-        }
-        fountain();
-        glamour(top);
-    }
 
-    /** A fountain between the wheel and the bar: a round basin of water lit from below, a column in the middle (it sprays, see ambience). */
-    private void fountain() {
-        int cx = FOUNTAIN[0], cz = FOUNTAIN[1];
-        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
-            double d = Math.hypot(dx, dz);
-            int x = cx + dx, z = cz + dz;
-            if (d > 3.4) {
-                if (d <= 4.2) put(x, Y, z, "smooth_quartz");
-                continue;
+            @Override
+            public String get(int x, int y, int z) {
+                return world.getBlockAt(x, y, z).getType().getKey().getKey();
             }
-            if (d > 2.5) {
-                put(x, Y, z, "polished_blackstone_bricks");
-                put(x, Y + 1, z, "smooth_quartz_slab[type=bottom]");
-            } else {
-                put(x, Y - 1, z, "sea_lantern");
-                put(x, Y, z, "water");
-                put(x, Y + 1, z, "air");
-            }
-        }
-        put(cx, Y, cz, "dark_prismarine");
-        put(cx, Y + 1, cz, "prismarine_wall");
-        put(cx, Y + 2, cz, "sea_lantern");
-        put(cx, Y + 3, cz, "end_rod[facing=up]");
-    }
-
-    /**
-     * Light and sparkle: invisible light blocks fill the hall evenly (no dark corners), every ceiling coffer glows,
-     * the slot bank dividers carry neon tubes, the walls get lamps on their pilasters, and a ring of lights is set
-     * into the floor round the wheel's stage (it blinks, see ambience).
-     */
-    private void glamour(int top) {
-        for (int x = -HALF + 2; x <= HALF - 2; x += 4) for (int z = -HALF + 2; z <= HALF - 2; z += 4) {
-            if (world.getBlockAt(x, Y + 4, z).getType().isAir()) put(x, Y + 4, z, "light[level=15]");
-            if (world.getBlockAt(x, top - 3, z).getType().isAir()) put(x, top - 3, z, "light[level=15]");
-        }
-        for (int x = -HALF + 1; x < HALF; x++) for (int z = -HALF + 1; z < HALF; z++)
-            if (Math.floorMod(x, 6) == 3 && Math.floorMod(z, 6) == 3) put(x, top, z, Math.floorMod(x + z, 12) == 0 ? "pearlescent_froglight" : "ochre_froglight");
-        for (int[] m : machines()) if (m[1] + 2 <= HALF - 5) put(m[0], Y + 5, m[1] + 2, "end_rod[facing=up]");
-        // lamps on the pilasters of the north and south walls (not over the back bar, the cashier or the doors)
-        for (int x = -HALF + 1; x < HALF; x++) {
-            if (Math.floorMod(x - HALF, 6) == 0 && Math.abs(x) > BAR_X + 1) put(x, Y + 4, -HALF + 1, "end_rod[facing=south]");
-            if (Math.floorMod(x + HALF, 6) == 0 && (x < CASHIER[0] - 1 || x > CASHIER[1] + 1) && (x < -2 || x > 3)) put(x, Y + 4, HALF - 1, "end_rod[facing=north]");
-        }
+        }, new CasinoHall.Layout(Y, HALF, machines(), TABLES, ROULETTES, BAR_Z, BAR_X, CASHIER, PODIUM, FOUNTAIN, WHEEL_R, PRIZES));
         marquee(true);
     }
 
@@ -387,148 +209,6 @@ public final class Casino implements Listener {
         }
     }
 
-    /** A crystal chandelier: a chain from the ceiling, a gold hub, glass arms with lanterns, light pointing down. */
-    private void chandelier(int x, int z, int top) {
-        for (int y = Y + 9; y < top - 1; y++) put(x, y, z, "iron_chain");
-        put(x, Y + 8, z, "gold_block");
-        put(x, Y + 7, z, "end_rod[facing=down]");
-        put(x, Y + 6, z, "white_stained_glass");
-        for (int[] o : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-            put(x + o[0], Y + 8, z + o[1], "glass");
-            put(x + o[0] * 2, Y + 8, z + o[1] * 2, "gold_block");
-            put(x + o[0] * 2, Y + 7, z + o[1] * 2, "lantern[hanging=true]");
-        }
-        for (int[] o : new int[][]{{1, 1}, {-1, 1}, {1, -1}, {-1, -1}}) put(x + o[0], Y + 7, z + o[1], "end_rod[facing=down]");
-    }
-
-    /** A velvet rope: brass posts with a lamp at the ends, red carpet in a line between them. */
-    private void rope(int x1, int z1, int x2, int z2) {
-        put(x1, Y + 1, z1, "polished_blackstone_wall");
-        put(x1, Y + 2, z1, "lantern[hanging=false]");
-        put(x2, Y + 1, z2, "polished_blackstone_wall");
-        put(x2, Y + 2, z2, "lantern[hanging=false]");
-        for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++)
-            if ((x != x1 || z != z1) && (x != x2 || z != z2)) put(x, Y + 1, z, "red_carpet");
-    }
-
-    /**
-     * The bar: a wooden counter with a cream marble top and its ends turned back to the wall, stools in front, the
-     * back bar against the wall with bottles and barrels on glowing shelves, lamps hanging over the counter.
-     */
-    private void bar(int top) {
-        for (int x = -BAR_X; x <= BAR_X; x++) {
-            put(x, Y + 1, BAR_Z, "stripped_dark_oak_wood");
-            put(x, Y + 2, BAR_Z, "smooth_quartz_slab[type=bottom]");
-            put(x, Y, BAR_Z + 1, "polished_blackstone");
-            if (Math.floorMod(x, 2) == 0 && Math.abs(x) < BAR_X) {
-                put(x, Y + 1, BAR_Z + 1, "dark_oak_fence");
-                put(x, Y + 2, BAR_Z + 1, "red_carpet");
-            }
-            for (int z = BAR_Z - 2; z <= BAR_Z - 1; z++) put(x, Y, z, "dark_oak_planks");
-            // the back bar: cabinets, a shelf of bottles, another shelf, all lit from behind
-            put(x, Y + 1, -HALF + 1, Math.floorMod(x, 4) == 0 ? "smoker[facing=south]" : "barrel[facing=south]");
-            put(x, Y + 2, -HALF + 1, Math.floorMod(x, 3) == 0 ? "brewing_stand" : Math.floorMod(x, 3) == 1 ? "potted_azure_bluet" : "decorated_pot[facing=south]");
-            put(x, Y + 3, -HALF + 1, "spruce_slab[type=top]");
-            put(x, Y + 4, -HALF + 1, Math.floorMod(x, 2) == 0 ? "brewing_stand" : "air");
-            for (int y = Y + 2; y <= Y + 4; y++) put(x, y, -HALF, "ochre_froglight");
-            put(x, Y + 5, -HALF + 1, "gold_block");
-        }
-        for (int z = BAR_Z - 2; z <= BAR_Z; z++) {
-            put(-BAR_X - 1, Y + 1, z, "stripped_dark_oak_wood");
-            put(-BAR_X - 1, Y + 2, z, "smooth_quartz_slab[type=bottom]");
-            put(BAR_X + 1, Y + 1, z, "stripped_dark_oak_wood");
-            put(BAR_X + 1, Y + 2, z, "smooth_quartz_slab[type=bottom]");
-        }
-        for (int x = -8; x <= 8; x += 4) {
-            for (int y = Y + 5; y < top; y++) put(x, y, BAR_Z, "iron_chain");
-            put(x, Y + 4, BAR_Z, "lantern[hanging=true]");
-        }
-    }
-
-    /** A lounge in a north corner: cream sofas round a low table on a dark rug, plants and floor lamps. */
-    private void lounge(int cx) {
-        int cz = -27, sx = Integer.signum(cx);
-        for (int dx = -3; dx <= 3; dx++) for (int dz = -2; dz <= 2; dz++) put(cx + dx, Y, cz + dz, Math.abs(dx) == 3 || Math.abs(dz) == 2 ? "gold_block" : "black_terracotta");
-        for (int dx = -2; dx <= 2; dx++) put(cx + dx, Y + 1, cz - 2, "smooth_quartz_stairs[facing=north]");
-        for (int dz = -1; dz <= 1; dz++) {
-            put(cx - 3, Y + 1, cz + dz, "smooth_quartz_stairs[facing=west]");
-            put(cx + 3, Y + 1, cz + dz, "smooth_quartz_stairs[facing=east]");
-        }
-        put(cx, Y + 1, cz, "dark_oak_trapdoor[facing=north,half=top]");
-        put(cx + 1, Y + 1, cz, "dark_oak_trapdoor[facing=north,half=top]");
-        put(cx - 1, Y + 1, cz, "dark_oak_trapdoor[facing=north,half=top]");
-        put(cx + 1, Y + 2, cz, "candle[candles=3,lit=true]");
-        for (int dx : new int[]{-3, 3}) {
-            put(cx + dx, Y + 1, cz - 2, "potted_bamboo");
-            put(cx + dx, Y + 1, cz + 2, "dark_oak_fence");
-            put(cx + dx, Y + 2, cz + 2, "dark_oak_fence");
-            put(cx + dx, Y + 3, cz + 2, "lantern[hanging=false]");
-        }
-        put(cx - sx * 4, Y + 1, cz, "potted_fern");
-    }
-
-    /**
-     * The cashier's booth by the door, like a bank teller's: a moulded dark wood counter with a cream marble top,
-     * glass partitions with three open teller windows between slim wooden posts, glass sides, a canopy with a
-     * cornice and warm lights; behind the counter cabinets, a safe with its wheel, money and plants.
-     */
-    private void cashier() {
-        int x1 = CASHIER[0], x2 = CASHIER[1], z1 = CASHIER[2], back = HALF - 1;
-        for (int x = x1; x <= x2; x++) for (int z = z1; z <= back; z++) {
-            put(x, Y, z, z == z1 ? "polished_blackstone" : "dark_oak_planks");
-            for (int y = Y + 1; y <= Y + 5; y++) put(x, y, z, "air");
-        }
-        // the front: a counter with an overhang and a marble top, glass above it, posts between the windows
-        for (int x = x1; x <= x2; x++) {
-            boolean post = (x - x1) % 2 == 0;
-            put(x, Y + 1, z1, post ? "stripped_dark_oak_wood" : "dark_oak_stairs[facing=north,half=top]");
-            put(x, Y + 2, z1, post ? "dark_oak_fence" : "smooth_quartz_slab[type=bottom]");
-            put(x, Y + 3, z1, post ? "dark_oak_fence" : "glass_pane[east=true,west=true]");
-            put(x, Y + 4, z1, "dark_oak_stairs[facing=north,half=top]");
-            put(x, Y + 1, z1 - 1, "red_carpet");
-        }
-        // glass sides on a wooden base
-        for (int z = z1 + 1; z <= back; z++) for (int x : new int[]{x1, x2}) {
-            put(x, Y + 1, z, "dark_oak_planks");
-            put(x, Y + 2, z, z == back ? "dark_oak_fence" : "glass_pane[north=true,south=true]");
-            put(x, Y + 3, z, z == back ? "dark_oak_fence" : "glass_pane[north=true,south=true]");
-            put(x, Y + 4, z, "dark_oak_slab[type=bottom]");
-        }
-        // the canopy over the booth and the lights under it
-        for (int x = x1; x <= x2; x++) for (int z = z1 + 1; z <= back; z++) if (x != x1 && x != x2) put(x, Y + 4, z, "dark_oak_slab[type=top]");
-        for (int x = x1 + 1; x <= x2 - 1; x += 2) put(x, Y + 3, z1 + 2, "lantern[hanging=true]");
-        // behind the counter: cabinets with money on them, the safe, plants
-        put(x1 + 1, Y + 1, back, "barrel[facing=north]");
-        put(x1 + 1, Y + 2, back, "potted_azalea_bush");
-        put(x1 + 2, Y + 1, back, "chiseled_bookshelf[facing=north]");
-        put(x1 + 3, Y + 1, back, "barrel[facing=north]");
-        put(x1 + 3, Y + 2, back, "gold_block");
-        put(x2 - 2, Y + 1, back, "iron_block");
-        put(x2 - 2, Y + 2, back, "iron_block");
-        put(x2 - 2, Y + 2, back - 1, "stone_button[face=wall,facing=north]");
-        put(x2 - 1, Y + 1, back, "chest[facing=north]");
-        put(x2 - 1, Y + 2, back, "potted_fern");
-        // a little rope for the queue
-        for (int x : new int[]{x1 - 1, x2 + 1}) {
-            put(x, Y + 1, z1 - 1, "polished_blackstone_wall");
-            put(x, Y + 2, z1 - 1, "lantern[hanging=false]");
-        }
-    }
-
-    /** The podium by the door: a turntable with a gold rim for the show car, a velvet rope round it. */
-    private void podium() {
-        int cx = PODIUM[0], cz = PODIUM[1];
-        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
-            double d = Math.hypot(dx, dz);
-            if (d <= 2.6) put(cx + dx, Y + 1, cz + dz, d > 1.9 ? "gold_block" : "polished_blackstone");
-            else if (d <= 4.2) put(cx + dx, Y, cz + dz, "polished_blackstone_bricks");
-        }
-        for (int[] o : new int[][]{{-4, 0}, {4, 0}, {0, -4}, {0, 4}, {-3, -3}, {3, -3}, {-3, 3}, {3, 3}}) {
-            put(cx + o[0], Y + 1, cz + o[1], "polished_blackstone_wall");
-            put(cx + o[0], Y + 2, cz + o[1], "lantern[hanging=false]");
-        }
-    }
-
     private void indexBlocks() {
         int[][] all = machines();
         for (int i = 0; i < all.length; i++) {
@@ -556,7 +236,7 @@ public final class Casino implements Listener {
             if (jackpotDirty) { jackpotDirty = false; plugin.saveConfig(); }
         }, 20L * 60, 20L * 60);
         world = Worlds.arena(WORLD, 18000);
-        if (Worlds.needsBuild(plugin, world, "casino_version", 8)) {
+        if (Worlds.needsBuild(plugin, world, "casino_version", 9)) {
             build();
             world.save();
         }
@@ -730,7 +410,7 @@ public final class Casino implements Listener {
         seated(ROULETTES[0][0] + 0.5, Y + 1.5, ROULETTES[0][1] + 2.5, 180f, "noor", null);
         seated(ROULETTES[1][0] + 1.5, Y + 1.5, ROULETTES[1][1] + 2.5, 180f, "kai", null);
         // standing guests: round the wheel, by the fountain and watching the blackjack {x, z, yaw}
-        double[][] stand = {{-6.5, 8.5, 200}, {7.5, 8.0, 150}, {-10.0, -2.5, 250}, {10.5, 1.5, 100}, {-4.5, -17.5, 270}, {5.5, -16.5, 90},
+        double[][] stand = {{-6.5, 8.5, 200}, {7.5, 8.0, 150}, {-10.0, -2.5, 250}, {10.5, 1.5, 100}, {-5.5, 24.5, 270}, {6.5, 23.5, 90},
                 {-10.5, -12.5, 135}, {11.5, 12.5, 315}, {-11.5, 12.5, 45}, {-11.5, -19.5, 45}};
         for (int i = 0; i < stand.length; i++) {
             Mannequin g = person(new Location(world, stand[i][0], Y + 1, stand[i][1], (float) stand[i][2], 0f), SKINS[(i * 5 + 2) % SKINS.length], "casino_guest", null);
@@ -754,7 +434,7 @@ public final class Casino implements Listener {
         if (rnd.nextInt(2) == 0) marquee(false);
         world.spawnParticle(Particle.FALLING_WATER, new Location(world, FOUNTAIN[0] + 0.5, Y + 3.6, FOUNTAIN[1] + 0.5), 10, 0.6, 0.3, 0.6, 0);
         world.spawnParticle(Particle.SPLASH, new Location(world, FOUNTAIN[0] + 0.5, Y + 1.1, FOUNTAIN[1] + 0.5), 8, 1.2, 0.05, 1.2, 0);
-        int[][] lustres = {{-22, 0}, {22, 0}, {0, 21}, {0, -20}, {-22, -21}, {22, -21}, {-22, 21}, {22, 21}};
+        int[][] lustres = CasinoHall.CHANDELIERS;
         int[] c = lustres[rnd.nextInt(lustres.length)];
         world.spawnParticle(Particle.END_ROD, new Location(world, c[0] + 0.5, Y + 6.5, c[1] + 0.5), 3, 1.2, 0.3, 1.2, 0.005);
         if (rnd.nextInt(30) == 0) for (org.bukkit.Color col : new org.bukkit.Color[]{org.bukkit.Color.RED, org.bukkit.Color.YELLOW, org.bukkit.Color.AQUA, org.bukkit.Color.FUCHSIA})
