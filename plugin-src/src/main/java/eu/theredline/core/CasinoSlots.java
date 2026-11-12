@@ -305,7 +305,7 @@ final class CasinoSlots {
     private void won(Player p, Game g, long win) {
         Sfx.play(p, win >= g.bet * 30L ? Sfx.JACKPOT : Sfx.CASINO_WIN);
         Lang.msg(p, "casino.sl.win", Text.fmt(win), Lang.t(p, "casino.sl." + g.kind.name().toLowerCase()));
-        if (win >= g.bet * 30L) for (Player o : plugin.gameLobby().around(p)) Lang.msg(o, "casino.slots.jackpot", p.getName(), Text.fmt(win));
+        if (win >= g.bet * 30L) for (Player o : plugin.gameLobby().around(p)) Lang.msg(o, "casino.slots.jackpot", Disguise.shown(p), Text.fmt(win));
     }
 
     private void lost(Player p) {

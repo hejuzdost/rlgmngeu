@@ -946,7 +946,7 @@ public final class Casino implements Listener {
                         boolean big = mult >= 30;
                         Sfx.play(p, big ? Sfx.JACKPOT : Sfx.CASINO_WIN);
                         Lang.msg(p, "casino.slots.win", Text.fmt(win), mult);
-                        if (big) for (Player o : plugin.gameLobby().around(p)) Lang.msg(o, "casino.slots.jackpot", p.getName(), Text.fmt(win));
+                        if (big) for (Player o : plugin.gameLobby().around(p)) Lang.msg(o, "casino.slots.jackpot", Disguise.shown(p), Text.fmt(win));
                         if (result[0] == Sym.SEVEN && result[1] == Sym.SEVEN && result[2] == Sym.SEVEN) {
                             // the progressive pool on top: the full pool at the highest bet, a share below it
                             long pool = jackpot(), share = Math.round(pool * Math.min(1.0, bet / (double) BETS[BETS.length - 1]));
@@ -954,7 +954,7 @@ public final class Casino implements Listener {
                             setJackpot(pool - share);
                             plugin.saveConfig();
                             for (Player o : plugin.gameLobby().around(p)) {
-                                Lang.msg(o, "casino.jackpot.won", p.getName(), Text.fmt(share));
+                                Lang.msg(o, "casino.jackpot.won", Disguise.shown(p), Text.fmt(share));
                                 Sfx.play(o, o == p ? Sfx.CASINO_FANFARE : Sfx.JACKPOT);
                             }
                         }
@@ -1228,7 +1228,7 @@ public final class Casino implements Listener {
         double start = wheelAngle, end = start + 4 * 360 + Math.floorMod((int) Math.round(target - start), 360);
         int total = Math.max(40, ticks);
         wheelTurning = true;
-        for (Player o : world.getPlayers()) if (!o.equals(p)) Lang.msg(o, "casino.wheel.spinning", p.getName());
+        for (Player o : world.getPlayers()) if (!o.equals(p)) Lang.msg(o, "casino.wheel.spinning", Disguise.shown(p));
         new org.bukkit.scheduler.BukkitRunnable() {
             int t;
             int lastSeg = (int) Math.floor(start / seg);
@@ -1317,7 +1317,7 @@ public final class Casino implements Listener {
                     plugin.economy().gain(p.getName(), prize, "Casino");
                     plugin.dataStore().markDirty();
                 }
-                if (prize >= 250) for (Player o : plugin.gameLobby().around(p)) Lang.msg(o, "casino.wheel.result", p.getName(), prize);
+                if (prize >= 250) for (Player o : plugin.gameLobby().around(p)) Lang.msg(o, "casino.wheel.result", Disguise.shown(p), prize);
             });
             if (isCasino(p.getWorld())) turnWheel(p, PRIZES[result], ticks);
         });

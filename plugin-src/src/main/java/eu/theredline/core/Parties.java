@@ -90,7 +90,7 @@ public final class Parties implements Listener {
      */
     private boolean movable(Player m, Player leader) {
         if (plugin.busy(m) || plugin.survival().isSurvival(m.getWorld()) || plugin.skyblock().isSkyblock(m.getWorld())) {
-            Lang.msg(m, "party.follow.busy", leader.getName());
+            Lang.msg(m, "party.follow.busy", Disguise.shown(leader));
             return false;
         }
         return true;
@@ -122,7 +122,7 @@ public final class Parties implements Listener {
             target.join(m);
             if (target.inQueue(m)) {
                 brought++;
-                Lang.msg(m, "party.follow", leader.getName());
+                Lang.msg(m, "party.follow", Disguise.shown(leader));
             }
         }
         if (brought > 0) Lang.msg(leader, "party.brought", brought);
@@ -138,7 +138,7 @@ public final class Parties implements Listener {
             if (!movable(m, leader)) continue;
             if (go(m, dest)) {
                 brought++;
-                Lang.msg(m, "party.follow", leader.getName());
+                Lang.msg(m, "party.follow", Disguise.shown(leader));
             }
         }
         if (brought > 0) Lang.msg(leader, "party.brought", brought);
@@ -267,7 +267,7 @@ public final class Parties implements Listener {
                     plugin.leaveQueues(m);
                     if (!plugin.lobby().isLobby(m.getWorld())) plugin.lobby().sendToLobby(m, true);
                     m.teleport(p.getLocation());
-                    Lang.msg(m, "party.follow", p.getName());
+                    Lang.msg(m, "party.follow", Disguise.shown(p));
                     brought++;
                 }
                 if (brought > 0) Lang.msg(p, "party.brought", brought);
@@ -284,7 +284,7 @@ public final class Parties implements Listener {
             Lang.msg(p, "party.warp.busy");
             return;
         }
-        for (Player o : online(pt)) Lang.msg(o, "party.warping", p.getName(), dest.equals("bubble") ? Lang.t(o, "server.bubble.name") : name(dest));
+        for (Player o : online(pt)) Lang.msg(o, "party.warping", Disguise.shown(p), dest.equals("bubble") ? Lang.t(o, "server.bubble.name") : name(dest));
         // the leader goes; joining a game or entering a world takes the others along by itself
         go(p, dest);
         if (dest.equals("lobby")) {
@@ -368,11 +368,11 @@ public final class Parties implements Listener {
             return;
         }
         if (pt.members.contains(t.getUniqueId())) {
-            Lang.msg(p, "party.already", t.getName());
+            Lang.msg(p, "party.already", Disguise.shown(t));
             return;
         }
         if (byPlayer.containsKey(t.getUniqueId())) {
-            Lang.msg(p, "party.other", t.getName());
+            Lang.msg(p, "party.other", Disguise.shown(t));
             return;
         }
         if (pt.members.size() >= max(pt)) {
@@ -380,8 +380,8 @@ public final class Parties implements Listener {
             return;
         }
         invites.put(t.getUniqueId(), new Invite(p.getUniqueId(), System.currentTimeMillis()));
-        Lang.msg(p, "party.invited", t.getName());
-        Lang.msg(t, "party.invite", p.getName());
+        Lang.msg(p, "party.invited", Disguise.shown(t));
+        Lang.msg(t, "party.invite", Disguise.shown(p));
         Sfx.play(t, Sfx.NOTIFY, 1f, 1f);
     }
 
@@ -499,7 +499,7 @@ public final class Parties implements Listener {
             return;
         }
         String clean = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(text);
-        for (Player o : online(pt)) o.sendMessage(Text.mm(Lang.t(o, "party.chat", p.getName(), clean)));
+        for (Player o : online(pt)) o.sendMessage(Text.mm(Lang.t(o, "party.chat", Disguise.shown(p), clean)));
         plugin.getLogger().info("[Party] " + p.getName() + ": " + text);
     }
 

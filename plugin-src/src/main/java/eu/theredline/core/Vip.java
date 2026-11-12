@@ -483,10 +483,10 @@ public final class Vip implements Listener {
                 net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(400), java.time.Duration.ofSeconds(5), java.time.Duration.ofSeconds(1))));
         Sfx.play(t, Sfx.ACHIEVEMENT, 1f, 1f);
         joinEffect(t);
-        plugin.discord().vip(t.getName(), tier, days, bought);
+        plugin.discord().vip(Disguise.shown(t), tier, days, bought);
         plugin.discord().sync(d);
         for (Player o : Bukkit.getOnlinePlayers()) {
-            Lang.msg(o, bought ? "vip.announce.bought" : "vip.announce.gift", t.getName(), rank, days);
+            Lang.msg(o, bought ? "vip.announce.bought" : "vip.announce.gift", Disguise.shown(t), rank, days);
             if (o != t) Sfx.play(o, Sfx.LEVELUP, 0.5f, 1.4f);
         }
     }
@@ -818,7 +818,7 @@ public final class Vip implements Listener {
         String text = weekly.getString("join-message." + p.getUniqueId());
         if (text == null || tier(p) < 2 || !plugin.lobby().isLobby(p.getWorld()) || plugin.disguise().nicked(p)) return;
         String safe = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(text);
-        for (Player o : p.getWorld().getPlayers()) Lang.msg(o, "vip.joinmsg.show", p.getName(), safe);
+        for (Player o : p.getWorld().getPlayers()) Lang.msg(o, "vip.joinmsg.show", Disguise.shown(p), safe);
     }
 
     /** A burst of gold sparkles and a firework sound for everyone nearby. */

@@ -106,7 +106,7 @@ public final class Fishing implements Listener {
             p.playSound(p.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 1f, 1.2f);
         }
         if (fish.tier() == 5) {
-            for (Player o : plugin.gameLobby().around(p)) Lang.msg(o, "fish.broadcast", p.getName(), fish.color() + "<bold>" + Lang.t(o, "fish." + fish.id()) + "</bold>");
+            for (Player o : plugin.gameLobby().around(p)) Lang.msg(o, "fish.broadcast", Disguise.shown(p), fish.color() + "<bold>" + Lang.t(o, "fish." + fish.id()) + "</bold>");
         }
     }
 }

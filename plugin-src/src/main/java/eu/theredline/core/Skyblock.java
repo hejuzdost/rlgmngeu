@@ -627,8 +627,8 @@ public final class Skyblock implements Listener {
         if (t == null || t.equals(p)) { Lang.msg(p, "cmd.player.unknown", name); return; }
         if (is.members.size() >= 4 + is.slots * 2) { Lang.msg(p, "sb.full", 5 + is.slots * 2); return; }
         invites.put(t.getUniqueId(), is.id);
-        Lang.msg(p, "sb.invited", t.getName());
-        Lang.msg(t, "sb.invite", p.getName());
+        Lang.msg(p, "sb.invited", Disguise.shown(t));
+        Lang.msg(t, "sb.invite", Disguise.shown(p));
     }
 
     private void accept(Player p) {

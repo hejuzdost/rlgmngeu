@@ -751,7 +751,7 @@ public final class Duels implements Listener {
             case "accept", "prijmout" -> accept(p);
             case "deny", "odmitnout" -> {
                 Object[] c = challenges.remove(p.getUniqueId());
-                if (c != null && Bukkit.getPlayer((UUID) c[0]) != null) Lang.msg(Bukkit.getPlayer((UUID) c[0]), "duels.challenge.denied", p.getName());
+                if (c != null && Bukkit.getPlayer((UUID) c[0]) != null) Lang.msg(Bukkit.getPlayer((UUID) c[0]), "duels.challenge.denied", Disguise.shown(p));
             }
             case "leave", "lobby" -> {
                 if (fighting(p)) forfeit(p);
@@ -764,7 +764,7 @@ public final class Duels implements Listener {
                     return;
                 }
                 if (fighting(p) || fighting(t) || plugin.busy(t) && !isWorld(t.getWorld())) {
-                    Lang.msg(p, "duels.challenge.busy", t.getName());
+                    Lang.msg(p, "duels.challenge.busy", Disguise.shown(t));
                     return;
                 }
                 modeMenu(p, false, t);
@@ -774,8 +774,8 @@ public final class Duels implements Listener {
 
     private void challenge(Player p, Player t, Mode mode, boolean old) {
         challenges.put(t.getUniqueId(), new Object[]{p.getUniqueId(), mode, old, System.currentTimeMillis()});
-        Lang.msg(p, "duels.challenge.sent", t.getName(), mode.name);
-        Lang.msg(t, "duels.challenge.got", p.getName(), mode.name, Lang.t(t, old ? "duels.style.old.short" : "duels.style.new.short"));
+        Lang.msg(p, "duels.challenge.sent", Disguise.shown(t), mode.name);
+        Lang.msg(t, "duels.challenge.got", Disguise.shown(p), mode.name, Lang.t(t, old ? "duels.style.old.short" : "duels.style.new.short"));
         Sfx.play(t, Sfx.NOTIFY, 1f, 1f);
     }
 
@@ -879,9 +879,9 @@ public final class Duels implements Listener {
             kit(p, mode);
             p.setMaximumNoDamageTicks(mode == Mode.COMBO ? 3 : 20);
             Player o = Bukkit.getPlayer(m.other(p.getUniqueId()));
-            p.showTitle(Title.title(Text.mm("<red>" + PackIcons.title(mode.name)), Text.mm(Lang.t(p, "duels.vs", o == null ? "?" : o.getName(), arena.name())),
+            p.showTitle(Title.title(Text.mm("<red>" + PackIcons.title(mode.name)), Text.mm(Lang.t(p, "duels.vs", o == null ? "?" : Disguise.shown(o), arena.name())),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(300))));
-            Lang.msg(p, "duels.start", o == null ? "?" : o.getName(), mode.name, Lang.t(p, old ? "duels.style.old.short" : "duels.style.new.short"),
+            Lang.msg(p, "duels.start", o == null ? "?" : Disguise.shown(o), mode.name, Lang.t(p, old ? "duels.style.old.short" : "duels.style.new.short"),
                     ranked ? Lang.t(p, "duels.ranked") + " <gray>(" + rankText(p, plugin.data(p)) + "<gray>)" : Lang.t(p, "duels.unranked"), arena.name());
         }
         plugin.gameLobby().refreshVisibility();

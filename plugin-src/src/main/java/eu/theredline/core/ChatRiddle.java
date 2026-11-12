@@ -154,6 +154,6 @@ public final class ChatRiddle implements Listener {
         String where = plugin.lobby().isLobby(p.getWorld()) ? "Lobby" : plugin.survival().isBubble(p.getWorld()) ? null : plugin.survival().isSurvival(p.getWorld()) ? "Survival" : "Skyblock";
         plugin.addCoins(p, PRIZE, Lang.t(p, "riddle.reason"));
         Sfx.play(p, Sfx.LEVELUP, 0.8f, 1.4f);
-        for (Player o : audience()) Lang.msg(o, "riddle.won", p.getName(), word[Lang.of(o) == Lang.Language.CS ? 0 : 1], seconds, where != null ? where : Lang.t(o, "bub.surv.plain"), PRIZE);
+        for (Player o : audience()) Lang.msg(o, "riddle.won", Disguise.shown(p), word[Lang.of(o) == Lang.Language.CS ? 0 : 1], seconds, where != null ? where : Lang.t(o, "bub.surv.plain"), PRIZE);
     }
 }

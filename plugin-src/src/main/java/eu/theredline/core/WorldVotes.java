@@ -164,7 +164,7 @@ public final class WorldVotes implements Listener {
             Lang.msg(p, "wvote.already");
             return;
         }
-        for (Player o : v.world.getPlayers()) Lang.msg(o, yes ? "wvote.voted.yes" : "wvote.voted.no", p.getName());
+        for (Player o : v.world.getPlayers()) Lang.msg(o, yes ? "wvote.voted.yes" : "wvote.voted.no", Disguise.shown(p));
         Sfx.play(p, Sfx.CLICK, 0.6f, 1.2f);
         bars(v);
     }

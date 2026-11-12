@@ -34,7 +34,7 @@ public final class DeathMessages {
         }
         Player killer = dead.getKiller();
         String by = null;
-        if (killer != null && !killer.equals(dead)) by = "<red>" + killer.getName() + "</red>";
+        if (killer != null && !killer.equals(dead)) by = "<red>" + Disguise.shown(killer) + "</red>";
         else if (damager != null && !damager.equals(dead)) {
             Component custom = damager.customName();
             by = "<red>" + (custom != null ? PlainTextComponentSerializer.plainText().serialize(custom) : "<lang:" + damager.getType().translationKey() + ">") + "</red>";
@@ -70,7 +70,7 @@ public final class DeathMessages {
 
     /** The message for one reader: one of the wordings (separated by | in the language file). */
     public static Component text(org.bukkit.command.CommandSender viewer, Player dead, Death d) {
-        String[] variants = Lang.t(viewer, "death." + d.key(), "<white>" + dead.getName() + "</white>", d.by() == null ? "?" : d.by()).split("\\|");
+        String[] variants = Lang.t(viewer, "death." + d.key(), "<white>" + Disguise.shown(dead) + "</white>", d.by() == null ? "?" : d.by()).split("\\|");
         return Text.mm("<dark_gray>☠ <gray>" + variants[d.variant() % variants.length].trim());
     }
 }

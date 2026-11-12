@@ -421,7 +421,7 @@ final class FactoryGangs {
         p.showTitle(Title.title(Text.mm("<" + g.color + "><bold>[" + g.tag + "] " + g.name), Text.mm(Lang.t(p, "rf.gang.created")),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(500))));
         Sfx.play(p, Sfx.ACHIEVEMENT, 1f, 1.2f);
-        for (Player other : ty.world.getPlayers()) if (!other.equals(p)) Lang.msg(other, "rf.gang.created.all", p.getName(), "<" + g.color + ">[" + g.tag + "] " + g.name);
+        for (Player other : ty.world.getPlayers()) if (!other.equals(p)) Lang.msg(other, "rf.gang.created.all", Disguise.shown(p), "<" + g.color + ">[" + g.tag + "] " + g.name);
     }
 
     private void join(Player p, Gang g) {
@@ -480,7 +480,7 @@ final class FactoryGangs {
                 invites.put(other.getUniqueId(), g.id);
                 inviteUntil.put(other.getUniqueId(), System.currentTimeMillis() + 120_000);
                 Lang.msg(p, "rf.gang.invite.sent", other.getName());
-                Lang.msg(other, "rf.gang.invite.got", p.getName(), "<" + g.color + ">[" + g.tag + "] " + g.name);
+                Lang.msg(other, "rf.gang.invite.got", Disguise.shown(p), "<" + g.color + ">[" + g.tag + "] " + g.name);
                 Sfx.play(other, Sfx.NOTIFY, 1f, 1f);
                 p.closeInventory();
             });

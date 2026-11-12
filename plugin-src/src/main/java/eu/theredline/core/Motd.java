@@ -100,8 +100,9 @@ public final class Motd implements Listener {
         hover.add("");
         List<String> names = new ArrayList<>();
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (plugin.disguise().nicked(p) || plugin.duty().invisible(p)) continue;
-            names.add(p.getName());
+            if (plugin.duty().invisible(p)) continue;
+            // under a nick: the nick, as everywhere else
+            names.add(plugin.disguise().shownName(p));
             if (names.size() >= 8) break;
         }
         if (!names.isEmpty()) {

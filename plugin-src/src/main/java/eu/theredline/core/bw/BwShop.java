@@ -215,7 +215,7 @@ final class BwShop {
                     return;
                 }
                 bw.extras.addTrap(t, trap);
-                bw.teamMessage(t, "bw.upg.bought", p.getName(), "bw.trap." + trap);
+                bw.teamMessage(t, "bw.upg.bought", eu.theredline.core.Disguise.shown(p), "bw.trap." + trap);
                 upgrades(p);
             });
         }

@@ -93,7 +93,7 @@ public final class Tournaments {
 
     public void cancel(Player by) {
         if (!running()) return;
-        for (Player o : Bukkit.getOnlinePlayers()) Lang.msg(o, "tour.cancelled", by.getName());
+        for (Player o : Bukkit.getOnlinePlayers()) Lang.msg(o, "tour.cancelled", Disguise.shown(by));
         close();
     }
 

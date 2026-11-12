@@ -538,7 +538,7 @@ final class FactoryLogistics implements Listener {
             ty.world.spawnParticle(Particle.CRIT, t.model.getLocation(), 8, 0.6, 0.6, 0.6, 0.1);
             ty.world.playSound(t.model.getLocation(), Sound.ENTITY_IRON_GOLEM_HURT, 0.6f, 1.4f);
             Player o = Bukkit.getPlayer(t.site.owner.id);
-            if (o != null && before == maxHp(t.site)) Lang.msg(o, "rf.truck.attack", p.getName());
+            if (o != null && before == maxHp(t.site)) Lang.msg(o, "rf.truck.attack", Disguise.shown(p));
             if (t.label != null) t.label.text(Text.mm(label(t)));
             if (t.hp <= 0) wreck(t, p);
             return true;
@@ -554,7 +554,7 @@ final class FactoryLogistics implements Listener {
         drop(at.clone().add(0, -1.2, 0), t.load, t.site.owner.id);
         Player o = Bukkit.getPlayer(t.site.owner.id);
         if (o != null) {
-            o.showTitle(Title.title(Text.mm(Lang.t(o, "rf.truck.wrecked.title")), Text.mm(Lang.t(o, "rf.truck.wrecked.sub", by.getName(), Tycoon.money(t.load))),
+            o.showTitle(Title.title(Text.mm(Lang.t(o, "rf.truck.wrecked.title")), Text.mm(Lang.t(o, "rf.truck.wrecked.sub", Disguise.shown(by), Tycoon.money(t.load))),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(3), Duration.ofMillis(300))));
         }
         Lang.msg(by, "rf.truck.wrecked.by", Tycoon.money(t.load));

@@ -591,7 +591,7 @@ public final class BlockParty implements Arena {
                     for (Player o : online(alive)) if (!o.equals(p)) o.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 20 * 3, 0, false, false));
                 }
             }
-            for (Player o : online(playing)) Lang.msg(o, "bp.power.got", p.getName(), Lang.t(o, "bp.power." + power.name().toLowerCase()));
+            for (Player o : online(playing)) Lang.msg(o, "bp.power.got", Disguise.shown(p), Lang.t(o, "bp.power." + power.name().toLowerCase()));
             Sfx.play(p, Sfx.LEVELUP, 0.8f, 1.6f);
             clearPower();
             return;
@@ -742,7 +742,7 @@ public final class BlockParty implements Arena {
         p.getInventory().clear();
         p.setFallDistance(0);
         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_HURT, 1f, 1f);
-        for (Player o : online(playing)) Lang.msg(o, "bp.out", p.getName(), alive.size());
+        for (Player o : online(playing)) Lang.msg(o, "bp.out", Disguise.shown(p), alive.size());
     }
 
     private void end() {

@@ -107,7 +107,7 @@ final class FactoryPolice implements Listener {
             p.showTitle(Title.title(Text.mm(Lang.t(p, "rf.wanted.you.title")), Text.mm(Lang.t(p, "rf.wanted.you.sub", Tycoon.money(o.bounty))),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(3), Duration.ofMillis(500))));
             for (Player x : ty.world.getPlayers()) {
-                Lang.msg(x, "rf.wanted.all", p.getName(), Tycoon.money(o.bounty));
+                Lang.msg(x, "rf.wanted.all", Disguise.shown(p), Tycoon.money(o.bounty));
                 x.playSound(x.getLocation(), Sound.EVENT_RAID_HORN, 0.4f, 1.6f);
             }
         } else Lang.msg(p, "rf.wanted.more", Tycoon.money(o.bounty));
@@ -148,10 +148,10 @@ final class FactoryPolice implements Listener {
                 k.showTitle(Title.title(Text.mm(Lang.t(k, "rf.wanted.got.title")), Text.mm(Lang.t(k, "rf.wanted.got.sub", v.getName(), Tycoon.money(o.bounty))),
                         Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(3), Duration.ofMillis(400))));
                 Sfx.play(k, Sfx.ACHIEVEMENT, 1f, 1.3f);
-                for (Player x : ty.world.getPlayers()) Lang.msg(x, "rf.wanted.caught.all", k.getName(), v.getName(), Tycoon.money(o.bounty));
+                for (Player x : ty.world.getPlayers()) Lang.msg(x, "rf.wanted.caught.all", Disguise.shown(k), Disguise.shown(v), Tycoon.money(o.bounty));
                 end(v, o);
             } else if (police) {
-                for (Player x : ty.world.getPlayers()) Lang.msg(x, "rf.wanted.police.all", v.getName());
+                for (Player x : ty.world.getPlayers()) Lang.msg(x, "rf.wanted.police.all", Disguise.shown(v));
                 end(v, o);
             }
         }

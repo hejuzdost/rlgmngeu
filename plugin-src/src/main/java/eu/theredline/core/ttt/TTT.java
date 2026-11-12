@@ -1112,7 +1112,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
         if (others.isEmpty()) return false;
         Player as = others.get(rnd.nextInt(others.size()));
         corpse(as.getPlayerProfile(), as.getName(), k.getLocation(), k.getLocation().getYaw());
-        Lang.msg(k, "ttt.decoy.placed", as.getName());
+        Lang.msg(k, "ttt.decoy.placed", eu.theredline.core.Disguise.shown(as));
         return true;
     }
 
@@ -1194,7 +1194,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
             return false;
         }
         disguiseLeft = DISGUISE_SECONDS;
-        Lang.msg(k, "ttt.disguise.on", as.getName(), DISGUISE_SECONDS);
+        Lang.msg(k, "ttt.disguise.on", eu.theredline.core.Disguise.shown(as), DISGUISE_SECONDS);
         return true;
     }
 

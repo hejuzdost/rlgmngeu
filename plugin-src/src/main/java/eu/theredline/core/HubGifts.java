@@ -233,7 +233,7 @@ public final class HubGifts implements Listener {
             p.showTitle(Title.title(Text.mm(Lang.t(p, "gift.all.title")), Text.mm(Lang.t(p, "gift.all.sub", ALL)),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(800))));
             Sfx.play(p, Sfx.ACHIEVEMENT, 1f, 1f);
-            for (Player o : plugin.gameLobby().around(p)) Lang.msg(o, "gift.all.broadcast", p.getName(), total);
+            for (Player o : plugin.gameLobby().around(p)) Lang.msg(o, "gift.all.broadcast", Disguise.shown(p), total);
         } else {
             p.sendActionBar(Text.mm(Lang.t(p, "gift.bar", count, total)));
         }

@@ -95,7 +95,7 @@ public final class MapVote {
                 Sfx.play(p, Sfx.CLICK);
                 int w = weightOf(p);
                 Lang.msg(p, w > 1 ? "vote.done.vip" : "vote.done", names[map], w);
-                for (Player o : a.queuedPlayers()) if (o != p) Lang.msg(o, "vote.other", p.getName(), names[map], v.count(map, voters));
+                for (Player o : a.queuedPlayers()) if (o != p) Lang.msg(o, "vote.other", Disguise.shown(p), names[map], v.count(map, voters));
                 menu(p, a);
             });
         }

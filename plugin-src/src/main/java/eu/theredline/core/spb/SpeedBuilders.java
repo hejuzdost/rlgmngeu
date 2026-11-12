@@ -778,7 +778,7 @@ public final class SpeedBuilders implements Arena {
                     p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.perfect.title")), Text.mm(Lang.t(p, "spb.perfect.sub", String.format("%.1f", perfectAt.get(u) / 1000.0))),
                             Title.Times.times(Duration.ZERO, Duration.ofSeconds(2), Duration.ofMillis(300))));
                     eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.ACHIEVEMENT, 0.8f, 1.4f);
-                    for (Player o : online()) if (o != p) Lang.msg(o, "spb.perfect.other", p.getName());
+                    for (Player o : online()) if (o != p) Lang.msg(o, "spb.perfect.other", eu.theredline.core.Disguise.shown(p));
                     // done: fly round and watch the others until the judging
                     p.getInventory().clear();
                     p.setGameMode(GameMode.SPECTATOR);
@@ -1614,7 +1614,7 @@ public final class SpeedBuilders implements Arena {
         editors.remove(p.getUniqueId());
         if (players.remove(p.getUniqueId()) != null) {
             alive.remove(p.getUniqueId());
-            for (Player o : online()) Lang.msg(o, "mg.quit", p.getName());
+            for (Player o : online()) Lang.msg(o, "mg.quit", eu.theredline.core.Disguise.shown(p));
             Bukkit.getScheduler().runTask(plugin, this::checkLast);
         }
     }

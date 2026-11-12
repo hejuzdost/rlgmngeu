@@ -68,7 +68,11 @@ public final class Levels {
     /** "[24]" in the level's colour (empty while disguised with /name). */
     public static String tag(Player p) {
         RedlineCore pl = RedlineCore.get();
-        if (pl.disguise().nicked(p)) return "";
+        if (pl.disguise().nicked(p)) {
+            // a nick shows a made-up level like everyone else's (the real one could give them away), no prestige
+            int fake = pl.disguise().fakeLevel(p);
+            return "<dark_gray>[" + color(fake) + fake + "<dark_gray>]";
+        }
         int lv = pl.data(p).level;
         return "<dark_gray>[" + star(pl.data(p).prestige) + color(lv) + lv + "<dark_gray>]";
     }
@@ -106,7 +110,7 @@ public final class Levels {
         Sfx.play(p, Sfx.LEVELUP, 1f, 1f);
         Sfx.play(p, Sfx.CRATE_RARE, 0.7f, 1.1f);
         p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 40, 0.5, 0.8, 0.5, 0.3);
-        if (level % 25 == 0) for (Player o : pl.gameLobby().around(p)) if (o != p) Lang.msg(o, "level.broadcast", p.getName(), color(level) + level);
+        if (level % 25 == 0) for (Player o : pl.gameLobby().around(p)) if (o != p) Lang.msg(o, "level.broadcast", Disguise.shown(p), color(level) + level);
         if (level % 25 == 0) pl.boosts().give(p, 600, 1, "boost.src.level");
         else if (level % 10 == 0) pl.boosts().give(p, 60, 1, "boost.src.level");
     }
@@ -198,7 +202,7 @@ public final class Levels {
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(800))));
         Sfx.play(p, Sfx.CASINO_FANFARE);
         p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 120, 0.6, 1, 0.6, 0.5);
-        for (Player o : pl.gameLobby().around(p)) Lang.msg(o, "level.prestige.broadcast", p.getName(), star(d.prestige));
+        for (Player o : pl.gameLobby().around(p)) Lang.msg(o, "level.prestige.broadcast", Disguise.shown(p), star(d.prestige));
         pl.names().refreshTarget(p);
         pl.lobby().refreshSidebar(p);
         if (pl.lobby().isLobby(p.getWorld()) && !pl.busy(p)) bar(p, d);

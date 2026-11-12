@@ -479,7 +479,7 @@ final class FactoryCombat implements Listener {
         kp.add("bounties", 1);
         ty.dirty();
         Lang.msg(k, "rf.bounty.owner", v.getName(), Tycoon.money(bounty));
-        Lang.msg(v, "rf.bounty.victim", k.getName(), Tycoon.money(bounty));
+        Lang.msg(v, "rf.bounty.victim", Disguise.shown(k), Tycoon.money(bounty));
         Sfx.play(k, Sfx.LEVELUP, 0.7f, 1.4f);
     }
 

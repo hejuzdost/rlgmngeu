@@ -521,7 +521,7 @@ final class PartyMicros {
         }
         if (top != null) {
             for (Player o : g.onlinePlaying()) {
-                Lang.msg(o, "pg.lava.top", top.getName());
+                Lang.msg(o, "pg.lava.top", Disguise.shown(top));
                 o.playSound(o.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.2f);
             }
             // the lowest go first, so whoever climbed higher ranks better
@@ -758,7 +758,7 @@ final class PartyMicros {
         p.setGlowing(true);
         p.removePotionEffect(PotionEffectType.SPEED);
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.6f);
-        for (Player o : g.onlinePlaying()) Lang.msg(o, "pg.flag.got", p.getName());
+        for (Player o : g.onlinePlaying()) Lang.msg(o, "pg.flag.got", Disguise.shown(p));
     }
 
     private void flagTick() {
@@ -1143,7 +1143,7 @@ final class PartyMicros {
             int s = g.score.merge(shooter.getUniqueId(), 5, Integer::sum);
             shooter.sendActionBar(Text.mm(Lang.t(shooter, "pg.diamonds.score", s)));
             shooter.playSound(shooter.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1.2f);
-            for (Player o : g.onlinePlaying()) Lang.msg(o, "pg.hunter.msg", shooter.getName(), victim.getName());
+            for (Player o : g.onlinePlaying()) Lang.msg(o, "pg.hunter.msg", Disguise.shown(shooter), Disguise.shown(victim));
             newHunter(victim);
         }
         return true;

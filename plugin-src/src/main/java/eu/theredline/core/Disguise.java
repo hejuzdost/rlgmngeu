@@ -60,6 +60,20 @@ public final class Disguise implements Listener {
         return nick != null ? nick : p.getName();
     }
 
+    /** {@link #shownName} for any message others read (chat, titles, scoreboards, Discord); null-safe. */
+    public static String shown(Player p) {
+        return p == null ? "?" : RedlineCore.get().disguise().shownName(p);
+    }
+
+    /**
+     * The level a nick shows in the tab and over the head: made up (the real one could give the player away), the
+     * same every time for the same nick, somewhere a normal player would be.
+     */
+    public int fakeLevel(Player p) {
+        String nick = plugin.dataStore().get(p.getUniqueId()).nick;
+        return nick == null ? plugin.data(p).level : 4 + Math.floorMod(nick.toLowerCase().hashCode(), 27);
+    }
+
     private void moveTags() {
         tags.entrySet().removeIf(en -> {
             Player p = Bukkit.getPlayer(en.getKey());
@@ -87,7 +101,7 @@ public final class Disguise implements Listener {
             t.setTeleportDuration(1);
             t.setShadowed(false);
         });
-        td.text(Text.mm(plugin.names().flag(p, p) + " " + nickTag(p) + "<gray>" + shownName(p)));
+        td.text(Text.mm(plugin.names().flag(p, p) + " " + nickTag(p) + "<gray>" + shownName(p) + " " + Levels.tag(p)));
         tags.put(p.getUniqueId(), td);
         showTags();
     }
@@ -108,7 +122,7 @@ public final class Disguise implements Listener {
     private void updateTab(Player p) {
         PlayerData d = plugin.dataStore().get(p.getUniqueId());
         if (d.nick == null) p.playerListName(null);
-        else p.playerListName(Text.mm(plugin.names().flag(p, p) + " " + nickTag(p) + "<gray>" + d.nick));
+        else p.playerListName(Text.mm(plugin.names().flag(p, p) + " " + nickTag(p) + "<gray>" + d.nick + " " + Levels.tag(p)));
         org.bukkit.entity.TextDisplay td = tags.remove(p.getUniqueId());
         if (td != null) td.remove();
     }

@@ -370,7 +370,7 @@ public final class Disasters implements Arena {
         b.append("\n").append(Lang.t(l, "dis.score.best")).append("\n");
         List<Player> top = new ArrayList<>(onlinePlayers());
         top.sort((x, y) -> plugin.data(y).disBestStreak - plugin.data(x).disBestStreak);
-        for (int i = 0; i < Math.min(5, top.size()); i++) b.append("<gold>").append(i + 1).append(". <white>").append(top.get(i).getName()).append(" <yellow>").append(plugin.data(top.get(i)).disBestStreak).append("\n");
+        for (int i = 0; i < Math.min(5, top.size()); i++) b.append("<gold>").append(i + 1).append(". <white>").append(eu.theredline.core.Disguise.shown(top.get(i))).append(" <yellow>").append(plugin.data(top.get(i)).disBestStreak).append("\n");
         return b.toString();
     }
 
@@ -471,10 +471,10 @@ public final class Disasters implements Arena {
             p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1f);
             return false;
         }
-        queue.add(new Order(kinds.get(0), u, p.getName(), new ArrayList<>(kinds.subList(1, kinds.size()))));
+        queue.add(new Order(kinds.get(0), u, eu.theredline.core.Disguise.shown(p), new ArrayList<>(kinds.subList(1, kinds.size()))));
         saveQueue();
         Sfx.play(p, Sfx.COIN, 0.8f, 1.2f);
-        for (Player o : onlinePlayers()) Lang.msg(o, kinds.size() > 1 ? "dis.buy.news.pack" : "dis.buy.news", p.getName(), names(o, kinds), queue.size());
+        for (Player o : onlinePlayers()) Lang.msg(o, kinds.size() > 1 ? "dis.buy.news.pack" : "dis.buy.news", eu.theredline.core.Disguise.shown(p), names(o, kinds), queue.size());
         List<String> cs = new ArrayList<>();
         for (DisEvent.Kind k : kinds) cs.add(Lang.t(Lang.Language.CS, k.key()));
         plugin.discord().gameLog("🌪️ **Katastrofy**: " + p.getName() + " objednal " + String.join(" + ", cs));
@@ -911,14 +911,14 @@ public final class Disasters implements Arena {
     /** Dead: up to the viewing room, to watch. */
     void eliminate(Player p) {
         if (!alive.remove(p.getUniqueId())) return;
-        deadThisRound.add(p.getName());
+        deadThisRound.add(eu.theredline.core.Disguise.shown(p));
         PlayerData d = plugin.data(p);
         d.disStreak = 0;
         plugin.dataStore().markDirty();
         toRoom(p);
         p.showTitle(Title.title(Text.mm(Lang.t(p, "dis.dead.title")), Text.mm(Lang.t(p, "dis.dead.sub")), Title.Times.times(Duration.ZERO, Duration.ofSeconds(2), Duration.ofMillis(400))));
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_DEATH, 0.8f, 1f);
-        for (Player o : onlinePlayers()) Lang.msg(o, "dis.dead.msg", p.getName(), alive.size());
+        for (Player o : onlinePlayers()) Lang.msg(o, "dis.dead.msg", eu.theredline.core.Disguise.shown(p), alive.size());
     }
 
     /** The last 15 seconds: PvP, announced to everyone still alive. */

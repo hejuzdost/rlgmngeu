@@ -461,7 +461,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
                 }
                 modVotes.put(p.getUniqueId(), mod);
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.4f);
-                for (Player o : queued()) Lang.msg(o, "pl.modvote.voted", p.getName(), Lang.t(o, key));
+                for (Player o : queued()) Lang.msg(o, "pl.modvote.voted", eu.theredline.core.Disguise.shown(p), Lang.t(o, key));
                 ItemStack hot = p.getInventory().getItem(0);
                 if ("pl_mod".equals(Items.tag(hot))) p.getInventory().setItem(0, Items.tag(modifierItem(p), "pl_mod"));
                 modifierMenu(p);
@@ -934,8 +934,8 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         } else killer = null;
         int left = alive.size();
         for (Player o : online()) {
-            String msg = killer != null ? Lang.t(o, fell ? "pl.death.fell.by" : "pl.death.by", p.getName(), killer.getName())
-                    : Lang.t(o, fell ? "pl.death.fell" : "pl.death", p.getName());
+            String msg = killer != null ? Lang.t(o, fell ? "pl.death.fell.by" : "pl.death.by", eu.theredline.core.Disguise.shown(p), eu.theredline.core.Disguise.shown(killer))
+                    : Lang.t(o, fell ? "pl.death.fell" : "pl.death", eu.theredline.core.Disguise.shown(p));
             o.sendMessage(Text.mm(msg + " <dark_gray>(" + Lang.t(o, "mg.left", left) + ")"));
         }
         lastHit.remove(p.getUniqueId());
@@ -1241,7 +1241,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
             p.setAllowFlight(false);
             if (alive.contains(p.getUniqueId()) && (phase == Phase.PLAYING || phase == Phase.CAGE)) {
                 alive.remove(p.getUniqueId());
-                for (Player o : online()) if (!o.equals(p)) Lang.msg(o, "mg.quit", p.getName());
+                for (Player o : online()) if (!o.equals(p)) Lang.msg(o, "mg.quit", eu.theredline.core.Disguise.shown(p));
             }
             players.remove(p.getUniqueId());
             Bukkit.getScheduler().runTask(plugin, this::checkWin);

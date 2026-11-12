@@ -99,7 +99,7 @@ public final class AdminMenu {
             click(p);
             boolean now = !plugin.chat().globalMute();
             plugin.chat().setGlobalMute(now);
-            Lang.broadcast(now ? "chat.mute.on" : "chat.mute.off", p.getName());
+            Lang.broadcast(now ? "chat.mute.on" : "chat.mute.off", Disguise.shown(p));
             open(p);
         }));
         chat.add(new Btn(item(p, Material.SPONGE, "admin.clearchat.name", null), e -> {
@@ -107,7 +107,7 @@ public final class AdminMenu {
             p.closeInventory();
             net.kyori.adventure.text.Component blank = net.kyori.adventure.text.Component.text(" ");
             for (Player o : Bukkit.getOnlinePlayers()) for (int i = 0; i < 150; i++) o.sendMessage(blank);
-            Lang.broadcast("chat.cleared", p.getName());
+            Lang.broadcast("chat.cleared", Disguise.shown(p));
         }));
         chat.add(new Btn(item(p, Material.COMPASS, "admin.tp.name", "admin.tp.lore"), e -> { click(p); teleports(p); }));
         rows.add(new Object[]{Material.OAK_SIGN, "admin.sec.chat", chat});

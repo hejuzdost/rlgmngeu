@@ -621,7 +621,7 @@ public final class Bridge implements Listener, eu.theredline.core.Arena {
             kit(p);
             if (scorer != null) {
                 Team st = team.get(scorer.getUniqueId());
-                p.showTitle(Title.title(Text.mm(st.tag + "<bold>" + scorer.getName()), Text.mm(Lang.t(p, "br.scored.sub", score.get(Team.RED), score.get(Team.BLUE))),
+                p.showTitle(Title.title(Text.mm(st.tag + "<bold>" + eu.theredline.core.Disguise.shown(scorer)), Text.mm(Lang.t(p, "br.scored.sub", score.get(Team.RED), score.get(Team.BLUE))),
                         Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(400))));
             }
         }
@@ -690,7 +690,7 @@ public final class Bridge implements Listener, eu.theredline.core.Arena {
         goals.merge(p.getUniqueId(), 1, Integer::sum);
         plugin.gameCoins(p, 10, Lang.t(p, "br.reason.goal"));
         for (Player o : online()) {
-            Lang.msg(o, "br.scored", mine.tag + p.getName(), score.getOrDefault(Team.RED, 0), score.getOrDefault(Team.BLUE, 0));
+            Lang.msg(o, "br.scored", mine.tag + eu.theredline.core.Disguise.shown(p), score.getOrDefault(Team.RED, 0), score.getOrDefault(Team.BLUE, 0));
             if (team.get(o.getUniqueId()) == mine) eu.theredline.core.Sfx.play(o, eu.theredline.core.Sfx.LEVELUP, 0.8f, 1f);
             else o.playSound(o.getLocation(), Sound.ENTITY_ENDER_DRAGON_HURT, 0.8f, 1f);
         }
@@ -715,8 +715,8 @@ public final class Bridge implements Listener, eu.theredline.core.Arena {
             eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.COIN, 1f, 1.2f);
         } else killer = null;
         for (Player o : online()) {
-            String victim = t.tag + p.getName();
-            if (killer != null) o.sendMessage(Text.mm(Lang.t(o, voidDeath ? "bw.death.void.by" : "bw.death.by", victim, team.get(killer.getUniqueId()).tag + killer.getName())));
+            String victim = t.tag + eu.theredline.core.Disguise.shown(p);
+            if (killer != null) o.sendMessage(Text.mm(Lang.t(o, voidDeath ? "bw.death.void.by" : "bw.death.by", victim, team.get(killer.getUniqueId()).tag + eu.theredline.core.Disguise.shown(killer))));
             else o.sendMessage(Text.mm(Lang.t(o, voidDeath ? "bw.death.void" : "bw.death", victim)));
         }
         lastHit.remove(p.getUniqueId());
@@ -992,7 +992,7 @@ public final class Bridge implements Listener, eu.theredline.core.Arena {
             bars.values().forEach(p::hideBossBar);
             p.setInvulnerable(false);
             p.setAllowFlight(false);
-            for (Player o : online()) Lang.msg(o, "bw.quit", p.getName());
+            for (Player o : online()) Lang.msg(o, "bw.quit", eu.theredline.core.Disguise.shown(p));
             Bukkit.getScheduler().runTask(plugin, this::checkTeams);
         }
     }

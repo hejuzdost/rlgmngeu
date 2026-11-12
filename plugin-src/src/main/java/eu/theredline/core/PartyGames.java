@@ -212,7 +212,7 @@ public final class PartyGames implements Arena {
             p.teleport(gallery());
             p.showBossBar(bars.get(Lang.of(p)));
             Lang.msg(p, "pg.late");
-            for (Player o : online(playing)) Lang.msg(o, "pg.late.other", p.getName());
+            for (Player o : online(playing)) Lang.msg(o, "pg.late.other", Disguise.shown(p));
             return;
         }
         queue.add(p.getUniqueId());
@@ -303,7 +303,7 @@ public final class PartyGames implements Arena {
             }
             Player o = Bukkit.getPlayer(top.get(i));
             boolean me = top.get(i).equals(p.getUniqueId());
-            l.add(medal[i] + " " + (me ? "<green>" : "<white>") + (o == null ? "?" : o.getName()) + " <yellow>" + points.getOrDefault(top.get(i), 0));
+            l.add(medal[i] + " " + (me ? "<green>" : "<white>") + (o == null ? "?" : Disguise.shown(o)) + " <yellow>" + points.getOrDefault(top.get(i), 0));
         }
         return l;
     }
@@ -842,7 +842,7 @@ public final class PartyGames implements Arena {
         p.playSound(p.getLocation(), Sound.ENTITY_ZOMBIE_INFECT, 1f, 1f);
         if (by != null) {
             score.merge(by.getUniqueId(), 1, Integer::sum);
-            for (Player o : online(playing)) Lang.msg(o, "pg.infect.msg", by.getName(), p.getName(), in.size());
+            for (Player o : online(playing)) Lang.msg(o, "pg.infect.msg", Disguise.shown(by), Disguise.shown(p), in.size());
         }
     }
 
@@ -1036,7 +1036,7 @@ public final class PartyGames implements Arena {
                     score.merge(p.getUniqueId(), (int) (l.getY() - Y), Math::max);
                     if (finished.contains(p.getUniqueId()) || l.getY() < top - 0.3 || Math.abs(l.getX()) > 3 || Math.abs(l.getZ()) > 3) continue;
                     finished.add(p.getUniqueId());
-                    for (Player o : online(playing)) Lang.msg(o, "pg.race.finish", p.getName(), finished.size());
+                    for (Player o : online(playing)) Lang.msg(o, "pg.race.finish", Disguise.shown(p), finished.size());
                     Sfx.play(p, Sfx.ACHIEVEMENT, 0.8f, 1.4f);
                     p.teleport(gallery());
                 }
@@ -1056,7 +1056,7 @@ public final class PartyGames implements Arena {
                     if (p.getLocation().getX() > -18) continue;
                     finished.add(p.getUniqueId());
                     score.put(p.getUniqueId(), 100 - finished.size());
-                    for (Player o : online(playing)) Lang.msg(o, "pg.race.finish", p.getName(), finished.size());
+                    for (Player o : online(playing)) Lang.msg(o, "pg.race.finish", Disguise.shown(p), finished.size());
                     Sfx.play(p, Sfx.ACHIEVEMENT, 0.8f, 1.4f);
                     p.teleport(gallery());
                 }
@@ -1175,7 +1175,7 @@ public final class PartyGames implements Arena {
         p.teleport(gallery());
         p.setFallDistance(0);
         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_HURT, 1f, 1f);
-        for (Player o : online(playing)) Lang.msg(o, "pg.out", p.getName(), in.size());
+        for (Player o : online(playing)) Lang.msg(o, "pg.out", Disguise.shown(p), in.size());
     }
 
     /** Ranks everyone and hands out the points of this microgame. */
@@ -1216,7 +1216,7 @@ public final class PartyGames implements Arena {
             if (!micro.elimination && !finishLine() && k <= 0) got = 0;
             if (award) points.merge(u, got, Integer::sum);
             Player o = Bukkit.getPlayer(u);
-            if (shown++ < 3) lines.add((place + 1) + "|" + (o == null ? "?" : o.getName()) + "|" + got);
+            if (shown++ < 3) lines.add((place + 1) + "|" + (o == null ? "?" : Disguise.shown(o)) + "|" + got);
             if (o != null && award) Lang.msg(o, "pg.got", got, points.get(u));
         }
         clearDrops();
@@ -1341,7 +1341,7 @@ public final class PartyGames implements Arena {
             if (micro == Micro.TNT && tnt.contains(attacker.getUniqueId()) && !tnt.contains(victim.getUniqueId())) {
                 takeTnt(attacker);
                 giveTnt(victim);
-                for (Player o : online(playing)) Lang.msg(o, "pg.tnt.passed", attacker.getName(), victim.getName());
+                for (Player o : online(playing)) Lang.msg(o, "pg.tnt.passed", Disguise.shown(attacker), Disguise.shown(victim));
             }
             return;
         }

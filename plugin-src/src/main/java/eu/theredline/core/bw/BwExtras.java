@@ -161,7 +161,7 @@ final class BwExtras implements Listener {
         golems.put(g.getUniqueId(), t);
         bw.world().playSound(bed, Sound.ENTITY_IRON_GOLEM_REPAIR, 1.5f, 0.9f);
         bw.world().spawnParticle(Particle.HAPPY_VILLAGER, bed.clone().add(0, 1.5, 0), 20, 0.8, 0.8, 0.8, 0);
-        for (Player o : bw.players()) if (bw.teamOf(o) == t) Lang.msg(o, "bw.golem.spawned", p.getName());
+        for (Player o : bw.players()) if (bw.teamOf(o) == t) Lang.msg(o, "bw.golem.spawned", eu.theredline.core.Disguise.shown(p));
         return true;
     }
 
@@ -354,7 +354,7 @@ final class BwExtras implements Listener {
         for (Player o : bw.players()) {
             if (bw.teamOf(o) != t) continue;
             o.showTitle(Title.title(Text.mm(Lang.t(o, trap.equals("alarm") ? "bw.trap.alarm.title" : "bw.trap.title")),
-                    Text.mm(Lang.t(o, "bw.trap.sub", bw.teamOf(intruder).tag + intruder.getName(), Lang.t(o, "bw.trap." + trap))),
+                    Text.mm(Lang.t(o, "bw.trap.sub", bw.teamOf(intruder).tag + eu.theredline.core.Disguise.shown(intruder), Lang.t(o, "bw.trap." + trap))),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(400))));
             o.playSound(o.getLocation(), trap.equals("alarm") ? Sound.BLOCK_BELL_USE : Sound.BLOCK_NOTE_BLOCK_PLING, 1f, trap.equals("alarm") ? 0.8f : 0.6f);
             if (trap.equals("alarm")) for (int k = 1; k <= 3; k++) {
@@ -419,7 +419,7 @@ final class BwExtras implements Listener {
             if (near == null) continue;
             p.setCompassTarget(near.getLocation());
             if (TRACKER.equals(Items.tag(p.getInventory().getItemInMainHand())))
-                p.sendActionBar(Text.mm(Lang.t(p, "bw.tracker.bar", bw.teamOf(near).tag + near.getName(), (int) p.getLocation().distance(near.getLocation()))));
+                p.sendActionBar(Text.mm(Lang.t(p, "bw.tracker.bar", bw.teamOf(near).tag + eu.theredline.core.Disguise.shown(near), (int) p.getLocation().distance(near.getLocation()))));
         }
         // traps: the first enemy close to a bed sets off that team's next trap
         long now = System.currentTimeMillis();

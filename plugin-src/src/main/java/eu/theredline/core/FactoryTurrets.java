@@ -147,7 +147,7 @@ final class FactoryTurrets {
         Lang.msg(by, g.drone ? "rf.tur.drone.down" : "rf.tur.down");
         Sfx.play(by, Sfx.LEVELUP, 0.5f, 1.6f);
         Player o = Bukkit.getPlayer(g.site.owner.id);
-        if (o != null) Lang.msg(o, g.drone ? "rf.tur.drone.lost" : "rf.tur.lost", by.getName());
+        if (o != null) Lang.msg(o, g.drone ? "rf.tur.drone.lost" : "rf.tur.lost", Disguise.shown(by));
     }
 
     /** Someone who may be shot here: in this factory, not an ally, playing, not protected. */

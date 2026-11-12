@@ -347,7 +347,7 @@ public final class StaffTools implements Listener {
         coinParty = true;
         int total = count * COIN_PARTY_PER_PLAYER;
         for (Player o : hub()) {
-            Lang.msg(o, "staff.coinparty.started", total, count, COIN_PARTY_PER_PLAYER, by.getName());
+            Lang.msg(o, "staff.coinparty.started", total, count, COIN_PARTY_PER_PLAYER, Disguise.shown(by));
             if (!o.getWorld().equals(w)) continue;
             o.showTitle(Title.title(Text.mm(Lang.t(o, "staff.coinparty.title")), Text.mm(Lang.t(o, "staff.coinparty.sub", total)),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(600))));
@@ -409,7 +409,7 @@ public final class StaffTools implements Listener {
         for (Player o : hub()) {
             o.showTitle(Title.title(Text.mm(Lang.t(o, "staff.drop.title")), Text.mm(Lang.t(o, "staff.drop.sub")),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(600))));
-            Lang.msg(o, "staff.drop.started", by.getName());
+            Lang.msg(o, "staff.drop.started", Disguise.shown(by));
             o.playSound(o.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 1f, 1f);
         }
         List<Item> spawned = new ArrayList<>();

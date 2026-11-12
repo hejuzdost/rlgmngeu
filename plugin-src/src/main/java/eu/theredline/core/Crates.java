@@ -601,7 +601,7 @@ public final class Crates implements Listener {
         if (r.ordinal() >= Rarity.EPIC.ordinal()) {
             for (Player o : plugin.gameLobby().around(p)) {
                 Lang.Language ol = Lang.of(o);
-                Lang.msg(o, "crate.broadcast", p.getName(), win.coloredName(ol), r.tag(ol));
+                Lang.msg(o, "crate.broadcast", Disguise.shown(p), win.coloredName(ol), r.tag(ol));
             }
             w.spawn(s.center.clone().add(.5, 2, .5), Firework.class, fw -> {
                 FireworkMeta fm = fw.getFireworkMeta();

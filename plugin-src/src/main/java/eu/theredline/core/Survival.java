@@ -398,7 +398,7 @@ public final class Survival implements Listener {
                 if (d < best) { best = d; killer = p; }
             }
         }
-        String name = killer == null ? "?" : killer.getName();
+        String name = killer == null ? "?" : Disguise.shown(killer);
         boolean bubble = isBubble(w);
         // the killer and their party wait before they can kill the next one in this survival
         if (killer != null) {

@@ -525,7 +525,7 @@ final class CasinoRoulette {
                 if (p != null) {
                     Lang.msg(p, "casino.rl.win", num, Text.fmt(won), Text.fmt(staked));
                     Sfx.play(p, won >= staked * 10 ? Sfx.JACKPOT : Sfx.CASINO_WIN);
-                    if (won >= 5000) for (Player o : w.getPlayers()) if (!o.equals(p)) Lang.msg(o, "casino.rl.bigwin", p.getName(), Text.fmt(won));
+                    if (won >= 5000) for (Player o : w.getPlayers()) if (!o.equals(p)) Lang.msg(o, "casino.rl.bigwin", Disguise.shown(p), Text.fmt(won));
                 }
             } else if (p != null) {
                 Lang.msg(p, "casino.rl.lose", num, Text.fmt(staked));

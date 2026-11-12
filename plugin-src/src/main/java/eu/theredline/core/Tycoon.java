@@ -2278,7 +2278,7 @@ public final class Tycoon implements Listener {
         menus.progress(me, "visit", 1);
         me.add("visits", 1);
         Player o = Bukkit.getPlayer(here.owner.id);
-        if (o != null) Lang.msg(o, "rf.visit.owner", p.getName());
+        if (o != null) Lang.msg(o, "rf.visit.owner", Disguise.shown(p));
     }
 
     private void collect(Player p, Site s) {
@@ -2368,7 +2368,7 @@ public final class Tycoon implements Listener {
         thief.playSound(thief.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 0.6f);
         Sfx.play(thief, Sfx.TYCOON_CASH);
         if (owner == null) return;
-        owner.showTitle(Title.title(Text.mm(Lang.t(owner, "rf.robbed.title")), Text.mm(Lang.t(owner, "rf.robbed.sub", thief.getName(), money(stolen))),
+        owner.showTitle(Title.title(Text.mm(Lang.t(owner, "rf.robbed.title")), Text.mm(Lang.t(owner, "rf.robbed.sub", Disguise.shown(thief), money(stolen))),
                 Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(3), Duration.ofMillis(300))));
         for (int i = 0; i < 4; i++) {
             int n = i;
@@ -2463,7 +2463,7 @@ public final class Tycoon implements Listener {
         Sfx.play(p, Sfx.ACHIEVEMENT, 1f, 1f);
         Sfx.play(p, Sfx.CASINO_FANFARE);
         world.spawnParticle(Particle.REVERSE_PORTAL, p.getLocation().add(0, 1, 0), 200, 1, 1.5, 1, 0.2);
-        for (Player other : plugin.gameLobby().around(p)) Lang.msg(other, "rf.rebirth.broadcast", p.getName(), o.rebirths);
+        for (Player other : plugin.gameLobby().around(p)) Lang.msg(other, "rf.rebirth.broadcast", Disguise.shown(p), o.rebirths);
         menus.checkAchievements(p, o);
         // the plot starts over (releasing it puts a truck's load back in the vault - so empty it after)
         release(s);
@@ -2641,7 +2641,7 @@ public final class Tycoon implements Listener {
         world.spawnParticle(Particle.HEART, new Location(world, s.ox() + 38.5, Y + 2, s.oz() + PLOT + 2.5), 8, 0.5, 0.4, 0.5, 0);
         Player owner = Bukkit.getPlayer(o.id);
         if (owner != null) {
-            Lang.msg(owner, "rf.like.got", p.getName(), o.likesToday);
+            Lang.msg(owner, "rf.like.got", Disguise.shown(p), o.likesToday);
             owner.playSound(owner.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.6f);
             menus.checkAchievements(owner, o);
         }

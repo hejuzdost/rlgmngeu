@@ -214,7 +214,7 @@ public final class VanillaCommands implements Listener {
             }
         }
         for (Player o : w.getPlayers())
-            Lang.msg(o, o.equals(p) ? "vc.weather.set" : "vc.weather.changed", Lang.t(o, "vc.weather." + kind), p.getName(), seconds / 60);
+            Lang.msg(o, o.equals(p) ? "vc.weather.set" : "vc.weather.changed", Lang.t(o, "vc.weather." + kind), Disguise.shown(p), seconds / 60);
     }
 
     private void time(Player p, String[] a) {
@@ -250,7 +250,7 @@ public final class VanillaCommands implements Listener {
         World w = p.getWorld();
         w.setTime(ticks);
         for (Player o : w.getPlayers())
-            Lang.msg(o, o.equals(p) ? "vc.time.set" : "vc.time.changed", name == null ? clock(ticks) : Lang.t(o, "vc.time." + name) + " (" + clock(ticks) + ")", p.getName());
+            Lang.msg(o, o.equals(p) ? "vc.time.set" : "vc.time.changed", name == null ? clock(ticks) : Lang.t(o, "vc.time." + name) + " (" + clock(ticks) + ")", Disguise.shown(p));
     }
 
     private void gamemode(Player p, String mode, String who) {

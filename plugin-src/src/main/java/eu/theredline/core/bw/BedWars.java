@@ -819,7 +819,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
                 p.showTitle(Title.title(Text.mm(Lang.t(p, "bw.bed.lost.title")), Text.mm(Lang.t(p, "bw.bed.lost.sub")),
                         Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(800))));
             }
-            Lang.msg(p, breaker == null ? "bw.bed.gone" : "bw.bed.broken", tn, breaker == null ? "" : breaker.getName());
+            Lang.msg(p, breaker == null ? "bw.bed.gone" : "bw.bed.broken", tn, breaker == null ? "" : eu.theredline.core.Disguise.shown(breaker));
         }
         checkWin();
     }
@@ -866,11 +866,11 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.COIN, 1f, 1f);
         }
         for (Player o : online()) {
-            String victim = t.tag + p.getName();
+            String victim = t.tag + eu.theredline.core.Disguise.shown(p);
             String suffix = fin ? " " + Lang.t(o, "bw.final") : "";
             if (killer != null && !killer.equals(p)) {
                 BwTeam kt = teamOf(killer);
-                o.sendMessage(Text.mm(Lang.t(o, voidDeath ? "bw.death.void.by" : "bw.death.by", victim, (kt == null ? "" : kt.tag) + killer.getName()) + suffix));
+                o.sendMessage(Text.mm(Lang.t(o, voidDeath ? "bw.death.void.by" : "bw.death.by", victim, (kt == null ? "" : kt.tag) + eu.theredline.core.Disguise.shown(killer)) + suffix));
             } else {
                 o.sendMessage(Text.mm(Lang.t(o, voidDeath ? "bw.death.void" : "bw.death", victim) + suffix));
             }
@@ -1265,7 +1265,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         if (phase == Phase.PLAYING && team.containsKey(p.getUniqueId())) {
             alive.remove(p.getUniqueId());
             respawning.remove(p.getUniqueId());
-            for (Player o : online()) if (!o.equals(p)) Lang.msg(o, "bw.quit", teamOf(p).tag + p.getName());
+            for (Player o : online()) if (!o.equals(p)) Lang.msg(o, "bw.quit", teamOf(p).tag + eu.theredline.core.Disguise.shown(p));
             Bukkit.getScheduler().runTask(plugin, this::checkWin);
         }
     }

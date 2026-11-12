@@ -318,7 +318,7 @@ public final class Parkour implements Listener {
             Lang.msg(p, "pk.paidtoday", hm(wait));
             plugin.reward(p, "pk-finish", 6, easy ? 10 : 25, 0, Lang.t(p, r.kind.key()));
         }
-        if (!easy) for (Player o : plugin.gameLobby().around(p)) if (!o.equals(p)) Lang.msg(o, "pk.broadcast", p.getName(), Lang.t(o, r.kind.key()), time(ms));
+        if (!easy) for (Player o : plugin.gameLobby().around(p)) if (!o.equals(p)) Lang.msg(o, "pk.broadcast", Disguise.shown(p), Lang.t(o, r.kind.key()), time(ms));
         plugin.dataStore().markDirty();
         refreshBoards();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
