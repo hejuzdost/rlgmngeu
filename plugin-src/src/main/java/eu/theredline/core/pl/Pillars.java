@@ -241,7 +241,15 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     public eu.theredline.core.MapVote votes() { return votes; }
     public java.util.Collection<UUID> voters() { return queue; }
     public String[] mapNames() { return java.util.Arrays.stream(Theme.values()).map(t -> t.name).toArray(String[]::new); }
-    public Material[] mapIcons() { return new Material[]{Material.BEDROCK, Material.MAGMA_BLOCK}; }
+    public Material[] mapIcons() {
+        return java.util.Arrays.stream(Theme.values()).map(t -> switch (t) {
+            case VOID -> Material.BEDROCK;
+            case MAGMA -> Material.MAGMA_BLOCK;
+            case ICE -> Material.BLUE_ICE;
+            case SKY -> Material.FLOWERING_AZALEA_LEAVES;
+            case CRYSTAL -> Material.AMETHYST_CLUSTER;
+        }).toArray(Material[]::new);
+    }
 
     public String mapName() {
         if (open()) return Theme.values()[votes.leader(Theme.values().length, mapIndex + 1, queue)].name;
@@ -1042,11 +1050,6 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         sweep(world, theme);
     }
 
-    /** A block of the map itself (pillars, spire, scenery): never broken or blown up. */
-    private boolean partOfMap(Block b) {
-        return plan(theme).containsKey(key(b.getX(), b.getY(), b.getZ()));
-    }
-
     /**
      * After a round the whole map is gone through, a few rows a tick, and every block that isn't what it must be is
      * put right: whatever got past the record of changes (fire, pistons, things grown or fallen) can't stay.
@@ -1127,9 +1130,8 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         if (!inArena(e.getPlayer())) return;
         Player p = e.getPlayer();
         if (p.getGameMode() == GameMode.CREATIVE && !isPlaying(p)) return;
-        Material m = e.getBlock().getType();
-        // the pillars themselves stay (bedrock can't be broken anyway; basalt and the accents are protected)
-        if (!fighting(p) || partOfMap(e.getBlock()) || m == Material.BASALT || m == Material.MAGMA_BLOCK || m == Material.POLISHED_BLACKSTONE || m == Material.SEA_LANTERN || m == Material.SHROOMLIGHT) {
+        // the whole map can be broken for its blocks (wood, stone...): the sweep after the round puts it all back
+        if (!fighting(p)) {
             e.setCancelled(true);
             return;
         }
@@ -1140,14 +1142,12 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onExplode(EntityExplodeEvent e) {
         if (!inArena(e.getEntity())) return;
-        e.blockList().removeIf(b -> partOfMap(b) || b.getType() == Material.BASALT || b.getType() == Material.MAGMA_BLOCK || b.getType() == Material.POLISHED_BLACKSTONE);
         e.blockList().forEach(this::change);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onBlockExplode(BlockExplodeEvent e) {
         if (!e.getBlock().getWorld().equals(world)) return;
-        e.blockList().removeIf(this::partOfMap);
         e.blockList().forEach(this::change);
     }
 
@@ -1205,6 +1205,22 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
             e.setCancelled(true);
             die(p, e.getCause() == EntityDamageEvent.DamageCause.FALL || e.getCause() == EntityDamageEvent.DamageCause.VOID);
         }
+    }
+
+    /** A snowball or an egg pushes the one it hits, like a light punch (vanilla no longer knocks players back with them). */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onThrowHit(org.bukkit.event.entity.ProjectileHitEvent e) {
+        if (!(e.getEntity() instanceof org.bukkit.entity.Snowball || e.getEntity() instanceof org.bukkit.entity.Egg)) return;
+        if (!(e.getHitEntity() instanceof Player p) || !inArena(p) || !fighting(p)) return;
+        if (!(e.getEntity().getShooter() instanceof Player s) || s.equals(p) || !fighting(s)) return;
+        org.bukkit.util.Vector dir = e.getEntity().getVelocity().setY(0);
+        if (dir.lengthSquared() < 1.0E-4) dir = p.getLocation().toVector().subtract(s.getLocation().toVector()).setY(0);
+        if (dir.lengthSquared() < 1.0E-4) return;
+        double strength = modifier == Modifier.KNOCKBACK ? 0.75 : 0.5;
+        p.setVelocity(p.getVelocity().add(dir.normalize().multiply(strength)).setY(0.36));
+        p.playHurtAnimation(0);
+        lastHit.put(p.getUniqueId(), s.getUniqueId());
+        lastHitAt.put(p.getUniqueId(), System.currentTimeMillis());
     }
 
     @EventHandler
