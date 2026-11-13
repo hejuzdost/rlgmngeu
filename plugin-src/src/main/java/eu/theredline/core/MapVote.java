@@ -13,11 +13,13 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Map voting while players wait for a round: one vote each (VIP counts twice, VIP+ three times), changeable;
- * the map with the most votes of the players still waiting is played (ties are random), with no votes the maps take turns.
+ * the map with the most votes of the players still waiting is played (ties are random), with no votes a random map other than the last one.
  */
 public final class MapVote {
     private final Map<UUID, Integer> votes = new HashMap<>();
     private final Map<UUID, Integer> weight = new HashMap<>();
+    /** The random map for a round nobody voted in, picked once per round (-1: not yet). */
+    private int random = -1;
 
     /** How much one player's vote counts: 1, VIP 2, VIP+ 3. */
     public static int weightOf(Player p) {
@@ -32,6 +34,7 @@ public final class MapVote {
     public void clear() {
         votes.clear();
         weight.clear();
+        random = -1;
     }
 
     public int count(int map, Collection<UUID> voters) {
@@ -44,16 +47,29 @@ public final class MapVote {
         return votes.get(p.getUniqueId());
     }
 
-    /** The map to play: most votes among {@code voters}, ties random, nobody voted: {@code fallback}. */
+    /**
+     * The map to play: most votes among {@code voters}, ties random, nobody voted: a random map, never the one played
+     * last ({@code fallback - 1}). That random pick holds until {@link #clear()}, so the sidebar shows the map that is played.
+     */
     public int winner(int maps, int fallback, Collection<UUID> voters) {
         List<Integer> top = top(maps, voters);
-        return top.isEmpty() ? Math.floorMod(fallback, maps) : top.get(ThreadLocalRandom.current().nextInt(top.size()));
+        return top.isEmpty() ? randomMap(maps, fallback - 1) : top.get(ThreadLocalRandom.current().nextInt(top.size()));
     }
 
     /** The map that would win now (for the sidebar); ties go to the lowest number. */
     public int leader(int maps, int fallback, Collection<UUID> voters) {
         List<Integer> top = top(maps, voters);
-        return top.isEmpty() ? Math.floorMod(fallback, maps) : top.get(0);
+        return top.isEmpty() ? randomMap(maps, fallback - 1) : top.get(0);
+    }
+
+    private int randomMap(int maps, int last) {
+        if (maps <= 1) return 0;
+        if (random < 0 || random >= maps) {
+            int prev = Math.floorMod(last, maps);
+            random = ThreadLocalRandom.current().nextInt(maps - 1);
+            if (random >= prev) random++;
+        }
+        return random;
     }
 
     private List<Integer> top(int maps, Collection<UUID> voters) {
