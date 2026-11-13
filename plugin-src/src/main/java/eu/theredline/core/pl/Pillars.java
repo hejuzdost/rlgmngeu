@@ -117,7 +117,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     private final Map<UUID, Modifier> modVotes = new HashMap<>();
 
     public static final int Y = 64, PILLARS = 12, RADIUS = 13, VOID_Y = Y - 55, BOTTOM = Y - 45, BUILD_TOP = Y + 20, VERSION = 1;
-    private static final int CAGE_SECONDS = 3, ITEM_EVERY = 5, SHRINK_AT = 180, SHRINK_SECONDS = 240, END_AT = 480;
+    private static final int CAGE_SECONDS = 3, ITEM_EVERY = 5, SHRINK_AT = 180, SHRINK_SECONDS = 60, END_AT = 360;
     private static final int BORDER = RADIUS * 2 + 24, BORDER_END = 7;
 
     private final RedlineCore plugin;
@@ -402,7 +402,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
             p.sendActionBar(Text.mm(Lang.t(p, "pl.nextitem", left) + " " + bar));
         }
         if (elapsed == SHRINK_AT) {
-            world.getWorldBorder().changeSize(BORDER_END, SHRINK_SECONDS);
+            world.getWorldBorder().changeSize(BORDER_END, SHRINK_SECONDS * 20L); // ticks, not seconds
             for (Player p : online()) {
                 p.showTitle(Title.title(Text.mm(Lang.t(p, "pl.border")), Text.mm(Lang.t(p, "pl.border.sub")),
                         Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(500))));
