@@ -78,6 +78,12 @@ public final class VanillaCommands implements Listener {
         restart(e.getSender().getName());
     }
 
+    /** A command nobody knows: our message in our look instead of Minecraft's "Unknown command. Type /help". */
+    @EventHandler
+    public void onUnknown(org.bukkit.event.command.UnknownCommandEvent e) {
+        e.message(Text.mm(Text.PREFIX + Lang.t(e.getSender(), "cmd.unknown")));
+    }
+
     private void restart(String by) {
         plugin.getLogger().info("Restart (10 s) asked for by " + by);
         plugin.admin().restartAndComeBack();
