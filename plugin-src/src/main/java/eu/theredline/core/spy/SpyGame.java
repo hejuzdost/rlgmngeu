@@ -418,13 +418,7 @@ public final class SpyGame implements Arena {
             flash();
             announce("spy.news.minute");
         }
-        // every so often each spy without one gets a stun sword
-        if (++played % SWORD_EVERY == 0)
-            for (Player p : online(spies))
-                if (!hasSword(p)) {
-                    giveSword(p);
-                    Lang.msg(p, "spy.sword.free", STUN_TICKS / 20);
-                }
+        played++;
         updateGame();
         checkWin();
     }
@@ -657,7 +651,7 @@ public final class SpyGame implements Arena {
 
     // ---------------------------------------------------------------- the spies' black market: stun swords
 
-    private static final int SWORD_PRICE = 2, SWORD_EVERY = 90, STUN_TICKS = 100;
+    private static final int SWORD_PRICE = 2, STUN_TICKS = 100;
 
     private ItemStack sword(Player p) {
         return Items.tag(Items.unbreakable(Items.make(Material.IRON_SWORD, Lang.t(p, "spy.sword.name"), Lang.lines(p, "spy.sword.lore", STUN_TICKS / 20))), "spy_sword");
