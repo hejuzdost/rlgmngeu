@@ -79,7 +79,7 @@ public final class SpyMap {
     /** The outer wall of every map. */
     private static final int E = 64;
     /** Bump to build the maps again. */
-    private static final int VERSION = 4;
+    private static final int VERSION = 5;
 
     public final Def def;
     public final World world;
@@ -332,64 +332,6 @@ public final class SpyMap {
         return out;
     }
 
-    // ---------------------------------------------------------------- the jail
-
-    /**
-     * A row of {@code n} cells. Their fronts (iron bars and an iron door) stand on the line {@code front} (x = front
-     * when {@code alongZ}, else z = front) and face away from {@code depth} (+1 / -1); the row starts at {@code start}.
-     * Each cell is 3 x 3 inside with a bed, a toilet and a lamp.
-     */
-    private void cells(boolean alongZ, int front, int start, int n, int depth) {
-        // nothing is put in front of the bars: everyone walking past sees the prisoners
-        for (int w = start; w <= start + n * 4; w++)
-            for (int o = 1; o <= 2; o++) {
-                int x = alongZ ? front - o * depth : w, z = alongZ ? w : front - o * depth;
-                if (in(x, z)) doorway[idx(x, z)] = true;
-            }
-        for (int i = 0; i <= n; i++) {
-            int w = start + i * 4;
-            for (int d = 0; d <= 4; d++) {
-                int x = alongZ ? front + d * depth : w, z = alongZ ? w : front + d * depth;
-                fill(x, Y + 1, z, x, Y + 4, z, "deepslate_bricks");
-            }
-        }
-        for (int i = 0; i < n; i++) {
-            int a = start + i * 4 + 1;
-            // the back wall and the floor
-            for (int k = 0; k < 3; k++) {
-                int x = alongZ ? front + 4 * depth : a + k, z = alongZ ? a + k : front + 4 * depth;
-                fill(x, Y + 1, z, x, Y + 4, z, "deepslate_bricks");
-                for (int d = 1; d <= 3; d++) {
-                    int fx = alongZ ? front + d * depth : a + k, fz = alongZ ? a + k : front + d * depth;
-                    set(fx, Y, fz, "smooth_stone");
-                    fill(fx, Y + 1, fz, fx, Y + 3, fz, "air");
-                    set(fx, Y + 4, fz, "deepslate_bricks");
-                }
-            }
-            // the front: bars, the door in the middle
-            String outward = alongZ ? face(-depth, 0) : face(0, -depth);
-            String bars = alongZ ? "iron_bars[north=true,south=true]" : "iron_bars[east=true,west=true]";
-            for (int k = 0; k < 3; k++) {
-                int x = alongZ ? front : a + k, z = alongZ ? a + k : front;
-                if (k == 1) {
-                    set(x, Y + 1, z, "iron_door[facing=" + outward + ",half=lower,hinge=left,open=false]");
-                    set(x, Y + 2, z, "iron_door[facing=" + outward + ",half=upper,hinge=left,open=false]");
-                    set(x, Y + 3, z, bars);
-                    jail.add(new Cell(alongZ ? front + 2 * depth : a + 1, alongZ ? a + 1 : front + 2 * depth, x, z, outward));
-                } else fill(x, Y + 1, z, x, Y + 3, z, bars);
-            }
-            // a bed along the back wall, a toilet, a lamp
-            int bx1 = alongZ ? front + 3 * depth : a, bz1 = alongZ ? a : front + 3 * depth;
-            int bx2 = alongZ ? front + 3 * depth : a + 1, bz2 = alongZ ? a + 1 : front + 3 * depth;
-            String bedFacing = alongZ ? "south" : "east";
-            set(bx1, Y + 1, bz1, "gray_bed[facing=" + bedFacing + ",part=foot]");
-            set(bx2, Y + 1, bz2, "gray_bed[facing=" + bedFacing + ",part=head]");
-            int tx = alongZ ? front + 3 * depth : a + 2, tz = alongZ ? a + 2 : front + 3 * depth;
-            set(tx, Y + 1, tz, "cauldron");
-            set(alongZ ? front + 2 * depth : a + 1, Y + 3, alongZ ? a + 1 : front + 2 * depth, "lantern[hanging=true]");
-        }
-    }
-
     // ---------------------------------------------------------------- indoor complexes (the lab, the station)
 
     /** The materials of an indoor map. */
@@ -475,8 +417,7 @@ public final class SpyMap {
                 } else rooms.add(new Room(s, x1, z1, x2, z2));
                 for (Room room : rooms) {
                     // doors on every side that faces a corridor (not the outer wall)
-                    boolean jail = room.type.equals("detention") || room.type.equals("brig");
-                    String jailSide = jail ? sideToMiddle(room) : "";
+                    String jailSide = "";
                     if (room.z1 == z1 && z1 > -63 && !jailSide.equals("n")) room.doors.add(new int[]{room.cx(), room.z1, 0, -1});
                     if (room.z2 == z2 && z2 < 63 && !jailSide.equals("s")) room.doors.add(new int[]{room.cx(), room.z2, 0, 1});
                     if (room.x1 == x1 && x1 > -63 && !jailSide.equals("w")) room.doors.add(new int[]{room.x1, room.cz(), -1, 0});
@@ -666,8 +607,8 @@ public final class SpyMap {
             case "containment" -> "<red>⚠ IZOLACE";
             case "bridge" -> "<aqua>✦ MŮSTEK";
             case "docking" -> "<aqua>➹ DOK";
-            case "detention" -> "<red>⛓ OCHRANKA A CELY";
-            case "brig" -> "<red>⛓ BRIGA";
+            case "detention" -> "<blue>⚑ OCHRANKA";
+            case "brig" -> "<blue>⚑ BEZPEČNOST";
             default -> "<gray>" + type.toUpperCase();
         };
     }
@@ -889,31 +830,22 @@ public final class SpyMap {
         }
     }
 
-    /** The jail room: cells whose bars face the corridor towards the middle, a guard office behind them. */
+    /** The security office: two rows of desks with computers facing a wall of consoles, cabinets; the police start here. */
     private void detention(Room room) {
-        String side = sideToMiddle(room);
-        boolean alongZ = side.equals("w") || side.equals("e");
-        int front = switch (side) {
-            case "w" -> room.x1;
-            case "e" -> room.x2;
-            case "n" -> room.z1;
-            default -> room.z2;
-        };
-        int depth = side.equals("w") || side.equals("n") ? 1 : -1;
-        int start = alongZ ? room.z1 : room.x1;
-        int len = alongZ ? room.z2 - room.z1 : room.x2 - room.x1;
-        int n = Math.min(6, len / 4);
-        start += (len - n * 4) / 2;
-        cells(alongZ, front, start, n, depth);
-        // the guard office: desks with screens, the police start in the middle of it
-        int ox = alongZ ? front + 6 * depth : room.cx(), oz = alongZ ? room.cz() : front + 6 * depth;
-        for (int k = -3; k <= 3; k += 2) {
-            int x = ox + (alongZ ? 0 : k), z = oz + (alongZ ? k : 0);
-            furniture(x, z, "spy_desk", alongZ ? yawTo(depth, 0) : yawTo(0, depth), null);
-        }
-        int px = alongZ ? front + 9 * depth : room.cx(), pz = alongZ ? room.cz() : front + 9 * depth;
-        police(px, pz, alongZ ? yawTo(-depth, 0) : yawTo(0, -depth));
-        alongWalls(room, i -> new String[]{i % 3 == 0 ? "iron_block" : "polished_andesite", i % 4 == 0 ? "redstone_lamp" : null}, null);
+        int cx = room.cx(), cz = room.cz();
+        boolean alongX = room.ix2() - room.ix1() >= room.iz2() - room.iz1();
+        for (int row : new int[]{-3, 3})
+            for (int k = -6; k <= 6; k += 2) {
+                int x = cx + (alongX ? k : row), z = cz + (alongX ? row : k);
+                furniture(x, z, "spy_desk", alongX ? yawTo(0, -Integer.signum(row)) : yawTo(-Integer.signum(row), 0), room);
+            }
+        alongWalls(room, i -> switch (i % 4) {
+            case 0 -> new String[]{"@spy_console", null};
+            case 1 -> new String[]{"@spy_cabinet", null};
+            case 2 -> new String[]{"@spy_board", null};
+            default -> new String[]{"@spy_plant", null};
+        }, null);
+        police(cx, cz, 180f);
     }
 
     /** The middle of an indoor map: a tall hall open to the corridors with a showpiece in the middle. */
@@ -1362,36 +1294,38 @@ public final class SpyMap {
         label(cx + 0.5, Y + 5.3, z2 + 1.1, 0, "<gold>✝ KOSTEL\n<gold>SV. VÁCLAVA");
     }
 
-    /** The jail ("šatlava") on the square: cells barred towards the square, the police office behind them. */
+    /** The police station on the square: a stone house with a door and windows towards the square, desks inside. */
     private void jailhouse(int x1, int z1, int x2, int z2) {
         for (int x = x1; x <= x2; x++)
             for (int z = z1; z <= z2; z++) {
-                boolean edge = x == x1 || x == x2 || z == z1 || z == z2;
-                set(x, Y, z, "polished_andesite");
-                fill(x, Y + 1, z, x, Y + 5, z, edge ? "stone_bricks" : "air");
-                set(x, Y + 6, z, "stone_brick_slab[type=bottom]");
-                set(x, Y + 5, z, edge ? "stone_bricks" : "air");
+                boolean edge = x == x1 || x == x2 || z == z1 || z == z2, corner = (x == x1 || x == x2) && (z == z1 || z == z2);
+                set(x, Y, z, edge ? "stone_bricks" : "polished_andesite");
+                fill(x, Y + 1, z, x, Y + 5, z, edge ? (corner ? "polished_deepslate" : "stone_bricks") : "air");
+                set(x, Y + 6, z, edge ? "stone_brick_wall" : "stone_brick_slab[type=bottom]");
             }
-        for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) if (x == x1 || x == x2 || z == z1 || z == z2) set(x, Y + 6, z, "stone_brick_wall");
-        // the cells face the square (west), 5 of them
-        cells(true, x1, z1, 5, 1);
-        // the office: its door on the north side, desks, the police start here
-        Room room = new Room("office", x1 + 4, z1, x2, z2);
-        int dx = (x1 + 5 + x2) / 2;
-        room.doors.add(new int[]{dx, z1, 0, -1});
+        // the door towards the square (west) and windows on every side
+        int cz = (z1 + z2) / 2;
         for (int k = -1; k <= 1; k++) {
-            fill(dx + k, Y + 1, z1, dx + k, Y + 3, z1, "air");
-            set(dx + k, Y, z1, "polished_andesite");
+            fill(x1, Y + 1, cz + k, x1, Y + 3, cz + k, "air");
+            set(x1, Y, cz + k, "polished_andesite");
         }
-        for (int z = z1 + 3; z < z2 - 1; z += 4) {
-            set(x2 - 2, Y + 1, z, "dark_oak_slab[type=top]");
-            set(x2 - 2, Y + 2, z, "lantern[hanging=false]");
+        set(x1, Y + 4, cz, "blue_concrete");
+        for (int z = z1 + 2; z < z2 - 1; z += 3) {
+            if (Math.abs(z - cz) <= 2) continue;
+            fill(x1, Y + 2, z, x1, Y + 3, z, "glass_pane[north=true,south=true]");
+            fill(x2, Y + 2, z, x2, Y + 3, z, "glass_pane[north=true,south=true]");
         }
-        alongWalls(room, i -> new String[]{i % 3 == 0 ? "barrel[facing=up]" : null, null}, null);
-        for (int z = z1 + 2; z < z2; z += 4) set(x1 + 7, Y + 4, z, "light[level=13]");
-        police(x1 + 9, (z1 + z2) / 2, yawTo(-1, 0));
-        label(dx + 0.5, Y + 4.4, z1 - 0.6, 180, "<blue>⚑ POLICIE");
-        label(x1 - 0.6, Y + 5.3, (z1 + z2) / 2 + 0.5, 90, "<red>⛓ ŠATLAVA ⛓");
+        for (int x = x1 + 2; x < x2 - 1; x += 3) {
+            fill(x, Y + 2, z1, x, Y + 3, z1, "glass_pane[east=true,west=true]");
+            fill(x, Y + 2, z2, x, Y + 3, z2, "glass_pane[east=true,west=true]");
+        }
+        Room room = new Room("detention", x1, z1, x2, z2);
+        room.doors.add(new int[]{x1, cz, -1, 0});
+        for (int z = z1 + 3; z <= z2 - 3; z += 3) furniture(x2 - 3, z, "spy_desk", yawTo(-1, 0), room);
+        alongWalls(room, i -> i % 3 == 0 ? new String[]{"@spy_cabinet", null} : i % 3 == 1 ? new String[]{"barrel[facing=up]", "lantern[hanging=false]"} : new String[]{"@spy_crates", null}, null);
+        for (int z = z1 + 3; z < z2; z += 5) set((x1 + x2) / 2, Y + 4, z, "light[level=14]");
+        police(x1 + 3, cz, yawTo(-1, 0));
+        label(x1 - 0.6, Y + 4.4, cz + 0.5, 90, "<blue>⚑ POLICIE");
     }
 
     /** The blacksmith: an open workshop (north side open) with an anvil, a forge and tools. */

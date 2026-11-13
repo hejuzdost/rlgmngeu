@@ -1425,71 +1425,20 @@ public final class SpyGame implements Arena {
             removeBody(u, true);
             arresting.remove(u);
             Player s = Bukkit.getPlayer(u);
-            if (s != null && players.contains(u) && !open()) toJail(s);
+            if (s != null && players.contains(u) && !open()) turnPolice(s);
             plugin.gameLobby().refreshVisibility();
             checkWin();
         }, 1L, 1L);
     }
 
-    /**
-     * Into a cell, in an orange jumpsuit: the cell door swings open, the prisoner is put in, the door slams shut
-     * (everyone near the jail hears it). An eye lets them watch the rest of the round as a spectator.
-     */
-    private void toJail(Player p) {
+    /** A caught spy joins the police: they come out at the police start in uniform with cuffs and a scanner. */
+    private void turnPolice(Player p) {
         SpyMap m = map();
-        p.setWalkSpeed(0.2f);
+        police.add(p.getUniqueId());
         p.closeInventory();
-        p.getInventory().clear();
         p.setGameMode(GameMode.ADVENTURE);
+        p.setWalkSpeed(0.2f);
         p.removePotionEffect(PotionEffectType.DARKNESS);
-        dress(p, SpyArt.PRISONER, "spy.prisoner", false);
-        SpyMap.Cell cell = null;
-        for (SpyMap.Cell c : m.jail) if (cell == null || cellUse.getOrDefault(c, 0) < cellUse.getOrDefault(cell, 0)) cell = c;
-        if (cell == null) {
-            p.teleport(m.police());
-        } else {
-            SpyMap.Cell c = cell;
-            cellUse.merge(c, 1, Integer::sum);
-            m.door(c, true);
-            Location in = m.at(c.sx(), c.sz());
-            in.setDirection(new org.bukkit.util.Vector(c.dx() - c.sx(), 0, c.dz() - c.sz()));
-            p.teleport(in);
-            Location door = m.at(c.dx(), c.dz());
-            world.playSound(door, Sound.BLOCK_IRON_DOOR_OPEN, 1f, 0.8f);
-            int round = roundNo;
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (round != roundNo) return;
-                m.door(c, false);
-                Sfx.at(door, "spy.cell", 1.5f, 1f);
-                world.spawnParticle(Particle.CRIT, door.clone().add(0, 1, 0), 12, 0.2, 0.6, 0.2, 0.1);
-            }, 12L);
-        }
-        p.showTitle(Title.title(Text.mm(Lang.t(p, "spy.jail.title")), Text.mm(Lang.t(p, "spy.jail.sub")),
-                Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(800))));
-        Lang.msg(p, "spy.jail.msg", TURN_SECONDS);
-        for (Player o : online()) if (!o.equals(p)) notice(o, Lang.t(o, "spy.jail.all", eu.theredline.core.Disguise.shown(p)));
-        // a few seconds in the cell, then they change sides and hunt the spies that are left
-        SpyMap.Cell from = cell;
-        int round = roundNo;
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (round == roundNo && phase == Phase.PLAYING && p.isOnline() && players.contains(p.getUniqueId())) turnPolice(p, from);
-        }, TURN_SECONDS * 20L);
-    }
-
-    private static final int TURN_SECONDS = 5;
-
-    /** A caught spy joins the police: the cell door opens, out they come in uniform with cuffs and a scanner. */
-    private void turnPolice(Player p, SpyMap.Cell cell) {
-        SpyMap m = map();
-        UUID u = p.getUniqueId();
-        police.add(u);
-        if (cell != null) {
-            m.door(cell, true);
-            world.playSound(m.at(cell.dx(), cell.dz()), Sound.BLOCK_IRON_DOOR_OPEN, 1f, 1f);
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (!open()) m.door(cell, false);
-            }, 30L);
-        }
         p.getInventory().clear();
         p.getInventory().setArmorContents(null);
         p.teleport(m.police());
