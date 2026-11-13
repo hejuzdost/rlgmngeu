@@ -276,6 +276,7 @@ public final class SpyGame implements Arena {
                 else wish.put(p.getUniqueId(), value);
                 Sfx.play(p, Sfx.CONFIRM, 0.6f, 1.2f);
                 Lang.msg(p, "spy.wish.set", Lang.t(p, (String) o[3]), policeChance(p));
+                for (Player q : queued()) plugin.lobby().refreshSidebar(q);
                 roleMenu(p);
             });
         }

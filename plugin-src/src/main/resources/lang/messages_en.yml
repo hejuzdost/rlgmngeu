@@ -6119,3 +6119,5 @@ spy.wish.spy.lore: "<gray>The lowest chance of being police.\n\n<yellow>Click to
 spy.wish.set: "<gray>Wish: {0}<gray>. Chance of being police: <white>{1} %"
 item.spyrole.name: "<aqua><bold>Pick a role</bold> <gray>(click)"
 item.spyrole.lore: "<gray>Do you want to be <blue>police</blue> or a <red>spy</red>?\n<gray>It raises your chance, free."
+sb.spy.police: "<white>Police chance: <blue>{0} %"
+sb.spy.spy: "<white>Spy chance: <red>{0} %"

@@ -62,7 +62,15 @@ public final class Boards {
                 l.add(arrow() + Lang.t(p, "sb.ttt.detective", game.roleChance(p, eu.theredline.core.ttt.TTT.Role.DETECTIVE)));
             }
         }
-        if (!(ttt && l.size() >= 13)) l.add("  ");
+        if (sy) {
+            var game = pl.spy().of(p);
+            if (game != null) {
+                int police = game.policeChance(p);
+                l.add(arrow() + Lang.t(p, "sb.spy.police", police));
+                l.add(arrow() + Lang.t(p, "sb.spy.spy", 100 - police));
+            }
+        }
+        if (!((ttt || sy) && l.size() >= 13)) l.add("  ");
         else if (l.size() >= 14) l.remove(" ");
         l.add(pingLine(p));
         l.add("<red>" + Text.SITE);

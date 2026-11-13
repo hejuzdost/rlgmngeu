@@ -6119,3 +6119,5 @@ spy.wish.spy.lore: "<gray>Nejmenší šance, že budeš policie.\n\n<yellow>Klik
 spy.wish.set: "<gray>Přání: {0}<gray>. Šance být policie: <white>{1} %"
 item.spyrole.name: "<aqua><bold>Výběr role</bold> <gray>(klikni)"
 item.spyrole.lore: "<gray>Chceš být <blue>policie</blue>, nebo <red>špion</red>?\n<gray>Zvýší to šanci, zdarma."
+sb.spy.police: "<white>Šance na policii: <blue>{0} %"
+sb.spy.spy: "<white>Šance na špiona: <red>{0} %"
