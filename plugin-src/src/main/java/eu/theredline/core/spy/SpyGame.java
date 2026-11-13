@@ -555,14 +555,14 @@ public final class SpyGame implements Arena {
         for (SpyMap.Cell c : m.jail) m.door(c, false);
         // the furniture: resource pack models on item displays (barriers in the map make them solid)
         for (SpyMap.Decor d : m.decor)
-            world.spawn(new Location(world, d.x(), d.y() + 0.5, d.z(), d.yaw(), 0f), org.bukkit.entity.ItemDisplay.class, it -> {
+            world.spawn(new Location(world, d.x(), d.y() + 0.5, d.z(), d.yaw() + 180f, 0f), org.bukkit.entity.ItemDisplay.class, it -> {
                 ItemStack model = new ItemStack(Material.PAPER);
                 var meta = model.getItemMeta();
                 meta.setItemModel(new org.bukkit.NamespacedKey("rlgmng", d.model()));
                 model.setItemMeta(meta);
                 it.setItemStack(model);
                 it.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.NONE);
-                it.setRotation(d.yaw(), 0f);
+                it.setRotation(d.yaw() + 180f, 0f); // item displays draw their model turned round
                 it.setPersistent(false);
                 it.addScoreboardTag(TAG);
             });
@@ -1188,7 +1188,7 @@ public final class SpyGame implements Arena {
             cursors.addCursor(new org.bukkit.map.MapCursor(cursorPos(s.bx()), cursorPos(s.bz()), (byte) 0, org.bukkit.map.MapCursor.Type.RED_X, true));
         }
         Location l = p.getLocation();
-        byte dir = (byte) Math.floorMod(Math.round(l.getYaw() / 22.5f) + 8, 16); // yaw 0 = south, cursor 0 = up (north)
+        byte dir = (byte) Math.floorMod(Math.round(l.getYaw() / 22.5f), 16); // the same turn as the player's yaw (as vanilla maps do)
         cursors.addCursor(new org.bukkit.map.MapCursor(cursorPos(l.getBlockX()), cursorPos(l.getBlockZ()), dir, org.bukkit.map.MapCursor.Type.PLAYER, true));
     }
 

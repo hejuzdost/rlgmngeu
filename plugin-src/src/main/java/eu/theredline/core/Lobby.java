@@ -363,6 +363,7 @@ public final class Lobby implements Listener {
             inv.setItem(6, boostItem(p));
             // the game lobby: no compass, just the way back and the game's own extras
             if (plugin.ttt().inQueue(p)) inv.setItem(0, Items.tag(Items.make(Material.NAME_TAG, Lang.t(p, "item.rolepass.name"), Lang.lines(p, "item.rolepass.lore")), "role_pass"));
+            if (plugin.spy().inQueue(p)) inv.setItem(0, Items.tag(Items.make(Material.SPYGLASS, Lang.t(p, "item.spyrole.name"), Lang.lines(p, "item.spyrole.lore")), "spy_role"));
             if (plugin.bedwars().inQueue(p)) {
                 var bw = plugin.bedwars().of(p);
                 eu.theredline.core.bw.BwTeam team = bw == null ? null : bw.pref(p);
@@ -626,6 +627,7 @@ public final class Lobby implements Listener {
                         sendToLobby(p, true);
                     }
                     case "role_pass" -> { var g = plugin.ttt().of(p); if (g != null) g.passMenu(p); }
+                    case "spy_role" -> { var g = plugin.spy().of(p); if (g != null) g.roleMenu(p); }
                     case "team_pick" -> { var g = plugin.bedwars().of(p); if (g != null) g.teamMenu(p); }
                     case "bw_npc" -> eu.theredline.core.bw.BwNpcs.menu(p);
                     case "spb_style" -> plugin.speedBuilders().first().styleMenu(p, false);

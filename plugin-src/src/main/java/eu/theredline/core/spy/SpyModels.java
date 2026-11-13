@@ -43,7 +43,15 @@ final class SpyModels {
                         .append(n(b.x2())).append(',').append(n(b.y2())).append(',').append(n(b.z2())).append("],\"faces\":{");
                 String v = "#" + tex.get(b.tex());
                 String[] f = {"north", "south", "east", "west", "up", "down"};
-                for (int k = 0; k < f.length; k++) sb.append(k > 0 ? "," : "").append('"').append(f[k]).append("\":{\"texture\":\"").append(v).append("\"}");
+                // explicit UVs inside 0..16: parts taller or wider than a block would get UVs out of range
+                // (the game then throws the whole model away and shows the purple "missing" cube)
+                double sx = b.x2() - b.x1(), sy = b.y2() - b.y1(), sz = b.z2() - b.z1();
+                double[][] dims = {{sx, sy}, {sx, sy}, {sz, sy}, {sz, sy}, {sx, sz}, {sx, sz}};
+                for (int k = 0; k < f.length; k++) {
+                    double u = Math.max(0.01, Math.min(16, dims[k][0])), w = Math.max(0.01, Math.min(16, dims[k][1]));
+                    sb.append(k > 0 ? "," : "").append('"').append(f[k]).append("\":{\"uv\":[0,0,").append(n(u)).append(',').append(n(w))
+                            .append("],\"texture\":\"").append(v).append("\"}");
+                }
                 sb.append("}}");
             }
             return sb.append("]}").toString();
