@@ -381,8 +381,8 @@ public final class SpyGame implements Arena {
             }
             case HIDE -> {
                 hideLeft--;
-                for (Player p : online(police)) p.sendActionBar(Text.mm(Lang.t(p, "spy.hide.police", hideLeft)));
-                for (Player p : online(spies)) p.sendActionBar(Text.mm(Lang.t(p, "spy.hide.spy", hideLeft)));
+                for (Player p : online(police)) bar(p, Lang.t(p, "spy.hide.police", hideLeft));
+                for (Player p : online(spies)) bar(p, Lang.t(p, "spy.hide.spy", hideLeft));
                 if (hideLeft <= 0) release();
                 updateGame();
             }
@@ -404,12 +404,12 @@ public final class SpyGame implements Arena {
             SpyMap.Station s = map().stations.get(t);
             Location at = map().at(s.bx(), s.bz());
             int dist = (int) Math.round(at.distance(p.getLocation()));
-            p.sendActionBar(Text.mm(Lang.t(p, "spy.bar.task", Lang.t(p, s.kind().key()), dist)));
+            bar(p, Lang.t(p, "spy.bar.task", Lang.t(p, s.kind().key()), dist));
             p.spawnParticle(Particle.HAPPY_VILLAGER, at.clone().add(0, 1.2, 0), 6, 0.3, 0.3, 0.3, 0);
         }
         for (Player p : online(police)) {
             int cd = p.getCooldown(Material.TRIPWIRE_HOOK);
-            p.sendActionBar(Text.mm(cd > 0 ? Lang.t(p, "spy.bar.cuffs.wait", (cd + 19) / 20) : Lang.t(p, "spy.bar.cuffs.ready", spies.size())));
+            bar(p, cd > 0 ? Lang.t(p, "spy.bar.cuffs.wait", (cd + 19) / 20) : Lang.t(p, "spy.bar.cuffs.ready", spies.size()));
         }
         if (timeLeft == 60) {
             for (Player p : online()) Lang.msg(p, "spy.oneminute");
@@ -645,7 +645,7 @@ public final class SpyGame implements Arena {
         dress(p, SpyArt.POLICE, "spy.uniform", true);
         p.getInventory().setItem(0, cuffs(p));
         p.getInventory().setItem(1, Items.make(Material.SPYGLASS, Lang.t(p, "spy.spyglass.name")));
-        p.getInventory().setItem(2, Items.tag(Items.make(Material.RECOVERY_COMPASS, Lang.t(p, "spy.scanner.name"), Lang.lines(p, "spy.scanner.lore", SCAN_RANGE, SCAN_COOLDOWN / 20)), "spy_scanner"));
+        p.getInventory().setItem(2, Items.tag(Items.make(Material.RECOVERY_COMPASS, Lang.t(p, "spy.scanner.name"), Lang.lines(p, "spy.scanner.lore", scanRange(), SCAN_COOLDOWN / 20)), "spy_scanner"));
         p.getInventory().setHeldItemSlot(0);
     }
 
@@ -711,7 +711,7 @@ public final class SpyGame implements Arena {
         world.spawnParticle(Particle.ELECTRIC_SPARK, cop.getLocation().add(0, 1, 0), 30, 0.3, 0.6, 0.3, 0.2);
         cop.showTitle(Title.title(Text.mm(Lang.t(cop, "spy.stun.title")), Text.mm(Lang.t(cop, "spy.stun.sub", STUN_TICKS / 20)),
                 Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(3), Duration.ofMillis(500))));
-        spy.sendActionBar(Text.mm(Lang.t(spy, "spy.stun.you", STUN_TICKS / 20)));
+        notice(spy, Lang.t(spy, "spy.stun.you", STUN_TICKS / 20));
         announce("spy.news.stun", cop.getName());
     }
 
@@ -1208,7 +1208,7 @@ public final class SpyGame implements Arena {
         UUID u = p.getUniqueId();
         Integer t = target.get(u);
         if (t == null || t != si) {
-            p.sendActionBar(Text.mm(Lang.t(p, "spy.task.notyours")));
+            notice(p, Lang.t(p, "spy.task.notyours"));
             Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
             return;
         }
@@ -1226,7 +1226,7 @@ public final class SpyGame implements Arena {
         Sfx.play(p, "spy.task", 0.9f, 1f);
         for (Player o : online()) {
             if (o.equals(p)) continue;
-            o.sendActionBar(Text.mm(Lang.t(o, "spy.task.done.all", bonus)));
+            notice(o, Lang.t(o, "spy.task.done.all", bonus));
             if (police.contains(o.getUniqueId())) o.playSound(o.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 0.6f);
         }
         assign(p, si);
@@ -1236,12 +1236,41 @@ public final class SpyGame implements Arena {
 
     // ---------------------------------------------------------------- the police scanner
 
-    private static final int SCAN_RANGE = 12, SCAN_COOLDOWN = 400;
+    private static final int SCAN_COOLDOWN = 400;
+
+    /** The scanner's range grows with the round: 30 m for two players, 50 m for twelve. */
+    private int scanRange() {
+        return Math.max(30, Math.min(50, 26 + 2 * players.size()));
+    }
 
     /** How many spies are within range: a number, not who or where (the police still have to work it out). */
+    // ---------------------------------------------------------------- the line over the hotbar
+
+    /** A message that matters (a scan, a taunt...) stays this long; the regular status line waits for it. */
+    private static final long NOTICE_MS = 3000;
+    private final Map<UUID, Long> noticeUntil = new HashMap<>();
+    private final Map<UUID, String> noticeText = new HashMap<>();
+
+    /** Shows a message over the hotbar for a few seconds, whatever the game shows there every second. */
+    private void notice(Player p, String text) {
+        noticeUntil.put(p.getUniqueId(), System.currentTimeMillis() + NOTICE_MS);
+        noticeText.put(p.getUniqueId(), text);
+        p.sendActionBar(Text.mm(text));
+    }
+
+    /** The regular status line (the task, the cuffs): only when no message is being shown. */
+    private void bar(Player p, String text) {
+        Long until = noticeUntil.get(p.getUniqueId());
+        if (until != null && until > System.currentTimeMillis()) {
+            p.sendActionBar(Text.mm(noticeText.get(p.getUniqueId())));
+            return;
+        }
+        p.sendActionBar(Text.mm(text));
+    }
+
     private void scan(Player cop) {
         if (cop.hasCooldown(Material.RECOVERY_COMPASS)) {
-            cop.sendActionBar(Text.mm(Lang.t(cop, "spy.scanner.wait", (cop.getCooldown(Material.RECOVERY_COMPASS) + 19) / 20)));
+            notice(cop, Lang.t(cop, "spy.scanner.wait", (cop.getCooldown(Material.RECOVERY_COMPASS) + 19) / 20));
             Sfx.play(cop, Sfx.ERROR, 0.5f, 1f);
             return;
         }
@@ -1249,7 +1278,7 @@ public final class SpyGame implements Arena {
         int n = 0;
         for (UUID u : spies) {
             Body b = bodies.get(u);
-            if (b != null && b.m().isValid() && b.m().getLocation().distanceSquared(cop.getLocation()) <= SCAN_RANGE * SCAN_RANGE) n++;
+            if (b != null && b.m().isValid() && b.m().getLocation().distanceSquared(cop.getLocation()) <= scanRange() * scanRange()) n++;
         }
         int found = n;
         cop.swingMainHand();
@@ -1259,7 +1288,7 @@ public final class SpyGame implements Arena {
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!cop.isOnline()) return;
-            cop.sendActionBar(Text.mm(Lang.t(cop, found > 0 ? "spy.scanner.found" : "spy.scanner.none", found, SCAN_RANGE)));
+            notice(cop, Lang.t(cop, found > 0 ? "spy.scanner.found" : "spy.scanner.none", found, scanRange()));
             cop.playSound(cop.getLocation(), found > 0 ? "rlgmng:spy.alarm" : "rlgmng:spy.radio_beep", org.bukkit.SoundCategory.PLAYERS, found > 0 ? 0.5f : 0.8f, 1f);
         }, 20L);
         // a wave of light round the policeman: everyone sees that he scanned
@@ -1437,7 +1466,7 @@ public final class SpyGame implements Arena {
         p.showTitle(Title.title(Text.mm(Lang.t(p, "spy.jail.title")), Text.mm(Lang.t(p, "spy.jail.sub")),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(800))));
         Lang.msg(p, "spy.jail.msg", TURN_SECONDS);
-        for (Player o : online()) if (!o.equals(p)) o.sendActionBar(Text.mm(Lang.t(o, "spy.jail.all", eu.theredline.core.Disguise.shown(p))));
+        for (Player o : online()) if (!o.equals(p)) notice(o, Lang.t(o, "spy.jail.all", eu.theredline.core.Disguise.shown(p)));
         // a few seconds in the cell, then they change sides and hunt the spies that are left
         SpyMap.Cell from = cell;
         int round = roundNo;
@@ -1483,7 +1512,7 @@ public final class SpyGame implements Arena {
     /** A cheeky sound from the spy's disguise: everyone near hears where it came from, the spy gets coins for the risk. */
     private void taunt(Player p) {
         if (p.hasCooldown(Material.AMETHYST_SHARD)) {
-            p.sendActionBar(Text.mm(Lang.t(p, "spy.taunt.wait", (p.getCooldown(Material.AMETHYST_SHARD) + 19) / 20)));
+            notice(p, Lang.t(p, "spy.taunt.wait", (p.getCooldown(Material.AMETHYST_SHARD) + 19) / 20));
             return;
         }
         Body b = bodies.get(p.getUniqueId());
@@ -1507,9 +1536,9 @@ public final class SpyGame implements Arena {
             default -> world.playSound(at, Sound.ENTITY_WITCH_CELEBRATE, 2f, 1.2f);
         }
         world.spawnParticle(Particle.NOTE, at.clone().add(0, 0.6, 0), 3, 0.3, 0.2, 0.3, 1);
-        for (Player o : online(police)) o.sendActionBar(Text.mm(Lang.t(o, "spy.taunt.heard")));
+        for (Player o : online(police)) notice(o, Lang.t(o, "spy.taunt.heard"));
         plugin.gameCoins(p, TAUNT_COINS, Lang.t(p, "spy.taunt.reason"));
-        p.sendActionBar(Text.mm(Lang.t(p, "spy.taunt.done", TAUNT_COINS)));
+        notice(p, Lang.t(p, "spy.taunt.done", TAUNT_COINS));
     }
 
     // ---------------------------------------------------------------- the end
