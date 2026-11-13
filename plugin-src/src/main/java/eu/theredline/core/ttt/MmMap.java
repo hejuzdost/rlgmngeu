@@ -51,6 +51,10 @@ public final class MmMap {
     public final World world;
     /** Standable spots packed as x, y, z. */
     private int[] spots = new int[0];
+    /** Spots good to start or find gold on: open floor all round, not far above the map's main level. */
+    private int[] good = new int[0];
+    /** Set by hand in the map editor (MapEdits): when there are any, they are used instead. */
+    private List<int[]> handSpawns = List.of(), handGold = List.of();
     private int voidY = -64;
 
     private MmMap(Def def, World world) {
@@ -91,6 +95,8 @@ public final class MmMap {
         w.setSpawnLocation(d.sx(), d.sy(), d.sz());
 
         MmMap m = new MmMap(d, w);
+        m.handSpawns = plugin.mapEdits().mmSpots(name, "spawns");
+        m.handGold = plugin.mapEdits().mmSpots(name, "gold");
         Runnable ready = () -> {
             m.findSpots(plugin);
             write(marker, stamp);
@@ -191,6 +197,25 @@ public final class MmMap {
 
     private void setSpots(int[] s) {
         spots = s;
+        // the good ones: the eight around are standable at the same height too (no ledges, sills or rims), and not up
+        // on the roofs (more than 8 above where the map's middle is); too few of them and every spot counts
+        Set<Long> all = new HashSet<>();
+        for (int i = 0; i < s.length; i += 3) all.add(pack(s[i], s[i + 1], s[i + 2]));
+        List<Integer> ok = new ArrayList<>();
+        for (int i = 0; i < s.length; i += 3) {
+            if (s[i + 1] > def.sy() + 8) continue;
+            boolean open = true;
+            for (int dx = -1; dx <= 1 && open; dx++) for (int dz = -1; dz <= 1; dz++)
+                if (!all.contains(pack(s[i] + dx, s[i + 1], s[i + 2] + dz))) {
+                    open = false;
+                    break;
+                }
+            if (open) ok.add(i);
+        }
+        if (ok.size() >= 60) {
+            good = new int[ok.size() * 3];
+            for (int k = 0; k < ok.size(); k++) System.arraycopy(s, ok.get(k), good, k * 3, 3);
+        } else good = s;
         int min = Integer.MAX_VALUE;
         for (int i = 1; i < s.length; i += 3) min = Math.min(min, s[i]);
         voidY = s.length == 0 ? def.sy() - 20 : min - 8;
@@ -263,19 +288,40 @@ public final class MmMap {
         return voidY;
     }
 
-    /** A random standable spot anywhere on the map. */
+    /** A random good spot on the map (open floor, not on the roofs). */
     public Location randomSpot(Random r) {
-        if (spots.length == 0) return new Location(world, def.sx() + 0.5, def.sy(), def.sz() + 0.5);
-        int i = r.nextInt(spots.length / 3) * 3;
-        Block feet = world.getBlockAt(spots[i], spots[i + 1], spots[i + 2]);
-        // on a carpet or slab the feet go on top of it
-        double y = spots[i + 1] + (low(feet) ? feet.getBoundingBox().getMaxY() - feet.getY() : 0);
-        return new Location(world, spots[i] + 0.5, y, spots[i + 2] + 0.5, r.nextFloat() * 360f, 0f);
+        int[] from = good.length > 0 ? good : spots;
+        if (from.length == 0) return new Location(world, def.sx() + 0.5, def.sy(), def.sz() + 0.5);
+        int i = r.nextInt(from.length / 3) * 3;
+        return at(from[i], from[i + 1], from[i + 2], r);
     }
 
-    /** n spots spread out as far as possible from each other. */
+    private Location at(int x, int y, int z, Random r) {
+        Block feet = world.getBlockAt(x, y, z);
+        // on a carpet or slab the feet go on top of it
+        double fy = y + (low(feet) ? feet.getBoundingBox().getMaxY() - feet.getY() : 0);
+        return new Location(world, x + 0.5, fy, z + 0.5, r.nextFloat() * 360f, 0f);
+    }
+
+    /** Where a gold ingot appears: one of the spots set in the editor, else a good spot anywhere. */
+    public Location goldSpot(Random r) {
+        if (handGold.isEmpty()) return randomSpot(r);
+        int[] g = handGold.get(r.nextInt(handGold.size()));
+        return at(g[0], g[1], g[2], r);
+    }
+
+    /** n spots spread out as far as possible from each other (the editor's spawns first, shuffled, if it has any). */
     public List<Location> spawnPoints(int n, Random r) {
         List<Location> out = new ArrayList<>();
+        if (!handSpawns.isEmpty()) {
+            List<int[]> l = new ArrayList<>(handSpawns);
+            java.util.Collections.shuffle(l, r);
+            for (int i = 0; i < n; i++) {
+                int[] s = l.get(i % l.size());
+                out.add(at(s[0], s[1], s[2], r));
+            }
+            return out;
+        }
         for (int i = 0; i < n; i++) {
             Location best = null;
             double bestD = -1;

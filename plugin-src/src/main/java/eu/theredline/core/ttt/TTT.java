@@ -576,7 +576,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
     private void spawnGold() {
         long onMap = world.getEntitiesByClass(Item.class).stream().filter(i -> "ttt_gold".equals(Items.tag(i.getItemStack()))).count();
         if (onMap >= MAX_GOLD) return;
-        Location at = map().randomSpot(rnd).add(0, 0.2, 0);
+        Location at = map().goldSpot(rnd).add(0, 0.2, 0);
         Item it = world.dropItem(at, Items.tag(Items.make(Material.GOLD_INGOT, "<gold>Gold"), "ttt_gold"));
         it.setVelocity(new Vector());
         it.setUnlimitedLifetime(true);

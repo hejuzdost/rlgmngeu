@@ -71,6 +71,8 @@ public final class MapEdits implements Listener {
         /** BedWars, per team: bed head, bed foot, spawn, generator, shop, upgrades. */
         final List<int[][]> teams = new ArrayList<>();
         final List<int[]> diamonds = new ArrayList<>(), emeralds = new ArrayList<>();
+        /** Murder Mystery: where players start and where gold appears (none = the game picks by itself). */
+        final List<int[]> mmSpawns = new ArrayList<>(), mmGold = new ArrayList<>();
         final List<TextDisplay> markers = new ArrayList<>();
         long emptySince;
 
@@ -367,6 +369,11 @@ public final class MapEdits implements Listener {
         p.getInventory().setItem(0, new ItemStack(Material.DEBUG_STICK));
         if (s.entry.game().equals("bw"))
             p.getInventory().setItem(2, Items.tag(Items.make(Material.RED_BED, Lang.t(p, "medit.tool.bw"), Lang.lines(p, "medit.tool.bw.lore")), "medit_bw_teams"));
+        if (s.entry.game().equals("ttt")) {
+            p.getInventory().setItem(2, Items.tag(Items.make(Material.RESPAWN_ANCHOR, Lang.t(p, "medit.mm.spawn"), Lang.lines(p, "medit.mm.spawn.lore", s.mmSpawns.size())), "medit_mm_spawn"));
+            p.getInventory().setItem(3, Items.tag(Items.make(Material.GOLD_INGOT, Lang.t(p, "medit.mm.gold"), Lang.lines(p, "medit.mm.gold.lore", s.mmGold.size())), "medit_mm_gold"));
+            p.getInventory().setItem(4, Items.tag(Items.make(Material.BARRIER, Lang.t(p, "medit.mm.remove"), Lang.lines(p, "medit.mm.remove.lore")), "medit_mm_remove"));
+        }
         if (s.entry.game().equals("duels"))
             p.getInventory().setItem(2, Items.tag(Items.make(Material.DIAMOND_SWORD, Lang.t(p, "medit.tool.duels"), Lang.lines(p, "medit.tool.duels.lore")), "medit_duels"));
         if (s.entry.game().equals("dis") && disId(s.entry).equals("lobby")) {
@@ -644,6 +651,12 @@ public final class MapEdits implements Listener {
                     for (int[] d : l.emeralds) s.emeralds.add(d.clone());
                 }
             }
+            case "ttt" -> {
+                ConfigurationSection c = data.getConfigurationSection(w);
+                if (c == null) return;
+                s.mmSpawns.addAll(positions(c.getStringList("mm-spawns")));
+                s.mmGold.addAll(positions(c.getStringList("mm-gold")));
+            }
             default -> {}
         }
     }
@@ -662,6 +675,10 @@ public final class MapEdits implements Listener {
             data.set(w + ".teams", l);
             data.set(w + ".diamonds", s.diamonds.stream().map(MapEdits::pos).toList());
             data.set(w + ".emeralds", s.emeralds.stream().map(MapEdits::pos).toList());
+        }
+        if (s.entry.game().equals("ttt")) {
+            data.set(w + ".mm-spawns", s.mmSpawns.isEmpty() ? null : s.mmSpawns.stream().map(MapEdits::pos).toList());
+            data.set(w + ".mm-gold", s.mmGold.isEmpty() ? null : s.mmGold.stream().map(MapEdits::pos).toList());
         }
         data.options().setHeader(List.of("Minigame maps edited in /admin - Minigame editing. The blocks are in map-masters/<world>;",
                 "teams: BedWars per team 'bedHead bedFoot spawn generator shop upgrades'; diamonds/emeralds: generators."));
@@ -691,6 +708,10 @@ public final class MapEdits implements Listener {
                 for (int[] d : s.diamonds) label(s, d, 1.5, "<aqua><bold>" + Lang.t(Lang.Language.CS, "medit.bw.diamond"));
                 for (int[] d : s.emeralds) label(s, d, 1.5, "<green><bold>" + Lang.t(Lang.Language.CS, "medit.bw.emerald"));
             }
+            case "ttt" -> {
+                for (int i = 0; i < s.mmSpawns.size(); i++) label(s, s.mmSpawns.get(i), 2.2, "<green><bold>SPAWN " + (i + 1));
+                for (int[] g : s.mmGold) label(s, g, 1.0, "<gold><bold>GOLD");
+            }
             default -> {}
         }
     }
@@ -717,6 +738,10 @@ public final class MapEdits implements Listener {
         e.setCancelled(true);
         Session s = sessions.get(p.getWorld().getName());
         if (s == null) return;
+        if (tag.startsWith("medit_mm_")) {
+            mmTool(p, s, tag.substring(9));
+            return;
+        }
         if (tag.startsWith("medit_dis_")) {
             String what = tag.substring(10);
             plugin.disasters().first().editorSpot(what, p.getLocation());
@@ -729,6 +754,51 @@ public final class MapEdits implements Listener {
             case "medit_duels" -> plugin.duels().editMenu(p, () -> editMenu(p, s));
             default -> editMenu(p, s);
         }
+    }
+
+    /** Murder Mystery: a spawn or a gold spot where the player stands, or away with the nearest one. */
+    private void mmTool(Player p, Session s, String what) {
+        switch (what) {
+            case "spawn" -> {
+                s.mmSpawns.add(here(p));
+                Lang.msg(p, "medit.mm.added.spawn", s.mmSpawns.size());
+            }
+            case "gold" -> {
+                s.mmGold.add(here(p));
+                Lang.msg(p, "medit.mm.added.gold", s.mmGold.size());
+            }
+            default -> {
+                int[] h = here(p);
+                List<int[]> best = null;
+                int index = -1;
+                double bestD = 4 * 4;
+                for (List<int[]> l : List.of(s.mmSpawns, s.mmGold))
+                    for (int i = 0; i < l.size(); i++) {
+                        int[] g = l.get(i);
+                        double d = Math.pow(g[0] - h[0], 2) + Math.pow(g[1] - h[1], 2) + Math.pow(g[2] - h[2], 2);
+                        if (d <= bestD) {
+                            bestD = d;
+                            best = l;
+                            index = i;
+                        }
+                    }
+                if (best == null) {
+                    Lang.msg(p, "medit.mm.none");
+                    return;
+                }
+                best.remove(index);
+                Lang.msg(p, "medit.mm.removed");
+            }
+        }
+        markers(s);
+        tools(p, s);
+        Sfx.play(p, Sfx.CLICK, 0.7f, 1.3f);
+    }
+
+    /** The hand-set Murder Mystery spots of a map ("spawns" or "gold"; empty = none set). */
+    public List<int[]> mmSpots(String world, String kind) {
+        ConfigurationSection c = data.getConfigurationSection(world.replaceFirst("_\\d+$", ""));
+        return c == null ? List.of() : positions(c.getStringList(kind.equals("gold") ? "mm-gold" : "mm-spawns"));
     }
 
     /** The menu on the nether star: save, leave, and the game's own tools. */
@@ -772,6 +842,20 @@ public final class MapEdits implements Listener {
                 p.closeInventory();
                 removeNearestGen(p, s);
             });
+        }
+        if (e.game().equals("ttt")) {
+            m.set(21, Items.make(Material.RESPAWN_ANCHOR, Lang.t(p, "medit.mm.clear.spawn"), Lang.lines(p, "medit.mm.clear.lore", s.mmSpawns.size())), ev -> confirm(p, s, () -> {
+                s.mmSpawns.clear();
+                markers(s);
+                tools(p, s);
+                Lang.msg(p, "medit.mm.cleared");
+            }));
+            m.set(23, Items.make(Material.GOLD_INGOT, Lang.t(p, "medit.mm.clear.gold"), Lang.lines(p, "medit.mm.clear.lore", s.mmGold.size())), ev -> confirm(p, s, () -> {
+                s.mmGold.clear();
+                markers(s);
+                tools(p, s);
+                Lang.msg(p, "medit.mm.cleared");
+            }));
         }
         if (e.game().equals("spb"))
             m.set(22, Items.make(Material.SEA_LANTERN, "<aqua><bold>Speed Builders", Lang.lines(p, "admin.edit.spb.lore", plugin.speedBuilds().all().size())), ev -> {
