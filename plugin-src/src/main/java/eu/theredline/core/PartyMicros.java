@@ -44,7 +44,7 @@ import java.util.UUID;
 /**
  * The second set of Party Games microgames (see {@link PartyGames} for the round, the scoring and the arena): rising
  * lava, a spinning bar, lines of fire, thin ice, a road to cross, walls with holes, boxing, the flag, the hunter, a
- * blind fight, painting the floor, an egg hunt, fishing, flying through hoops, a picture to remember and a block to find.
+ * blind fight, painting the floor, an egg hunt, fishing, a picture to remember and a block to find.
  */
 final class PartyMicros {
     private static final int Y = PartyGames.Y;
@@ -67,15 +67,13 @@ final class PartyMicros {
     // the state of whichever game is on
     private int lavaY, lavaWait, spawnWait, waves, stage, step, stepTicks;
     private double swingAngle, swingSpeed;
-    private final Map<UUID, Integer> cooldown = new HashMap<>(), hits = new HashMap<>(), still = new HashMap<>(), launched = new HashMap<>();
+    private final Map<UUID, Integer> cooldown = new HashMap<>(), hits = new HashMap<>(), still = new HashMap<>();
     private final Map<UUID, Long> lastBlock = new HashMap<>();
-    private final Map<UUID, Set<Integer>> passed = new HashMap<>();
     private final Map<UUID, Boolean> eastward = new HashMap<>();
     private final Map<UUID, Integer> colourOf = new HashMap<>();
     private final Map<Long, UUID> owner = new HashMap<>();
     private final List<FireLine> lines = new ArrayList<>();
     private final List<Car> cars = new ArrayList<>();
-    private final List<Hoop> hoops = new ArrayList<>();
     private UUID holder, hunter;
     private int immuneUntil, hunterSince;
     // the moving wall
@@ -96,7 +94,6 @@ final class PartyMicros {
 
     private record FireLine(boolean alongX, int dir, int gap, int width, int every, int[] pos) {}
     private record Car(BlockDisplay body, BlockDisplay roof, double x, double speed, double[] z) {}
-    private record Hoop(int x, int y, int z, int value, List<Block> blocks) {}
 
     PartyMicros(PartyGames g, Random rnd) {
         this.g = g;
@@ -119,15 +116,12 @@ final class PartyMicros {
         cooldown.clear();
         hits.clear();
         still.clear();
-        launched.clear();
         lastBlock.clear();
-        passed.clear();
         eastward.clear();
         colourOf.clear();
         owner.clear();
         lines.clear();
         cars.clear();
-        hoops.clear();
         cards.clear();
         reachedBy.clear();
         picture = null;
@@ -148,7 +142,6 @@ final class PartyMicros {
         removeDisplays();
         for (Player p : g.onlinePlaying()) {
             p.setFireTicks(0);
-            if (g.micro == PartyGames.Micro.ELYTRA) p.setGliding(false);
         }
     }
 
@@ -219,7 +212,6 @@ final class PartyMicros {
             case PAINT -> g.floor(12, "smooth_quartz", "white_concrete");
             case EGGS -> buildGarden();
             case FISHING -> buildPond();
-            case ELYTRA -> buildHoops();
             case MEMORY -> {
                 g.floor(12, "gray_concrete", "light_gray_concrete");
                 for (int x = -6; x <= 5; x++) for (int y = Y + 3; y <= Y + 14; y++) g.put(x, y, -13, "black_concrete");
@@ -303,29 +295,6 @@ final class PartyMicros {
         }
     }
 
-    /** Hoops on a spiral going down round the arena; every third is a smaller gold one. */
-    private void buildHoops() {
-        for (int x = -21; x <= 21; x++) for (int z = -21; z <= 21; z++) g.put(x, Y, z, ((x + 64) / 4 + (z + 64) / 4) % 2 == 0 ? "white_wool" : "light_blue_wool");
-        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) g.put(x, Y + 26, z, "white_stained_glass");
-        for (int y = Y + 1; y < Y + 26; y++) g.put(0, y, 0, "quartz_pillar");
-        for (int i = 0; i < 12; i++) {
-            double a = Math.toRadians(i * 30);
-            int cx = (int) Math.round(Math.cos(a) * 15), cz = (int) Math.round(Math.sin(a) * 15), cy = Y + 23 - (i * 18) / 11;
-            boolean gold = i % 3 == 2;
-            int radius = gold ? 2 : 3;
-            List<Block> blocks = new ArrayList<>();
-            for (int d = 0; d < 360; d += 12) {
-                double t = Math.toRadians(d), out = Math.cos(t) * radius;
-                Block b = w().getBlockAt((int) Math.round(cx + Math.cos(a) * out), (int) Math.round(cy + Math.sin(t) * radius), (int) Math.round(cz + Math.sin(a) * out));
-                if (!blocks.contains(b)) {
-                    b.setType(gold ? Material.GOLD_BLOCK : Material.LIME_CONCRETE, false);
-                    blocks.add(b);
-                }
-            }
-            hoops.add(new Hoop(cx, cy, cz, gold ? 3 : 1, blocks));
-        }
-    }
-
     /** Six rows of six 4x4 tiles out of a dozen or so look-alike blocks. */
     private void paintTiles() {
         List<Material> all = new ArrayList<>(List.of(FIND));
@@ -347,10 +316,6 @@ final class PartyMicros {
     Location spawn(int i, int n) {
         return switch (g.micro) {
             case ROAD -> new Location(w(), -18.5, Y + 1, -12.5 + (i * 3) % 25, -90, 0);
-            case ELYTRA -> {
-                double a = Math.PI * 2 * i / Math.max(1, n);
-                yield new Location(w(), Math.cos(a) * 1.5 + 0.5, Y + 27, Math.sin(a) * 1.5 + 0.5, 0, 0);
-            }
             // in a row, looking at the screen on the north wall
             case MEMORY -> new Location(w(), (i % 9) * 2 - 8 + 0.5, Y + 1, 9.5 + (i / 9), 180, 0);
             default -> null;
@@ -402,10 +367,6 @@ final class PartyMicros {
                 inv.setChestplate(dyed(Material.LEATHER_CHESTPLATE, DYE_COLORS[c]));
             }
             case FISHING -> inv.setItem(0, PartyGames.named(Material.FISHING_ROD, Lang.t(p, "pg.item.rod")));
-            case ELYTRA -> {
-                inv.setChestplate(PartyGames.named(Material.ELYTRA, "<white>Elytra"));
-                inv.setItem(0, new ItemStack(Material.FIREWORK_ROCKET, 2));
-            }
             default -> {}
         }
     }
@@ -421,7 +382,6 @@ final class PartyMicros {
             case FIRE -> spawnWait = 30;
             case WAVE -> wallWait = 30;
             case HUNTER -> newHunter(null);
-            case ELYTRA -> { for (Player p : in()) launch(p); }
             case MEMORY -> newPicture();
             case BLOCKS -> newTarget();
             default -> {}
@@ -494,7 +454,6 @@ final class PartyMicros {
             case BLIND -> blindTick();
             case PAINT -> paintTick();
             case EGGS -> { if (ticks() % 15 == 0 && w().getEntitiesByClass(org.bukkit.entity.Item.class).size() < 50) egg(); }
-            case ELYTRA -> elytraTick();
             case MEMORY -> memoryTick();
             case BLOCKS -> blocksTick();
             default -> {}
@@ -880,45 +839,6 @@ final class PartyMicros {
         g.drop(new Location(w(), x + 0.5, y + 0.2, z + 0.5), m);
     }
 
-    /** Flying: launched into a glide along the spiral; a landing or leaving the arena starts the next flight. */
-    private void launch(Player p) {
-        UUID u = p.getUniqueId();
-        double a = Math.toRadians(-25);
-        Vector along = new Vector(-Math.sin(a), 0, Math.cos(a));
-        Location at = new Location(w(), Math.cos(a) * 15 + 0.5, Y + 25, Math.sin(a) * 15 + 0.5, (float) Math.toDegrees(Math.atan2(-along.getX(), along.getZ())), 8);
-        Set<Integer> done = passed.remove(u);
-        if (done != null) for (int i : done) for (Block b : hoops.get(i).blocks) p.sendBlockChange(b.getLocation(), b.getBlockData());
-        p.teleport(at);
-        p.setFallDistance(0);
-        p.setGliding(true);
-        p.setVelocity(along.multiply(1.1).setY(-0.05));
-        p.getInventory().setItem(0, new ItemStack(Material.FIREWORK_ROCKET, 2));
-        launched.put(u, ticks());
-    }
-
-    private void elytraTick() {
-        for (Player p : in()) {
-            UUID u = p.getUniqueId();
-            Location l = p.getLocation();
-            boolean gone = Math.max(Math.abs(l.getX()), Math.abs(l.getZ())) > 23 || l.getY() > Y + 30;
-            // a moment's grace after each launch, then not gliding means they've come down
-            if (gone || launched.getOrDefault(u, 0) - ticks() > 10 && !p.isGliding()) {
-                launch(p);
-                continue;
-            }
-            for (int i = 0; i < hoops.size(); i++) {
-                Hoop h = hoops.get(i);
-                if (l.clone().add(0, 0.9, 0).distanceSquared(new Location(w(), h.x + 0.5, h.y + 0.5, h.z + 0.5)) > (h.value > 1 ? 4 : 7.5)) continue;
-                if (!passed.computeIfAbsent(u, x -> new HashSet<>()).add(i)) continue;
-                int s = g.score.merge(u, h.value, Integer::sum);
-                p.playSound(l, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1f + i * 0.08f);
-                p.sendActionBar(Text.mm(Lang.t(p, "pg.animals.got", h.value, s)));
-                // grey for this player: done on this flight
-                for (Block b : h.blocks) p.sendBlockChange(b.getLocation(), Material.GRAY_CONCRETE.createBlockData());
-            }
-        }
-    }
-
     // ---------------------------------------------------------------- the picture
 
     private static final String[] PIXELS = {"red", "yellow", "lime", "light_blue", "purple"};
@@ -1076,7 +996,7 @@ final class PartyMicros {
 
     /** A fall below the arena that doesn't count as out. */
     boolean fall(Player p) {
-        if (g.micro != PartyGames.Micro.BLOCKS) return g.micro == PartyGames.Micro.ELYTRA;
+        if (g.micro != PartyGames.Micro.BLOCKS) return false;
         // the floor is gone but for the right tiles: put them on the nearest one (no points for it), or they would
         // fall again and again until the next floor
         if (step == 1 && target != null) {

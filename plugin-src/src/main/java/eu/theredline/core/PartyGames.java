@@ -78,7 +78,7 @@ public final class PartyGames implements Arena {
         THINICE(Material.PACKED_ICE, 60, true), ROAD(Material.MINECART, 60, false), WAVE(Material.ORANGE_STAINED_GLASS, 70, true),
         BOXING(Material.RED_WOOL, 60, true), FLAG(Material.RED_BANNER, 60, false), HUNTER(Material.BOW, 60, false),
         BLIND(Material.BLACK_CONCRETE, 60, true), PAINT(Material.MAGENTA_DYE, 45, false), EGGS(Material.EGG, 45, false),
-        FISHING(Material.FISHING_ROD, 60, false), ELYTRA(Material.ELYTRA, 60, false), MEMORY(Material.PAINTING, 90, true),
+        FISHING(Material.FISHING_ROD, 60, false), MEMORY(Material.PAINTING, 90, true),
         BLOCKS(Material.GRASS_BLOCK, 60, false);
 
         final Material icon;
