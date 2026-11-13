@@ -62,6 +62,7 @@ public final class GameLobby implements Listener {
             new Helper("back", -2, -20, "guide", org.bukkit.Material.RED_DYE),
             new Helper("ttt", 0, -21, "detective", org.bukkit.Material.NAME_TAG),
             new Helper("bw", 0, -21, "knight", org.bukkit.Material.WHITE_WOOL),
+            new Helper("spy", 0, -21, "detective", org.bukkit.Material.SPYGLASS),
             new Helper("vote", 2, -20, "builder", org.bukkit.Material.FILLED_MAP),
             new Helper("stats", -5, -19, "athlete", org.bukkit.Material.BOOK),
             new Helper("top", 5, -19, "gladiator", org.bukkit.Material.GOLD_INGOT)};
@@ -340,6 +341,7 @@ public final class GameLobby implements Listener {
         switch (kind) {
             case "bw" -> { var g = plugin.bedwars().of(p); if (g != null) g.teamMenu(p); }
             case "ttt" -> { var g = plugin.ttt().of(p); if (g != null) g.passMenu(p); }
+            case "spy" -> { var g = plugin.spy().of(p); if (g != null) g.roleMenu(p); }
             case "vote" -> { Arena a = plugin.queuedArena(p); if (a != null) MapVote.menu(p, a); }
             case "stats", "top" -> {} // the cards above them say it all
             case "back" -> {

@@ -225,6 +225,7 @@ public final class SpyGame implements Arena {
         plugin.leaveQueues(p);
         queue.add(p.getUniqueId());
         Lang.msg(p, "spy.joined", queue.size(), max());
+        Lang.msg(p, "spy.wish.hint");
         if (!open()) Lang.msg(p, "ttt.next");
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);
         p.showBossBar(queueBars.get(Lang.of(p)));
@@ -232,7 +233,58 @@ public final class SpyGame implements Arena {
         updateQueueBar();
     }
 
+    // ---------------------------------------------------------------- the role wish (free)
+
+    /** What each waiting player would like to be: 1 police, 2 spy (none = either). */
+    private final Map<UUID, Integer> wish = new HashMap<>();
+    /** Lot weights: wanting the police counts six times, not minding twice, wanting to be a spy once. */
+    private static final int WANT_POLICE = 6, ANY = 2, WANT_SPY = 1;
+
+    private int roleWeight(Player p) {
+        Integer w = wish.get(p.getUniqueId());
+        return w == null ? ANY : w == 1 ? WANT_POLICE : WANT_SPY;
+    }
+
+    private static int policeFor(int players) {
+        return players > 6 ? 2 : 1;
+    }
+
+    /** The player's chance of being police among those waiting now, in percent. */
+    public int policeChance(Player p) {
+        List<Player> all = queued();
+        if (all.size() < 2) return 0;
+        int total = 0;
+        for (Player o : all) total += roleWeight(o);
+        int n = policeFor(Math.min(all.size(), max()));
+        return Math.min(100, Math.round(100f * n * roleWeight(p) / total));
+    }
+
+    /** The lobby helper: police, spy or either; the chance shown for each. */
+    public void roleMenu(Player p) {
+        if (!inQueue(p)) return;
+        Integer now = wish.get(p.getUniqueId());
+        Menu m = new Menu(3, Lang.t(p, "spy.wish.title"));
+        m.set(4, Items.make(Material.SPYGLASS, Lang.t(p, "spy.wish.head"), Lang.lines(p, "spy.wish.head.lore", policeChance(p), 100 - policeChance(p))));
+        Object[][] opts = {{11, 1, Material.TRIPWIRE_HOOK, "spy.wish.police"}, {13, 0, Material.PAPER, "spy.wish.any"}, {15, 2, Material.AMETHYST_SHARD, "spy.wish.spy"}};
+        for (Object[] o : opts) {
+            int value = (int) o[1];
+            boolean chosen = value == 0 ? now == null : Integer.valueOf(value).equals(now);
+            ItemStack it = Items.make((Material) o[2], Lang.t(p, (String) o[3]), Lang.lines(p, (String) o[3] + ".lore"));
+            if (chosen) it = Items.glow(it);
+            m.set((int) o[0], it, e -> {
+                if (value == 0) wish.remove(p.getUniqueId());
+                else wish.put(p.getUniqueId(), value);
+                Sfx.play(p, Sfx.CONFIRM, 0.6f, 1.2f);
+                Lang.msg(p, "spy.wish.set", Lang.t(p, (String) o[3]), policeChance(p));
+                roleMenu(p);
+            });
+        }
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
     public void leaveQueue(Player p) {
+        wish.remove(p.getUniqueId());
         if (!queue.remove(p.getUniqueId())) return;
         hideAll(p, queueBars);
         Lang.msg(p, "spy.leftqueue");
@@ -433,16 +485,30 @@ public final class SpyGame implements Arena {
         SpyMap m = map();
 
         Collections.shuffle(ps, rnd);
-        int nPolice = ps.size() > 6 ? 2 : 1;
-        for (int i = 0; i < ps.size(); i++) {
-            UUID u = ps.get(i).getUniqueId();
-            players.add(u);
-            if (i < nPolice) police.add(u);
-            else {
-                spies.add(u);
-                allSpies.add(u);
+        int nPolice = policeFor(ps.size());
+        // the police are drawn by lot, weighted by what each player wished for in the lobby
+        List<Player> pool = new ArrayList<>(ps);
+        for (int k = 0; k < nPolice && !pool.isEmpty(); k++) {
+            int total = 0;
+            for (Player o : pool) total += roleWeight(o);
+            int n = rnd.nextInt(total);
+            for (Player o : pool) {
+                n -= roleWeight(o);
+                if (n < 0) {
+                    police.add(o.getUniqueId());
+                    pool.remove(o);
+                    break;
+                }
             }
         }
+        for (Player o : ps) {
+            UUID u = o.getUniqueId();
+            players.add(u);
+            if (police.contains(u)) continue;
+            spies.add(u);
+            allSpies.add(u);
+        }
+        for (Player o : ps) wish.remove(o.getUniqueId());
         spiesAtStart = spies.size();
         bonus = Math.max(6, Math.min(15, 75 / Math.max(1, spiesAtStart)));
         phase = Phase.HIDE;
