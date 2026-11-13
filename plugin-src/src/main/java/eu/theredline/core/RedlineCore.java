@@ -187,6 +187,8 @@ public final class RedlineCore extends JavaPlugin {
         disguise = new Disguise(this);
         duty = new Duty(this);
         accounts = new Accounts(this);
+        // AuthMe's texts for the team in the RLGMNG look
+        AuthMeStyle.apply(this);
         accounts.hookLogin();
         afk = new Afk(this);
         leaderboards = new Leaderboards(this);
