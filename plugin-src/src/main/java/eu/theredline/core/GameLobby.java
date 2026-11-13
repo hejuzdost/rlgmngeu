@@ -63,6 +63,11 @@ public final class GameLobby implements Listener {
             new Helper("ttt", 0, -21, "detective", org.bukkit.Material.NAME_TAG),
             new Helper("bw", 0, -21, "knight", org.bukkit.Material.WHITE_WOOL),
             new Helper("spy", 0, -21, "detective", org.bukkit.Material.SPYGLASS),
+            new Helper("pl", 0, -21, "athlete", org.bukkit.Material.NETHER_STAR),
+            new Helper("spb", 0, -21, "builder", org.bukkit.Material.SEA_LANTERN),
+            new Helper("bb", 0, -21, "builder", org.bukkit.Material.BRICKS),
+            new Helper("pg", 0, -21, "dj", org.bukkit.Material.CAKE),
+            new Helper("bp", 0, -21, "dj", org.bukkit.Material.MUSIC_DISC_CAT),
             new Helper("vote", 2, -20, "builder", org.bukkit.Material.FILLED_MAP),
             new Helper("stats", -5, -19, "athlete", org.bukkit.Material.BOOK),
             new Helper("top", 5, -19, "gladiator", org.bukkit.Material.GOLD_INGOT)};
@@ -341,6 +346,15 @@ public final class GameLobby implements Listener {
             case "bw" -> { var g = plugin.bedwars().of(p); if (g != null) g.teamMenu(p); }
             case "ttt" -> { var g = plugin.ttt().of(p); if (g != null) g.passMenu(p); }
             case "spy" -> { var g = plugin.spy().of(p); if (g != null) g.roleMenu(p); }
+            case "pl" -> { var g = plugin.pillars().of(p); if (g != null) g.modifierMenu(p); }
+            case "spb" -> plugin.speedBuilders().first().styleMenu(p, false);
+            case "bb" -> plugin.speedBuilders().first().styleMenu(p, true);
+            case "pg" -> {
+                List<String> names = new java.util.ArrayList<>();
+                for (PartyGames.Micro m : PartyGames.Micro.values()) names.add(Lang.t(p, m.key()));
+                Lang.msg(p, "wl.pg.list", names.size(), String.join("<gray>, <white>", names));
+            }
+            case "bp" -> Lang.msg(p, "wl.bp.rules");
             case "vote" -> { Arena a = plugin.queuedArena(p); if (a != null) MapVote.menu(p, a); }
             case "stats", "top" -> {} // the cards above them say it all
             case "back" -> {
