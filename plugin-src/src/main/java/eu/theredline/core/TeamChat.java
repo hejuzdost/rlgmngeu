@@ -12,7 +12,7 @@ import org.bukkit.event.Listener;
 import java.util.List;
 
 /**
- * Team chat in BedWars and The Bridge team games: a message goes to your team only ([TEAM] prefix); starting it
+ * Team chat in BedWars team games: a message goes to your team only ([TEAM] prefix); starting it
  * with ! sends it to everyone in that game ([GLOBAL] prefix). In solo games everything goes to the whole game
  * with the [GLOBAL] prefix (a leading ! is simply dropped). Runs after GameLobby's zone filter and Chat's renderer.
  */
@@ -29,8 +29,6 @@ public final class TeamChat implements Listener {
     private static Game game(RedlineCore plugin, Player p) {
         var bw = plugin.bedwars().isPlaying(p) ? plugin.bedwars().of(p) : null;
         if (bw != null) return new Game(bw.world(), bw.chatTeam(p), bw.chatColor(p));
-        var br = plugin.bridge().isPlaying(p) ? plugin.bridge().of(p) : null;
-        if (br != null) return new Game(br.world(), br.chatTeam(p), br.chatColor(p));
         return null;
     }
 

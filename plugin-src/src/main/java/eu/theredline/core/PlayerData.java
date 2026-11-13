@@ -102,8 +102,6 @@ public final class PlayerData {
     public long levelXp;
     /** Skyblock challenges this player has completed. */
     public final Set<String> skyChallenges = new LinkedHashSet<>();
-    // the bridge
-    public int brGames, brWins, brGoals;
     public int plGames, plWins, plKills;
     public int sbGames, sbWins, sbPerfect;
     /** Best score in the game lobby's endless jump'n'run. */

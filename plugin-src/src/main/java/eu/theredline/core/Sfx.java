@@ -19,7 +19,7 @@ public final class Sfx {
             CHIPS = "casino.chips", CARD = "casino.card", SHUFFLE = "casino.shuffle", ROULETTE = "casino.roulette",
             CRATE = "crate.reveal", CRATE_BIG = "crate.legendary", CLICK = "ui.click", CONFIRM = "ui.confirm", ERROR = "ui.error",
             CASINO_JINGLE = "casino.jingle", CASINO_FANFARE = "casino.fanfare", TYCOON_CASH = "tycoon.cash", START_BEDWARS = "start.bedwars",
-            START_MURDER = "start.murder", START_BRIDGE = "start.bridge", DJ_INTRO = "blockparty.dj",
+            START_MURDER = "start.murder", DJ_INTRO = "blockparty.dj",
             PK_CHECKPOINT = "parkour.checkpoint", PK_FINISH = "parkour.finish", OPEN = "ui.open", TICK = "ui.tick",
             CRATE_COMMON = "crate.common", CRATE_RARE = "crate.rare", CRATE_EPIC = "crate.epic", CRATE_OPEN = "crate.open", CRATE_PICK = "crate.pick", CRATE_TICK = "crate.tick",
             F_MUSIC = "factory.music", F_HUM = "factory.hum", F_PRESS = "factory.press", F_ALARM = "factory.alarm", F_ZAP = "factory.zap",
@@ -81,7 +81,6 @@ public final class Sfx {
         FILES.put(TYCOON_CASH, List.of("tycoon_cash_1", "tycoon_cash_2"));
         FILES.put(START_BEDWARS, List.of("start_bedwars"));
         FILES.put(START_MURDER, List.of("start_murder"));
-        FILES.put(START_BRIDGE, List.of("start_bridge"));
         FILES.put(DJ_INTRO, List.of("blockparty_dj"));
         FILES.put(PK_CHECKPOINT, List.of("pk_checkpoint"));
         FILES.put(PK_FINISH, List.of("pk_finish"));

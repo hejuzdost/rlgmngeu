@@ -41,9 +41,9 @@ import java.util.UUID;
  */
 public final class BuildMode implements Listener {
     /** What a map can be made for (its tag); "save" means no game chosen yet. */
-    public static final String[] GAMES = {"bw8", "bw4", "ttt", "pl", "br", "bb", "spb", "duels", "hub", "other"};
-    private static final Material[] GAME_ICONS = {Material.RED_BED, Material.LIME_BED, Material.FEATHER, Material.IRON_SWORD, Material.BEDROCK,
-            Material.RED_TERRACOTTA, Material.BRICKS, Material.SEA_LANTERN, Material.DIAMOND_SWORD, Material.LODESTONE, Material.PAPER};
+    public static final String[] GAMES = {"bw8", "bw4", "ttt", "pl", "bb", "spb", "duels", "hub", "other"};
+    private static final Material[] GAME_ICONS = {Material.RED_BED, Material.LIME_BED, Material.IRON_SWORD, Material.BEDROCK,
+            Material.BRICKS, Material.SEA_LANTERN, Material.DIAMOND_SWORD, Material.LODESTONE, Material.PAPER};
     private static final String PREFIX = "build_";
 
     /** One map: its world, name, kind of terrain, who started it, and what it is for. */
@@ -100,7 +100,7 @@ public final class BuildMode implements Listener {
     private void save() {
         YamlConfiguration y = new YamlConfiguration();
         y.options().setHeader(List.of("Maps built with /buildmode. status: building | saved | ready (finished, game chosen - waiting to be wired into the game).",
-                "game: bw8 BedWars 8 teams, bw4 BedWars 4 teams, ttt Murder Mystery, pl Pillars, br The Bridge, bb Build Battle,",
+                "game: bw8 BedWars 8 teams, bw4 BedWars 4 teams, ttt Murder Mystery, pl Pillars, bb Build Battle,",
                 "spb Speed Builders, duels Duels, hub part of the lobby, other. The world folder is lobby/dimensions/minecraft/<world>."));
         for (BuildMap m : maps.values()) {
             String k = "maps." + m.world + ".";

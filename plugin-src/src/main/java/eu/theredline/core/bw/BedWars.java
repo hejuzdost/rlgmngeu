@@ -300,7 +300,6 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         plugin.duels().leaveQueue(p);
         plugin.blockParty().leaveQueue(p);
         plugin.buildBattle().leaveQueue(p);
-        plugin.bridge().leaveQueue(p);
         plugin.pillars().leaveQueue(p);
         plugin.speedBuilders().leaveQueue(p);
         plugin.partyGames().leaveQueue(p);

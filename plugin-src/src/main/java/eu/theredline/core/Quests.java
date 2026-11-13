@@ -30,11 +30,11 @@ public final class Quests {
     private record Def(String id, ToLongFunction<PlayerData> stat, int target, int coins, int xp, Material icon) {}
 
     private static long wins(PlayerData d) {
-        return d.bwWins + d.tttWins + d.brWins + d.plWins + d.bbWins + d.sbWins + d.duelWins + d.partyWins + d.pgWins;
+        return d.bwWins + d.tttWins + d.plWins + d.bbWins + d.sbWins + d.duelWins + d.partyWins + d.pgWins;
     }
 
     private static long games(PlayerData d) {
-        return d.bwGames + d.tttGames + d.brGames + d.plGames + d.bbGames + d.sbGames + d.pgGames + d.spyGames + d.duelWins + d.duelLosses;
+        return d.bwGames + d.tttGames + d.plGames + d.bbGames + d.sbGames + d.pgGames + d.spyGames + d.duelWins + d.duelLosses;
     }
 
     private static long kills(PlayerData d) {
@@ -57,7 +57,6 @@ public final class Quests {
         daily("bw_beds", d -> d.bwBeds, 2, 150, 120, Material.WHITE_BED);
         daily("ttt_games", d -> d.tttGames, 3, 120, 100, Material.NAME_TAG);
         daily("ttt_win", d -> d.tttWins, 1, 150, 120, Material.BOW);
-        daily("br_goals", d -> d.brGoals, 3, 150, 120, Material.RED_TERRACOTTA);
         daily("pl_win", d -> d.plWins, 1, 200, 150, Material.BEDROCK);
         daily("bb_games", d -> d.bbGames, 2, 120, 100, Material.BRICKS);
         daily("sb_games", d -> d.sbGames, 2, 120, 100, Material.SEA_LANTERN);

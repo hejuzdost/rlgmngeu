@@ -155,7 +155,6 @@ public final class Victory implements Listener {
             case "bw" -> "BedWars";
             case "ttt" -> "Murder Mystery";
             case "pl" -> "Pillars";
-            case "br" -> "The Bridge";
             case "bb" -> "Build Battle";
             case "spb" -> "Speed Builders";
             case "bp" -> "Block Party";
@@ -1070,7 +1069,6 @@ public final class Victory implements Listener {
             case "bw" -> plugin.bedwars().join(p, s.mode);
             case "ttt" -> plugin.ttt().join(p);
             case "pl" -> plugin.pillars().join(p);
-            case "br" -> plugin.bridge().join(p, s.mode);
             case "bb" -> plugin.buildBattle().join(p);
             case "spb" -> plugin.speedBuilders().join(p);
             case "bp" -> plugin.blockParty().join(p);

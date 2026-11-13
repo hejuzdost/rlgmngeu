@@ -237,7 +237,6 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
         }
         plugin.bedwars().leaveQueue(p);
         plugin.buildBattle().leaveQueue(p);
-        plugin.bridge().leaveQueue(p);
         plugin.pillars().leaveQueue(p);
         plugin.speedBuilders().leaveQueue(p);
         plugin.duels().leaveQueue(p);

@@ -34,7 +34,6 @@ public final class RedlineCore extends JavaPlugin {
     private Claims claims;
     private Games<BedWars> bedwars;
     private Games<eu.theredline.core.bb.BuildBattle> buildBattle;
-    private Games<eu.theredline.core.br.Bridge> bridge;
     private Games<eu.theredline.core.pl.Pillars> pillars;
     private Games<eu.theredline.core.spb.SpeedBuilders> speedBuilders;
     private eu.theredline.core.spb.SbBuilds speedBuilds;
@@ -150,7 +149,6 @@ public final class RedlineCore extends JavaPlugin {
         claims.load();
         bedwars = new Games<>(this, "BedWars", servers, id -> new BedWars(this, id));
         buildBattle = new Games<>(this, "Build Battle", servers, id -> new eu.theredline.core.bb.BuildBattle(this, id));
-        bridge = new Games<>(this, "The Bridge", servers, id -> new eu.theredline.core.br.Bridge(this, id));
         pillars = new Games<>(this, "Pillars", servers, id -> new eu.theredline.core.pl.Pillars(this, id));
         speedBuilds = new eu.theredline.core.spb.SbBuilds(this);
         speedBuilders = new Games<>(this, "Speed Builders", servers, id -> new eu.theredline.core.spb.SpeedBuilders(this, id));
@@ -292,7 +290,6 @@ public final class RedlineCore extends JavaPlugin {
         jobs.start();
         bedwars.start();
         buildBattle.start();
-        bridge.start();
         pillars.start();
         speedBuilders.start();
         mapEdits.start();
@@ -373,7 +370,6 @@ public final class RedlineCore extends JavaPlugin {
         if (ttt != null) ttt.shutdown();
         if (bedwars != null) bedwars.shutdown();
         if (buildBattle != null) buildBattle.shutdown();
-        if (bridge != null) bridge.shutdown();
         if (pillars != null) pillars.shutdown();
         if (speedBuilders != null) speedBuilders.shutdown();
         if (duels != null) duels.shutdown();
@@ -494,7 +490,6 @@ public final class RedlineCore extends JavaPlugin {
     public Claims claims() { return claims; }
     public Games<BedWars> bedwars() { return bedwars; }
     public Games<eu.theredline.core.bb.BuildBattle> buildBattle() { return buildBattle; }
-    public Games<eu.theredline.core.br.Bridge> bridge() { return bridge; }
     public Games<eu.theredline.core.pl.Pillars> pillars() { return pillars; }
     public Games<eu.theredline.core.spb.SpeedBuilders> speedBuilders() { return speedBuilders; }
     public eu.theredline.core.spb.SbBuilds speedBuilds() { return speedBuilds; }
@@ -511,7 +506,7 @@ public final class RedlineCore extends JavaPlugin {
 
     /** The minigame server this player is waiting for, or null. */
     public Arena queuedArena(Player p) {
-        for (Games<?> g : java.util.List.of(ttt, bedwars, buildBattle, bridge, pillars, speedBuilders, blockParty, partyGames, spy)) {
+        for (Games<?> g : java.util.List.of(ttt, bedwars, buildBattle, pillars, speedBuilders, blockParty, partyGames, spy)) {
             Arena a = g.of(p);
             if (a != null && a.inQueue(p)) return a;
         }
@@ -536,7 +531,6 @@ public final class RedlineCore extends JavaPlugin {
         else if (ttt.isPlaying(p)) ttt.leaveGame(p);
         else if (bedwars.isPlaying(p)) bedwars.leaveGame(p);
         else if (buildBattle.isPlaying(p)) buildBattle.leaveGame(p);
-        else if (bridge.isPlaying(p)) bridge.leaveGame(p);
         else if (pillars.isPlaying(p)) pillars.leaveGame(p);
         else if (speedBuilders.isPlaying(p)) speedBuilders.leaveGame(p);
         else if (duels.fighting(p)) duels.forfeit(p);
@@ -552,11 +546,11 @@ public final class RedlineCore extends JavaPlugin {
     }
 
     public boolean busy(Player p) {
-        return disasters.isPlaying(p) || ttt.isPlaying(p) || bedwars.isPlaying(p) || buildBattle.isPlaying(p) || bridge.isPlaying(p) || pillars.isPlaying(p) || speedBuilders.isPlaying(p) || duels.fighting(p) || blockParty.isPlaying(p) || partyGames.isPlaying(p) || spy.isPlaying(p) || parkour.inRun(p) || crates.inSession(p);
+        return disasters.isPlaying(p) || ttt.isPlaying(p) || bedwars.isPlaying(p) || buildBattle.isPlaying(p) || pillars.isPlaying(p) || speedBuilders.isPlaying(p) || duels.fighting(p) || blockParty.isPlaying(p) || partyGames.isPlaying(p) || spy.isPlaying(p) || parkour.inRun(p) || crates.inSession(p);
     }
 
     public boolean inAnyQueue(Player p) {
-        return ttt.inQueue(p) || bedwars.inQueue(p) || buildBattle.inQueue(p) || bridge.inQueue(p) || pillars.inQueue(p) || speedBuilders.inQueue(p) || duels.inQueue(p) || blockParty.inQueue(p) || partyGames.inQueue(p) || spy.inQueue(p);
+        return ttt.inQueue(p) || bedwars.inQueue(p) || buildBattle.inQueue(p) || pillars.inQueue(p) || speedBuilders.inQueue(p) || duels.inQueue(p) || blockParty.inQueue(p) || partyGames.inQueue(p) || spy.inQueue(p);
     }
 
     /** Leave every lobby queue (joining one game leaves the others). */
@@ -564,7 +558,6 @@ public final class RedlineCore extends JavaPlugin {
         ttt.leaveQueue(p);
         bedwars.leaveQueue(p);
         buildBattle.leaveQueue(p);
-        bridge.leaveQueue(p);
         pillars.leaveQueue(p);
         speedBuilders.leaveQueue(p);
         duels.leaveQueue(p);
@@ -948,21 +941,6 @@ public final class RedlineCore extends JavaPlugin {
                         }
                     }
                     default -> Lang.msg(sender, "pl.usage");
-                }
-                return true;
-            }
-            case "bridge" -> {
-                String sub = args.length > 0 ? args[0].toLowerCase() : "join";
-                boolean mod = !(sender instanceof Player pp) || Rank.level(pp) >= Rank.MODERATOR;
-                switch (sub) {
-                    case "join" -> { if (sender instanceof Player p) bridge.join(p, args.length > 1 ? parseMode(args[1], 1) : -1); }
-                    case "leave" -> {
-                        if (sender instanceof Player p) {
-                            if (bridge.isPlaying(p)) bridge.leaveGame(p);
-                            else bridge.leaveQueue(p);
-                        }
-                    }
-                    default -> Lang.msg(sender, "br.usage");
                 }
                 return true;
             }

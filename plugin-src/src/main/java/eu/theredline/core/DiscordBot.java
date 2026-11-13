@@ -633,7 +633,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                 .addField("🆘 Pomoc", mention("helper") + " zeptej se bota\n" + mention("tickets") + " tickety\n" + mention("ideas") + " tvoje nápady", true)
                 .addField("🎉 Zábava", mention("giveaway") + " soutěže\n" + mention("levels") + " levely za aktivitu\n" + mention("counting") + " počítání", true)
                 .addField("⭐ Redline Originals", "Tři hry, které jsme vyrobili ručně: **Bublina** · **Katastrofy** · **Redline Factory**", false)
-                .addField("🎲 Další hry", "BedWars · Murder Mystery · The Bridge · Pillars · Speed Builders · Build Battle · Block Party · Duels · Parkour · Survival · Skyblock · Casino", false)
+                .addField("🎲 Další hry", "BedWars · Murder Mystery · Pillars · Speed Builders · Build Battle · Block Party · Duels · Parkour · Survival · Skyblock · Casino", false)
                 .build(), List.of(Button.link(INVITE, "Pozvat kamarády")));
         post("rules", card("📜 Pravidla").setDescription(plain(Lang.t(Lang.Language.CS, "help.page.rules"))
                 + "\n\n**Discord:** žádný spam, reklama, NSFW ani urážky. Piš do správných kanálů. Tým má poslední slovo.").build(), List.of());
@@ -1219,8 +1219,8 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                         "Ve hře `/report <hráč>`, nebo tlačítko v " + mention("tickets") + ". Hlášení vidí jen tým."),
                 new Faq(new String[]{"bug", "chyb", "nefunguje", "zasekl", "glitch"}, "🐞 Chyba ve hře",
                         "Ve hře `/chyba <popis>` (pošle i obrázek místa), nebo tlačítko v " + mention("tickets") + ". Za užitečná hlášení bývá odměna."),
-                new Faq(new String[]{"hry", "minihr", "co hrat", "hlavni", "original", "redline original", "bublina", "katastrofy", "factory", "bedwars", "murder", "bridge", "pillars", "speed builders", "build battle", "block party", "duel"}, "🎲 Hry",
-                        "Redline Originals, naše ručně vyrobené hry: **Bublina** (survival s mluvící koulí), **Katastrofy** a **Redline Factory**.\nDalší hry: BedWars (Solos/Duos/Quads), Murder Mystery, The Bridge, Pillars, Speed Builders, Build Battle, Block Party, Duels, Parkour, "
+                new Faq(new String[]{"hry", "minihr", "co hrat", "hlavni", "original", "redline original", "bublina", "katastrofy", "factory", "bedwars", "murder", "pillars", "speed builders", "build battle", "block party", "duel"}, "🎲 Hry",
+                        "Redline Originals, naše ručně vyrobené hry: **Bublina** (survival s mluvící koulí), **Katastrofy** a **Redline Factory**.\nDalší hry: BedWars (Solos/Duos/Quads), Murder Mystery, Pillars, Speed Builders, Build Battle, Block Party, Duels, Parkour, "
                                 + "Survival, Skyblock a Casino.\nVšechno najdeš v lobby přes **kompas** nebo u NPC."),
                 new Faq(new String[]{"coin", "penize", "vydelat", "gg"}, "🪙 Coiny",
                         "Coiny dostáváš za hry (výhry, zabití), denní odměnu u kurýra, za GG po hře (25), za propojení Discordu (500) a za úrovně.\nVIP dává víc coinů z her."),
@@ -1250,7 +1250,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         // live answers
         java.util.regex.Matcher stat = java.util.regex.Pattern.compile("(?:stat\\w*|staty)\\s+([a-z0-9_]{3,16})").matcher(q);
         if (stat.find()) return stats(stat.group(1));
-        for (String[] board : new String[][]{{"bedwars", "bw"}, {"pillars", "pl"}, {"bridge", "br"}, {"duel", "duels"}, {"parkour", "jr"}, {"level", "level"}})
+        for (String[] board : new String[][]{{"bedwars", "bw"}, {"pillars", "pl"}, {"duel", "duels"}, {"parkour", "jr"}, {"level", "level"}})
             if (q.contains(" top ") && q.contains(board[0])) return top(board[1]);
         if (q.contains("kolik") && (q.contains("hrac") || q.contains("lidi") || q.contains("online")) || q.contains(" kdo hraje") || q.contains(" online ")) {
             int n = 0;
@@ -1462,7 +1462,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                 Commands.slash("stats", "Statistiky hráče").addOption(OptionType.STRING, "hrac", "Jméno ve hře", true),
                 Commands.slash("top", "Nejlepší hráči").addOptions(new OptionData(OptionType.STRING, "zebricek", "Který žebříček", true)
                         .addChoice("Level", "level").addChoice("Bublina", "bublina").addChoice("BedWars", "bw").addChoice("Pillars", "pl")
-                        .addChoice("The Bridge", "br").addChoice("Duels", "duels").addChoice("Nekonečný parkour", "jr")),
+                        .addChoice("Duels", "duels").addChoice("Nekonečný parkour", "jr")),
                 Commands.slash("rank", "Tvoje karta levelu na Discordu").addOption(OptionType.USER, "uzivatel", "Čí kartu ukázat", false),
                 Commands.slash("toplevel", "Nejaktivnější na Discordu"),
                 Commands.slash("giveaway", "Giveawaye (tým)").setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MODERATE_MEMBERS)).addSubcommands(
@@ -1621,7 +1621,6 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                 .addField("Odehráno", (d.playMinutes / 60) + " h", true)
                 .addField("BedWars", d.bwWins + " výher · " + d.bwKills + " zabití", true)
                 .addField("Pillars", d.plWins + " výher · " + d.plKills + " zabití", true)
-                .addField("The Bridge", d.brWins + " výher · " + d.brGoals + " gólů", true)
                 .addField("Duels", d.duelWins + " výher · " + d.duelRankedWins + " ranked", true)
                 .addField("Parkour", "rekord " + d.jrBest, true).build();
     }
@@ -1633,7 +1632,6 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
             case "bublina" -> { title = "Bublina: level"; f = d -> BubbleTop.levelScore(d) > 0 ? d.bubbleLevel : 0; }
             case "bw" -> { title = "BedWars: výhry"; f = d -> d.bwWins; }
             case "pl" -> { title = "Pillars: výhry"; f = d -> d.plWins; }
-            case "br" -> { title = "The Bridge: výhry"; f = d -> d.brWins; }
             case "duels" -> { title = "Duels: výhry"; f = d -> d.duelWins; }
             case "jr" -> { title = "Nekonečný parkour: rekord"; f = d -> d.jrBest; }
             default -> { title = "Level"; f = d -> d.level; }

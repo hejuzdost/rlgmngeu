@@ -235,7 +235,6 @@ public final class Vip implements Listener {
                         new Perk("pass", Material.NAME_TAG, "-25 %", "-50 %"))),
                 new Game("<light_purple><bold>Pillars", Material.BEDROCK, List.of(COINS, REWARDS, PRIORITY, VOTES,
                         new Perk("plmod", Material.NETHER_STAR, "1 hlas", "2 hlasy"))),
-                new Game("<red><bold>The <blue><bold>Bridge", Material.RED_TERRACOTTA, List.of(COINS, REWARDS, PRIORITY, VOTES)),
                 new Game("<light_purple><bold>Build Battle", Material.BRICKS, List.of(COINS, REWARDS, PRIORITY, STYLES)),
                 new Game("<aqua><bold>Speed Builders", Material.SEA_LANTERN, List.of(COINS, REWARDS, PRIORITY, STYLES)),
                 new Game("<gradient:#ff5fd2:#ffd36a><bold>Party Games", Material.FIREWORK_ROCKET, List.of(COINS, REWARDS, PRIORITY)),

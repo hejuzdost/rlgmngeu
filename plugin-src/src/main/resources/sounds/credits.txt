@@ -31,7 +31,6 @@ tycoon_cash_1: "Freesound - cash register chching by disman" by disman - https:/
 tycoon_cash_2: "Freesound - Cash Register Purchase by Zott820" by Zott820 - https://freesound.org/s/209578/ (CC0)
 start_bedwars: "Freesound - inception-sound.wav by mikobuntu" by mikobuntu - https://freesound.org/s/255107/ (CC0)
 start_murder: "Freesound - Stingers and Stabs 001.wav by OverlookHotelRecords" by OverlookHotelRecords - https://freesound.org/s/271945/ (CC0)
-start_bridge: "Freesound - Referee whistle sound.wav by Rosa-Orenes256" by Rosa-Orenes256 - https://freesound.org/s/538422/ (CC0)
 blockparty_dj: "Freesound - DJ Scratching a record by florianreichelt" by florianreichelt - https://freesound.org/s/683321/ (CC0)
 pk_checkpoint: "Freesound - Coin Pickup Sound V 0.2 by Davidsraba" by Davidsraba - https://freesound.org/s/347174/ (CC0)
 pk_finish: "Freesound - Level Up by qubodup" by qubodup - https://freesound.org/s/442943/ (CC0)

@@ -36,7 +36,6 @@ public final class Spectate {
             case "bw" -> new Game("<yellow><bold>BedWars", Material.RED_BED, pl.bedwars()::inQueue, pl.bedwars()::isPlaying, Menus::bwMaps);
             case "ttt" -> new Game("<red><bold>Murder Mystery", Material.IRON_SWORD, pl.ttt()::inQueue, pl.ttt()::isPlaying, Menus::tttMaps);
             case "pl" -> new Game("<light_purple><bold>Pillars", Material.BEDROCK, pl.pillars()::inQueue, pl.pillars()::isPlaying, p -> pl.pillars().join(p));
-            case "br" -> new Game("<red><bold>The <blue><bold>Bridge", Material.RED_TERRACOTTA, pl.bridge()::inQueue, pl.bridge()::isPlaying, p -> pl.bridge().join(p, 1));
             case "spb" -> new Game("<aqua><bold>Speed Builders", Material.SEA_LANTERN, pl.speedBuilders()::inQueue, pl.speedBuilders()::isPlaying, p -> pl.speedBuilders().join(p));
             case "bb" -> new Game("<light_purple><bold>Build Battle", Material.BRICKS, pl.buildBattle()::inQueue, pl.buildBattle()::isPlaying, p -> pl.buildBattle().join(p));
             case "pg" -> new Game("<gradient:#ff5fd2:#ffd36a><bold>Party Games", Material.CAKE, pl.partyGames()::inQueue, pl.partyGames()::isPlaying, p -> pl.partyGames().join(p));
@@ -48,7 +47,7 @@ public final class Spectate {
     /** Every round running now on the server: the game's name, its icon and one player in it (to follow). */
     public static List<Object[]> allRounds() {
         List<Object[]> out = new ArrayList<>();
-        for (String key : new String[]{"bw", "ttt", "pl", "br", "spb", "bb", "pg", "bp", "spy"}) {
+        for (String key : new String[]{"bw", "ttt", "pl", "spb", "bb", "pg", "bp", "spy"}) {
             Game g = game(key);
             for (Player p : runningRounds(g)) out.add(new Object[]{g.name(), g.icon(), p});
         }
@@ -104,7 +103,6 @@ public final class Spectate {
             case "bw" -> pl.bedwars().leaveQueue(p);
             case "ttt" -> pl.ttt().leaveQueue(p);
             case "pl" -> pl.pillars().leaveQueue(p);
-            case "br" -> pl.bridge().leaveQueue(p);
             case "bb" -> pl.buildBattle().leaveQueue(p);
             case "spb" -> pl.speedBuilders().leaveQueue(p);
             case "bp" -> pl.blockParty().leaveQueue(p);

@@ -189,7 +189,6 @@ public final class AdminMenu {
                 {Material.MUSIC_DISC_CAT, "Block Party", plugin.blockParty().first().balcony()},
                 {Material.SNOW_BLOCK, "Parkour", Bukkit.getWorld(Parkour.WORLD) == null ? null : Bukkit.getWorld(Parkour.WORLD).getSpawnLocation()},
                 {Material.BRICKS, "Build Battle", plugin.buildBattle().world() == null ? null : plugin.buildBattle().world().getSpawnLocation()},
-                {Material.RED_TERRACOTTA, "The Bridge", plugin.bridge().world() == null ? null : plugin.bridge().world().getSpawnLocation()},
                 {Material.DROPPER, "Tycoon", Bukkit.getWorld(Tycoon.WORLD) == null ? null : Bukkit.getWorld(Tycoon.WORLD).getSpawnLocation()}};
         int slot = 10;
         for (Object[] s : spots) {

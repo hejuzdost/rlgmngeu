@@ -55,8 +55,8 @@ public final class MapEdits implements Listener {
     /** One map that can be edited: the game's tag, its name, its (first server's) world and icon. */
     public record Entry(String game, String name, String world, Material icon) {}
 
-    public static final String[] GAMES = {"bw", "ttt", "pl", "br", "bb", "spb", "duels", "bp", "dis"};
-    public static final Material[] GAME_ICONS = {Material.RED_BED, Material.FEATHER, Material.IRON_SWORD, Material.BEDROCK, Material.RED_TERRACOTTA,
+    public static final String[] GAMES = {"bw", "ttt", "pl", "bb", "spb", "duels", "bp", "dis"};
+    public static final Material[] GAME_ICONS = {Material.RED_BED, Material.IRON_SWORD, Material.BEDROCK,
             Material.BRICKS, Material.SEA_LANTERN, Material.DIAMOND_SWORD, Material.MUSIC_DISC_CAT, Material.TNT};
     private static final String PREFIX = "edit_";
     /** An empty edit world stays loaded this long (so you can come back), then it is thrown away. */
@@ -194,11 +194,6 @@ public final class MapEdits implements Listener {
                 for (eu.theredline.core.pl.Pillars.Theme t : eu.theredline.core.pl.Pillars.Theme.values())
                     l.add(new Entry(game, t.name, t.world, t.world.contains("magma") ? Material.MAGMA_BLOCK : Material.BEDROCK));
             }
-            case "br" -> {
-                Material[] icons = {Material.RED_TERRACOTTA, Material.OAK_LOG, Material.PURPLE_CONCRETE};
-                eu.theredline.core.br.Bridge.Theme[] ts = eu.theredline.core.br.Bridge.Theme.values();
-                for (int i = 0; i < ts.length; i++) l.add(new Entry(game, ts[i].name, ts[i].world, icons[i % icons.length]));
-            }
             case "bb" -> l.add(new Entry(game, eu.theredline.core.bb.BbMap.NAME, eu.theredline.core.bb.BbMap.WORLD, Material.BRICKS));
             case "spb" -> l.add(new Entry(game, "Speed Builders", "spb_isles", Material.SEA_LANTERN));
             case "duels" -> l.add(new Entry(game, "Duels", Duels.WORLD, Material.DIAMOND_SWORD));
@@ -272,7 +267,6 @@ public final class MapEdits implements Listener {
         all.add(plugin.ttt());
         all.add(plugin.bedwars());
         all.add(plugin.buildBattle());
-        all.add(plugin.bridge());
         all.add(plugin.pillars());
         all.add(plugin.speedBuilders());
         all.add(plugin.blockParty());

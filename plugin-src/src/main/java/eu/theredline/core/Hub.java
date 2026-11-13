@@ -51,7 +51,7 @@ public final class Hub {
         int plaza = LobbyBuilder.Y + 1, platform = LobbyBuilder.Y + 2;
         // the five platforms, north to south, looking east at the plaza
         s.put("bb", at(48.5, 12.5, -90, platform));
-        s.put("bridge", at(47.5, 16.5, -90, platform));
+        s.put("spy", at(47.5, 16.5, -90, platform));
         s.put("bw", at(46.5, 20.5, -90, platform));
         s.put("ttt", at(47.5, 24.5, -90, platform));
         // Bublina, the second main game

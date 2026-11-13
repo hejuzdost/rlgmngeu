@@ -159,9 +159,6 @@ public final class DataStore {
             d.plGames = s.getInt("pillars.games");
             d.plWins = s.getInt("pillars.wins");
             d.plKills = s.getInt("pillars.kills");
-            d.brGames = s.getInt("bridge.games");
-            d.brWins = s.getInt("bridge.wins");
-            d.brGoals = s.getInt("bridge.goals");
             d.bbGames = s.getInt("buildbattle.games");
             d.bbWins = s.getInt("buildbattle.wins");
             d.bbPoints = s.getInt("buildbattle.points");
@@ -396,9 +393,6 @@ public final class DataStore {
             s.set("pillars.games", d.plGames);
             s.set("pillars.wins", d.plWins);
             s.set("pillars.kills", d.plKills);
-            s.set("bridge.games", d.brGames);
-            s.set("bridge.wins", d.brWins);
-            s.set("bridge.goals", d.brGoals);
             s.set("buildbattle.games", d.bbGames);
             s.set("buildbattle.wins", d.bbWins);
             s.set("buildbattle.points", d.bbPoints);

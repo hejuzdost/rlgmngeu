@@ -49,7 +49,7 @@ public final class GameLobby implements Listener {
      * too (by the server you wait for). Chat, tab, visibility and join/quit/death messages go by this.
      */
     private final Map<UUID, String> rooms = new ConcurrentHashMap<>();
-    private static final java.util.Set<String> GAMES = java.util.Set.of("ttt", "bw", "bb", "br", "pl", "spb", "bp", "pg", "dis", "spy");
+    private static final java.util.Set<String> GAMES = java.util.Set.of("ttt", "bw", "bb", "pl", "spb", "bp", "pg", "dis", "spy");
     private final Map<Language, TextDisplay> holos = new EnumMap<>(Language.class);
 
     /**
@@ -74,7 +74,6 @@ public final class GameLobby implements Listener {
             "bw", new GameStats("BedWars", d -> new long[]{d.bwGames, d.bwWins, d.bwKills, d.bwFinalKills, d.bwBeds},
                     new String[]{"games", "wins", "kills", "final", "beds"}, d -> d.bwWins),
             "ttt", new GameStats("TTT", d -> new long[]{d.tttGames, d.tttWins, d.tttKills}, new String[]{"games", "wins", "kills"}, d -> d.tttWins),
-            "br", new GameStats("The Bridge", d -> new long[]{d.brGames, d.brWins, d.brGoals}, new String[]{"games", "wins", "goals"}, d -> d.brWins),
             "bb", new GameStats("Build Battle", d -> new long[]{d.bbGames, d.bbWins, d.bbPoints}, new String[]{"games", "wins", "points"}, d -> d.bbWins),
             "pl", new GameStats("Pillars", d -> new long[]{d.plGames, d.plWins, d.plKills}, new String[]{"games", "wins", "kills"}, d -> d.plWins),
             "spb", new GameStats("Speed Builders", d -> new long[]{d.sbGames, d.sbWins, d.sbPerfect}, new String[]{"games", "wins", "perfect"}, d -> d.sbWins),
@@ -399,12 +398,11 @@ public final class GameLobby implements Listener {
         World world = p.getWorld();
         if (plugin.lobby().isLobby(world)) {
             if (!inside(p.getLocation())) return "lobby";
-            return plugin.ttt().inQueue(p) ? "ttt" : plugin.bedwars().inQueue(p) ? "bw" : plugin.buildBattle().inQueue(p) ? "bb" : plugin.bridge().inQueue(p) ? "br" : plugin.pillars().inQueue(p) ? "pl" : plugin.speedBuilders().inQueue(p) ? "spb" : plugin.blockParty().inQueue(p) ? "bp" : plugin.partyGames().inQueue(p) ? "pg" : plugin.spy().inQueue(p) ? "spy" : "lobby";
+            return plugin.ttt().inQueue(p) ? "ttt" : plugin.bedwars().inQueue(p) ? "bw" : plugin.buildBattle().inQueue(p) ? "bb" : plugin.pillars().inQueue(p) ? "pl" : plugin.speedBuilders().inQueue(p) ? "spb" : plugin.blockParty().inQueue(p) ? "bp" : plugin.partyGames().inQueue(p) ? "pg" : plugin.spy().inQueue(p) ? "spy" : "lobby";
         }
         if (world.getName().startsWith("ttt_")) return "ttt";
         if (BwMap.isWorld(world.getName())) return "bw";
         if (world.getName().startsWith("bb_")) return "bb";
-        if (eu.theredline.core.br.Bridge.isWorld(world.getName())) return "br";
         if (eu.theredline.core.pl.Pillars.isWorld(world.getName())) return "pl";
         if (eu.theredline.core.spb.SpeedBuilders.isWorld(world.getName())) return "spb";
         if (plugin.survival().isBubble(world)) return "bubble";
@@ -499,7 +497,6 @@ public final class GameLobby implements Listener {
             case "ttt" -> "Murder Mystery";
             case "bw" -> "BedWars";
             case "bb" -> "Build Battle";
-            case "br" -> "The Bridge";
             case "pl" -> "Pillars";
             case "spb" -> "Speed Builders";
             case "bp" -> "Block Party";

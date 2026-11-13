@@ -161,7 +161,7 @@ public final class Parties implements Listener {
     private static final Object[][] WARPS = {
             {"bw", Material.RED_BED, "<yellow><bold>BedWars"}, 
             {"ttt", Material.IRON_SWORD, "<red><bold>Murder Mystery"}, {"pg", Material.FIREWORK_ROCKET, "<gradient:#ff5fd2:#ffd36a><bold>Party Games"},
-            {"br", Material.RED_TERRACOTTA, "<red><bold>The <blue><bold>Bridge"}, {"pl", Material.BEDROCK, "<light_purple><bold>Pillars"},
+            {"pl", Material.BEDROCK, "<light_purple><bold>Pillars"},
             {"bp", Material.MUSIC_DISC_CAT, "<light_purple><bold>Block Party"}, {"spb", Material.SEA_LANTERN, "<aqua><bold>Speed Builders"},
             {"bb", Material.BRICKS, "<light_purple><bold>Build Battle"}, {"spy", Material.SPYGLASS, "<aqua><bold>Find the Spy"}, {"duels", Material.DIAMOND_SWORD, "<red><bold>Duels"},
             {"survival", Material.GRASS_BLOCK, "<green><bold>Survival"}, {"bubble", Material.HEART_OF_THE_SEA, "<light_purple><bold>Bublina Survival"}, {"skyblock", Material.OAK_SAPLING, "<aqua><bold>Skyblock"},
@@ -173,7 +173,6 @@ public final class Parties implements Listener {
             case "bedwars" -> "bw";
             case "mm", "murder", "murdermystery" -> "ttt";
             case "partygames", "party" -> "pg";
-            case "bridge", "thebridge" -> "br";
             case "pillars" -> "pl";
             case "blockparty" -> "bp";
             case "speedbuilders" -> "spb";
@@ -194,7 +193,6 @@ public final class Parties implements Listener {
             case "bw" -> plugin.bedwars();
             case "ttt" -> plugin.ttt();
             case "pg" -> plugin.partyGames();
-            case "br" -> plugin.bridge();
             case "pl" -> plugin.pillars();
             case "bp" -> plugin.blockParty();
             case "spb" -> plugin.speedBuilders();

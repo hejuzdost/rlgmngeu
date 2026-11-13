@@ -54,10 +54,6 @@ commands:
     description: Pillars (Item Chaos)
     aliases: [itemchaos, pil]
     usage: /pillars <join|leave>
-  bridge:
-    description: The Bridge
-    aliases: [thebridge, br]
-    usage: /bridge <join|leave>
   bb:
     description: Build Battle
     aliases: [buildbattle]

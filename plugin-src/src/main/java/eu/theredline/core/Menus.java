@@ -196,7 +196,7 @@ public final class Menus {
         var inv = p.getInventory();
         ItemStack head = Items.make(Material.PLAYER_HEAD, "<white><bold>" + p.getName(), Lang.lines(p, "menu.profile.lore",
                 Rank.of(p).display(p), Text.fmt(d.coins), d.fishCaught, d.owned.size(), Cosmetics.collectible().size(),
-                Levels.label(d), d.tttWins + d.bwWins + d.brWins + d.bbWins + d.plWins + d.duelWins + d.partyWins + d.pgWins));
+                Levels.label(d), d.tttWins + d.bwWins + d.bbWins + d.plWins + d.duelWins + d.partyWins + d.pgWins));
         SkullMeta sm = (SkullMeta) head.getItemMeta();
         sm.setOwningPlayer(p);
         head.setItemMeta(sm);
@@ -318,7 +318,6 @@ public final class Menus {
         p.openInventory(m.getInventory());
     }
 
-    /** The Bridge: Solos (1v1) or Duos (2v2). */
     /** Survival: choose a server. */
     public static void survivalServers(Player p) {
         RedlineCore pl = RedlineCore.get();

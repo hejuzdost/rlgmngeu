@@ -259,7 +259,6 @@ final class DiscordLogs extends ListenerAdapter implements Listener {
         watch("BedWars", pl.bedwars());
         watch("Murder Mystery", pl.ttt());
         watch("Build Battle", pl.buildBattle());
-        watch("The Bridge", pl.bridge());
         watch("Pillars", pl.pillars());
         watch("Speed Builders", pl.speedBuilders());
         watch("Block Party", pl.blockParty());

@@ -201,7 +201,7 @@ public final class SkinArt {
         pi.band(BODY, 10, 10, 0xFFF2C94C);
         m.put("pirate", pi.finish());
 
-        // The Bridge: a cowboy with a red bandana
+        // a cowboy with a red bandana
         Skin co = person(4, SKIN_MID, 0xFF5A3A1E, 0xFF5A3A1E, 0xFF8A5A2E, 0xFF5A3A1E, 0xFF3A2410, false);
         co.fill(HAT, 0);
         co.top(HAT, 0xFF7A4A1E);

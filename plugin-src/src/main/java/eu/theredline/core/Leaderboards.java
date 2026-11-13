@@ -165,7 +165,6 @@ public final class Leaderboards implements org.bukkit.event.Listener {
             new HubBoard("lb.bw", Material.RED_BED, false, d -> d.bwWins, d -> "<yellow>" + d.bwWins + " ✔"),
             new HubBoard("lb.dis", Material.TNT, false, d -> d.disSurvived, d -> "<dark_red>" + d.disSurvived + " ✔"),
             new HubBoard("lb.mm", Material.IRON_SWORD, false, d -> d.tttWins, d -> "<red>" + d.tttWins + " ✔"),
-            new HubBoard("lb.bridge", Material.RED_TERRACOTTA, false, d -> d.brWins, d -> "<red>" + d.brWins + " ✔"),
             new HubBoard("lb.bb", Material.BRICKS, false, d -> d.bbWins, d -> "<light_purple>" + d.bbWins + " ✔"),
             new HubBoard("lb.pvp", Material.DIAMOND_SWORD, false, d -> d.duelWins, d -> "<red>" + d.duelWins + " ✔"),
             new HubBoard("lb.ranked", Material.NETHERITE_SWORD, false, d -> d.duelRankedWins, d -> "<gold>" + d.duelRankedWins + " ✔"),

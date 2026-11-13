@@ -664,24 +664,6 @@ public final class Duels implements Listener {
             i++;
         }
         if (target == null) m.set(40, Items.glow(Items.make(Material.NETHER_STAR, Lang.t(p, "duels.quick"), Lang.lines(p, "duels.quick.lore", all))), e -> quickJoin(p, ranked));
-        // The Bridge (1 v 1, its own arenas and rules) is played from here too
-        if (target == null && !ranked) {
-            var br = plugin.bridge();
-            boolean queued = br.inQueue(p);
-            List<String> lore = new ArrayList<>(Lang.lines(p, "duels.bridge.lore"));
-            lore.add("");
-            lore.add(Lang.t(p, "duels.mode.queue", br.waiting(1), br.playingCount() - br.waiting(1) > 0 ? (br.playingCount() - br.waiting(1)) / 2 : 0));
-            lore.add(Lang.t(p, queued ? "menu.ttt.leave" : "duels.mode.click"));
-            ItemStack it = Items.make(Material.RED_TERRACOTTA, "<red><bold>The <blue><bold>Bridge", lore);
-            m.set(13, queued ? Items.glow(it) : it, e -> {
-                p.closeInventory();
-                if (queued) br.leaveQueue(p);
-                else {
-                    leaveQueue(p);
-                    br.join(p, 1);
-                }
-            });
-        }
         m.set(36, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());

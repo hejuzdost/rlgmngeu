@@ -50,7 +50,6 @@ public final class Tournaments {
         return List.of(
                 new Game("bw", "BedWars", Material.RED_BED, plugin::bedwars),
                 new Game("ttt", "TTT", Material.IRON_SWORD, plugin::ttt),
-                new Game("br", "The Bridge", Material.RED_TERRACOTTA, plugin::bridge),
                 new Game("pl", "Pillars", Material.BEDROCK, plugin::pillars),
                 new Game("spb", "Speed Builders", Material.BRICKS, plugin::speedBuilders),
                 new Game("bb", "Build Battle", Material.CRAFTING_TABLE, plugin::buildBattle),

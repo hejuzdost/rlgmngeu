@@ -16,7 +16,7 @@ import java.util.Set;
  */
 public final class CommandGate implements Listener {
     private static final Set<String> GAMES = Set.of("ttt", "mm", "murder", "bw", "bedwars", "pillars", "itemchaos", "pil", "speedbuilders", "spb", "speedbuilder",
-            "bridge", "thebridge", "br", "bb", "buildbattle", "duel", "duels", "pvp", "parkour", "pk", "blockparty", "bp", "spy", "findthespy", "fts");
+            "bb", "buildbattle", "duel", "duels", "pvp", "parkour", "pk", "blockparty", "bp", "spy", "findthespy", "fts");
     private static final Set<String> DUEL = Set.of("duel", "duels", "pvp");
     /** Commands that move you into a world of its own: allowed from the main lobby or inside that world. */
     private static final Map<String, String> WORLDS = Map.ofEntries(
