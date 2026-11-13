@@ -996,13 +996,10 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
 
     private void sidebar(Player p) {
         List<String> lines = new ArrayList<>();
-        lines.add("<gray>" + LocalDate.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) + " <dark_gray>" + layout.name + (id > 1 ? " #" + id : ""));
-        lines.add("");
         String next = "bw.ev.end";
         int at = EVENT_AT[EVENT_AT.length - 1];
         for (int i = 0; i < EVENT_AT.length; i++) if (elapsed < EVENT_AT[i]) { next = EVENT_KEY[i]; at = EVENT_AT[i]; break; }
         lines.add("<white>" + Lang.t(p, next) + " <green>" + Text.mmss(at - elapsed));
-        if (layout.teams() <= 4) lines.add(" ");
         for (BwTeam t : BwTeam.values()) {
             if (t.ordinal() >= layout.teams()) break;
             String status;
@@ -1014,20 +1011,18 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             }
             lines.add(t.letter() + " <white>" + Lang.t(p, t.key()) + ": " + status + (teamOf(p) == t ? " <gray>" + Lang.t(p, "bw.you") : ""));
         }
-        lines.add("  ");
+        if (layout.teams() <= 4) lines.add("  ");
         BwTeam mine = teamOf(p);
         if (layout.teams() <= 4) {
             lines.add(Lang.t(p, "bw.sb.kills", kills.getOrDefault(p.getUniqueId(), 0)));
             lines.add(Lang.t(p, "bw.sb.finals", finals.getOrDefault(p.getUniqueId(), 0)));
             lines.add(Lang.t(p, "bw.sb.beds", beds.getOrDefault(p.getUniqueId(), 0)));
             if (mine != null) lines.add(Lang.t(p, "bw.sb.traps", state(mine).traps.size(), BwExtras.MAX_TRAPS));
-            lines.add("   ");
         } else {
             // eight teams: the stats in one line so the address still fits
             lines.add(Lang.t(p, "bw.sb.short", kills.getOrDefault(p.getUniqueId(), 0), finals.getOrDefault(p.getUniqueId(), 0), beds.getOrDefault(p.getUniqueId(), 0)));
         }
-        lines.add("<gray>IP: <red>" + Text.SITE);
-        Sidebar.show(p, "<yellow><bold>BED</bold><white><bold>WARS", lines);
+        eu.theredline.core.Boards.gameBoard(p, layout.name + (id > 1 ? " #" + id : ""), "<yellow><bold>⚑ BEDWARS", lines);
     }
 
     // ---------------------------------------------------------------- block rules

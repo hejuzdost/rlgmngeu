@@ -567,15 +567,11 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
 
     private void sidebar(Player p) {
         List<String> l = new ArrayList<>();
-        l.add("<gray>" + LocalDate.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) + " <dark_gray>" + BbMap.NAME);
-        l.add("");
         l.add(Lang.t(p, "bb.sb.theme", theme < 0 ? "<gray>?" : themeName(p, theme)));
         l.add(Lang.t(p, "bb.sb.time", Text.mmss(Math.max(0, countdown))));
         l.add(Lang.t(p, "bb.sb.players", players.size()));
         if (phase == Phase.JUDGE) l.add(Lang.t(p, "bb.sb.left", judgeOrder.size() + 1));
-        l.add(" ");
-        l.add("<red>" + Text.SITE);
-        Sidebar.show(p, "<light_purple><bold>BUILD BATTLE", l);
+        eu.theredline.core.Boards.gameBoard(p, BbMap.NAME, "<light_purple><bold>✎ BUILD BATTLE", l);
     }
 
     // ---------------------------------------------------------------- rules

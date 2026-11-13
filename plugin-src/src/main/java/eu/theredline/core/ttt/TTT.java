@@ -558,7 +558,6 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
         Role r = roles.get(u);
         if (r == null) return;
         List<String> lines = new ArrayList<>();
-        lines.add("");
         lines.add(Lang.t(p, "ttt.sb.role", Lang.t(p, r.label) + (alive.contains(u) ? "" : Lang.t(p, "ttt.sb.dead"))));
         lines.add(Lang.t(p, "ttt.sb.time", Text.mmss(timeLeft)));
         if (r == Role.KILLER) {
@@ -568,9 +567,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
         else lines.add(Lang.t(p, "ttt.sb.gold", gold.getOrDefault(u, 0), GOLD_FOR_BOW));
         lines.add(" ");
         lines.add(Lang.t(p, "ttt.sb.detective", Lang.t(p, detective == null ? "ttt.sb.none" : alive.contains(detective) ? "ttt.sb.isalive" : "ttt.sb.isdead")));
-        lines.add("  ");
-        lines.add("<red>" + Text.SITE);
-        Sidebar.show(p, Lang.t(p, "ttt.sb.title"), lines);
+        eu.theredline.core.Boards.gameBoard(p, map().def.name(), "<red><bold>☠ MURDER MYSTERY", lines);
     }
 
     private void spawnGold() {

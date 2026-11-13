@@ -1338,8 +1338,6 @@ public final class Duels implements Listener {
     private void sidebar(Player p) {
         Match m = matches.get(p.getUniqueId());
         List<String> l = new ArrayList<>();
-        l.add("<gray>" + java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")) + " <dark_gray>Duels");
-        l.add("");
         if (m == null) {
             PlayerData d = plugin.data(p);
             l.add(Lang.t(p, "sb.coins", Text.fmt(d.coins)));
@@ -1361,9 +1359,7 @@ public final class Duels implements Listener {
             if (m.mode == Mode.BOXING) l.add(Lang.t(p, "duels.sb.hits", m.hits.getOrDefault(p.getUniqueId(), 0), m.hits.getOrDefault(m.other(p.getUniqueId()), 0)));
             if (m.ranked) l.add(Lang.t(p, "duels.mode.elo", rankText(p, plugin.data(p))));
         }
-        l.add("  ");
-        l.add("<red>" + Text.SITE);
-        Sidebar.show(p, "<red><bold>DUELS", l);
+        Boards.gameBoard(p, "Duels", "<red><bold>⚔ DUELS", l);
     }
 
     // ---------------------------------------------------------------- separation of matches

@@ -1230,17 +1230,13 @@ public final class SpeedBuilders implements Arena {
 
     private void sidebar(Player p) {
         List<String> lines = new ArrayList<>();
-        lines.add("<gray>" + LocalDate.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) + " <dark_gray>" + NAME + (id > 1 ? " #" + id : ""));
-        lines.add("");
         lines.add(Lang.t(p, "spb.sb.round", round));
         lines.add(Lang.t(p, "spb.sb.build", build == null ? "-" : SbBuilds.label(p, build.name())));
         if (phase == Phase.BUILD) lines.add(Lang.t(p, "spb.sb.time", countdown));
         lines.add(" ");
         lines.add(Lang.t(p, "spb.sb.alive", alive.size()));
         if (alive.contains(p.getUniqueId())) lines.add(Lang.t(p, "spb.sb.acc", accuracy.getOrDefault(p.getUniqueId(), 0)));
-        lines.add("  ");
-        lines.add("<red>" + Text.SITE);
-        Sidebar.show(p, "<aqua><bold>SPEED BUILDERS", lines);
+        eu.theredline.core.Boards.gameBoard(p, NAME + (id > 1 ? " #" + id : ""), "<aqua><bold>⌂ SPEED BUILDERS", lines);
     }
 
     // ---------------------------------------------------------------- the build editor (admins)

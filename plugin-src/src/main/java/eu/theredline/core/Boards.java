@@ -91,7 +91,7 @@ public final class Boards {
         }
         else if (pl.afk().isJail(w)) game(p, "AFK", "<gray><bold>⛓ AFK", pl.afk().board(p));
         else if (BlockParty.isWorld(w.getName())) {
-            for (BlockParty a : pl.blockParty().all()) if (a.isArena(w)) section(pl, p, "Block Party", "<light_purple><bold>♫ BLOCK PARTY", a.board(p));
+            for (BlockParty a : pl.blockParty().all()) if (a.isArena(w)) game(p, "Block Party", "<light_purple><bold>♫ BLOCK PARTY", a.board(p));
         }
         else if (pl.lobby().isLobby(w)) {
             if (pl.gameLobby().inside(p.getLocation())) waiting(pl, p);
@@ -106,6 +106,14 @@ public final class Boards {
         l.add(Lang.t(p, "sb.casino.jackpot", Text.fmt(pl.casino().jackpot())));
         l.add(Lang.t(p, "sb.casino.games"));
         return l;
+    }
+
+    /**
+     * The one look of every game's sidebar, the same in all of them: the date and the place, the game's own lines
+     * (at most ten), the ping and the address; the title is the game's name in its colour with its sign.
+     */
+    public static void gameBoard(Player p, String place, String title, List<String> lines) {
+        game(p, place, title, lines);
     }
 
     /** A game's own sidebar (no profile, so the standings fit): the game's lines, the ping and the address. */

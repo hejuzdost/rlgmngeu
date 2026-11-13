@@ -1085,8 +1085,6 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
 
     private void sidebar(Player p) {
         List<String> lines = new ArrayList<>();
-        lines.add("<gray>" + LocalDate.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) + " <dark_gray>" + theme.name + (id > 1 ? " #" + id : ""));
-        lines.add("");
         if (phase == Phase.CAGE) lines.add("<white>" + Lang.t(p, "mg.sb.start") + " <green>" + countdown + "s");
         else if (elapsed < SHRINK_AT) lines.add("<white>" + Lang.t(p, "pl.sb.border") + " <green>" + Text.mmss(SHRINK_AT - elapsed));
         else lines.add("<white>" + Lang.t(p, "mg.ev.end") + " <green>" + Text.mmss(END_AT - elapsed));
@@ -1094,9 +1092,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         lines.add(Lang.t(p, "mg.sb.alive", alive.size()));
         lines.add(Lang.t(p, "mg.sb.kills", kills.getOrDefault(p.getUniqueId(), 0)));
         lines.add(Lang.t(p, "pl.sb.modifier", Lang.t(p, "pl.mod." + modifier.name().toLowerCase())));
-        lines.add("  ");
-        lines.add("<red>" + Text.SITE);
-        Sidebar.show(p, "<light_purple><bold>PILLARS", lines);
+        eu.theredline.core.Boards.gameBoard(p, theme.name + (id > 1 ? " #" + id : ""), "<light_purple><bold>▲ PILLARS", lines);
     }
 
     // ---------------------------------------------------------------- rules
