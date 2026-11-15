@@ -443,6 +443,7 @@ public final class Shop implements Listener {
         if (npc != null && npc.isValid()) return;
         // behind the counter of the shop stall on the survival spawn
         Location at = plugin.sspawn().shopSpot();
+        if (at == null) return;
         World w = at.getWorld();
         if (w == null || !w.isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) return;
         npc = w.spawn(at, Villager.class, v -> {
