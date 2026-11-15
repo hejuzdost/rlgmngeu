@@ -177,6 +177,9 @@ commands:
   discord:
     description: Our Discord server
     aliases: [dc]
+  link:
+    description: Link your account with Discord (same as /discord link)
+    aliases: [propojit]
   tpa:
     description: Ask to teleport to a player (survival)
   tpahere:

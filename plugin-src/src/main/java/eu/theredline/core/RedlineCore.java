@@ -1148,6 +1148,10 @@ public final class RedlineCore extends JavaPlugin {
                 votes.command(sender, args);
                 return true;
             }
+            case "link" -> {
+                if (sender instanceof Player p) discord.linkCode(p);
+                return true;
+            }
             case "discord" -> {
                 String sub = args.length > 0 ? args[0].toLowerCase() : "";
                 if (sender instanceof Player p && (sub.equals("link") || sub.equals("propojit"))) discord.linkCode(p);
