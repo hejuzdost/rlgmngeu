@@ -713,7 +713,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
             String reason = Lang.t(p, reasonKey, reasonArgs);
             p.showTitle(Title.title(Text.mm(title), Text.mm("<gray>" + reason),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(5), Duration.ofMillis(800))));
-            if (killerWins == p.getUniqueId().equals(killer)) { eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.VICTORY); plugin.victory().winner(p, "ttt", 1, () -> endTimer = 1); }
+            if (killerWins == p.getUniqueId().equals(killer)) { eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.VICTORY); plugin.victory().winner(p, "ttt", 1, () -> endTimer = 1, killerWins ? "ttt.win.killer" : "ttt.win.innocents"); }
             else p.playSound(p.getLocation(), Sound.ENTITY_WITHER_DEATH, 0.7f, 1f);
             Text.msg(p, "<dark_gray>-----------------------------------");
             Text.msg(p, title + " <gray>- " + reason);

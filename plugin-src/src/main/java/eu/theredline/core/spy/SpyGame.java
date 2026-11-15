@@ -1705,7 +1705,7 @@ public final class SpyGame implements Arena {
             boolean won = policeWin == police.contains(p.getUniqueId());
             if (won) {
                 Sfx.play(p, Sfx.VICTORY);
-                plugin.victory().winner(p, "spy", 1, () -> endTimer = 1);
+                plugin.victory().winner(p, "spy", 1, () -> endTimer = 1, policeWin ? "spy.win.police" : "spy.win.spies");
             } else p.playSound(p.getLocation(), Sound.ENTITY_WITHER_DEATH, 0.6f, 1f);
             Text.msg(p, "<dark_gray>-----------------------------------");
             Text.msg(p, title + " <gray>- " + reason);

@@ -55,6 +55,8 @@ public final class Victory implements Listener {
         final int mode;
         final Runnable hurry;
         final List<UUID> winners = new ArrayList<>();
+        /** Who won in a team game, as a lang key ("ttt.win.innocents"...); null = one winner, the show just says WINNER. */
+        String side;
         Pending(String game, int mode, Runnable hurry) { this.game = game; this.mode = mode; this.hurry = hurry; }
     }
 
@@ -71,6 +73,8 @@ public final class Victory implements Listener {
         final List<org.bukkit.Chunk> chunks = new ArrayList<>();
         boolean failed;
         org.bukkit.entity.TextDisplay title;
+        /** What the big sign over the stage says (null = WINNER). */
+        String banner;
         String anim;
         /** A private look from the wardrobe: one viewer, back to the lobby afterwards. */
         boolean preview;
@@ -113,6 +117,14 @@ public final class Victory implements Listener {
      * in the show (and never pulls out someone who already queued for the next round).
      */
     public void winner(Player p, String game, int mode, Runnable hurry) {
+        winner(p, game, mode, hurry, null);
+    }
+
+    /**
+     * The same for a side that won together (Murder Mystery, Find the Spy): every winner stands on the stage and the
+     * sign and the title say which side it was ({@code sideKey}, a lang key such as "ttt.win.innocents").
+     */
+    public void winner(Player p, String game, int mode, Runnable hurry, String sideKey) {
         plugin.tournaments().won(p, game);
         World from = p.getWorld();
         Pending pd = pending.get(from);
@@ -121,6 +133,7 @@ public final class Victory implements Listener {
             pending.put(from, pd);
             Bukkit.getScheduler().runTask(plugin, () -> begin(from));
         }
+        if (sideKey != null) pd.side = sideKey;
         if (!pd.winners.contains(p.getUniqueId())) pd.winners.add(p.getUniqueId());
     }
 
@@ -148,8 +161,13 @@ public final class Victory implements Listener {
         // the statues: the winner big in the middle, team mates smaller beside
         holdChunks(s);
         s.star = statue(s, s.stage(), star, 4.0);
-        for (int i = 1; i < winners.size() && i < 5; i++)
-            s.crew.add(statue(s, s.stage().add((i % 2 == 1 ? -1 : 1) * (4 + (i - 1) / 2 * 3), 0, 2), winners.get(i), 1.6));
+        // everyone else who won beside it: six to a row (three on each side), the next rows further back
+        for (int i = 1; i < winners.size() && i <= 18; i++) {
+            int k = (i - 1) % 6, row = (i - 1) / 6;
+            double x = (k % 2 == 0 ? -1 : 1) * (4 + k / 2 * 3 + row * 1.5);
+            s.crew.add(statue(s, s.stage().add(x, 0, 2 - row * 5), winners.get(i), 1.6));
+        }
+        if (pd.side != null) s.banner = "🏆 " + Lang.t(Lang.Language.CS, pd.side) + " 🏆";
         String names = String.join(", ", winners.stream().map(w -> plugin.disguise().shownName(w)).toList());
         String gameName = switch (pd.game) {
             case "bw" -> "BedWars";
@@ -179,7 +197,7 @@ public final class Victory implements Listener {
             v.getInventory().clear();
             for (var e : v.getActivePotionEffects()) v.removePotionEffect(e.getType());
             items(v);
-            v.showTitle(Title.title(Text.mm(Lang.t(v, "vic.title")), Text.mm(Lang.t(v, "vic.sub", names)),
+            v.showTitle(Title.title(Text.mm(pd.side != null ? Lang.t(v, pd.side) : Lang.t(v, "vic.title")), Text.mm(Lang.t(v, "vic.sub", names)),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(700))));
             Lang.msg(v, "vic.info");
             Lang.msg(v, "vic.gg");
@@ -419,7 +437,7 @@ public final class Victory implements Listener {
         if (t == RISE) {
             world.spawnParticle(Particle.EXPLOSION_EMITTER, st.clone().add(0, 1, 0), 1);
             s.title = world.spawn(st.clone().add(0, 12, -5), org.bukkit.entity.TextDisplay.class, d -> {
-                d.text(Text.mm("<gradient:#ffd36a:#ff4d5e><bold>🏆 WINNER 🏆"));
+                d.text(Text.mm(s.banner != null ? s.banner : "<gradient:#ffd36a:#ff4d5e><bold>🏆 WINNER 🏆"));
                 d.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
                 d.setShadowed(true);
                 d.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
