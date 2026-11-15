@@ -71,7 +71,7 @@ import java.util.function.ToLongFunction;
  * screenshot, anticheat, game chat), the ban list, VIP announcements and a live status message; answers
  * questions in the helper channel (and with /pomoc); takes reports, bug reports and ban appeals through
  * forms; puts voting reactions and a discussion thread under every suggestion; links Minecraft and Discord
- * accounts (/discord link in game, /link on Discord, 500 coins once) and keeps the linked members' roles and
+ * accounts (/link in game, /link on Discord, 500 coins once) and keeps the linked members' roles and
  * nicknames in step with their rank. Turned off while {@code discord.token} in config.yml is empty.
  * Reading questions needs the "Message Content Intent" (Discord developer portal - Bot); without it the
  * bot still runs and answers through /pomoc.
@@ -94,7 +94,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
     private static final List<Cat> LAYOUT = List.of(
             new Cat("start", "🔗 START", Vis.START, List.of(
                     new Ch("joinguide", "👋・vitej-a-pripoj-se", "Vítej! Jak se připojit na server, IP adresa a co dál.", Use.READ, 0),
-                    new Ch("link", "🔗・propojeni-uctu", "Propoj si účet se hrou a odemkni celý Discord: ve hře /discord link, tady /link <kód>.", Use.READ, 0))),
+                    new Ch("link", "🔗・propojeni-uctu", "Propoj si účet se hrou a odemkni celý Discord: ve hře /link, tady /link <kód>.", Use.READ, 0))),
             new Cat("info", "📌 INFORMACE", Vis.MEMBERS, List.of(
                     new Ch("welcome", "👋・vitejte", "Vítej na RLGMNG.eu, adresa, jak začít a kde co najdeš.", Use.READ, 0),
                     new Ch("rules", "📜・pravidla", "Pravidla serveru i Discordu. Hraním s nimi souhlasíš.", Use.READ, 0),
@@ -613,12 +613,12 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                         + "**3.** Do pole *Server Address* vlož adresu výše a dej **Done**.\n"
                         + "**4.** Připoj se a povol stažení **resource packu**: bez něj to nejde.\n"
                         + "**5.** Zaregistruj se: `/register heslo heslo`, příště stačí `/login heslo`.", false)
-                .addField("🔓 Co dál", "Novinky, pravidla a chat si můžeš přečíst hned, psát a zbytek Discordu se ti odemkne po propojení účtu: ve hře napiš `/discord link` a kód vlož v " + mention("link") + " příkazem `/link`.", false)
+                .addField("🔓 Co dál", "Novinky, pravidla a chat si můžeš přečíst hned, psát a zbytek Discordu se ti odemkne po propojení účtu: ve hře napiš `/link` a kód vlož v " + mention("link") + " příkazem `/link`.", false)
                 .build(), List.of(Button.primary("tk:open:support", "Nejde mi to, potřebuji pomoc").withEmoji(Emoji.fromUnicode("❓"))));
         post("link", card("🔗 Propoj si účet a odemkni Discord").setDescription("Zatím můžeš jen **číst** novinky, pravidla, chat a pár dalších kanálů. "
                         + "Psát, vybrat si role, hrát o ceny v giveaway a dělat si vlastní hlasové roomky můžeš, až si **propojíš účet se hrou**. Trvá to minutu:\n\n"
                         + "**1.** Připoj se na server **`" + Text.SITE + "`** (Minecraft Java).\n"
-                        + "**2.** Ve hře napiš **`/discord link`**: dostaneš 6místný kód (platí 10 minut).\n"
+                        + "**2.** Ve hře napiš **`/link`**: dostaneš 6místný kód (platí 10 minut).\n"
                         + "**3.** Tady na Discordu napiš **`/link`** a do pole `kod` vlož ten kód.\n"
                         + "**4.** Hotovo! Dostaneš **" + plugin.getConfig().getInt("discord.link-reward", 500) + " coinů**, roli podle ranku a přezdívku ze hry.\n\n"
                         + "Nejde to? Klikni na tlačítko níž a tým ti pomůže.")
@@ -633,7 +633,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                 .addField("🆘 Pomoc", mention("helper") + " zeptej se bota\n" + mention("tickets") + " tickety\n" + mention("ideas") + " tvoje nápady", true)
                 .addField("🎉 Zábava", mention("giveaway") + " soutěže\n" + mention("levels") + " levely za aktivitu\n" + mention("counting") + " počítání", true)
                 .addField("⭐ Redline Originals", "Tři hry, které jsme vyrobili ručně: **Bublina** · **Katastrofy** · **Redline Factory**", false)
-                .addField("🎲 Další hry", "BedWars · Murder Mystery · Pillars · Speed Builders · Build Battle · Block Party · Duels · Parkour · Survival · Skyblock · Casino", false)
+                .addField("🎲 Další hry", "BedWars · Murder Mystery · Find the Spy · Pillars · Speed Builders · Build Battle · Party Games · Block Party · Duels · Parkour · Survival · Skyblock · Casino", false)
                 .build(), List.of(Button.link(INVITE, "Pozvat kamarády")));
         post("rules", card("📜 Pravidla").setDescription(plain(Lang.t(Lang.Language.CS, "help.page.rules"))
                 + "\n\n**Discord:** žádný spam, reklama, NSFW ani urážky. Piš do správných kanálů. Tým má poslední slovo.").build(), List.of());
@@ -695,7 +695,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                 + "a vlákno na diskuzi.\nNejlepší nápady posíláme do hry, sleduj " + mention("news") + ".").build(), List.of());
         post("commands", card("🤖 Příkazy bota").setColor(DARK).setDescription("`/stats <hráč>`: statistiky ze hry\n`/top <žebříček>`: TOP 10 ve hře\n"
                 + "`/rank`: tvoje karta levelu na Discordu\n`/toplevel`: nejaktivnější na Discordu\n"
-                + "`/online`: kdo hraje\n`/link <kód>`: propojení účtu (kód: `/discord link` ve hře)\n`/pomoc <otázka>`: zeptej se bota").build(), List.of());
+                + "`/online`: kdo hraje\n`/link <kód>`: propojení účtu (kód: `/link` ve hře)\n`/pomoc <otázka>`: zeptej se bota").build(), List.of());
         // the old bug form in what is now the tickets channel goes
         String oldBug = plugin.getConfig().getString("discord.messages.bugform");
         TextChannel tc = channel("tickets");
@@ -724,10 +724,12 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
     private void rightsPosts() {
         rights(1, Rank.BUILDER, """
                 • Build mód: vlastní mapy a WorldEdit jen v nich
+                • WorldEdit s limitem: 150 000 bloků na příkaz, výběr do 250 000 bloků
                 • Výhody VIP+""", """
                 • Žádná moderace ve hře ani na Discordu
                 • Admin menu, reporty, logy, staff mód
-                • WorldEdit a stavění mimo build mód""");
+                • WorldEdit a stavění mimo build mód
+                • Regen, mazání chunků, snapshoty, //fast a skripty ve WorldEditu""");
         rights(2, Rank.HELPER, """
                 **Hra**
                 • Admin menu, reporty, bugy, anticheat log, staff mód, vanish
@@ -1216,7 +1218,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                         "**VIP** stojí 60 Kč (2,5 €) a **VIP+** 199 Kč (8 €) na měsíc. Platí se kartou v [shopu na webu](" + Vip.SHOP_URL + ") nebo přes SMS, VIP se pak zapne samo. V shopu jsou i **coiny, boosty a starter packy**. "
                         + "Ceny, výhody a přesné SMS najdeš v " + mention("vip") + ", ve hře pod zlatým ingotem v lobby. VIP se dá vyhrát i v **bednách**."),
                 new Faq(new String[]{"propoj", "link", "discord ucet", "role", "500 coin"}, "🔗 Propojení účtu",
-                        "Ve hře napiš `/discord link`: dostaneš 6místný kód. Tady pak `/link <kód>`.\nDostaneš **500 coinů** (jednou), roli podle ranku a přezdívku ze hry.\nNávod je v " + mention("link") + "."),
+                        "Ve hře napiš `/link`: dostaneš 6místný kód. Tady pak `/link <kód>`.\nDostaneš **500 coinů** (jednou), roli podle ranku a přezdívku ze hry.\nNávod je v " + mention("link") + "."),
                 new Faq(new String[]{"pravidl", "smim", "zakaz", "povolen"}, "📜 Pravidla", "Všechna pravidla najdeš v " + mention("rules") + ". Ve hře `/pravidla`."),
                 new Faq(new String[]{"ban", "odvol", "unban", "zabanova"}, "🔨 Ban a odvolání",
                         "Seznam banů je v " + mention("banlist") + ". Pokud nesouhlasíš, podej odvolání tlačítkem v " + mention("tickets") + "."),
@@ -1224,8 +1226,8 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                         "Ve hře `/report <hráč>`, nebo tlačítko v " + mention("tickets") + ". Hlášení vidí jen tým."),
                 new Faq(new String[]{"bug", "chyb", "nefunguje", "zasekl", "glitch"}, "🐞 Chyba ve hře",
                         "Ve hře `/chyba <popis>` (pošle i obrázek místa), nebo tlačítko v " + mention("tickets") + ". Za užitečná hlášení bývá odměna."),
-                new Faq(new String[]{"hry", "minihr", "co hrat", "hlavni", "original", "redline original", "bublina", "katastrofy", "factory", "bedwars", "murder", "pillars", "speed builders", "build battle", "block party", "duel"}, "🎲 Hry",
-                        "Redline Originals, naše ručně vyrobené hry: **Bublina** (survival s mluvící koulí), **Katastrofy** a **Redline Factory**.\nDalší hry: BedWars (Solos/Duos/Quads), Murder Mystery, Pillars, Speed Builders, Build Battle, Block Party, Duels, Parkour, "
+                new Faq(new String[]{"hry", "minihr", "co hrat", "hlavni", "original", "redline original", "bublina", "katastrofy", "factory", "bedwars", "murder", "pillars", "speed builders", "build battle", "block party", "duel", "spy", "spion", "party games"}, "🎲 Hry",
+                        "Redline Originals, naše ručně vyrobené hry: **Bublina** (survival s mluvící koulí), **Katastrofy** a **Redline Factory**.\nDalší hry: BedWars (Solos/Duos/Quads), Murder Mystery, Find the Spy, Pillars, Speed Builders, Build Battle, Party Games, Block Party, Duels, Parkour, "
                                 + "Survival, Skyblock a Casino.\nVšechno najdeš v lobby přes **kompas** nebo u NPC."),
                 new Faq(new String[]{"coin", "penize", "vydelat", "gg"}, "🪙 Coiny",
                         "Coiny dostáváš za hry (výhry, zabití), denní odměnu u kurýra, za GG po hře (25), za propojení Discordu (500) a za úrovně.\nVIP dává víc coinů z her."),
@@ -1380,7 +1382,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
 
     // ---------------------------------------------------------------- linking and roles
 
-    /** /discord link in game: a six-digit code, valid for 10 minutes. */
+    /** /link in game: a six-digit code, valid for 10 minutes. */
     public void linkCode(Player p) {
         if (!ready) {
             Lang.msg(p, "discord.link.off");
@@ -1454,7 +1456,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
 
     private void commands() {
         guild.updateCommands().addCommands(
-                Commands.slash("link", "Propoj svůj Minecraft účet (kód získáš ve hře příkazem /discord link)")
+                Commands.slash("link", "Propoj svůj Minecraft účet (kód získáš ve hře příkazem /link)")
                         .addOption(OptionType.STRING, "kod", "Šestimístný kód ze hry", true),
                 Commands.slash("clear", "Smazat zprávy v tomhle kanálu (tým)").setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MESSAGE_MANAGE))
                         .addOptions(new OptionData(OptionType.INTEGER, "pocet", "Kolik zpráv smazat (1-100)", true).setRequiredRange(1, 100)),
@@ -1586,7 +1588,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         if (!codes.containsKey(code)) tries[0]++;
         Long exp = codeExpiry.get(code);
         UUID id = codes.get(code);
-        if (id == null || exp == null || exp < System.currentTimeMillis()) return "❌ Neplatný nebo prošlý kód. Ve hře napiš `/discord link` a zkus to znovu.";
+        if (id == null || exp == null || exp < System.currentTimeMillis()) return "❌ Neplatný nebo prošlý kód. Ve hře napiš `/link` a zkus to znovu.";
         for (PlayerData other : plugin.dataStore().all().values())
             if (discordId.equals(other.discordId)) return "❌ Tento Discord už je propojený s účtem **" + MarkdownSanitizer.escape(other.name) + "**. Ve hře napiš `/discord unlink`.";
         codes.remove(code);
