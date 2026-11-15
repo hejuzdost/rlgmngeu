@@ -726,7 +726,12 @@ public final class SpeedBuilders implements Arena {
             p.getInventory().clear();
             boolean in = alive.contains(p.getUniqueId());
             p.setGameMode(in ? GameMode.ADVENTURE : GameMode.SPECTATOR);
-            if (in && p.getLocation().distanceSquared(spawn(players.get(p.getUniqueId()))) > 100) p.teleport(spawn(players.get(p.getUniqueId())));
+            // back from watching the judging as a spectator (maybe under the map or inside an island): always onto their own island
+            if (in) {
+                p.teleport(spawn(players.get(p.getUniqueId())));
+                p.setVelocity(new Vector());
+                p.setFallDistance(0);
+            }
             p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.show.title", round)), Text.mm(Lang.t(p, "spb.show.sub", SbBuilds.label(p, build.name())) + " " + Lang.t(p, "spb.diff." + builds().difficulty(build))),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(400))));
             p.playSound(p.getLocation(), Sound.ENTITY_ELDER_GUARDIAN_AMBIENT, 0.7f, 1.2f);
@@ -754,6 +759,11 @@ public final class SpeedBuilders implements Arena {
             Player p = Bukkit.getPlayer(u);
             if (p == null) continue;
             p.setGameMode(GameMode.SURVIVAL);
+            int[] c = center(players.get(u));
+            if (!p.getWorld().equals(world) || p.getLocation().getY() < Y - 3 || Math.hypot(p.getLocation().getX() - c[0] - 0.5, p.getLocation().getZ() - c[1] - 0.5) > ISLAND + 1) {
+                p.teleport(spawn(players.get(u)));
+                p.setVelocity(new Vector());
+            }
             p.setAllowFlight(true);
             p.getInventory().clear();
             need.forEach((m, n) -> p.getInventory().addItem(new ItemStack(m, n)));
