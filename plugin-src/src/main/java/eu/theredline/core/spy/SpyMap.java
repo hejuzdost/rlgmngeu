@@ -29,7 +29,8 @@ import java.util.Random;
 public final class SpyMap {
     /** The kinds of task; each station is one of them (its block is what you click). */
     public enum Kind {
-        WIRES(Material.OBSERVER), CODE(Material.LODESTONE), ORDER(Material.LECTERN), MEMORY(Material.CARTOGRAPHY_TABLE), CATCH(Material.JUKEBOX);
+        WIRES(Material.OBSERVER), CODE(Material.LODESTONE), ORDER(Material.LECTERN), MEMORY(Material.CARTOGRAPHY_TABLE), CATCH(Material.JUKEBOX),
+        SIMON(Material.NOTE_BLOCK), TUNE(Material.DAYLIGHT_DETECTOR), FUSES(Material.REDSTONE_LAMP), SPOT(Material.FLETCHING_TABLE);
         public final Material block;
 
         Kind(Material block) {
@@ -79,7 +80,7 @@ public final class SpyMap {
     /** The outer wall of every map. */
     private static final int E = 64;
     /** Bump to build the maps again. */
-    private static final int VERSION = 5;
+    private static final int VERSION = 6;
 
     public final Def def;
     public final World world;
@@ -124,7 +125,7 @@ public final class SpyMap {
             case "space" -> m.station();
             default -> m.lab();
         }
-        m.pickStations(12);
+        m.pickStations(14);
         m.decor.removeIf(dc -> m.stations.stream().anyMatch(s -> Math.floor(dc.x()) == s.bx() && Math.floor(dc.z()) == s.bz()));
         for (Station s : m.stations) m.placeStation(s);
         if (m.building) {
@@ -241,19 +242,32 @@ public final class SpyMap {
         candidates.add(new Station(k, bx, bz, sx, sz));
     }
 
-    /** Keeps {@code n} candidates spread over the map (every kind about as often) as the stations. */
+    /**
+     * Keeps {@code n} candidates spread over the map as the stations, and gives them the kinds of task in turn (the
+     * station's block is put in place of the furniture, so any kind fits anywhere): every kind about as often.
+     */
     private void pickStations(int n) {
         List<Station> pool = new ArrayList<>(candidates);
         java.util.Collections.shuffle(pool, r);
-        stations.clear();
+        List<Station> spots = new ArrayList<>();
         for (Station c : pool) {
-            if (stations.size() >= n) break;
+            if (spots.size() >= n) break;
             boolean near = false;
-            for (Station s : stations) if (Math.abs(s.bx() - c.bx()) + Math.abs(s.bz() - c.bz()) < 22) near = true;
-            long same = stations.stream().filter(s -> s.kind() == c.kind()).count();
-            if (!near && same < (n + Kind.values().length - 1) / Kind.values().length) stations.add(c);
+            for (Station s : spots) if (Math.abs(s.bx() - c.bx()) + Math.abs(s.bz() - c.bz()) < 20) near = true;
+            if (!near) spots.add(c);
         }
-        for (Station c : pool) if (stations.size() < n && !stations.contains(c)) stations.add(c);
+        for (Station c : pool) if (spots.size() < n && !spots.contains(c)) spots.add(c);
+        List<Kind> kinds = new ArrayList<>();
+        while (kinds.size() < spots.size()) {
+            List<Kind> round = new ArrayList<>(List.of(Kind.values()));
+            java.util.Collections.shuffle(round, r);
+            kinds.addAll(round);
+        }
+        stations.clear();
+        for (int i = 0; i < spots.size(); i++) {
+            Station c = spots.get(i);
+            stations.add(new Station(kinds.get(i), c.bx(), c.bz(), c.sx(), c.sz()));
+        }
     }
 
     private void placeStation(Station s) {

@@ -419,7 +419,12 @@ public final class SpyGame implements Arena {
             flash();
             announce("spy.news.minute");
         }
-        played++;
+        // the police earn a service point every minute
+        if (++played % 60 == 0)
+            for (Player p : online(police)) {
+                ptokens.merge(p.getUniqueId(), 1, Integer::sum);
+                notice(p, Lang.t(p, "spy.pshop.point", ptokens.get(p.getUniqueId())));
+            }
         updateGame();
         checkWin();
     }
@@ -445,6 +450,7 @@ public final class SpyGame implements Arena {
         l.add(Lang.t(p, "spy.sb.time", phase == Phase.HIDE ? Text.mmss(round()) : Text.mmss(Math.max(0, timeLeft))));
         l.add(Lang.t(p, "spy.sb.spies", spies.size(), spiesAtStart));
         if (police.contains(u)) l.add(Lang.t(p, "spy.sb.catches", catches.getOrDefault(u, 0)));
+        if (police.contains(u)) l.add(Lang.t(p, "spy.sb.ptokens", ptokens.getOrDefault(u, 0)));
         else if (allSpies.contains(u)) l.add(Lang.t(p, "spy.sb.tasks", tasks.getOrDefault(u, 0), bonus));
         if (spies.contains(u)) l.add(Lang.t(p, "spy.sb.tokens", tokens.getOrDefault(u, 0)));
         l.add("");
@@ -505,7 +511,8 @@ public final class SpyGame implements Arena {
         }
         for (Player o : ps) wish.remove(o.getUniqueId());
         spiesAtStart = spies.size();
-        bonus = Math.max(6, Math.min(15, 75 / Math.max(1, spiesAtStart)));
+        // seconds off the police's clock per task: the more spies, the less each task is worth (2 spies 15 s, 10 spies 4 s)
+        bonus = Math.max(3, Math.min(15, Math.round(36f / Math.max(1, spiesAtStart))));
         phase = Phase.HIDE;
         hideLeft = HIDE_SECONDS;
         timeLeft = round();
@@ -593,6 +600,8 @@ public final class SpyGame implements Arena {
         labels.clear();
         tokens.clear();
         arresting.clear();
+        ptokens.clear();
+        jammedUntil = 0;
         played = 0;
         roundNo++;
         ambT = 0;
@@ -647,6 +656,8 @@ public final class SpyGame implements Arena {
         p.getInventory().setItem(0, cuffs(p));
         p.getInventory().setItem(1, Items.make(Material.SPYGLASS, Lang.t(p, "spy.spyglass.name")));
         p.getInventory().setItem(2, Items.tag(Items.make(Material.RECOVERY_COMPASS, Lang.t(p, "spy.scanner.name"), Lang.lines(p, "spy.scanner.lore", scanRange(), SCAN_COOLDOWN / 20)), "spy_scanner"));
+        p.getInventory().setItem(8, policeShopItem(p));
+        ptokens.putIfAbsent(p.getUniqueId(), 2);
         p.getInventory().setHeldItemSlot(0);
     }
 
@@ -672,31 +683,190 @@ public final class SpyGame implements Arena {
         p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_IRON, 0.8f, 1.2f);
     }
 
+    // ---------------------------------------------------------------- the shops: the spies' black market, the police store
+
+    /** One thing for sale: what it does is {@code buy}, which says whether it went through (else nothing is paid). */
+    private record Offer(int slot, Material icon, String key, int price, java.util.function.Predicate<Player> buy) {}
+
+    /** Police service points: 2 when they set off, 1 a minute, 2 for every arrest. */
+    private final Map<UUID, Integer> ptokens = new HashMap<>();
+    /** Until when the police scanners are jammed (a spy bought a jammer). */
+    private long jammedUntil;
+    private static final int SMOKE_SECONDS = 8, JAM_SECONDS = 20, MEGAPHONE_RANGE = 16, MEGAPHONE_TICKS = 80, TRACKER_RANGE = 25;
+
     private void shop(Player p) {
         UUID u = p.getUniqueId();
-        Menu m = new Menu(3, Lang.t(p, "spy.shop.title"));
-        m.set(4, Items.make(Material.GOLD_NUGGET, Lang.t(p, "spy.shop.tokens", tokens.getOrDefault(u, 0)), Lang.lines(p, "spy.shop.tokens.lore")));
-        m.set(13, Items.make(Material.IRON_SWORD, Lang.t(p, "spy.sword.name"), Lang.lines(p, "spy.shop.sword.lore", SWORD_PRICE, STUN_TICKS / 20)), e -> {
-            if (phase != Phase.PLAYING || !spies.contains(u)) return;
-            if (hasSword(p)) {
-                Lang.msg(p, "spy.shop.have");
-                Sfx.play(p, Sfx.ERROR, 0.6f, 1f);
-                return;
-            }
-            int t = tokens.getOrDefault(u, 0);
-            if (t < SWORD_PRICE) {
-                Lang.msg(p, "spy.shop.poor", SWORD_PRICE, t);
-                Sfx.play(p, Sfx.ERROR, 0.6f, 1f);
-                return;
-            }
-            tokens.put(u, t - SWORD_PRICE);
-            giveSword(p);
-            p.closeInventory();
-            Lang.msg(p, "spy.shop.bought");
-            Sfx.play(p, Sfx.CONFIRM, 0.7f, 1.2f);
-        });
+        offers(p, "spy.shop.title", tokens, "spy.shop.tokens", Material.GOLD_NUGGET, () -> spies.contains(u), List.of(
+                new Offer(11, Material.IRON_SWORD, "spy.offer.sword", SWORD_PRICE, q -> {
+                    if (hasSword(q)) {
+                        Lang.msg(q, "spy.shop.have");
+                        return false;
+                    }
+                    giveSword(q);
+                    return true;
+                }),
+                new Offer(12, Material.GRAY_DYE, "spy.offer.smoke", 1, this::smoke),
+                new Offer(13, Material.LEATHER_CHESTPLATE, "spy.offer.disguise", 2, this::redress),
+                new Offer(14, Material.NOTE_BLOCK, "spy.offer.decoy", 1, this::decoy),
+                new Offer(15, Material.REDSTONE_TORCH, "spy.offer.jammer", 3, q -> {
+                    jammedUntil = System.currentTimeMillis() + JAM_SECONDS * 1000L;
+                    for (Player o : online(police)) notice(o, Lang.t(o, "spy.jammer.police", JAM_SECONDS));
+                    return true;
+                })));
+    }
+
+    private void policeShop(Player p) {
+        UUID u = p.getUniqueId();
+        offers(p, "spy.pshop.title", ptokens, "spy.pshop.tokens", Material.GOLD_INGOT, () -> police.contains(u), List.of(
+                new Offer(11, Material.BELL, "spy.poffer.megaphone", 2, this::megaphone),
+                new Offer(12, Material.ENDER_EYE, "spy.poffer.tracker", 3, this::tracker),
+                new Offer(14, Material.SUGAR, "spy.poffer.sprint", 1, q -> {
+                    q.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 200, 0, false, false));
+                    return true;
+                }),
+                new Offer(15, Material.RECOVERY_COMPASS, "spy.poffer.recharge", 1, q -> {
+                    if (!q.hasCooldown(Material.RECOVERY_COMPASS)) {
+                        Lang.msg(q, "spy.poffer.recharge.full");
+                        return false;
+                    }
+                    q.setCooldown(Material.RECOVERY_COMPASS, 0);
+                    return true;
+                })));
+    }
+
+    /** A shop menu: the wallet on top, the offers in the middle row. */
+    private void offers(Player p, String title, Map<UUID, Integer> wallet, String walletKey, Material coin, java.util.function.BooleanSupplier allowed, List<Offer> list) {
+        UUID u = p.getUniqueId();
+        Menu m = new Menu(3, Lang.t(p, title));
+        m.set(4, Items.make(coin, Lang.t(p, walletKey, wallet.getOrDefault(u, 0)), Lang.lines(p, walletKey + ".lore")));
+        for (Offer o : list) {
+            m.set(o.slot(), Items.make(o.icon(), Lang.t(p, o.key()), Lang.lines(p, o.key() + ".lore", o.price())), e -> {
+                if (phase != Phase.PLAYING || !allowed.getAsBoolean()) return;
+                int have = wallet.getOrDefault(u, 0);
+                if (have < o.price()) {
+                    Lang.msg(p, "spy.shop.poor", o.price(), have);
+                    Sfx.play(p, Sfx.ERROR, 0.6f, 1f);
+                    return;
+                }
+                if (!o.buy().test(p)) {
+                    Sfx.play(p, Sfx.ERROR, 0.6f, 1f);
+                    return;
+                }
+                wallet.put(u, have - o.price());
+                p.closeInventory();
+                Lang.msg(p, "spy.shop.bought.any", Lang.t(p, o.key()));
+                Sfx.play(p, Sfx.CONFIRM, 0.7f, 1.2f);
+                updateGame();
+            });
+        }
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
+    }
+
+    /** Smoke grenade: a thick cloud for a few seconds; police close by can't see, townspeople scatter. */
+    private boolean smoke(Player p) {
+        Body b = bodies.get(p.getUniqueId());
+        Location at = b != null && b.m().isValid() ? b.m().getLocation() : p.getLocation();
+        world.playSound(at, Sound.ENTITY_GENERIC_EXTINGUISH_FIRE, 1.5f, 0.7f);
+        int round = roundNo;
+        for (int i = 0; i < SMOKE_SECONDS * 2; i++)
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (round != roundNo) return;
+                world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, at.clone().add(0, 0.8, 0), 25, 2.2, 1.0, 2.2, 0.01);
+                world.spawnParticle(Particle.LARGE_SMOKE, at.clone().add(0, 1, 0), 15, 2.0, 1.0, 2.0, 0.02);
+            }, i * 10L);
+        for (Player o : online(police))
+            if (o.getWorld().equals(world) && o.getLocation().distanceSquared(at) < 8 * 8) {
+                o.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 60, 0, false, false));
+                notice(o, Lang.t(o, "spy.smoke.police"));
+            }
+        for (Npc n : npcs) if (Math.hypot(n.x - at.getX(), n.z - at.getZ()) < 8) n.flee();
+        return true;
+    }
+
+    /** A different suit: the disguise changes to another look of the map (whoever followed the old one loses it). */
+    private boolean redress(Player p) {
+        UUID u = p.getUniqueId();
+        Body old = bodies.get(u);
+        if (old == null) return false;
+        String[] all = map().def.skins();
+        String now = old.skin(), next;
+        do next = all[rnd.nextInt(all.length)]; while (next.equals(now) && all.length > 1);
+        Location at = old.m().getLocation();
+        world.spawnParticle(Particle.POOF, at.clone().add(0, 1, 0), 12, 0.3, 0.6, 0.3, 0.02);
+        removeBody(u, false);
+        spawnBody(p, next);
+        for (UUID o : spies) {
+            Player sp = Bukkit.getPlayer(o);
+            Body b = bodies.get(u);
+            if (sp != null && !o.equals(u) && b != null && b.mark() != null) sp.showEntity(plugin, b.mark());
+        }
+        return true;
+    }
+
+    /** A decoy: a townsperson somewhere else makes a taunting sound, the police hear it. */
+    private boolean decoy(Player p) {
+        List<Npc> far = new ArrayList<>();
+        for (Npc n : npcs) {
+            double d = Math.hypot(n.x - p.getLocation().getX(), n.z - p.getLocation().getZ());
+            if (d > 15 && d < 45 && n.m != null && n.m.isValid()) far.add(n);
+        }
+        if (far.isEmpty()) return false;
+        Npc n = far.get(rnd.nextInt(far.size()));
+        Location at = n.m.getLocation().add(0, 1.6, 0);
+        world.playSound(at, Sound.ENTITY_VILLAGER_CELEBRATE, 2f, 1.1f);
+        world.spawnParticle(Particle.NOTE, at.clone().add(0, 0.6, 0), 3, 0.3, 0.2, 0.3, 1);
+        for (Player o : online(police)) notice(o, Lang.t(o, "spy.taunt.heard"));
+        return true;
+    }
+
+    /** Megaphone: "Police, everybody stop!" Townspeople close by stop and face the policeman; whoever keeps walking... */
+    private boolean megaphone(Player cop) {
+        Location c = cop.getLocation();
+        world.playSound(c, Sound.EVENT_RAID_HORN, 1.2f, 1.6f);
+        cop.playSound(c, "rlgmng:spy.radio_static", org.bukkit.SoundCategory.VOICE, 0.8f, 1f);
+        for (Npc n : npcs) {
+            if (Math.hypot(n.x - c.getX(), n.z - c.getZ()) > MEGAPHONE_RANGE) continue;
+            n.wait = MEGAPHONE_TICKS;
+            n.plan = 0;
+            n.goalYaw = (float) Math.toDegrees(Math.atan2(-(c.getX() - n.x), c.getZ() - n.z));
+        }
+        for (Player o : world.getPlayers())
+            if (o.getLocation().distanceSquared(c) < MEGAPHONE_RANGE * MEGAPHONE_RANGE) o.showTitle(Title.title(Text.mm(Lang.t(o, "spy.megaphone.title")),
+                    Text.mm(Lang.t(o, "spy.megaphone.sub")), Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(400))));
+        return true;
+    }
+
+    /** Tracker: the nearest spy within range glows red for three seconds - only this policeman sees it. */
+    private boolean tracker(Player cop) {
+        Body best = null;
+        double bd = TRACKER_RANGE * TRACKER_RANGE;
+        for (UUID u : spies) {
+            Body b = bodies.get(u);
+            if (b == null || !b.m().isValid()) continue;
+            double d = b.m().getLocation().distanceSquared(cop.getLocation());
+            if (d < bd) {
+                bd = d;
+                best = b;
+            }
+        }
+        if (best == null) {
+            Lang.msg(cop, "spy.tracker.none", TRACKER_RANGE);
+            return false;
+        }
+        Mannequin m = best.m();
+        for (int i = 0; i < 12; i++)
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!m.isValid() || !cop.isOnline()) return;
+                for (double y = 0.2; y < 4; y += 0.4)
+                    cop.spawnParticle(Particle.DUST, m.getLocation().add(0, y, 0), 2, 0.15, 0.05, 0.15, 0, new Particle.DustOptions(Color.fromRGB(0xff2020), 1.3f));
+            }, i * 5L);
+        notice(cop, Lang.t(cop, "spy.tracker.found"));
+        return true;
+    }
+
+    private ItemStack policeShopItem(Player p) {
+        return Items.tag(Items.make(Material.GOLD_INGOT, Lang.t(p, "spy.pshop.item"), Lang.lines(p, "spy.pshop.item.lore")), "spy_pshop");
     }
 
     /** A spy hits a policeman with the stun sword: he sees nothing and crawls for a few seconds. */
@@ -817,7 +987,10 @@ public final class SpyGame implements Arena {
     }
 
     private void spawnBody(Player p) {
-        String skin = skin();
+        spawnBody(p, skin());
+    }
+
+    private void spawnBody(Player p, String skin) {
         Mannequin m = person(p.getLocation(), skin);
         TextDisplay mark = world.spawn(p.getLocation().add(0, 2.3, 0), TextDisplay.class, t -> {
             t.text(Text.mm("<red>◆ <white>" + eu.theredline.core.Disguise.shown(p)));
@@ -1222,7 +1395,8 @@ public final class SpyGame implements Arena {
         if (phase != Phase.PLAYING || !spies.contains(u) || !Objects.equals(target.get(u), si)) return;
         tasks.merge(u, 1, Integer::sum);
         tokens.merge(u, 1, Integer::sum);
-        timeLeft = Math.max(0, timeLeft - bonus);
+        // tasks alone never bring the clock below 45 s: the last stretch is always played out
+        if (timeLeft > TASK_FLOOR) timeLeft = Math.max(TASK_FLOOR, timeLeft - bonus);
         Lang.msg(p, "spy.task.done", bonus);
         Sfx.play(p, "spy.task", 0.9f, 1f);
         for (Player o : online()) {
@@ -1270,6 +1444,11 @@ public final class SpyGame implements Arena {
     }
 
     private void scan(Player cop) {
+        if (System.currentTimeMillis() < jammedUntil) {
+            notice(cop, Lang.t(cop, "spy.scanner.jammed", (jammedUntil - System.currentTimeMillis() + 999) / 1000));
+            cop.playSound(cop.getLocation(), "rlgmng:spy.radio_static", org.bukkit.SoundCategory.PLAYERS, 0.8f, 0.8f);
+            return;
+        }
         if (cop.hasCooldown(Material.RECOVERY_COMPASS)) {
             notice(cop, Lang.t(cop, "spy.scanner.wait", (cop.getCooldown(Material.RECOVERY_COMPASS) + 19) / 20));
             Sfx.play(cop, Sfx.ERROR, 0.5f, 1f);
@@ -1349,6 +1528,7 @@ public final class SpyGame implements Arena {
         arresting.add(u);
         caught.add(u);
         catches.merge(cop.getUniqueId(), 1, Integer::sum);
+        ptokens.merge(cop.getUniqueId(), 2, Integer::sum);
         Body b = bodies.get(u);
         Location at = b != null ? b.m().getLocation() : spy.getLocation();
         spy.closeInventory();
@@ -1452,6 +1632,8 @@ public final class SpyGame implements Arena {
     }
 
     // ---------------------------------------------------------------- the spies' taunt
+
+    private static final int TASK_FLOOR = 45;
 
     private static final int TAUNT_COOLDOWN = 300, TAUNT_COINS = 5;
 
@@ -1662,6 +1844,11 @@ public final class SpyGame implements Arena {
             if ("spy_shop".equals(tag) && spies.contains(p.getUniqueId())) {
                 e.setCancelled(true);
                 shop(p);
+                return;
+            }
+            if ("spy_pshop".equals(tag) && police.contains(p.getUniqueId())) {
+                e.setCancelled(true);
+                policeShop(p);
                 return;
             }
             if ("spy_scanner".equals(tag) && police.contains(p.getUniqueId()) && phase == Phase.PLAYING) {
