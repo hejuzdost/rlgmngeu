@@ -63,6 +63,7 @@ public final class BuildMode implements Listener {
         this.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "build-maps.yml");
         load();
+        Bukkit.getPluginManager().registerEvents(new WorldEditGuard(plugin, this), plugin);
     }
 
     public static boolean allowed(Player p) {
@@ -196,9 +197,14 @@ public final class BuildMode implements Listener {
     void grantWorldEdit(Player p) {
         if (perms.containsKey(p.getUniqueId())) return;
         PermissionAttachment a = p.addAttachment(plugin);
-        a.setPermission("worldedit.*", true);
+        WorldEditGuard.permissions(p, a);
         perms.put(p.getUniqueId(), a);
         p.updateCommands();
+    }
+
+    /** Whether WorldEdit is handed out to this player now (build mode or a map being edited). */
+    boolean hasWorldEdit(Player p) {
+        return perms.containsKey(p.getUniqueId());
     }
 
     void revokeWorldEdit(Player p) {
