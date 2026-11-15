@@ -68,16 +68,8 @@ public final class SurvivalSpawn implements Listener {
     private Axis portalAxis = Axis.X;
     private int voidY = 0;
 
-    /** The NPCs placed by hand on the island (/redline survnpc). */
-    private final SurvivalNpcs npcs;
-
     public SurvivalSpawn(RedlineCore plugin) {
         this.plugin = plugin;
-        this.npcs = new SurvivalNpcs(plugin);
-    }
-
-    public SurvivalNpcs npcs() {
-        return npcs;
     }
 
     public World create() {
@@ -96,8 +88,7 @@ public final class SurvivalSpawn implements Listener {
     }
 
     public void start() {
-        Bukkit.getPluginManager().registerEvents(npcs, plugin);
-        Bukkit.getScheduler().runTaskLater(plugin, npcs::spawnAll, 60L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::keepMarket, 100L, 100L);
         // the portal blocks sit in a frame the game doesn't know as one: if something knocks them out, back they go
         Bukkit.getScheduler().runTaskTimer(plugin, this::fillPortal, 100L, 100L);
     }
@@ -110,9 +101,71 @@ public final class SurvivalSpawn implements Listener {
         return spawnAt.clone();
     }
 
-    /** No shopkeeper of our own on the new island (the NPCs are placed by hand). */
+    // ---------------------------------------------------------------- the survival NPCs (shop and market)
+
+    private static final String NPC_CFG = "survival.spawn-npcs.", MARKET_TAG = "rl_sspawn", SHOP_TAG = "rl_shop_npc";
+    private static final List<String> NPC_IDS = List.of("shop", "market");
+    private org.bukkit.entity.Villager market;
+
+    /** Where the shopkeeper stands (see Shop), or null until an admin puts him somewhere. */
     public Location shopSpot() {
-        return null;
+        return npcSpot("shop");
+    }
+
+    private Location npcSpot(String id) {
+        String[] v = plugin.getConfig().getString(NPC_CFG + id, "").split(",");
+        if (v.length != 4 || world == null) return null;
+        return new Location(world, Double.parseDouble(v[0]), Double.parseDouble(v[1]), Double.parseDouble(v[2]), Float.parseFloat(v[3]), 0f);
+    }
+
+    /** /redline survnpc &lt;shop|market&gt; [remove]: the NPC now stands where you stand, facing your way. */
+    public void npcCommand(Player p, String[] args) {
+        String id = args.length >= 2 ? args[1].toLowerCase(java.util.Locale.ROOT) : "";
+        if (!NPC_IDS.contains(id)) {
+            Lang.msg(p, "npc.move.list", String.join(", ", NPC_IDS));
+            return;
+        }
+        boolean remove = args.length >= 3 && args[2].equalsIgnoreCase("remove");
+        if (remove) plugin.getConfig().set(NPC_CFG + id, null);
+        else {
+            if (!is(p.getWorld())) {
+                Lang.msg(p, "snpc.notthere");
+                return;
+            }
+            Location l = p.getLocation();
+            float yaw = Math.round(l.getYaw() / 45f) * 45f;
+            plugin.getConfig().set(NPC_CFG + id, String.format(java.util.Locale.ROOT, "%.1f,%.2f,%.1f,%.0f", l.getBlockX() + 0.5, l.getY(), l.getBlockZ() + 0.5, yaw));
+        }
+        plugin.saveConfig();
+        // the old one goes; the shop and the market put theirs back at the new spot within a few seconds
+        String tag = id.equals("shop") ? SHOP_TAG : MARKET_TAG;
+        for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(tag)) e.remove();
+        keepMarket();
+        Lang.msg(p, remove ? "snpc.removed" : "npc.move.done", id);
+    }
+
+    private void keepMarket() {
+        if (market != null && market.isValid()) return;
+        Location at = npcSpot("market");
+        if (at == null || !world.isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) return;
+        market = world.spawn(at, org.bukkit.entity.Villager.class, v -> {
+            v.setPersistent(false);
+            v.addScoreboardTag(MARKET_TAG);
+            v.setAI(false);
+            v.setInvulnerable(true);
+            v.setSilent(true);
+            v.setCollidable(false);
+            v.setProfession(org.bukkit.entity.Villager.Profession.LIBRARIAN);
+            v.customName(Text.mm("<aqua><bold>MARKET</bold> <gray>/market"));
+            v.setCustomNameVisible(true);
+        });
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onMarket(PlayerInteractEntityEvent e) {
+        if (!e.getRightClicked().getScoreboardTags().contains(MARKET_TAG)) return;
+        e.setCancelled(true);
+        plugin.market().command(e.getPlayer(), new String[0]);
     }
 
     // ---------------------------------------------------------------- the island from /buildmode

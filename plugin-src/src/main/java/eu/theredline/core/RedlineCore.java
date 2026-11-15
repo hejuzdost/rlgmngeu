@@ -787,7 +787,7 @@ public final class RedlineCore extends JavaPlugin {
             case "redline" -> {
                 if (!admin) return noPerm(sender);
                 if (args.length >= 1 && args[0].equalsIgnoreCase("survnpc") && sender instanceof Player pp) {
-                    sspawn.npcs().command(pp, args);
+                    sspawn.npcCommand(pp, args);
                     return true;
                 }
                 if (args.length >= 2 && args[0].equalsIgnoreCase("npc") && sender instanceof Player pp) {
