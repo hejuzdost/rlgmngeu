@@ -54,6 +54,8 @@ public final class SurvivalExtras implements Listener {
     /** The command and the menu: once in 15 minutes. The portal in the spawn town only guards against walking through twice. */
     private static final long RTP_COOLDOWN_MS = 5 * 60_000L, PORTAL_COOLDOWN_MS = 10_000L;
     private final Map<UUID, Long> rtpCooldown = new HashMap<>(), portalCooldown = new HashMap<>();
+    /** Players whose random spot is being looked for right now: one search (and one teleport) at a time. */
+    private final Map<UUID, Long> searching = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<UUID, Long> tpaSent = new HashMap<>();
     private final Map<UUID, Integer> warmups = new HashMap<>();
     private Location spawnCentre;
@@ -370,14 +372,18 @@ public final class SurvivalExtras implements Listener {
     public void rtp(Player p, boolean portal) {
         if (!inSurvival(p)) return;
         long now = System.currentTimeMillis();
+        // still looking for the last one (standing in the portal sends a request with every step): nothing new
+        if (now - searching.getOrDefault(p.getUniqueId(), 0L) < 30_000L) return;
         Map<UUID, Long> used = portal ? portalCooldown : rtpCooldown;
         long wait = used.getOrDefault(p.getUniqueId(), 0L) + (portal ? PORTAL_COOLDOWN_MS : RTP_COOLDOWN_MS) - now;
-        if (wait > 0 && Rank.level(p) < Rank.STAFF) {
+        // the team may skip the wait of /rtp, never the portal's (that is what fired it again and again)
+        if (wait > 0 && (portal || Rank.level(p) < Rank.STAFF)) {
             long seconds = wait / 1000 + 1;
             if (!portal) Lang.msg(p, "rtp.cooldown.long", seconds / 60, seconds % 60);
             return;
         }
         used.put(p.getUniqueId(), now);
+        searching.put(p.getUniqueId(), now);
         Lang.msg(p, "rtp.searching");
         find(p, 0);
     }
@@ -385,7 +391,9 @@ public final class SurvivalExtras implements Listener {
     /** Tries random spots 400-4000 blocks from spawn until one is safe (dry, solid ground). */
     private void find(Player p, int attempt) {
         World w = bubble(p) ? Bukkit.getWorld(Survival.B_WORLD) : overworld();
-        if (w == null || attempt >= 10) {
+        if (w == null || attempt >= 10 || !p.isOnline()) {
+            searching.remove(p.getUniqueId());
+            if (!p.isOnline()) return;
             Lang.msg(p, "rtp.failed");
             // nowhere found: this one doesn't count, they may try again
             rtpCooldown.remove(p.getUniqueId());
@@ -406,6 +414,9 @@ public final class SurvivalExtras implements Listener {
             Location to = top.getLocation().add(0.5, 1, 0.5);
             to.setYaw(p.getLocation().getYaw());
             go(p, to, "rtp.done", to.getBlockX(), to.getBlockZ());
+            // the portal's wait starts again once they have arrived, so walking on in it doesn't fire it again
+            portalCooldown.put(p.getUniqueId(), System.currentTimeMillis());
+            searching.remove(p.getUniqueId());
         });
     }
 
