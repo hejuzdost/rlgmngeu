@@ -426,6 +426,8 @@ admin.sec.games.lore: "<gray>Map editing, events and boosts\n<dark_gray>Admin an
 admin.sec.server: "<light_purple><bold>Server"
 admin.sec.server.lore: "<gray>Maintenance, restart and promotions\n<dark_gray>Admin and above only"
 admin.sec.punish: "<red><bold>Moving and punishing"
+admin.sec.punish.lore: "<gray>Row title: the buttons to the right\n<gray>are this player's teleports and\n<gray>punishments (warn, mute, freeze, kick, ban…)."
+admin.sec.account.lore: "<gray>Row title: the buttons to the right are\n<gray>this player's profile, coin reward,\n<gray>rank, VIP and cosmetics.\n\n<yellow>Click to open the player's profile"
 admin.sec.account: "<aqua><bold>Player account"
 admin.info.rank: "<gray>Your role: {0}\n<dark_gray>You only see what you have rights for."
 admin.players.name: "<aqua><bold>Players"

@@ -325,9 +325,13 @@ public final class AdminMenu {
                 if (can(p, Rank.ADMINISTRATOR)) cosmetics(p, t);
             }));
         }
-        m.set(18, Items.make(Material.IRON_SWORD, Lang.t(p, "admin.sec.punish"), List.of()));
+        // the rows' headers: what the buttons beside them are for (a click on the account one opens the profile)
+        m.set(18, Items.make(Material.IRON_SWORD, Lang.t(p, "admin.sec.punish"), Lang.lines(p, "admin.sec.punish.lore")), e -> {});
         for (int i = 0; i < act.size() && i < 8; i++) m.set(19 + i, act.get(i).item(), act.get(i).action());
-        m.set(27, Items.make(Material.CHEST, Lang.t(p, "admin.sec.account"), List.of()));
+        m.set(27, Items.make(Material.CHEST, Lang.t(p, "admin.sec.account"), Lang.lines(p, "admin.sec.account.lore")), e -> {
+            click(p);
+            plugin.staffTools().profile(p, t.getUniqueId(), () -> player(p, t));
+        });
         for (int i = 0; i < acc.size() && i < 8; i++) m.set(28 + i, acc.get(i).item(), acc.get(i).action());
         m.set(40, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> players(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);

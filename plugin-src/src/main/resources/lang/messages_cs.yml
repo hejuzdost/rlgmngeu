@@ -426,6 +426,8 @@ admin.sec.games.lore: "<gray>Editace map, eventy a boosty\n<dark_gray>Jen pro Ad
 admin.sec.server: "<light_purple><bold>Server"
 admin.sec.server.lore: "<gray>Údržba, restart a akce\n<dark_gray>Jen pro Admina a výš"
 admin.sec.punish: "<red><bold>Pohyb a tresty"
+admin.sec.punish.lore: "<gray>Nadpis řádku: tlačítka vpravo\n<gray>jsou teleporty a tresty tohoto hráče\n<gray>(warn, mute, freeze, kick, ban…)."
+admin.sec.account.lore: "<gray>Nadpis řádku: tlačítka vpravo jsou\n<gray>profil, odměna coiny, rank, VIP\n<gray>a kosmetika tohoto hráče.\n\n<yellow>Klikni a otevři profil hráče"
 admin.sec.account: "<aqua><bold>Účet hráče"
 admin.info.rank: "<gray>Tvoje role: {0}\n<dark_gray>Vidíš jen to, na co máš práva."
 admin.players.name: "<aqua><bold>Hráči"
