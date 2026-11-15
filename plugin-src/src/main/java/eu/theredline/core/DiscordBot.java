@@ -724,7 +724,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
     private void rightsPosts() {
         rights(1, Rank.BUILDER, """
                 • Build mód: vlastní mapy a WorldEdit jen v nich
-                • WorldEdit s limitem: 150 000 bloků na příkaz, výběr do 250 000 bloků
+                • WorldEdit bez limitu bloků a Axiom
                 • Výhody VIP+""", """
                 • Žádná moderace ve hře ani na Discordu
                 • Admin menu, reporty, logy, staff mód

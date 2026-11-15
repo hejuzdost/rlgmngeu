@@ -509,7 +509,6 @@ gift.all.broadcast: "<gold><bold>{0}</bold> <yellow>found all {1} presents hidde
 gift.progress: "<gold>Spawn presents: <yellow>{0}/{1}</yellow><gray>: <gold>{2} coins</gold> each, <gold>{3} coins</gold> more for all of them. Sparkles give away the ones nearby."
 build.title: "<gold><bold>Build maps"
 build.we.blocked: "<red>Builders can't use <white>{0}</white>, it could bring the server down. If you really need it, ask an admin."
-build.we.toobig: "<red>The selection is too big: <white>{0}</white> blocks, a builder may do at most <white>{1}</white> at once. Split it into smaller parts."
 build.item: "<gold><bold>Build menu</bold> <gray>(right-click)"
 build.item.lore: "<gray>Save, finish for a minigame,\n<gray>map spawn, other maps, leave.\n<gray>WorldEdit (//wand…) and Axiom."
 build.entered: "<gold>Build mode:</gold> <white>{0}</white> <gray>({1}), you have creative, WorldEdit and Axiom. The menu is on the <gold>nether star</gold>. You can use <white>/tp x y z</white>, <white>/time</white>, <white>/weather</white> and <white>/gm</white>."
