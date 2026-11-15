@@ -2336,6 +2336,8 @@ spb.perfect.spectate: "<green>Máš hotovo! <gray>Teď můžeš létat a koukat 
 tip.spb.4: "Dveře a postele se počítají jako jeden blok, stačí je položit jednou."
 tip.spb.5: "Zvířata ze spawn eggů stojí na místě, úderem je vrátíš do inventáře."
 tip.spb.6: "Máš double jump, ale na cizí ostrov tě to nepustí."
+staffchat.on: "<green>Admin chat zapnutý: <gray>všechno, co napíšeš, jde jen týmu. Vypneš ho znovu přes <white>/a</white>."
+staffchat.off: "<gray>Admin chat vypnutý, píšeš zase do normálního chatu. Jednu zprávu týmu pošleš přes <white>@zpráva</white> nebo <white>/a zpráva</white>."
 chat.team.prefix: "<dark_gray>[{0}<bold>TEAM</bold><dark_gray>]"
 chat.global.prefix: "<dark_gray>[<gold><bold>GLOBAL</bold><dark_gray>]"
 chat.team.hint: "<gray>Chat je <white>týmový</white>, vidí ho jen tvůj tým. Zprávu pro všechny začni <gold>!</gold> <dark_gray>(třeba <white>!gg</white>)"

@@ -256,6 +256,9 @@ commands:
   msg:
     description: A private message to a player, with the server each of you is on
     aliases: [tell, w, m, whisper, pm, napis]
+  a:
+    description: Admin chat across all servers, Builder and up (/a <message>, /a alone switches it on; @message in chat works too)
+    aliases: [ac, adminchat, sc, staffchat]
   r:
     description: Reply to the last private message
     aliases: [reply, odpovez]

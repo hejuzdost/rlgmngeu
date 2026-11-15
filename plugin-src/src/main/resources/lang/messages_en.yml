@@ -2336,6 +2336,8 @@ spb.perfect.spectate: "<green>You are done! <gray>Fly round and watch the others
 tip.spb.4: "Doors and beds count as one block, place them once."
 tip.spb.5: "Mobs from spawn eggs stand still, hit one to get it back."
 tip.spb.6: "You have a double jump, but other islands are off limits."
+staffchat.on: "<green>Admin chat on: <gray>everything you write goes to the team only. Switch it off again with <white>/a</white>."
+staffchat.off: "<gray>Admin chat off, you write to the normal chat again. Send one message to the team with <white>@message</white> or <white>/a message</white>."
 chat.team.prefix: "<dark_gray>[{0}<bold>TEAM</bold><dark_gray>]"
 chat.global.prefix: "<dark_gray>[<gold><bold>GLOBAL</bold><dark_gray>]"
 chat.team.hint: "<gray>The chat is <white>team only</white>. Start a message with <gold>!</gold> to send it to everyone in the game <dark_gray>(e.g. <white>!gg</white>)"
