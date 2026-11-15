@@ -238,7 +238,7 @@ final class FactoryPolice implements Listener {
             var it = Items.make(org.bukkit.Material.PLAYER_HEAD, "<red><bold>🚨 " + x.getName(), Lang.lines(p, "rf.wanted.menu.line", Tycoon.money(o.bounty), o.heat,
                     ty.siteAt(x.getLocation()) == null ? Lang.t(p, "rf.wanted.where.street") : Lang.t(p, "rf.wanted.where.factory")));
             if (it.getItemMeta() instanceof org.bukkit.inventory.meta.SkullMeta sm) {
-                sm.setOwningPlayer(x);
+                Heads.owner(sm, x);
                 it.setItemMeta(sm);
             }
             m.set(slot++, it);

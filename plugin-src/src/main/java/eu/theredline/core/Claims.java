@@ -497,7 +497,7 @@ public final class Claims implements Listener {
             OfflinePlayer op = Bukkit.getOfflinePlayer(t);
             ItemStack head = Items.make(Material.PLAYER_HEAD, "<white>" + (op.getName() == null ? "?" : op.getName()), Lang.lines(p, "claim.trusted.lore"));
             SkullMeta sm = (SkullMeta) head.getItemMeta();
-            sm.setOwningPlayer(op);
+            Heads.owner(sm, op);
             head.setItemMeta(sm);
             m.set(slot++, head, e -> {
                 c.trusted.remove(t);

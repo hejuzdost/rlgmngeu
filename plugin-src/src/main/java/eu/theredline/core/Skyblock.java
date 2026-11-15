@@ -602,7 +602,7 @@ public final class Skyblock implements Listener {
             Island is = list.get(i);
             ItemStack head = Items.make(Material.PLAYER_HEAD, "<gold>#" + (i + 1) + " <white>" + is.ownerName, Lang.lines(p, "sb.top.lore", is.level, is.members.size() + 1));
             if (head.getItemMeta() instanceof org.bukkit.inventory.meta.SkullMeta sm) {
-                sm.setOwningPlayer(Bukkit.getOfflinePlayer(is.owner));
+                Heads.owner(sm, Bukkit.getOfflinePlayer(is.owner));
                 head.setItemMeta(sm);
             }
             m.set(i < 5 ? 11 + i : 15 + i, head);

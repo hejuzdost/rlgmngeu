@@ -252,7 +252,7 @@ public final class AdminMenu {
     private ItemStack head(Player viewer, Player target, String loreKey, Object... args) {
         ItemStack head = Items.make(Material.PLAYER_HEAD, "<" + Rank.of(target).color + ">" + target.getName(), Lang.lines(viewer, loreKey, args));
         SkullMeta sm = (SkullMeta) head.getItemMeta();
-        sm.setOwningPlayer(target);
+        Heads.owner(sm, target);
         head.setItemMeta(sm);
         return head;
     }

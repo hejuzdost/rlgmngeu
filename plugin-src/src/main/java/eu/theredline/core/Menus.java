@@ -198,7 +198,7 @@ public final class Menus {
                 Rank.of(p).display(p), Text.fmt(d.coins), d.fishCaught, d.owned.size(), Cosmetics.collectible().size(),
                 Levels.label(d), d.tttWins + d.bwWins + d.bbWins + d.plWins + d.duelWins + d.partyWins + d.pgWins));
         SkullMeta sm = (SkullMeta) head.getItemMeta();
-        sm.setOwningPlayer(p);
+        Heads.owner(sm, p);
         head.setItemMeta(sm);
         inv.setItem(10, Items.tag(head, "inv_profile"));
         inv.setItem(12, Items.tag(Items.make(Material.COMPARATOR, Lang.t(p, "menu.settings.name"), Lang.lines(p, "menu.settings.lore")), "inv_settings"));

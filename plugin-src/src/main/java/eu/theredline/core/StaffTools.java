@@ -100,7 +100,7 @@ public final class StaffTools implements Listener {
     private ItemStack head(UUID u, String name, List<String> lore) {
         ItemStack head = Items.make(Material.PLAYER_HEAD, name, lore);
         SkullMeta sm = (SkullMeta) head.getItemMeta();
-        sm.setOwningPlayer(Bukkit.getOfflinePlayer(u));
+        Heads.owner(sm, Bukkit.getOfflinePlayer(u));
         head.setItemMeta(sm);
         return head;
     }

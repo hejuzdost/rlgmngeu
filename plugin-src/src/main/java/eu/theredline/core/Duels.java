@@ -724,7 +724,7 @@ public final class Duels implements Listener {
         String bar = "<green>" + "▮".repeat(bars) + "<dark_gray>" + "▮".repeat(10 - bars);
         ItemStack head = Items.make(Material.PLAYER_HEAD, "<white><bold>" + p.getName(), Lang.lines(p, "duels.st.head", rankText(p, d), games, rate));
         if (head.getItemMeta() instanceof org.bukkit.inventory.meta.SkullMeta sm) {
-            sm.setOwningPlayer(p);
+            Heads.owner(sm, p);
             head.setItemMeta(sm);
         }
         m.set(4, head);

@@ -192,7 +192,7 @@ public final class Duty implements Listener {
             ItemStack head = Items.make(Material.PLAYER_HEAD, "<white>" + t.getName(), Lang.lines(p, "duty.list.lore",
                     l.getWorld().getName(), l.getBlockX(), l.getBlockY(), l.getBlockZ(), (int) t.getHealth(), t.getPing()));
             SkullMeta sm = (SkullMeta) head.getItemMeta();
-            sm.setOwningPlayer(t);
+            Heads.owner(sm, t);
             head.setItemMeta(sm);
             m.set(i, head, e -> {
                 if (!t.isOnline()) return;
@@ -241,7 +241,7 @@ public final class Duty implements Listener {
             Player t = list.get(i);
             ItemStack head = Items.make(Material.PLAYER_HEAD, "<white>" + t.getName(), Lang.lines(p, "duty.go.player.lore", plugin.gameLobby().serverName(t), t.getWorld().getName()));
             SkullMeta sm = (SkullMeta) head.getItemMeta();
-            sm.setOwningPlayer(t);
+            Heads.owner(sm, t);
             head.setItemMeta(sm);
             m.set(i, head, e -> follow(p, t));
         }

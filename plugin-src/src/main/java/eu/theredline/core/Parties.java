@@ -508,7 +508,7 @@ public final class Parties implements Listener {
     private ItemStack head(UUID u, String title, List<String> lore) {
         ItemStack it = Items.make(Material.PLAYER_HEAD, title, lore);
         SkullMeta sm = (SkullMeta) it.getItemMeta();
-        sm.setOwningPlayer(Bukkit.getOfflinePlayer(u));
+        Heads.owner(sm, Bukkit.getOfflinePlayer(u));
         it.setItemMeta(sm);
         return it;
     }

@@ -333,7 +333,7 @@ public final class Reports implements Listener {
                     Lang.lines(p, "report.list.lore", r.reporterName, Punishments.reasonText(Lang.of(p), r.reason), fmt.format(new Date(r.time)),
                             r.world, Lang.t(p, t != null ? "report.online" : "report.offline")));
             SkullMeta sm = (SkullMeta) head.getItemMeta();
-            sm.setOwningPlayer(Bukkit.getOfflinePlayer(r.target));
+            Heads.owner(sm, Bukkit.getOfflinePlayer(r.target));
             head.setItemMeta(sm);
             m.set(i, head, e -> {
                 click(p);

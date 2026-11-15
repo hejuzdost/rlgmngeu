@@ -266,7 +266,7 @@ final class FactoryGangs {
     private static ItemStack head(UUID u, String name, List<String> lore) {
         ItemStack it = Items.make(Material.PLAYER_HEAD, name, lore);
         if (it.getItemMeta() instanceof SkullMeta sm) {
-            sm.setOwningPlayer(Bukkit.getOfflinePlayer(u));
+            Heads.owner(sm, Bukkit.getOfflinePlayer(u));
             it.setItemMeta(sm);
         }
         return it;

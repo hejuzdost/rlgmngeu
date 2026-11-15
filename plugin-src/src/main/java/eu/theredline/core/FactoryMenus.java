@@ -341,7 +341,7 @@ final class FactoryMenus implements Listener {
             ItemStack head = Items.make(Material.PLAYER_HEAD, "<gold>" + o.name + (o.id.equals(p.getUniqueId()) ? " <gray>(" + Lang.t(p, "rf.visit.you") + ")" : ""),
                     Lang.lines(p, "rf.visit.lore", o.rebirths, o.bought.size(), ty.items.size(), o.likes, Tycoon.money(ty.income(o))));
             if (head.getItemMeta() instanceof org.bukkit.inventory.meta.SkullMeta sm) {
-                sm.setOwningPlayer(Bukkit.getOfflinePlayer(o.id));
+                Heads.owner(sm, Bukkit.getOfflinePlayer(o.id));
                 head.setItemMeta(sm);
             }
             m.set(slot++, head, e -> {
