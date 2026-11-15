@@ -41,7 +41,7 @@ welcome.gift: "Na začátek máš od nás <gold>{0} coinů</gold>. Zkus <gold>Ta
 join.subtitle: "<gray>Minihry"
 join.chat: "Vítej na <gradient:#ff1f1f:#ff8080><bold>RLGMNG</bold></gradient><gray>.eu, <white>{0}</white>! Když si nebudeš vědět rady, napiš <white>/help</white>."
 
-tab.header: "\n\n\n\n:logo:\n<gray>Síť miniher\n"
+tab.header: "\n\n\n\n\n:logo:\n\n<gray>Síť miniher\n"
 tab.footer: "\n<gray>Online: <green>{0}\n<red>Play red. <dark_gray>| <gray>play.rlgmng.eu\n"
 tab.footer.server: "\n<gray>{0}: <green>{1} <dark_gray>|  <gray>Celkem online: <green>{2}\n<red>Play red. <dark_gray>| <gray>play.rlgmng.eu\n<#5865F2>discord.rlgmng.eu <dark_gray>(/discord)\n"
 

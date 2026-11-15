@@ -60,7 +60,7 @@ public final class Help implements Listener {
         Dialog d = Dialog.create(b -> b.empty()
                 .base(DialogBase.builder(Text.mm(Text.BRAND + " <dark_gray>· <white>" + Lang.t(p, "help.title")))
                         .canCloseWithEscape(true)
-                        .body(List.of(DialogBody.plainMessage(Text.mm(":logo:\n" + RULE + "\n" + Lang.t(p, "help.intro") + "\n" + RULE), 320)))
+                        .body(List.of(DialogBody.plainMessage(Text.mm("\n\n\n\n\n:logo:\n\n" + RULE + "\n" + Lang.t(p, "help.intro") + "\n" + RULE), 320)))
                         .build())
                 .type(DialogType.multiAction(buttons).columns(2).build()));
         p.showDialog(d);

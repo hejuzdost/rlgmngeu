@@ -291,7 +291,7 @@ public final class ResourcePack implements Listener {
                       {"type":"bitmap","file":"redline:font/flag_us.png","ascent":7,"height":8,"chars":["\\uE106"]},
                       {"type":"bitmap","file":"redline:font/flag_england.png","ascent":7,"height":8,"chars":["\\uE107"]},
                       {"type":"bitmap","file":"redline:font/coin.png","ascent":7,"height":8,"chars":["\\uE110"]},
-                      {"type":"bitmap","file":"redline:font/logo.png","ascent":34,"height":38,"chars":["\\uE120"]},
+                      {"type":"bitmap","file":"redline:font/logo.png","ascent":42,"height":50,"chars":["\\uE120"]},
                       {"type":"bitmap","file":"redline:font/logo.png","ascent":26,"height":40,"chars":["\\uE122"]},
                       {"type":"bitmap","file":"redline:font/emblem.png","ascent":8,"height":9,"chars":["\\uE121"]},
                       {"type":"bitmap","file":"redline:font/hud_clock.png","ascent":7,"height":8,"chars":["\\uE140"]},
@@ -354,9 +354,12 @@ public final class ResourcePack implements Listener {
                         + "\"menu.server_links\":\"§9Discord §fa §6VIP\",\"menu.server_links.title\":\"Discord a VIP\"}");
             for (PackArt.Theme t : PackArt.Theme.values()) for (int rows = 1; rows <= 6; rows++)
                 put(z, "assets/redline/textures/font/" + PackArt.panelFile(rows, t) + ".png", png(PackArt.panelImage(rows, t)));
+            // the logo: the emblem from the web (shield with the R and PLAY RED) - in the tab, /help and the pause menu
+            try (java.io.InputStream in = plugin.getResource("images/emblem.jpg")) {
+                put(z, "assets/redline/textures/font/logo.png", png(PackArt.emblem(ImageIO.read(in), 160)));
+            }
             try (java.io.InputStream in = plugin.getResource("images/logo_board.png")) {
                 BufferedImage logo = ImageIO.read(in);
-                put(z, "assets/redline/textures/font/logo.png", png(PackArt.crop(logo, 198, 18, 510, 158, 192)));
                 put(z, "assets/redline/textures/font/emblem.png", png(PackArt.crop(logo, 392, 200, 116, 116, 32)));
             }
             // invisible filler for menus with a drawn panel

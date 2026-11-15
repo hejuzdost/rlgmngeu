@@ -329,6 +329,43 @@ public final class PackArt {
 
     // ---------------------------------------------------------------- logo
 
+    /**
+     * The emblem (the shield with the R and the PLAY RED ribbon, the same as on the web) from its picture on a
+     * near-black backdrop: the backdrop becomes see-through, the picture is cut to the emblem and scaled to
+     * {@code height} pixels, halving step by step so the pixel edges stay clean.
+     */
+    public static BufferedImage emblem(BufferedImage src, int height) {
+        int w = src.getWidth(), h = src.getHeight();
+        BufferedImage clear = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        int minX = w, minY = h, maxX = 0, maxY = 0;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            int rgb = src.getRGB(x, y);
+            int bright = Math.max((rgb >> 16) & 255, Math.max((rgb >> 8) & 255, rgb & 255));
+            int a = Math.round(Math.min(1f, Math.max(0f, (bright - 24) / 46f)) * 255);
+            clear.setRGB(x, y, (a << 24) | (rgb & 0xFFFFFF));
+            if (a > 40) {
+                minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+                minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+            }
+        }
+        if (maxX <= minX || maxY <= minY) return clear;
+        int pad = Math.round(w * 0.01f);
+        int x0 = Math.max(0, minX - pad), y0 = Math.max(0, minY - pad);
+        BufferedImage img = clear.getSubimage(x0, y0, Math.min(w, maxX + pad + 1) - x0, Math.min(h, maxY + pad + 1) - y0);
+        while (img.getHeight() / 2 >= height) img = scaled(img, img.getWidth() / 2, img.getHeight() / 2);
+        return scaled(img, Math.max(1, Math.round(img.getWidth() * height / (float) img.getHeight())), height);
+    }
+
+    private static BufferedImage scaled(BufferedImage src, int w, int h) {
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        g.drawImage(src, 0, 0, w, h, null);
+        g.dispose();
+        return out;
+    }
+
     /** A piece of the logo picture, scaled to {@code width} pixels wide. */
     public static BufferedImage crop(BufferedImage src, int x, int y, int w, int h, int width) {
         int height = Math.max(1, Math.round(width * h / (float) w));

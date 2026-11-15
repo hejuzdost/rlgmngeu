@@ -41,7 +41,7 @@ welcome.gift: "Welcome! Here's <gold>{0} coins</gold> to get you started. Try th
 join.subtitle: "<gray>Minigames"
 join.chat: "Welcome to <gradient:#ff1f1f:#ff8080><bold>RLGMNG</bold></gradient><gray>.eu, <white>{0}</white>! Type <white>/help</white> for a guide."
 
-tab.header: "\n\n\n\n:logo:\n<gray>Minigame Network\n"
+tab.header: "\n\n\n\n\n:logo:\n\n<gray>Minigame Network\n"
 tab.footer: "\n<gray>Online: <green>{0}\n<red>Play red. <dark_gray>| <gray>play.rlgmng.eu\n"
 tab.footer.server: "\n<gray>{0}: <green>{1} <dark_gray>|  <gray>Online in total: <green>{2}\n<red>Play red. <dark_gray>| <gray>play.rlgmng.eu\n<#5865F2>discord.rlgmng.eu <dark_gray>(/discord)\n"
 
