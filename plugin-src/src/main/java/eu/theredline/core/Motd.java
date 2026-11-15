@@ -63,6 +63,31 @@ public final class Motd implements Listener {
         e.allow(true);
     }
 
+    /** The server-list icon, made once from the emblem (null = not made yet; empty = could not be made). */
+    private java.util.Optional<org.bukkit.util.CachedServerIcon> icon;
+
+    /**
+     * The icon in the server list: the emblem from the web (the shield with the R and the PLAY RED ribbon), whole,
+     * centred on the 64 x 64 the list allows - the same logo as in the tab and /help, instead of server-icon.png.
+     */
+    @EventHandler(priority = org.bukkit.event.EventPriority.LOW)
+    public void onIcon(PaperServerListPingEvent e) {
+        if (icon == null) {
+            icon = java.util.Optional.empty();
+            try (java.io.InputStream in = plugin.getResource("images/emblem.jpg")) {
+                java.awt.image.BufferedImage emblem = PackArt.emblem(javax.imageio.ImageIO.read(in), 64);
+                java.awt.image.BufferedImage square = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                java.awt.Graphics2D g = square.createGraphics();
+                g.drawImage(emblem, (64 - emblem.getWidth()) / 2, (64 - emblem.getHeight()) / 2, null);
+                g.dispose();
+                icon = java.util.Optional.of(Bukkit.loadServerIcon(square));
+            } catch (Exception ex) {
+                plugin.getLogger().warning("Could not make the server icon: " + ex);
+            }
+        }
+        icon.ifPresent(e::setServerIcon);
+    }
+
     @EventHandler
     public void onPing(PaperServerListPingEvent e) {
         int online = visible();
