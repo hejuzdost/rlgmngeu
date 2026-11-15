@@ -309,8 +309,8 @@ public final class Vip implements Listener {
         overview(p);
     }
 
-    /** Where VIP is bought (paying by card is 20 % cheaper there). */
-    static final String SHOP_URL = "https://shop.rlgmng.eu";
+    /** Where VIP is bought: the shop on our website (card through Tebex, the SMS codes too). */
+    static final String SHOP_URL = "https://rlgmng.eu/shop";
 
     /**
      * The gold ingot in the lobby: VIP and VIP+ side by side with their price and main perks, every perk by game,

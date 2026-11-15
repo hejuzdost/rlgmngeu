@@ -654,14 +654,14 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                         + "**VIP+ 🇨🇿** `GSP 123559 199 PRO NICK` na **90210** (199 Kč)\n"
                         + "**VIP 🇸🇰** `SERVER PRO 123559 2.5 NICK` na **8866** (2,5 €)\n"
                         + "**VIP+ 🇸🇰** `SERVER PRO 123559 8 NICK` na **8866** (8 €)", false)
-                .addField("💳 Platba kartou · o 20 % levněji", "Debetní kartou na [stránce obchodu](" + Vip.SHOP_URL + ").", false)
+                .addField("💳 Platba kartou", "Kartou bezpečně přes Tebex v [shopu na webu](" + Vip.SHOP_URL + "). Přihlásíš se nickem ze hry.", false)
                 .addField("✅ Jak se VIP aktivuje", "VIP se zapne **automaticky** hned po zaplacení, ticket **nepotřebuješ**.\n"
                         + "• nick napiš **přesně jako ve hře** (i velká a malá písmena)\n• online být **nemusíš**, VIP se ti zapne i když zrovna nehraješ\n"
                         + "Kdyby VIP do 15 minut nepřišlo, až pak otevři ticket **💎 Zakoupení VIP** v " + mention("tickets") + ".", false)
-                .addField("📄 Podmínky", "Nákupem souhlasíš s [podmínkami na stránce obchodu](" + Vip.SHOP_URL + "). "
+                .addField("📄 Podmínky", "Nákupem souhlasíš s podmínkami v [shopu na webu](" + Vip.SHOP_URL + "). "
                         + "VIP můžeš vyhrát i v **bednách** v lobby nebo v " + mention("giveaway") + ".", false)
                 .build(),
-                List.of(Button.link(Vip.SHOP_URL, "Koupit kartou (-20 %)").withEmoji(Emoji.fromUnicode("💳")),
+                List.of(Button.link(Vip.SHOP_URL, "Koupit v shopu").withEmoji(Emoji.fromUnicode("💳")),
                         Button.secondary("tk:open:vip", "VIP nepřišlo? Otevřít ticket").withEmoji(Emoji.fromUnicode("💎"))));
         post("roomguide", card("🔊 Vlastní roomka").setColor(new Color(0x5865F2))
                 .setDescription("Chceš si s kamarády pokecat v soukromí? Udělej si **vlastní hlasovou roomku**, trvá to vteřinu.")
@@ -1208,7 +1208,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                 new Faq(new String[]{"registr", "login", "heslo", "zapomnel"}, "🔐 Registrace a heslo",
                         "Při prvním připojení: `/register heslo heslo`. Pak vždy `/login heslo`.\nZapomenuté heslo? Napiš sem nebo do " + mention("talk") + " a ozve se tým."),
                 new Faq(new String[]{"vip", "vip+", "vyhod", "koupit", "rank"}, "💎 VIP",
-                        "**VIP** stojí 60 Kč (2,5 €) a **VIP+** 199 Kč (8 €) na měsíc. Platí se SMS nebo kartou (o 20 % levněji) a po zaplacení otevři ticket s potvrzením. "
+                        "**VIP** stojí 60 Kč (2,5 €) a **VIP+** 199 Kč (8 €) na měsíc. Platí se kartou v [shopu na webu](" + Vip.SHOP_URL + ") nebo přes SMS, VIP se pak zapne samo. "
                         + "Ceny, výhody a přesné SMS najdeš v " + mention("vip") + ", ve hře pod zlatým ingotem v lobby. VIP se dá vyhrát i v **bednách**."),
                 new Faq(new String[]{"propoj", "link", "discord ucet", "role", "500 coin"}, "🔗 Propojení účtu",
                         "Ve hře napiš `/discord link`: dostaneš 6místný kód. Tady pak `/link <kód>`.\nDostaneš **500 coinů** (jednou), roli podle ranku a přezdívku ze hry.\nNávod je v " + mention("link") + "."),

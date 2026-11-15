@@ -96,7 +96,7 @@ public final class Motd implements Listener {
         List<String> hover = new ArrayList<>();
         hover.add("<#5865F2>Discord <dark_gray>» <white>discord.rlgmng.eu");
         hover.add("<light_purple>Instagram <dark_gray>» <white>instagram.rlgmng.eu");
-        hover.add("<gold>Shop <dark_gray>» <white>shop.rlgmng.eu");
+        hover.add("<gold>Shop <dark_gray>» <white>rlgmng.eu/shop");
         hover.add("");
         List<String> names = new ArrayList<>();
         for (Player p : Bukkit.getOnlinePlayers()) {
