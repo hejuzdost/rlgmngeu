@@ -68,8 +68,16 @@ public final class SurvivalSpawn implements Listener {
     private Axis portalAxis = Axis.X;
     private int voidY = 0;
 
+    /** The NPCs placed by hand on the island (/redline survnpc). */
+    private final SurvivalNpcs npcs;
+
     public SurvivalSpawn(RedlineCore plugin) {
         this.plugin = plugin;
+        this.npcs = new SurvivalNpcs(plugin);
+    }
+
+    public SurvivalNpcs npcs() {
+        return npcs;
     }
 
     public World create() {
@@ -88,6 +96,8 @@ public final class SurvivalSpawn implements Listener {
     }
 
     public void start() {
+        Bukkit.getPluginManager().registerEvents(npcs, plugin);
+        Bukkit.getScheduler().runTaskLater(plugin, npcs::spawnAll, 60L);
         // the portal blocks sit in a frame the game doesn't know as one: if something knocks them out, back they go
         Bukkit.getScheduler().runTaskTimer(plugin, this::fillPortal, 100L, 100L);
     }
