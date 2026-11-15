@@ -53,7 +53,10 @@ final class WorldEditGuard implements Listener {
         this.plugin = plugin;
         this.build = build;
         // after every plugin is up, so WorldEdit can be told to reload its tightened config
-        Bukkit.getScheduler().runTask(plugin, this::ensureLimits);
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            ensureLimits();
+            ensureAxiom();
+        });
     }
 
     static boolean unrestricted(Player p) {
@@ -63,7 +66,13 @@ final class WorldEditGuard implements Listener {
     /** The WorldEdit permissions of build mode: all of it for admins, all but the dangerous parts for builders. */
     static void permissions(Player p, PermissionAttachment a) {
         a.setPermission("worldedit.*", true);
-        if (unrestricted(p)) return;
+        // Axiom (the builders' client mod with its AxiomPaper plugin): the features meant for public servers; admins also entities and blueprints
+        a.setPermission("axiom.default", true);
+        if (unrestricted(p)) {
+            a.setPermission("axiom.entity.*", true);
+            a.setPermission("axiom.blueprint.*", true);
+            return;
+        }
         for (String node : DENIED) a.setPermission(node, false);
     }
 
@@ -142,6 +151,47 @@ final class WorldEditGuard implements Listener {
         } catch (Exception ex) {
             plugin.getLogger().warning("Could not set the WorldEdit limits: " + ex);
         }
+    }
+
+    /**
+     * AxiomPaper: only the build and map-edit worlds can be changed with it, no jumping between worlds through its
+     * views, and a cap on the chunks it loads, sends and relights. Read by AxiomPaper when it starts (the next restart).
+     */
+    private void ensureAxiom() {
+        org.bukkit.plugin.Plugin axiom = Bukkit.getPluginManager().getPlugin("AxiomPaper");
+        if (axiom == null) return;
+        File f = new File(axiom.getDataFolder(), "config.yml");
+        if (!f.isFile()) return;
+        try {
+            YamlConfiguration c = YamlConfiguration.loadConfiguration(f);
+            boolean changed = set(c, "whitelist-world-regex", "^(build_|edit_).*")
+                    | set(c, "allow-teleport-between-worlds", false)
+                    | set(c, "allow-large-chunk-data-request", false)
+                    | set(c, "allow-large-payload-for-all-packets", false)
+                    | set(c, "log-large-block-buffer-changes", true)
+                    | capPositive(c, "max-chunk-load-distance", 32)
+                    | capPositive(c, "max-chunk-sends-per-tick", 8)
+                    | capPositive(c, "max-chunk-relights-per-tick", 8);
+            if (!changed) return;
+            c.save(f);
+            plugin.getLogger().info("AxiomPaper limited to the build worlds (applies when AxiomPaper starts next time)");
+        } catch (Exception ex) {
+            plugin.getLogger().warning("Could not set the AxiomPaper limits: " + ex);
+        }
+    }
+
+    private static boolean set(YamlConfiguration c, String path, Object v) {
+        if (v.equals(c.get(path))) return false;
+        c.set(path, v);
+        return true;
+    }
+
+    /** 0 means no limit there, so 0 counts as too much too. */
+    private static boolean capPositive(YamlConfiguration c, String path, int max) {
+        int v = c.getInt(path, 0);
+        if (v > 0 && v <= max) return false;
+        c.set(path, max);
+        return true;
     }
 
     private static boolean cap(YamlConfiguration c, String path, int max) {

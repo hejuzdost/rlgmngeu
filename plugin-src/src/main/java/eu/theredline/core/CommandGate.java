@@ -45,7 +45,8 @@ public final class CommandGate implements Listener {
     @EventHandler
     public void onTabList(org.bukkit.event.player.PlayerCommandSendEvent e) {
         if (Rank.level(e.getPlayer()) >= Rank.STAFF) return;
-        e.getCommands().removeIf(c -> c.contains(":") || ADMIN.contains(c.toLowerCase()));
+        boolean building = plugin.buildMode().building(e.getPlayer());
+        e.getCommands().removeIf(c -> c.contains(":") || ADMIN.contains(c.toLowerCase()) && !(building && VanillaCommands.BUILD.contains(c.toLowerCase())));
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -57,7 +58,7 @@ public final class CommandGate implements Listener {
         int colon = label.indexOf(':');
         if (colon >= 0) label = label.substring(colon + 1);
         String sub = parts.length > 1 ? parts[1].toLowerCase() : "";
-        if (Rank.level(p) < Rank.STAFF && (colon >= 0 || ADMIN.contains(label))) {
+        if (Rank.level(p) < Rank.STAFF && (colon >= 0 || ADMIN.contains(label)) && !(colon < 0 && VanillaCommands.BUILD.contains(label) && plugin.buildMode().building(p))) {
             e.setCancelled(true);
             Lang.msg(p, "cmd.noaccess");
             return;

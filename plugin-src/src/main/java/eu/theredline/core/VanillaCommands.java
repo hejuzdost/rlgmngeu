@@ -31,6 +31,9 @@ public final class VanillaCommands implements Listener {
     /** Minecraft's own commands everyone may use (its /msg, /tell and /w are replaced by PrivateMessages). */
     private static final java.util.Set<String> FREE = java.util.Set.of("list", "trigger", "teammsg", "tm");
 
+    /** What a builder may use while building (build mode, map edits): the time and weather of that world, their own game mode, /tp to coordinates. */
+    static final java.util.Set<String> BUILD = java.util.Set.of("tp", "teleport", "time", "day", "night", "weather", "gamemode", "gm", "gmc", "gms", "gma", "gmsp");
+
     /** Only the founder (and the console) use Minecraft's and Bukkit's commands. */
     static boolean founder(Player p) {
         return Rank.of(p) == Rank.FOUNDER;
@@ -54,6 +57,7 @@ public final class VanillaCommands implements Listener {
             return;
         }
         if (founder(p)) return;
+        if (BUILD.contains(bare) && !label.contains(":") && plugin.buildMode().building(p)) return;
         if (FREE.contains(bare) && !label.startsWith("bukkit:")) return;
         org.bukkit.command.Command c = Bukkit.getCommandMap().getCommand(label);
         if (c == null || c instanceof org.bukkit.command.PluginCommand) return;
@@ -103,8 +107,16 @@ public final class VanillaCommands implements Listener {
         if (!ours) return;
         e.setCancelled(true);
         if (!founder(p)) {
-            Lang.msg(p, "cmd.noaccess");
-            return;
+            if (!BUILD.contains(label) || !plugin.buildMode().building(p)) {
+                Lang.msg(p, "cmd.noaccess");
+                return;
+            }
+            // a builder: only themselves and the world they build in
+            boolean gm = label.equals("gamemode") || label.equals("gm");
+            if ((label.startsWith("gm") || label.equals("gamemode")) && a.length > (gm ? 1 : 0) || (label.equals("tp") || label.equals("teleport")) && a.length != 3) {
+                Lang.msg(p, "build.cmd.self");
+                return;
+            }
         }
         try {
             switch (label) {

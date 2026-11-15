@@ -41,9 +41,9 @@ import java.util.UUID;
  */
 public final class BuildMode implements Listener {
     /** What a map can be made for (its tag); "save" means no game chosen yet. */
-    public static final String[] GAMES = {"bw8", "bw4", "ttt", "pl", "bb", "spb", "duels", "hub", "other"};
-    private static final Material[] GAME_ICONS = {Material.RED_BED, Material.LIME_BED, Material.IRON_SWORD, Material.BEDROCK,
-            Material.BRICKS, Material.SEA_LANTERN, Material.DIAMOND_SWORD, Material.LODESTONE, Material.PAPER};
+    public static final String[] GAMES = {"bw8", "bw4", "ttt", "spy", "pl", "bb", "spb", "dis", "pg", "bp", "duels", "hub", "other"};
+    private static final Material[] GAME_ICONS = {Material.RED_BED, Material.LIME_BED, Material.IRON_SWORD, Material.SPYGLASS, Material.BEDROCK,
+            Material.BRICKS, Material.SEA_LANTERN, Material.TNT, Material.CAKE, Material.MUSIC_DISC_CAT, Material.DIAMOND_SWORD, Material.LODESTONE, Material.PAPER};
     private static final String PREFIX = "build_";
 
     /** One map: its world, name, kind of terrain, who started it, and what it is for. */
@@ -78,6 +78,11 @@ public final class BuildMode implements Listener {
         return active.containsKey(p.getUniqueId());
     }
 
+    /** Building now: in build mode or editing a game's map (WorldEdit, Axiom and the builder commands). */
+    public boolean building(Player p) {
+        return isActive(p) || plugin.mapEdits().isActive(p);
+    }
+
     // ---------------------------------------------------------------- storage
 
     private void load() {
@@ -101,8 +106,8 @@ public final class BuildMode implements Listener {
     private void save() {
         YamlConfiguration y = new YamlConfiguration();
         y.options().setHeader(List.of("Maps built with /buildmode. status: building | saved | ready (finished, game chosen - waiting to be wired into the game).",
-                "game: bw8 BedWars 8 teams, bw4 BedWars 4 teams, ttt Murder Mystery, pl Pillars, bb Build Battle,",
-                "spb Speed Builders, duels Duels, hub part of the lobby, other. The world folder is lobby/dimensions/minecraft/<world>."));
+                "game: bw8 BedWars 8 teams, bw4 BedWars 4 teams, ttt Murder Mystery, spy Find the Spy, pl Pillars, bb Build Battle,",
+                "spb Speed Builders, dis Katastrofy, pg Party Games, bp Block Party, duels Duels, hub part of the lobby, other. The world folder is lobby/dimensions/minecraft/<world>."));
         for (BuildMap m : maps.values()) {
             String k = "maps." + m.world + ".";
             y.set(k + "name", m.name);
@@ -436,7 +441,7 @@ public final class BuildMode implements Listener {
     /** Finished: which minigame is this map for? Saved with that tag, to be wired into the game. */
     private void gameMenu(Player p, BuildMap b) {
         Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "build.game.title"));
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22};
+        int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24};
         for (int i = 0; i < GAMES.length; i++) {
             String g = GAMES[i];
             ItemStack it = Items.make(GAME_ICONS[i], "<white><bold>" + Lang.t(p, "build.game." + g), Lang.lines(p, "build.game.pick"));
@@ -452,7 +457,7 @@ public final class BuildMode implements Listener {
                 plugin.punishments().staff("build.staff.ready", l -> new Object[]{p.getName(), b.name, Lang.t(l, "build.game." + g)});
             });
         }
-        m.set(25, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> mapMenu(p, b));
+        m.set(26, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> mapMenu(p, b));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
