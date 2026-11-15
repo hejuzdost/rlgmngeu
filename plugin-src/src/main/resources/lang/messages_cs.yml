@@ -4403,6 +4403,7 @@ boost.ended: "<gray>Tvůj {0} skončil. Další zapneš přes <white>/boost</whi
 boost.got: "<aqua><bold>+ {0} ({1})</bold> <gray>{2}. Zapni ho v lobby přes <white>/boost</white>."
 boost.src.game: "za hru"
 boost.src.level: "za level"
+boost.src.shop: "z obchodu"
 boost.src.crate: "z bedny"
 boost.open: "<aqua><bold>Boosty</bold> <gray>(/boost)"
 boost.open.lore: "<gray>Teď máš násobek <white>{0}</white>.\n\n<yellow>Klikni a otevři svoje boosty"

@@ -4403,6 +4403,7 @@ boost.ended: "<gray>Your {0} has ended. Switch on another with <white>/boost</wh
 boost.got: "<aqua><bold>+ {0} ({1})</bold> <gray>{2}. Switch it on in the lobby with <white>/boost</white>."
 boost.src.game: "for playing"
 boost.src.level: "for your level"
+boost.src.shop: "from the shop"
 boost.src.crate: "from a crate"
 boost.open: "<aqua><bold>Boosts</bold> <gray>(/boost)"
 boost.open.lore: "<gray>Your multiplier now: <white>{0}</white>.\n\n<yellow>Click to open your boosts"

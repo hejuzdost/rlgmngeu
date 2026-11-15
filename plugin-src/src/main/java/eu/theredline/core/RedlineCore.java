@@ -811,6 +811,30 @@ public final class RedlineCore extends JavaPlugin {
                     christmas.command(sender, args);
                     return true;
                 }
+                if (args.length >= 1 && args[0].equalsIgnoreCase("giveboost")) {
+                    // /redline giveboost <player> <coins|xp> <minutes> [count]: the shop (Tebex) hands over boosts to switch on later
+                    if (sender instanceof Player pp && Rank.level(pp) < Rank.ADMINISTRATOR) return noPerm(sender);
+                    Player t = args.length >= 4 ? Bukkit.getPlayerExact(args[1]) : null;
+                    Boosts.Kind kind = args.length >= 4 ? switch (args[2].toLowerCase(java.util.Locale.ROOT)) {
+                        case "coins", "coin" -> Boosts.Kind.COINS;
+                        case "xp" -> Boosts.Kind.XP;
+                        default -> null;
+                    } : null;
+                    int minutes = args.length >= 4 && args[3].matches("[0-9]{1,5}") ? Integer.parseInt(args[3]) : -1;
+                    int count = args.length >= 5 && args[4].matches("[0-9]{1,2}") ? Integer.parseInt(args[4]) : 1;
+                    if (kind == null || java.util.Arrays.stream(Boosts.LENGTHS).noneMatch(l -> l == minutes) || count < 1 || count > 20) {
+                        Text.msg(sender, "<gray>Použití: <white>/redline giveboost <hráč> <coins|xp> <15|30|60|600|1440> [počet]");
+                        return true;
+                    }
+                    if (t == null) {
+                        Lang.msg(sender, "cmd.player.offline", args[1]);
+                        return true;
+                    }
+                    for (int i = 0; i < count; i++) boosts.give(t, kind, minutes, 1, "boost.src.shop");
+                    getLogger().info("giveboost: " + count + "x " + kind + " " + minutes + " min for " + t.getName() + " (" + sender.getName() + ")");
+                    Text.msg(sender, "<green>✔ <white>" + t.getName() + "</white> <gray>dostal <white>" + count + "× " + kind + " " + Boosts.length(minutes));
+                    return true;
+                }
                 if (args.length >= 1 && args[0].equalsIgnoreCase("boost")) {
                     if (sender instanceof Player pp && Rank.level(pp) < Rank.ADMINISTRATOR) return noPerm(sender);
                     if (args.length >= 2 && args[1].equalsIgnoreCase("off")) {
