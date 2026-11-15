@@ -52,7 +52,7 @@ public final class SurvivalExtras implements Listener {
     private record Ask(UUID from, boolean here, long at) {}
     private final Map<UUID, Ask> asks = new HashMap<>();
     /** The command and the menu: once in 15 minutes. The portal in the spawn town only guards against walking through twice. */
-    private static final long RTP_COOLDOWN_MS = 15 * 60_000L, PORTAL_COOLDOWN_MS = 10_000L;
+    private static final long RTP_COOLDOWN_MS = 5 * 60_000L, PORTAL_COOLDOWN_MS = 10_000L;
     private final Map<UUID, Long> rtpCooldown = new HashMap<>(), portalCooldown = new HashMap<>();
     private final Map<UUID, Long> tpaSent = new HashMap<>();
     private final Map<UUID, Integer> warmups = new HashMap<>();
