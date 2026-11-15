@@ -492,6 +492,8 @@ vip.got.gift: "<gray>You got VIP for <white>{0} d</white>. <gray>Valid until <wh
 vip.announce.bought: "<gold>✦ <white>{0}</white> bought {1} <gray>for {2} d! <red>❤ <gray>Thanks for supporting the server."
 vip.announce.gift: "<gold>✦ <white>{0}</white> received {1} <gray>for {2} d!"
 vip.removed: "<gray>Your VIP has been ended."
+webshop.coins: "<gold>🛒 Thanks for your purchase! <gray>You got <gold><bold>{0} coins</bold></gold><gray>."
+webshop.boost: "<gold>🛒 Thanks for your purchase! <gray>You have <white>{0}× {1} ({2})</white><gray>, switch it on in the lobby with <white>/boost</white><gray> whenever you like."
 vip.expired: "<gray>Your VIP has run out. Thanks for supporting us! <white>/vip</white> shows how to get it again."
 admin.reward: "<gold>Coin reward"
 admin.reward.lore: "<gray>Same as /odmena: pick the reason\n<gray>(bug, report, loyalty) and the amount.\n<gray>Logged for the team."

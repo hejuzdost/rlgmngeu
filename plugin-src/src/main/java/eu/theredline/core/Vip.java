@@ -63,7 +63,11 @@ public final class Vip implements Listener {
         this.file = new File(plugin.getDataFolder(), "vip.yml");
         this.weekly = YamlConfiguration.loadConfiguration(file);
         for (String s : weekly.getStringList("lobby-fly")) flying.add(UUID.fromString(s));
+        this.webShop = new ShopDelivery(plugin);
     }
+
+    /** Coins and boosts from the web shop (rlshop, run by Tebex). */
+    private final ShopDelivery webShop;
 
     /** 0 = no perks, 1 = VIP, 2 = VIP+. */
     /** Cosmetics every VIP+ can wear while it lasts (anyone can still win them in crates for good). */
@@ -730,6 +734,7 @@ public final class Vip implements Listener {
                 return;
             }
             claimPending(p);
+            webShop.claim(p);
             PlayerData d = plugin.data(p);
             if (d.vipUntil > 0 && d.vipUntil <= System.currentTimeMillis()) {
                 // the timed VIP ran out while they were away

@@ -492,6 +492,8 @@ vip.got.gift: "<gray>Dostal jsi VIP na <white>{0} d</white>. <gray>Platí do <wh
 vip.announce.bought: "<gold>✦ <white>{0}</white> si koupil {1} <gray>na {2} d! <red>❤ <gray>Díky za podporu!"
 vip.announce.gift: "<gold>✦ <white>{0}</white> dostal {1} <gray>na {2} d!"
 vip.removed: "<gray>Tvoje VIP skončilo."
+webshop.coins: "<gold>🛒 Díky za nákup v shopu! <gray>Na účet ti přibylo <gold><bold>{0} coinů</bold></gold><gray>."
+webshop.boost: "<gold>🛒 Díky za nákup v shopu! <gray>Máš <white>{0}× {1} ({2})</white><gray>, zapneš ho v lobby přes <white>/boost</white><gray>, kdy se ti hodí."
 vip.expired: "<gray>Tvoje VIP vypršelo, díky za podporu! Jak ho získat znovu, ukáže <white>/vip</white>."
 admin.reward: "<gold>Odměna coiny"
 admin.reward.lore: "<gray>Stejné jako /odmena: vyber důvod\n<gray>(chyba, report, věrnost) a částku.\n<gray>Zapíše se do logu týmu."
