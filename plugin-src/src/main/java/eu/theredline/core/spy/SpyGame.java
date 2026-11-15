@@ -767,7 +767,7 @@ public final class SpyGame implements Arena {
     private boolean smoke(Player p) {
         Body b = bodies.get(p.getUniqueId());
         Location at = b != null && b.m().isValid() ? b.m().getLocation() : p.getLocation();
-        world.playSound(at, Sound.ENTITY_GENERIC_EXTINGUISH_FIRE, 1.5f, 0.7f);
+        Sfx.at(at, "spy.smoke", 1.8f, 1f);
         int round = roundNo;
         for (int i = 0; i < SMOKE_SECONDS * 2; i++)
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -823,7 +823,9 @@ public final class SpyGame implements Arena {
     /** Megaphone: "Police, everybody stop!" Townspeople close by stop and face the policeman; whoever keeps walking... */
     private boolean megaphone(Player cop) {
         Location c = cop.getLocation();
-        world.playSound(c, Sound.EVENT_RAID_HORN, 1.2f, 1.6f);
+        // the recorded "Police, everybody stop!" over a siren when the pack has it, else a horn
+        if (Sfx.has("spy.megaphone")) world.playSound(c, "rlgmng:spy.megaphone", org.bukkit.SoundCategory.VOICE, 2.5f, 1f);
+        else world.playSound(c, Sound.EVENT_RAID_HORN, 1.2f, 1.6f);
         cop.playSound(c, "rlgmng:spy.radio_static", org.bukkit.SoundCategory.VOICE, 0.8f, 1f);
         for (Npc n : npcs) {
             if (Math.hypot(n.x - c.getX(), n.z - c.getZ()) > MEGAPHONE_RANGE) continue;
@@ -1651,20 +1653,14 @@ public final class SpyGame implements Arena {
         Location at = b != null && b.m().isValid() ? b.m().getLocation().add(0, 1.6, 0) : p.getEyeLocation();
         p.setCooldown(Material.AMETHYST_SHARD, TAUNT_COOLDOWN);
         swing(p.getUniqueId());
-        switch (rnd.nextInt(5)) {
-            case 0 -> {
-                // a whistle: three notes up
-                for (int i = 0; i < 3; i++) {
-                    float pitch = 1.0f + i * 0.26f;
-                    Bukkit.getScheduler().runTaskLater(plugin, () -> world.playSound(at, Sound.BLOCK_NOTE_BLOCK_FLUTE, 2f, pitch), i * 4L);
-                }
-            }
-            case 1 -> world.playSound(at, Sound.ENTITY_VILLAGER_CELEBRATE, 2f, 1.1f);
-            case 2 -> world.playSound(at, Sound.ENTITY_GOAT_SCREAMING_AMBIENT, 2f, 1f);
-            case 3 -> {
-                world.playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 2f, 1.5f);
-                Bukkit.getScheduler().runTaskLater(plugin, () -> world.playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 2f, 1.0f), 5L);
-            }
+        // recorded taunts (CC0, Freesound) and a few of the game's own voices
+        switch (rnd.nextInt(7)) {
+            case 0 -> Sfx.at(at, "spy.taunt_whistle", 2f, 1f);
+            case 1 -> Sfx.at(at, "spy.taunt_horn", 2f, 1f);
+            case 2 -> Sfx.at(at, "spy.taunt_laugh", 2f, 1f);
+            case 3 -> Sfx.at(at, "spy.taunt_kazoo", 2f, 1f);
+            case 4 -> world.playSound(at, Sound.ENTITY_VILLAGER_CELEBRATE, 2f, 1.1f);
+            case 5 -> world.playSound(at, Sound.ENTITY_GOAT_SCREAMING_AMBIENT, 2f, 1f);
             default -> world.playSound(at, Sound.ENTITY_WITCH_CELEBRATE, 2f, 1.2f);
         }
         world.spawnParticle(Particle.NOTE, at.clone().add(0, 0.6, 0), 3, 0.3, 0.2, 0.3, 1);

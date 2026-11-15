@@ -32,6 +32,11 @@ public final class Sfx {
     /** Sound event -> its .ogg files (in the plugin jar under sounds/, in the pack under rlgmng:sfx/). */
     static final Map<String, List<String>> FILES = new LinkedHashMap<>();
 
+    /** Whether the pack has this sound (some are only there once their recording has been added). */
+    public static boolean has(String sound) {
+        return FILES.containsKey(sound);
+    }
+
     /** Loudness in the pack (sounds.json); the files are mastered much louder than Minecraft's own sounds. */
     private static final float VOLUME = 0.45f;
     private static final Map<String, Float> LOUDER_THAN_REST = Map.of(
@@ -110,8 +115,10 @@ public final class Sfx {
         FILES.put(COIN, List.of("pk_checkpoint"));
         FILES.put(LEVELUP, List.of("pk_finish"));
         // Find the Spy (CC0, Freesound.org; see credits.txt)
-        for (String s : new String[]{"siren", "cuffs", "cell", "taser", "radio_beep", "radio_static", "alarm", "task", "keypad", "denied", "robot", "lab", "crowd", "space"})
+        for (String s : new String[]{"siren", "cuffs", "cell", "taser", "radio_beep", "radio_static", "alarm", "task", "keypad", "denied", "robot", "lab", "crowd", "space", "taunt_whistle", "taunt_horn", "taunt_laugh", "taunt_kazoo", "smoke"})
             FILES.put("spy." + s, List.of("spy_" + s));
+        // the megaphone voice ("Police, everybody stop!") once its recording is in the jar
+        if (Sfx.class.getClassLoader().getResource("sounds/spy_megaphone.ogg") != null) FILES.put("spy.megaphone", List.of("spy_megaphone"));
         // Bublina's tutorial, one recording a shot
         for (int i = 1; i <= 11; i++) {
             FILES.put("voice.bub." + i, List.of(String.format("bub_tut_%02d", i)));
