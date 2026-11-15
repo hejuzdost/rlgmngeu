@@ -582,7 +582,10 @@ public final class GameLobby implements Listener {
             Long last = announced.put(p.getUniqueId(), now);
             if (last != null && now - last < 10 * 60_000L) return;
             for (Player o : Bukkit.getOnlinePlayers()) {
-                if (!o.equals(p) && !"lobby".equals(zones.getOrDefault(o.getUniqueId(), "lobby"))) continue;
+                // only those in the lobby itself hear it (not in a game, its waiting island, survival or anywhere else)
+                boolean inLobby = plugin.lobby().isLobby(o.getWorld()) && !plugin.gameLobby().inside(o.getLocation()) && !plugin.busy(o)
+                        && "lobby".equals(zones.getOrDefault(o.getUniqueId(), "lobby"));
+                if (!inLobby) continue;
                 o.sendMessage(Text.mm(Lang.t(o, "join.rank", p.getName(), r.tag, plugin.dataStore().all().size())));
             }
             plugin.discord().joined(p.getName(), r);

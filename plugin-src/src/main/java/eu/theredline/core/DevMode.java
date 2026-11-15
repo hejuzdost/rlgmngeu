@@ -28,9 +28,12 @@ public final class DevMode implements Listener {
 
     private final RedlineCore plugin;
     private final Map<UUID, Saved> active = new HashMap<>();
+    /** Dev mode's own permissions (command blocks), taken back when it ends. */
+    private final Map<UUID, org.bukkit.permissions.PermissionAttachment> perms = new HashMap<>();
 
     public DevMode(RedlineCore plugin) {
         this.plugin = plugin;
+        commandBlocksOn();
         // dev mode is for building, not for playing: joining a game's queue ends it before the round starts
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (UUID u : new java.util.ArrayList<>(active.keySet())) {
@@ -45,9 +48,48 @@ public final class DevMode implements Listener {
         }, 10L, 10L);
     }
 
+    /**
+     * Command blocks only run when the server allows them (enable-command-block in server.properties): switched on
+     * here once, it holds from the next start. Who may place and set them is still up to dev mode (below).
+     */
+    private void commandBlocksOn() {
+        java.io.File f = new java.io.File("server.properties");
+        if (!f.isFile()) return;
+        try {
+            String s = java.nio.file.Files.readString(f.toPath());
+            String out = s.contains("enable-command-block=") ? s.replaceAll("enable-command-block=\\w*", "enable-command-block=true")
+                    : s + (s.endsWith("\n") ? "" : "\n") + "enable-command-block=true\n";
+            if (out.equals(s)) return;
+            java.nio.file.Files.writeString(f.toPath(), out);
+            plugin.getLogger().info("Command blocks switched on in server.properties (they work after the next restart)");
+        } catch (java.io.IOException ex) {
+            plugin.getLogger().warning("Could not switch command blocks on: " + ex);
+        }
+    }
+
+    /** Command blocks for this player while in dev mode: the right to set them and the client told it may open them. */
+    private void grant(Player p) {
+        if (perms.containsKey(p.getUniqueId())) return;
+        org.bukkit.permissions.PermissionAttachment a = p.addAttachment(plugin);
+        a.setPermission("minecraft.commandblock", true);
+        perms.put(p.getUniqueId(), a);
+        // the game only opens a command block for someone it thinks is an operator
+        p.sendOpLevel((byte) Math.max(2, p.isOp() ? 4 : 0));
+    }
+
+    private void revoke(Player p) {
+        org.bukkit.permissions.PermissionAttachment a = perms.remove(p.getUniqueId());
+        if (a != null) try {
+            p.removeAttachment(a);
+        } catch (IllegalArgumentException ignored) {
+        }
+        if (p.isOnline()) p.sendOpLevel((byte) (p.isOp() ? 4 : 0));
+    }
+
     /** Already in a round (it started at once): the game has set the player up, so dev mode just lets go. */
     private void leaveInGame(Player p) {
         active.remove(p.getUniqueId());
+        revoke(p);
         p.setInvulnerable(false);
         Lang.msg(p, "dev.off.game");
     }
@@ -76,7 +118,9 @@ public final class DevMode implements Listener {
         p.getInventory().clear();
         p.setGameMode(GameMode.CREATIVE);
         p.setAllowFlight(true);
+        p.getInventory().setItem(6, new org.bukkit.inventory.ItemStack(Material.COMMAND_BLOCK));
         p.getInventory().setItem(7, Items.tag(Items.make(Material.RECOVERY_COMPASS, Lang.t(p, "dev.item.worlds")), "dev_worlds"));
+        grant(p);
         p.getInventory().setItem(8, Items.tag(Items.make(Material.BARRIER, Lang.t(p, "dev.item.off")), "dev_off"));
         Lang.msg(p, "dev.on");
         plugin.punishments().staff("dev.staff.on", l -> new Object[]{p.getName()});
@@ -89,6 +133,7 @@ public final class DevMode implements Listener {
         // still flagged while we travel back, so survival/skyblock don't save the creative inventory
         if (s.location().getWorld() != null) p.teleport(s.location());
         active.remove(p.getUniqueId());
+        revoke(p);
         p.getInventory().clear();
         p.getInventory().setContents(s.contents());
         p.getInventory().setArmorContents(s.armor());

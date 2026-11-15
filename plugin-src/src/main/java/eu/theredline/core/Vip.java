@@ -746,7 +746,8 @@ public final class Vip implements Listener {
             if (flying.contains(p.getUniqueId())) apply(p);
             dropPlusOnly(p, d);
             greet(p);
-            if (tier(p) == 2 && Rank.of(p) == Rank.VIP_PLUS && plugin.lobby().isLobby(p.getWorld()) && !plugin.disguise().nicked(p)) joinEffect(p);
+            // every VIP+ (bought for days too, not only the rank itself), in the hub
+            if (tier(p) == 2 && plugin.lobby().isLobby(p.getWorld()) && !plugin.gameLobby().inside(p.getLocation()) && !plugin.disguise().nicked(p)) joinEffect(p);
             if (tier(p) > 0 && weeklyLeft(p) == 0) Lang.msg(p, "vip.claim.remind", WEEKLY[tier(p)]);
         }, tries == 0 ? 40L : 20L);
     }
@@ -826,9 +827,36 @@ public final class Vip implements Listener {
         for (Player o : p.getWorld().getPlayers()) Lang.msg(o, "vip.joinmsg.show", Disguise.shown(p), safe);
     }
 
-    /** A burst of gold sparkles and a firework sound for everyone nearby. */
+    /** Rockets of the VIP+ arrival: they only light up the sky, never hurt anyone. */
+    private static final String ROCKET = "vip_join_rocket";
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onRocket(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if (e.getDamager() instanceof org.bukkit.entity.Firework f && f.getScoreboardTags().contains(ROCKET)) e.setCancelled(true);
+    }
+
+    /** Gold sparkles, three real fireworks in gold and red over the player and the sound of them for everyone nearby. */
     private void joinEffect(Player p) {
         var l = p.getLocation().add(0, 1, 0);
+        org.bukkit.Color[][] colours = {{org.bukkit.Color.fromRGB(0xFFD24A), org.bukkit.Color.fromRGB(0xFF8A00)}, {org.bukkit.Color.fromRGB(0xFF2A2A), org.bukkit.Color.WHITE},
+                {org.bukkit.Color.fromRGB(0xFFD24A), org.bukkit.Color.fromRGB(0xFF2A2A)}};
+        for (int i = 0; i < 3; i++) {
+            int n = i;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!p.isOnline() || !plugin.lobby().isLobby(p.getWorld())) return;
+                double a = n * Math.PI * 2 / 3;
+                var at = p.getLocation().add(Math.cos(a) * 1.5, 0.5, Math.sin(a) * 1.5);
+                p.getWorld().spawn(at, org.bukkit.entity.Firework.class, f -> {
+                    f.addScoreboardTag(ROCKET);
+                    f.setPersistent(false);
+                    var meta = f.getFireworkMeta();
+                    meta.addEffect(org.bukkit.FireworkEffect.builder().with(n == 1 ? org.bukkit.FireworkEffect.Type.STAR : org.bukkit.FireworkEffect.Type.BALL_LARGE)
+                            .withColor(colours[n]).withFade(org.bukkit.Color.fromRGB(0xFFF3C0)).trail(true).flicker(true).build());
+                    meta.setPower(1);
+                    f.setFireworkMeta(meta);
+                });
+            }, 6L + i * 8L);
+        }
         p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, l, 80, 0.6, 0.9, 0.6, 0.35);
         p.getWorld().spawnParticle(Particle.FIREWORK, l.clone().add(0, 1.5, 0), 40, 0.4, 0.4, 0.4, 0.15);
         p.getWorld().playSound(l, Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 0.8f, 1f);

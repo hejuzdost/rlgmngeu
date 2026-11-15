@@ -80,6 +80,8 @@ public final class NameTags implements Listener {
         t.color(gameColor.getOrDefault(target.getUniqueId(), own != null ? own : Rank.shown(target).color));
         // a disguised player's real name stays hidden; Disguise draws the nick instead
         t.setOption(Team.Option.NAME_TAG_VISIBILITY, hidden.contains(target.getUniqueId()) || plugin.disguise().nicked(target) ? Team.OptionStatus.NEVER : Team.OptionStatus.ALWAYS);
+        // nobody pushes anybody around in the lobby (the spawn gets crowded); in the games bodies collide as usual
+        t.setOption(Team.Option.COLLISION_RULE, plugin.lobby().isLobby(target.getWorld()) ? Team.OptionStatus.NEVER : Team.OptionStatus.ALWAYS);
         if (!t.hasEntry(target.getName())) t.addEntry(target.getName());
     }
 
