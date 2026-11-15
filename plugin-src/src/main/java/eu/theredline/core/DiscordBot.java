@@ -121,6 +121,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                     new Ch("ideas", "💡・navrhy", "Tvůj nápad na vylepšení. Hlasuj 👍/👎, diskuze ve vlákně.", Use.TALK, 60))),
             new Cat("team", "🔒 TÝM", Vis.TEAM, List.of(
                     new Ch("rights", "⚖・prava", "Co který rank může a nemůže. Vidí tým a buildeři.", Use.READ_TEAM, 0),
+                    new Ch("teamcmds", "⌨・prikazy-tymu", "Příkazy týmu ve hře podle ranku. Vidí tým a buildeři.", Use.READ_TEAM, 0),
                     new Ch("admin", "🛠・admin-menu", "Ban, mute, alty a informace o hráčích, tlačítky. Odpovědi vidíš jen ty.", Use.STAFF, 0),
                     new Ch("reports", "🚩・reporty", "Reporty ze hry, převezmi tlačítkem.", Use.STAFF, 0),
                     new Ch("bugs", "🐞・bugy", "Hlášení chyb ze hry s celým záznamem. Převzít a uzavřít je jde ve hře: /bugs.", Use.STAFF, 0),
@@ -313,6 +314,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
             }
             removeOldChangelogs();
             rightsPosts();
+            commandsPosts();
             reportLeftovers();
             plugin.getLogger().info("Discord bot ready in " + guild.getName() + (readsMessages ? "" : " (helper only through /pomoc)"));
             settled = true;
@@ -718,6 +720,52 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
     private void rights(int n, Rank r, String can, String cannot) {
         post("rights-" + n, "rights", new EmbedBuilder().setColor(roleColor(r)).setTitle(r == Rank.FOUNDER ? roleName(r) + " a " + roleName(Rank.MANAGEMENT) : roleName(r))
                 .addField("✅ Může", can, false).addField("❌ Nemůže", cannot, false).setFooter(FOOTER).build(), List.of());
+    }
+
+    /** One card of team commands in the team-commands channel. */
+    private void commands(int n, Rank r, String title, String body) {
+        post("teamcmds-" + n, "teamcmds", new EmbedBuilder().setColor(roleColor(r)).setTitle(title).setDescription(body).setFooter(FOOTER).build(), List.of());
+    }
+
+    /** The team's commands in the game, by rank (each rank also has everything above it in the list); kept up to date on every start. */
+    private void commandsPosts() {
+        commands(1, Rank.BUILDER, "🧱 Builder a výš", """
+                `@zpráva` · `/a <zpráva>`: admin chat napříč servery, u zprávy je server pisatele
+                `/a`: admin chat natrvalo zapnout / vypnout
+                `/buildmode`: stavební mapy (nová mapa, uložit, označit pro minihru, spawn mapy)
+                `/tools`: nástroje mapy, kterou upravuješ
+                Ve stavění: `/tp x y z`, `/time`, `/day`, `/night`, `/weather`, `/gm` (jen pro sebe)
+                WorldEdit (`//wand`, `//set`…) a Axiom: jen v build módu a při úpravě map""");
+        commands(2, Rank.HELPER, "🛡 Helper a výš", """
+                `/admin` (`/staff`): admin menu: hráči, warn, kick, mute, freeze, profil, alty, poznámky
+                `/reports`: otevřené reporty, převzít a uzavřít
+                `/bugs`: nahlášené chyby (`list`, `all`, `tp <id>`, `done <id>`, `reopen <id>`)
+                `/duty` (`/staffmode`): staff mód v survivalu
+                `/vanish` (`/v`): neviditelnost
+                `/sledovat <hráč>`: sledovat hráče nenápadně (znovu bez jména = konec)
+                `/bl`: log bloků, kdo co rozbil nebo položil
+                `/odmena <hráč> [100-1000] [chyba|report|vernost]`: odměna coiny za pomoc
+                `/name <jméno> [skin]` (`/nick`), `/skin <hráč>`: hrát pod jiným jménem a skinem""");
+        commands(3, Rank.MOD, "⚔ Moderátor a výš", """
+                `/unban <jméno>`: zrušit ban
+                `/bl`: vrácení změn (rollback) v logu bloků
+                Bany přes `/admin` (důvody a délky podle pravidel, všechno se loguje)""");
+        commands(4, Rank.ADMIN, "🔧 Admin a výš", """
+                `/rank <hráč> <rank>` · `/rank <hráč> vip|vip+ <dny>`: ranky a VIP
+                `/coins <give|take|set> <hráč> <počet>`: coiny
+                `/redline giveboost <hráč> <coins|xp> <minuty> [počet]`: boosty (i pro Tebex)
+                `/redline boost <násobek> <hodiny>` · `/redline boost off`: akce serveru (dvojnásobek)
+                `/redline backup` · `/redline backup list`: zálohy
+                `/redline npc <id>`: přesunout NPC v lobby na tvoje místo
+                `/restart`: restart s odpočtem 10 s
+                `/setwarp` · `/delwarp`: warpy v survivalu
+                `/darky`: dárky na spawnu (seznam, tp, přesun)
+                WorldEdit a Axiom bez omezení""");
+        commands(5, Rank.FOUNDER, "👑 Founder a Management", """
+                `/start`: hned spustit hru, na kterou čekáš
+                `/katastrofa next <katastrofa>` · `/partygames next <hra>`: vybrat další kolo
+                `/devmode` (`/dev`): creative v jakémkoli světě
+                `/tp`, `/time`, `/weather`, `/gm`, `/give`, `/heal`, `/kill`: jen Founder""");
     }
 
     /** What every rank may do; kept up to date by editing on every start. */
