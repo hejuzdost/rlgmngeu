@@ -88,6 +88,9 @@ final class SpyTasks {
             case TUNE -> tune(run);
             case FUSES -> fuses(run);
             case SPOT -> spot(run);
+            case SORT -> sort(run);
+            case COUNT -> count(run);
+            case LOCK -> lock(run);
         };
         m.onClose = () -> {
             if (!run.over) {
@@ -487,6 +490,161 @@ final class SpyTasks {
             }
         };
         deal[0].run();
+        return m;
+    }
+
+    // ---------------------------------------------------------------- sort: put each parcel in the bin of its colour, eight times
+
+    private static final Material[] PARCELS = {Material.RED_BUNDLE, Material.BLUE_BUNDLE, Material.YELLOW_BUNDLE, Material.LIME_BUNDLE};
+    private static final Material[] BINS = {Material.RED_SHULKER_BOX, Material.BLUE_SHULKER_BOX, Material.YELLOW_SHULKER_BOX, Material.LIME_SHULKER_BOX};
+
+    private static Menu sort(Run run) {
+        Player p = run.p;
+        Menu m = new Menu(4, Lang.t(p, "spy.task.sort.title"));
+        int need = 8;
+        int[] sorted = {0}, now = {R.nextInt(PARCELS.length)};
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        Runnable draw = () -> {
+            m.getInventory().setItem(4, Items.make(PARCELS[now[0]], Lang.t(p, "spy.task.sort.parcel")));
+            for (int i = 0; i < need; i++)
+                m.getInventory().setItem(9 + i, Items.filler(i < sorted[0] ? Material.LIME_STAINED_GLASS_PANE : Material.GRAY_STAINED_GLASS_PANE));
+            m.getInventory().setItem(17, Items.make(Material.PAPER, Lang.t(p, "spy.task.sort.left", need - sorted[0])));
+        };
+        for (int b = 0; b < BINS.length; b++) {
+            int bin = b;
+            m.set(28 + 2 * b, Items.make(BINS[b], Lang.t(p, "spy.task.sort.bin")), e -> {
+                run.hit();
+                if (bin != now[0]) {
+                    // the wrong bin: the sorting starts over
+                    run.wrong();
+                    sorted[0] = 0;
+                } else {
+                    sorted[0]++;
+                    p.playSound(p.getLocation(), Sound.ITEM_BUNDLE_INSERT, 0.8f, 0.9f + sorted[0] * 0.05f);
+                    if (sorted[0] >= need) {
+                        run.finish();
+                        return;
+                    }
+                }
+                int next;
+                do next = R.nextInt(PARCELS.length); while (next == now[0] && R.nextInt(3) > 0);
+                now[0] = next;
+                draw.run();
+            });
+        }
+        draw.run();
+        return m;
+    }
+
+    // ---------------------------------------------------------------- count: look at the shelf for four seconds, say how many of one thing there were
+
+    private static final Material[] GOODS = {Material.GOLD_INGOT, Material.EMERALD, Material.DIAMOND, Material.IRON_INGOT};
+
+    private static Menu count(Run run) {
+        Player p = run.p;
+        Menu m = new Menu(5, Lang.t(p, "spy.task.count.title"));
+        int[] round = {0}, answer = {0};
+        boolean[] asking = {false};
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        Runnable[] deal = new Runnable[1];
+        deal[0] = () -> {
+            asking[0] = false;
+            Material goal = GOODS[R.nextInt(GOODS.length)];
+            int n = 3 + R.nextInt(5), others = 4 + R.nextInt(6);
+            answer[0] = n;
+            List<Integer> slots = new ArrayList<>();
+            for (int i = 0; i < 27; i++) slots.add(i);
+            Collections.shuffle(slots, R);
+            for (int i = 0; i < 27; i++) m.set(i, Items.filler(Material.GRAY_STAINED_GLASS_PANE));
+            for (int i = 0; i < n; i++) m.set(slots.get(i), Items.make(goal, " "));
+            for (int i = 0; i < others; i++) {
+                Material o;
+                do o = GOODS[R.nextInt(GOODS.length)]; while (o == goal);
+                m.set(slots.get(n + i), Items.make(o, " "));
+            }
+            for (int i = 27; i < 45; i++) m.set(i, Items.filler(Material.BLACK_STAINED_GLASS_PANE));
+            m.set(31, Items.make(Material.CLOCK, Lang.t(p, "spy.task.count.look", round[0] + 1)));
+            run.later(80, () -> {
+                asking[0] = true;
+                for (int i = 0; i < 27; i++) m.set(i, Items.filler(Material.GRAY_STAINED_GLASS_PANE));
+                m.set(31, Items.make(goal, Lang.t(p, "spy.task.count.ask", "<lang:" + goal.translationKey() + ">")));
+                // four answers: the right one and three others near it
+                List<Integer> options = new ArrayList<>(List.of(n));
+                while (options.size() < 4) {
+                    int o = Math.max(1, n + R.nextInt(7) - 3);
+                    if (!options.contains(o)) options.add(o);
+                }
+                Collections.shuffle(options, R);
+                for (int k = 0; k < 4; k++) {
+                    int value = options.get(k);
+                    m.set(37 + 2 * k, named(Material.PAPER, Lang.t(p, "spy.task.count.answer", value), value), e -> {
+                        if (!asking[0]) return;
+                        run.hit();
+                        if (value != answer[0]) {
+                            run.wrong();
+                            deal[0].run();
+                            return;
+                        }
+                        run.ok();
+                        if (++round[0] == 3) run.finish();
+                        else deal[0].run();
+                    });
+                }
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.6f, 1f);
+            });
+        };
+        deal[0].run();
+        return m;
+    }
+
+    // ---------------------------------------------------------------- lock: lift four pins, each when the moving pick is on its green spot
+
+    private static Menu lock(Run run) {
+        Player p = run.p;
+        Menu m = new Menu(5, Lang.t(p, "spy.task.lock.title"));
+        int pins = 4;
+        int[] spot = new int[pins], cur = {0}, pos = {0}, dir = {1}, tick = {0};
+        for (int i = 0; i < pins; i++) spot[i] = 1 + R.nextInt(7);
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        Runnable draw = () -> {
+            for (int r = 0; r < pins; r++)
+                for (int c = 0; c < 9; c++) {
+                    ItemStack it;
+                    if (r < cur[0]) it = Items.make(Material.LIME_STAINED_GLASS_PANE, Lang.t(p, "spy.task.lock.done"));
+                    else if (r == cur[0] && c == pos[0]) it = Items.glow(Items.make(Material.TRIPWIRE_HOOK, Lang.t(p, "spy.task.lock.pick")));
+                    else if (c == spot[r]) it = Items.make(r == cur[0] ? Material.LIME_STAINED_GLASS_PANE : Material.GREEN_STAINED_GLASS_PANE, Lang.t(p, "spy.task.lock.spot"));
+                    else it = Items.make(r == cur[0] ? Material.WHITE_STAINED_GLASS_PANE : Material.GRAY_STAINED_GLASS_PANE, Lang.t(p, "spy.task.lock.pin"));
+                    m.getInventory().setItem(r * 9 + c, it);
+                }
+        };
+        m.set(40, Items.make(Material.IRON_INGOT, Lang.t(p, "spy.task.lock.lift")), e -> {
+            run.hit();
+            if (pos[0] != spot[cur[0]]) {
+                // slipped: every pin drops again
+                run.wrong();
+                p.playSound(p.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 0.7f, 1.4f);
+                cur[0] = 0;
+            } else {
+                p.playSound(p.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_OPEN, 0.8f, 1.2f + cur[0] * 0.15f);
+                if (++cur[0] == pins) {
+                    p.playSound(p.getLocation(), Sound.BLOCK_VAULT_OPEN_SHUTTER, 0.9f, 1f);
+                    run.finish();
+                    return;
+                }
+            }
+            pos[0] = 0;
+            dir[0] = 1;
+            draw.run();
+        });
+        // the pick slides back and forth, a little faster on every pin
+        run.timers.add(Bukkit.getScheduler().runTaskTimer(RedlineCore.get(), () -> {
+            if (run.over) return;
+            if (++tick[0] % (cur[0] >= 2 ? 3 : 4) != 0) return;
+            if (pos[0] + dir[0] < 0 || pos[0] + dir[0] > 8) dir[0] = -dir[0];
+            pos[0] += dir[0];
+            draw.run();
+        }, 1L, 1L));
+        draw.run();
         return m;
     }
 }

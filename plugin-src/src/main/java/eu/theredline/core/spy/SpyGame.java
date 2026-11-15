@@ -105,9 +105,13 @@ public final class SpyGame implements Arena {
     private final List<Label> labels = new ArrayList<>();
     /** Black-market tokens (one per task) and the spies being led away right now. */
     private final Map<UUID, Integer> tokens = new HashMap<>();
+    /** The kinds of task each spy has done (a new one is always a kind they haven't had yet, until they've had them all). */
+    private final Map<UUID, Set<SpyMap.Kind>> doneKinds = new HashMap<>();
+    /** Seconds since each spy last finished a task (lazy spies' disguises start taunting by themselves). */
+    private final Map<UUID, Integer> idle = new HashMap<>();
     private final Set<UUID> arresting = new java.util.HashSet<>();
     private Phase phase = Phase.IDLE;
-    private int countdown, timeLeft, hideLeft, endTimer, spiesAtStart, bonus, played;
+    private int countdown, timeLeft, hideLeft, endTimer, spiesAtStart, played;
     /** Counts rounds, so timers of an old round stop. */
     private int roundNo;
     /** Seconds since the round began, for the map's ambience loop. */
@@ -399,6 +403,7 @@ public final class SpyGame implements Arena {
 
     private void playing() {
         timeLeft--;
+        lazySpies();
         for (Player p : online(spies)) {
             Integer t = target.get(p.getUniqueId());
             if (t == null || t >= map().stations.size()) continue;
@@ -451,7 +456,7 @@ public final class SpyGame implements Arena {
         l.add(Lang.t(p, "spy.sb.spies", spies.size(), spiesAtStart));
         if (police.contains(u)) l.add(Lang.t(p, "spy.sb.catches", catches.getOrDefault(u, 0)));
         if (police.contains(u)) l.add(Lang.t(p, "spy.sb.ptokens", ptokens.getOrDefault(u, 0)));
-        else if (allSpies.contains(u)) l.add(Lang.t(p, "spy.sb.tasks", tasks.getOrDefault(u, 0), bonus));
+        else if (allSpies.contains(u)) l.add(Lang.t(p, "spy.sb.tasks", tasks.getOrDefault(u, 0)));
         if (spies.contains(u)) l.add(Lang.t(p, "spy.sb.tokens", tokens.getOrDefault(u, 0)));
         l.add("");
         l.add(Lang.t(p, "spy.sb.map", map().def.name()));
@@ -511,8 +516,6 @@ public final class SpyGame implements Arena {
         }
         for (Player o : ps) wish.remove(o.getUniqueId());
         spiesAtStart = spies.size();
-        // seconds off the police's clock per task: the more spies, the less each task is worth (2 spies 15 s, 10 spies 4 s)
-        bonus = Math.max(3, Math.min(15, Math.round(36f / Math.max(1, spiesAtStart))));
         phase = Phase.HIDE;
         hideLeft = HIDE_SECONDS;
         timeLeft = round();
@@ -540,7 +543,7 @@ public final class SpyGame implements Arena {
                 p.showTitle(Title.title(Text.mm(Lang.t(p, "spy.title.spy")), Text.mm(Lang.t(p, "spy.title.spy.sub")),
                         Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(800))));
                 Text.msg(p, "<dark_gray>-----------------------------------");
-                for (String line : Lang.lines(p, "spy.howto.spy", bonus)) Text.msg(p, line);
+                for (String line : Lang.lines(p, "spy.howto.spy", IDLE_GRACE)) Text.msg(p, line);
                 if (spiesAtStart > 1) Lang.msg(p, "spy.mates", String.join(", ", online(spies).stream().filter(o -> !o.equals(p)).map(Player::getName).toList()));
                 Text.msg(p, "<dark_gray>-----------------------------------");
             }
@@ -595,6 +598,8 @@ public final class SpyGame implements Arena {
         npcs.clear();
         target.clear();
         tasks.clear();
+        doneKinds.clear();
+        idle.clear();
         catches.clear();
         wrong.clear();
         labels.clear();
@@ -1294,9 +1299,19 @@ public final class SpyGame implements Arena {
     private void assign(Player p, int not) {
         List<SpyMap.Station> st = map().stations;
         if (st.isEmpty()) return;
-        int i;
-        do i = rnd.nextInt(st.size()); while (i == not && st.size() > 1);
+        Set<SpyMap.Kind> had = doneKinds.computeIfAbsent(p.getUniqueId(), k -> java.util.EnumSet.noneOf(SpyMap.Kind.class));
+        SpyMap.Kind last = not >= 0 && not < st.size() ? st.get(not).kind() : null;
+        List<Integer> fresh = new ArrayList<>();
+        for (int k = 0; k < st.size(); k++) if (k != not && !had.contains(st.get(k).kind())) fresh.add(k);
+        if (fresh.isEmpty()) {
+            // every kind done: start over, but never the same kind twice in a row
+            had.clear();
+            for (int k = 0; k < st.size(); k++) if (k != not && st.get(k).kind() != last) fresh.add(k);
+        }
+        if (fresh.isEmpty()) for (int k = 0; k < st.size(); k++) if (k != not || st.size() == 1) fresh.add(k);
+        int i = fresh.get(rnd.nextInt(fresh.size()));
         target.put(p.getUniqueId(), i);
+        idle.putIfAbsent(p.getUniqueId(), 0);
         SpyMap.Station s = st.get(i);
         // the task map: the whole map drawn from above, you as an arrow, a red cross where the task is
         ItemStack it = Items.tag(Items.make(Material.FILLED_MAP, Lang.t(p, "spy.compass.name", Lang.t(p, s.kind().key())), Lang.lines(p, "spy.compass.lore")), "spy_compass");
@@ -1397,15 +1412,17 @@ public final class SpyGame implements Arena {
         if (phase != Phase.PLAYING || !spies.contains(u) || !Objects.equals(target.get(u), si)) return;
         tasks.merge(u, 1, Integer::sum);
         tokens.merge(u, 1, Integer::sum);
-        // tasks alone never bring the clock below 45 s: the last stretch is always played out
-        if (timeLeft > TASK_FLOOR) timeLeft = Math.max(TASK_FLOOR, timeLeft - bonus);
-        Lang.msg(p, "spy.task.done", bonus);
+        SpyMap.Station st = map().stations.get(si);
+        doneKinds.computeIfAbsent(u, k -> java.util.EnumSet.noneOf(SpyMap.Kind.class)).add(st.kind());
+        idle.put(u, 0);
+        Lang.msg(p, "spy.task.done");
         Sfx.play(p, "spy.task", 0.9f, 1f);
         for (Player o : online()) {
             if (o.equals(p)) continue;
-            notice(o, Lang.t(o, "spy.task.done.all", bonus));
+            notice(o, Lang.t(o, police.contains(o.getUniqueId()) ? "spy.task.done.police" : "spy.task.done.all"));
             if (police.contains(o.getUniqueId())) o.playSound(o.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 0.6f);
         }
+        revealStation(st);
         assign(p, si);
         updateGame();
         checkWin();
@@ -1635,8 +1652,6 @@ public final class SpyGame implements Arena {
 
     // ---------------------------------------------------------------- the spies' taunt
 
-    private static final int TASK_FLOOR = 45;
-
     private static final int TAUNT_COOLDOWN = 300, TAUNT_COINS = 5;
 
     private ItemStack tauntItem(Player p) {
@@ -1649,9 +1664,16 @@ public final class SpyGame implements Arena {
             notice(p, Lang.t(p, "spy.taunt.wait", (p.getCooldown(Material.AMETHYST_SHARD) + 19) / 20));
             return;
         }
+        p.setCooldown(Material.AMETHYST_SHARD, TAUNT_COOLDOWN);
+        tauntSound(p);
+        plugin.gameCoins(p, TAUNT_COINS, Lang.t(p, "spy.taunt.reason"));
+        notice(p, Lang.t(p, "spy.taunt.done", TAUNT_COINS));
+    }
+
+    /** The taunt itself: a sound from the spy's disguise, heard by everyone near (the police are told). */
+    private void tauntSound(Player p) {
         Body b = bodies.get(p.getUniqueId());
         Location at = b != null && b.m().isValid() ? b.m().getLocation().add(0, 1.6, 0) : p.getEyeLocation();
-        p.setCooldown(Material.AMETHYST_SHARD, TAUNT_COOLDOWN);
         swing(p.getUniqueId());
         // recorded taunts (CC0, Freesound) and a few of the game's own voices
         switch (rnd.nextInt(7)) {
@@ -1665,8 +1687,52 @@ public final class SpyGame implements Arena {
         }
         world.spawnParticle(Particle.NOTE, at.clone().add(0, 0.6, 0), 3, 0.3, 0.2, 0.3, 1);
         for (Player o : online(police)) notice(o, Lang.t(o, "spy.taunt.heard"));
-        plugin.gameCoins(p, TAUNT_COINS, Lang.t(p, "spy.taunt.reason"));
-        notice(p, Lang.t(p, "spy.taunt.done", TAUNT_COINS));
+    }
+
+    /** After this long without a task, a spy's disguise starts taunting by itself, and then every {@link #IDLE_EVERY} s. */
+    private static final int IDLE_GRACE = 40, IDLE_EVERY = 12;
+
+    private void lazySpies() {
+        for (Player p : online(spies)) {
+            UUID u = p.getUniqueId();
+            if (arresting.contains(u)) continue;
+            int s = idle.merge(u, 1, Integer::sum);
+            if (s == IDLE_GRACE - 10) {
+                notice(p, Lang.t(p, "spy.idle.warn", 10));
+                Sfx.play(p, Sfx.ERROR, 0.5f, 0.8f);
+            } else if (s >= IDLE_GRACE && (s - IDLE_GRACE) % IDLE_EVERY == 0) {
+                tauntSound(p);
+                notice(p, Lang.t(p, "spy.idle.taunt"));
+            }
+        }
+    }
+
+    /** A task was just finished: the police see the station glow red through the walls for a second. */
+    private void revealStation(SpyMap.Station s) {
+        Location at = new Location(world, s.bx(), SpyMap.Y + 1, s.bz());
+        Material block = world.getBlockAt(at).getType();
+        if (block.isAir() || !block.isBlock()) block = s.kind().block;
+        Material shown = block;
+        org.bukkit.entity.BlockDisplay d = world.spawn(at.clone().add(-0.01, -0.01, -0.01), org.bukkit.entity.BlockDisplay.class, e -> {
+            e.setBlock(shown.createBlockData());
+            e.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.AxisAngle4f(), new org.joml.Vector3f(1.02f), new org.joml.AxisAngle4f()));
+            e.setGlowing(true);
+            e.setGlowColorOverride(Color.RED);
+            e.setBrightness(new Display.Brightness(15, 15));
+            e.setVisibleByDefault(false);
+            e.setPersistent(false);
+        });
+        List<Player> cops = online(police);
+        for (Player o : cops) o.showEntity(plugin, d);
+        Location top = at.clone().add(0.5, 1, 0.5);
+        Particle.DustOptions red = new Particle.DustOptions(Color.RED, 1.6f);
+        for (int t = 0; t < 20; t += 4) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                for (Player o : cops) if (o.isOnline() && o.getWorld().equals(world))
+                    for (int y = 0; y < 14; y++) o.spawnParticle(Particle.DUST, top.clone().add(0, y * 0.6, 0), 2, 0.1, 0.1, 0.1, 0, red, true);
+            }, t);
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, d::remove, 20L);
     }
 
     // ---------------------------------------------------------------- the end

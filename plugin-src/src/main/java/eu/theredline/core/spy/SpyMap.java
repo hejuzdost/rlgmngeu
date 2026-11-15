@@ -30,7 +30,8 @@ public final class SpyMap {
     /** The kinds of task; each station is one of them (its block is what you click). */
     public enum Kind {
         WIRES(Material.OBSERVER), CODE(Material.LODESTONE), ORDER(Material.LECTERN), MEMORY(Material.CARTOGRAPHY_TABLE), CATCH(Material.JUKEBOX),
-        SIMON(Material.NOTE_BLOCK), TUNE(Material.DAYLIGHT_DETECTOR), FUSES(Material.REDSTONE_LAMP), SPOT(Material.FLETCHING_TABLE);
+        SIMON(Material.NOTE_BLOCK), TUNE(Material.DAYLIGHT_DETECTOR), FUSES(Material.REDSTONE_LAMP), SPOT(Material.FLETCHING_TABLE),
+        SORT(Material.LOOM), COUNT(Material.SMOKER), LOCK(Material.VAULT);
         public final Material block;
 
         Kind(Material block) {
@@ -80,7 +81,7 @@ public final class SpyMap {
     /** The outer wall of every map. */
     private static final int E = 64;
     /** Bump to build the maps again. */
-    private static final int VERSION = 6;
+    private static final int VERSION = 7;
 
     public final Def def;
     public final World world;
@@ -275,6 +276,7 @@ public final class SpyMap {
         set(s.bx(), Y + 1, s.bz(), switch (s.kind()) {
             case ORDER -> "lectern[facing=" + f + "]";
             case WIRES -> "observer[facing=" + f + "]";
+            case SORT, COUNT, LOCK -> s.kind().block.name().toLowerCase() + "[facing=" + f + "]";
             default -> s.kind().block.name().toLowerCase();
         });
         fill(s.bx(), Y + 2, s.bz(), s.bx(), Y + 3, s.bz(), "air");
