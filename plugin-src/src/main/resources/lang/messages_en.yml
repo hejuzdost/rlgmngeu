@@ -170,7 +170,7 @@ cosmetic.thunder_wand: "Thunder Wand|Right-click to call down lightning."
 
 crate.title: "<dark_gray>Mystery Crate"
 crate.info.name: "<gold><bold>Mystery Crate"
-crate.info.lore: "<gray>Win a random cosmetic:\n<gray>hats, trails, boots, capes, wings, morphs,\n<gray>gadgets, <aqua>cages</aqua><gray> and rarely even <green>VIP</green><gray>.\n\n<gray>Duplicates refund <gold>40%</gold> of the price.\n<gray>Free crates also drop in games (VIPs are luckier).\n<gray>Your collection is in the wardrobe: <white>/wardrobe"
+crate.info.lore: "<gray>Win a random cosmetic:\n<gray>hats, trails, boots, capes, wings, morphs,\n<gray>gadgets, <aqua>cages</aqua><gray> and rarely even <green>VIP</green><gray>.\n\n<gray>A duplicate gives coins back by its rarity\n<gray>(<white>150</white> to <gold>2,000</gold>), from free crates too.\n<gray>Free crates also drop in games (VIPs are luckier).\n<gray>Your collection is in the wardrobe: <white>/wardrobe"
 crate.unlocked: "\n<green>Unlocked"
 crate.notunlocked: "\n<red>Not unlocked yet"
 crate.open: "<green><bold>Open crate <gray>({0} coins)"

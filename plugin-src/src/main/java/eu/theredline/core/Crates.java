@@ -281,6 +281,17 @@ public final class Crates implements Listener {
     /** What one crate gave. */
     private record Prize(Cosmetic win, boolean dup, int refund) {}
 
+    /** Coins back for a cosmetic you already have, by its rarity - the same from a bought crate and a free one. */
+    public static int dupRefund(Cosmetics.Rarity r) {
+        return switch (r) {
+            case COMMON -> 150;
+            case RARE -> 250;
+            case EPIC -> 500;
+            case LEGENDARY -> 1000;
+            case RELIC -> 2000;
+        };
+    }
+
     /** Rolls one crate and gives what is in it (a cosmetic, VIP days, a boost, or coins for a duplicate). */
     private Prize award(Player p, Type type, int price) {
         PlayerData d = plugin.data(p);
@@ -312,7 +323,7 @@ public final class Crates implements Listener {
             }
         } else {
             dup = !d.owned.add(win.id());
-            refund = dup ? price * 40 / 100 : 0;
+            refund = dup ? dupRefund(win.rarity()) : 0;
         }
         d.coins += refund;
         d.cratesOpened++;

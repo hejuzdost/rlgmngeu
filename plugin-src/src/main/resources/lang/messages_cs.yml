@@ -170,7 +170,7 @@ cosmetic.thunder_wand: "Hromová hůl|Pravým tlačítkem přivoláš blesk."
 
 crate.title: "<dark_gray>Tajemná bedna"
 crate.info.name: "<gold><bold>Tajemná bedna"
-crate.info.lore: "<gray>Padá z ní náhodná kosmetika:\n<gray>klobouky, stopy, boty, pláště, křídla, proměny,\n<gray>gadgety, <aqua>klece</aqua><gray> a občas i <green>VIP</green><gray>.\n\n<gray>Za duplikát dostaneš <gold>40 %</gold> ceny zpět.\n<gray>Bedny zdarma padají i ze her (VIP mají víc štěstí).\n<gray>Tvoje sbírka je v šatníku: <white>/wardrobe"
+crate.info.lore: "<gray>Padá z ní náhodná kosmetika:\n<gray>klobouky, stopy, boty, pláště, křídla, proměny,\n<gray>gadgety, <aqua>klece</aqua><gray> a občas i <green>VIP</green><gray>.\n\n<gray>Za duplikát vrátíme coiny podle rarity\n<gray>(<white>150</white> až <gold>2 000</gold>), i z bedny zdarma.\n<gray>Bedny zdarma padají i ze her (VIP mají víc štěstí).\n<gray>Tvoje sbírka je v šatníku: <white>/wardrobe"
 crate.unlocked: "\n<green>Odemčeno"
 crate.notunlocked: "\n<red>Zatím neodemčeno"
 crate.open: "<green><bold>Otevřít bednu <gray>({0} coinů)"
