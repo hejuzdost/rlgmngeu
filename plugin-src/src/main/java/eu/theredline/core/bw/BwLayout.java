@@ -180,7 +180,7 @@ public final class BwLayout {
         l.maxX = ox + size[0] + 8;
         l.minZ = oz - 8;
         l.maxZ = oz + size[2] + 8;
-        if (eu.theredline.core.Worlds.needsBuild(plugin, w, "bw_import_version", VERSION)) {
+        if (!eu.theredline.core.MapEdits.edited(w.getName()) && eu.theredline.core.Worlds.needsBuild(plugin, w, "bw_import_version", VERSION)) {
             l.ready = false;
             Schematic sc = Schematic.load(f);
             queuePaste(next -> {

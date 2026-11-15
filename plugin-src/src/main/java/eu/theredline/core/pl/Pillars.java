@@ -191,12 +191,15 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         w.setSpawnLocation(0, Y + 10, 0);
         NamespacedKey key = new NamespacedKey(plugin, "pillars_version");
         Integer built = w.getPersistentDataContainer().get(key, PersistentDataType.INTEGER);
-        if (built == null || built != VERSION) {
+        boolean edited = eu.theredline.core.MapEdits.edited(w.getName());
+        if ((built == null || built != VERSION) && !edited) {
             build(w, t);
             w.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, VERSION);
             w.save();
             plugin.getLogger().info("Built the Pillars map " + t.name + " (#" + id + ")");
         }
+        // a map changed in the editor: the round reset puts back what is in it now, not the map from code
+        if (edited) PLANS.computeIfAbsent(t, k -> snapshot(w));
         return w;
     }
 
@@ -217,6 +220,16 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
             PlMaps.of(k).forEach((key, s) -> out.put(key, Bukkit.createBlockData("minecraft:" + s)));
             return out;
         });
+    }
+
+    /** Every block of the map as it stands in the world (for a map saved in the editor). */
+    private static Map<Long, BlockData> snapshot(World w) {
+        Map<Long, BlockData> out = new HashMap<>();
+        for (int x = -PlMaps.R; x <= PlMaps.R; x++) for (int z = -PlMaps.R; z <= PlMaps.R; z++) for (int y = PlMaps.MIN_Y; y <= PlMaps.MAX_Y; y++) {
+            Block b = w.getBlockAt(x, y, z);
+            if (!b.getType().isAir()) out.put(PlMaps.key(x, y, z), b.getBlockData().clone());
+        }
+        return out;
     }
 
     private static void build(World w, Theme t) {

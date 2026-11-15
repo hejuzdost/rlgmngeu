@@ -55,9 +55,9 @@ public final class MapEdits implements Listener {
     /** One map that can be edited: the game's tag, its name, its (first server's) world and icon. */
     public record Entry(String game, String name, String world, Material icon) {}
 
-    public static final String[] GAMES = {"bw", "ttt", "pl", "bb", "spb", "duels", "bp", "dis"};
-    public static final Material[] GAME_ICONS = {Material.RED_BED, Material.IRON_SWORD, Material.BEDROCK,
-            Material.BRICKS, Material.SEA_LANTERN, Material.DIAMOND_SWORD, Material.MUSIC_DISC_CAT, Material.TNT};
+    public static final String[] GAMES = {"bw", "ttt", "spy", "pl", "bb", "spb", "duels", "bp", "pg", "dis"};
+    public static final Material[] GAME_ICONS = {Material.RED_BED, Material.IRON_SWORD, Material.SPYGLASS, Material.BEDROCK,
+            Material.BRICKS, Material.SEA_LANTERN, Material.DIAMOND_SWORD, Material.MUSIC_DISC_CAT, Material.CAKE, Material.TNT};
     private static final String PREFIX = "edit_";
     /** An empty edit world stays loaded this long (so you can come back), then it is thrown away. */
     private static final long KEEP_EMPTY_MS = 10 * 60_000L;
@@ -138,6 +138,15 @@ public final class MapEdits implements Listener {
         return new File(master(world), "region").isDirectory();
     }
 
+    /**
+     * Whether a game world (any server of it, e.g. pillars_void_2) comes from a map saved in the editor. A game must
+     * then not build its map again from code: the copy leaves out the world's own data file, so a game's "already
+     * built" mark is gone after a restore and it would put its original map back over the edits.
+     */
+    public static boolean edited(String world) {
+        return hasMaster(world) || hasMaster(world.replaceFirst("_\\d+$", ""));
+    }
+
     /** Never copied: the world's own id (two worlds with one id don't load) and its settings file. */
     private static boolean skip(File f) {
         String n = f.getName();
@@ -193,9 +202,15 @@ public final class MapEdits implements Listener {
                 for (eu.theredline.core.ttt.MmMap.Def d : eu.theredline.core.ttt.MmMap.ALL) l.add(new Entry(game, d.name(), "ttt_" + d.key(), d.icon()));
             }
             case "pl" -> {
-                for (eu.theredline.core.pl.Pillars.Theme t : eu.theredline.core.pl.Pillars.Theme.values())
-                    l.add(new Entry(game, t.name, t.world, t.world.contains("magma") ? Material.MAGMA_BLOCK : Material.BEDROCK));
+                eu.theredline.core.pl.Pillars.Theme[] themes = eu.theredline.core.pl.Pillars.Theme.values();
+                Material[] icons = plugin.pillars() != null && !plugin.pillars().all().isEmpty() ? plugin.pillars().first().mapIcons() : new Material[0];
+                for (int i = 0; i < themes.length; i++)
+                    l.add(new Entry(game, themes[i].name, themes[i].world, i < icons.length ? icons[i] : Material.BEDROCK));
             }
+            case "spy" -> {
+                for (eu.theredline.core.spy.SpyMap.Def d : eu.theredline.core.spy.SpyMap.ALL) l.add(new Entry(game, d.name(), "spy_" + d.key(), d.icon()));
+            }
+            case "pg" -> l.add(new Entry(game, "Party Games", PartyGames.WORLD, Material.CAKE));
             case "bb" -> l.add(new Entry(game, eu.theredline.core.bb.BbMap.NAME, eu.theredline.core.bb.BbMap.WORLD, Material.BRICKS));
             case "spb" -> l.add(new Entry(game, "Speed Builders", "spb_isles", Material.SEA_LANTERN));
             case "duels" -> l.add(new Entry(game, "Duels", Duels.WORLD, Material.DIAMOND_SWORD));
@@ -272,6 +287,8 @@ public final class MapEdits implements Listener {
         all.add(plugin.pillars());
         all.add(plugin.speedBuilders());
         all.add(plugin.blockParty());
+        all.add(plugin.spy());
+        all.add(plugin.partyGames());
         for (Games<? extends Arena> g : all) {
             if (g == null) continue;
             for (Arena a : g.all()) if (w.equals(a.world()) && (!a.open() || a.startsIn() >= 0)) return true;
@@ -279,11 +296,51 @@ public final class MapEdits implements Listener {
         return false;
     }
 
+    /** How many maps of a game have been saved in the editor. */
+    private int editedCount(String game) {
+        int n = 0;
+        for (Entry e : maps(game)) if (data.getString(e.world() + ".edited") != null || hasMaster(e.world())) n++;
+        return n;
+    }
+
+    /**
+     * The editor's front page (/admin - Minigame editing): every minigame with how many maps it has, how many are
+     * edited and what can be changed in it; below, the game settings that are not about one map.
+     */
+    public void gamesMenu(Player p, Runnable back) {
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 5, Lang.t(p, "admin.edit.name"));
+        m.set(4, Items.make(Material.KNOWLEDGE_BOOK, Lang.t(p, "medit.hub.info"), Lang.lines(p, "medit.hub.info.lore")), ev -> {});
+        int[] slots = {10, 11, 12, 13, 14, 15, 16, 21, 22, 23};
+        for (int i = 0; i < GAMES.length && i < slots.length; i++) {
+            String g = GAMES[i];
+            int count = maps(g).size(), edited = editedCount(g);
+            ItemStack it = Items.make(GAME_ICONS[i], "<white><bold>" + Lang.t(p, "medit.game." + g),
+                    Lang.lines(p, "medit.game.card", count, edited, Lang.t(p, "medit.what." + g)));
+            if (edited > 0) Items.glow(it);
+            m.set(slots[i], it, ev -> {
+                Sfx.play(p, Sfx.CLICK, 0.7f, 1.3f);
+                menu(p, g, () -> gamesMenu(p, back));
+            });
+        }
+        m.set(29, Items.make(Material.SEA_LANTERN, "<aqua><bold>Speed Builders <gray>- " + Lang.t(p, "medit.spb.builds"),
+                Lang.lines(p, "admin.edit.spb.lore", plugin.speedBuilds().all().size())), ev -> {
+            p.closeInventory();
+            plugin.speedBuilders().first().openEditor(p);
+        });
+        m.set(33, Items.make(Material.DIAMOND_SWORD, "<red><bold>Duels <gray>- " + Lang.t(p, "duels.ed.short"), Lang.lines(p, "admin.edit.duels.lore")),
+                ev -> plugin.duels().editMenu(p, () -> gamesMenu(p, back)));
+        m.set(40, Items.make(Material.ARROW, Lang.t(p, "word.back")), ev -> back.run());
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
     /** The maps of one game: click to edit. */
     public void menu(Player p, String game, Runnable back) {
         List<Entry> list = maps(game);
         int rows = Math.min(6, Math.max(game.equals("dis") ? 4 : 3, (list.size() + 8) / 9 + 2));
         Menu m = Menu.themed(PackArt.Theme.ADMIN, rows, Lang.t(p, "medit.maps.title", Lang.t(p, "medit.game." + game)));
+        m.set(4, Items.make(Material.KNOWLEDGE_BOOK, "<gold><bold>" + Lang.t(p, "medit.game." + game),
+                Lang.lines(p, "medit.maps.info", Lang.t(p, "medit.what." + game))), ev -> {});
         int slot = 10;
         for (Entry e : list) {
             if (slot >= rows * 9 - 9) break;
@@ -804,7 +861,12 @@ public final class MapEdits implements Listener {
     /** The menu on the nether star: save, leave, and the game's own tools. */
     private void editMenu(Player p, Session s) {
         Entry e = s.entry;
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, Lang.t(p, "medit.title", e.name()));
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 5, Lang.t(p, "medit.title", e.name()));
+        // top: what this map is and what can be changed in it
+        String edited = data.getString(e.world() + ".edited");
+        m.set(4, Items.make(e.icon(), "<gold><bold>" + e.name() + " <gray>- " + Lang.t(p, "medit.game." + e.game()),
+                Lang.lines(p, "medit.here.lore", e.world(), edited == null ? Lang.t(p, "medit.map.original") : edited, Lang.t(p, "medit.what." + e.game()))), ev -> {});
+        // the row of the map itself: save, go somewhere, leave, throw the edits away
         m.set(10, Items.make(Material.WRITABLE_BOOK, Lang.t(p, "medit.save"), Lang.lines(p, "medit.save.lore")), ev -> {
             p.closeInventory();
             save(p, s, false);
@@ -818,33 +880,42 @@ public final class MapEdits implements Listener {
             Location sp = s.world.getSpawnLocation();
             p.teleport(new Location(s.world, 0.5, Math.max(sp.getY(), s.world.getMinHeight() + 10) + 2, 0.5));
         });
-        m.set(14, Items.make(Material.OAK_DOOR, Lang.t(p, "medit.leave"), Lang.lines(p, "medit.leave.lore")), ev -> {
+        m.set(13, Items.make(Material.CHEST, Lang.t(p, "medit.tools.again"), Lang.lines(p, "medit.tools.again.lore")), ev -> {
+            p.closeInventory();
+            tools(p, s);
+        });
+        m.set(15, Items.make(Material.OAK_DOOR, Lang.t(p, "medit.leave"), Lang.lines(p, "medit.leave.lore")), ev -> {
             p.closeInventory();
             leave(p);
             if (s.world.getPlayers().isEmpty()) s.emptySince = System.currentTimeMillis();
         });
         m.set(16, Items.make(Material.TNT, Lang.t(p, "medit.reset.name"), Lang.lines(p, "medit.reset.lore")), ev -> confirm(p, s, () -> reset(p, s)));
+        // below: the game's own tools (nothing more than blocks for the games without any)
+        m.set(22, Items.make(Material.NAME_TAG, Lang.t(p, "medit.tools.header"), Lang.lines(p, "medit.tools.header.lore." + (hasGameTools(e) ? "some" : "none"))), ev -> {});
+        if (e.game().equals("duels"))
+            m.set(31, Items.glow(Items.make(Material.DIAMOND_SWORD, Lang.t(p, "medit.tool.duels"), Lang.lines(p, "medit.tool.duels.lore"))),
+                    ev -> plugin.duels().editMenu(p, () -> editMenu(p, s)));
         if (e.game().equals("bw")) {
-            m.set(20, Items.glow(Items.make(Material.RED_BED, Lang.t(p, "medit.bw.teams"), Lang.lines(p, "medit.bw.teams.lore", s.teams.size()))), ev -> teamsMenu(p, s));
-            m.set(22, Items.make(Material.DIAMOND, Lang.t(p, "medit.bw.adddiamond"), Lang.lines(p, "medit.bw.add.lore", s.diamonds.size())), ev -> {
+            m.set(29, Items.glow(Items.make(Material.RED_BED, Lang.t(p, "medit.bw.teams"), Lang.lines(p, "medit.bw.teams.lore", s.teams.size()))), ev -> teamsMenu(p, s));
+            m.set(31, Items.make(Material.DIAMOND, Lang.t(p, "medit.bw.adddiamond"), Lang.lines(p, "medit.bw.add.lore", s.diamonds.size())), ev -> {
                 p.closeInventory();
                 s.diamonds.add(here(p));
                 markers(s);
                 Lang.msg(p, "medit.bw.added", Lang.t(p, "medit.bw.diamond"));
             });
-            m.set(23, Items.make(Material.EMERALD, Lang.t(p, "medit.bw.addemerald"), Lang.lines(p, "medit.bw.add.lore", s.emeralds.size())), ev -> {
+            m.set(32, Items.make(Material.EMERALD, Lang.t(p, "medit.bw.addemerald"), Lang.lines(p, "medit.bw.add.lore", s.emeralds.size())), ev -> {
                 p.closeInventory();
                 s.emeralds.add(here(p));
                 markers(s);
                 Lang.msg(p, "medit.bw.added", Lang.t(p, "medit.bw.emerald"));
             });
-            m.set(24, Items.make(Material.BARRIER, Lang.t(p, "medit.bw.removegen"), Lang.lines(p, "medit.bw.removegen.lore")), ev -> {
+            m.set(33, Items.make(Material.BARRIER, Lang.t(p, "medit.bw.removegen"), Lang.lines(p, "medit.bw.removegen.lore")), ev -> {
                 p.closeInventory();
                 removeNearestGen(p, s);
             });
         }
         if (e.game().equals("ttt")) {
-            m.set(21, Items.make(Material.RESPAWN_ANCHOR, Lang.t(p, "medit.mm.clear.spawn"), Lang.lines(p, "medit.mm.clear.lore", s.mmSpawns.size())), ev -> confirm(p, s, () -> {
+            m.set(30, Items.make(Material.RESPAWN_ANCHOR, Lang.t(p, "medit.mm.clear.spawn"), Lang.lines(p, "medit.mm.clear.lore", s.mmSpawns.size())), ev -> confirm(p, s, () -> {
                 s.mmSpawns.clear();
                 markers(s);
                 tools(p, s);
@@ -863,9 +934,9 @@ public final class MapEdits implements Listener {
                 p.closeInventory();
                 Lang.msg(p, "medit.mm.import.done", auto.size());
             };
-            m.set(22, Items.make(Material.ENDER_EYE, Lang.t(p, "medit.mm.import"), Lang.lines(p, "medit.mm.import.lore")),
+            m.set(31, Items.glow(Items.make(Material.ENDER_EYE, Lang.t(p, "medit.mm.import"), Lang.lines(p, "medit.mm.import.lore"))),
                     ev -> { if (s.mmSpawns.isEmpty()) load.run(); else confirm(p, s, load); });
-            m.set(23, Items.make(Material.GOLD_INGOT, Lang.t(p, "medit.mm.clear.gold"), Lang.lines(p, "medit.mm.clear.lore", s.mmGold.size())), ev -> confirm(p, s, () -> {
+            m.set(32, Items.make(Material.GOLD_INGOT, Lang.t(p, "medit.mm.clear.gold"), Lang.lines(p, "medit.mm.clear.lore", s.mmGold.size())), ev -> confirm(p, s, () -> {
                 s.mmGold.clear();
                 markers(s);
                 tools(p, s);
@@ -873,14 +944,28 @@ public final class MapEdits implements Listener {
             }));
         }
         if (e.game().equals("spb"))
-            m.set(22, Items.make(Material.SEA_LANTERN, "<aqua><bold>Speed Builders", Lang.lines(p, "admin.edit.spb.lore", plugin.speedBuilds().all().size())), ev -> {
+            m.set(31, Items.make(Material.SEA_LANTERN, "<aqua><bold>Speed Builders <gray>- " + Lang.t(p, "medit.spb.builds"), Lang.lines(p, "admin.edit.spb.lore", plugin.speedBuilds().all().size())), ev -> {
                 p.closeInventory();
                 leave(p);
                 plugin.speedBuilders().first().openEditor(p);
             });
-        m.set(31, Items.make(Material.BARRIER, Lang.t(p, "word.close")), ev -> p.closeInventory());
+        if (e.game().equals("dis") && disId(e).equals("lobby"))
+            m.set(31, Items.make(Material.ENDER_EYE, Lang.t(p, "medit.dis.spots"), Lang.lines(p, "medit.dis.spots.lore")), ev -> {
+                p.closeInventory();
+                tools(p, s);
+            });
+        m.set(40, Items.make(Material.BARRIER, Lang.t(p, "word.close")), ev -> p.closeInventory());
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
+    }
+
+    /** Whether the game has its own tools here besides blocks. */
+    private static boolean hasGameTools(Entry e) {
+        return switch (e.game()) {
+            case "bw", "ttt", "spb", "duels" -> true;
+            case "dis" -> disId(e).equals("lobby");
+            default -> false;
+        };
     }
 
     private void confirm(Player p, Session s, Runnable then) {

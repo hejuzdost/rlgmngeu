@@ -111,12 +111,12 @@ public final class SpyMap {
     }
 
     public static SpyMap load(RedlineCore plugin, Def d, int id) {
-        World w = Worlds.arena("spy_" + d.key() + (id > 1 ? "_" + id : ""), d.time());
+        World w = Worlds.arena(eu.theredline.core.MapEdits.restore("spy_" + d.key() + (id > 1 ? "_" + id : "")), d.time());
         w.setSpawnLocation(0, Y + 1, 0);
         // the spies' stun swords hit the police (every hit is still cancelled and handled by the game)
         w.setGameRule(org.bukkit.GameRules.PVP, true);
         SpyMap m = new SpyMap(d, w);
-        m.building = Worlds.needsBuild(plugin, w, "spy_version", VERSION);
+        m.building = !eu.theredline.core.MapEdits.edited(w.getName()) && Worlds.needsBuild(plugin, w, "spy_version", VERSION);
         long t = System.currentTimeMillis();
         if (m.building) m.clear();
         switch (d.key()) {

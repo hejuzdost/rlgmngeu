@@ -150,7 +150,7 @@ public final class BlockParty implements Arena {
             String name = t.world + (id > 1 ? "_" + id : "");
             World w = Worlds.arena(MapEdits.restore(name), t.time);
             world = w;
-            if (Worlds.needsBuild(plugin, w, "bp_version", 2)) {
+            if (!MapEdits.edited(name) && Worlds.needsBuild(plugin, w, "bp_version", 2)) {
                 if (t == Theme.CLUB) buildClub();
                 else buildBeach();
                 w.save();

@@ -153,30 +153,9 @@ public final class AdminMenu {
         p.openInventory(m.getInventory());
     }
 
-    /** Minigame editing: pick a game, then a map to edit (MapEdits); and the builds of Speed Builders. */
+    /** Minigame editing: the editor's front page (MapEdits) with every minigame, its maps and settings. */
     private void editing(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, Lang.t(p, "admin.edit.name"));
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 20, 21, 22};
-        for (int i = 0; i < MapEdits.GAMES.length; i++) {
-            String g = MapEdits.GAMES[i];
-            m.set(slots[i], Items.make(MapEdits.GAME_ICONS[i], "<white><bold>" + Lang.t(p, "medit.game." + g),
-                    Lang.lines(p, "medit.game.lore." + (g.equals("bw") ? g : "any"), plugin.mapEdits().maps(g).size())), e -> {
-                click(p);
-                plugin.mapEdits().menu(p, g, () -> editing(p));
-            });
-        }
-        m.set(23, Items.make(Material.SEA_LANTERN, "<aqua><bold>Speed Builders <gray>- " + Lang.t(p, "medit.spb.builds"), Lang.lines(p, "admin.edit.spb.lore", plugin.speedBuilds().all().size())), e -> {
-            click(p);
-            p.closeInventory();
-            plugin.speedBuilders().first().openEditor(p);
-        });
-        m.set(24, Items.make(Material.DIAMOND_SWORD, "<red><bold>Duels <gray>- " + Lang.t(p, "duels.ed.short"), Lang.lines(p, "admin.edit.duels.lore")), e -> {
-            click(p);
-            plugin.duels().editMenu(p, () -> editing(p));
-        });
-        m.set(31, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> open(p));
-        m.fill(Material.BLACK_STAINED_GLASS_PANE);
-        p.openInventory(m.getInventory());
+        plugin.mapEdits().gamesMenu(p, () -> open(p));
     }
 
     private void teleports(Player p) {

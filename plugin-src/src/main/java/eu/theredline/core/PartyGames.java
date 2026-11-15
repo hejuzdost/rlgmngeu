@@ -152,7 +152,7 @@ public final class PartyGames implements Arena {
         world = Worlds.arena(MapEdits.restore(WORLD + (id > 1 ? "_" + id : "")), 6000);
         // the pushing, punching and tagging games need hits between players (the handler decides what they do)
         world.setGameRule(org.bukkit.GameRules.PVP, true);
-        if (Worlds.needsBuild(plugin, world, "pg_version", 2)) {
+        if (!MapEdits.edited(world.getName()) && Worlds.needsBuild(plugin, world, "pg_version", 2)) {
             buildGallery();
             world.save();
             plugin.getLogger().info("Built the Party Games arena (#" + id + ")");
