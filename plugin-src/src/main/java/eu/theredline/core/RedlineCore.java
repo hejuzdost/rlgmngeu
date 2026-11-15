@@ -246,6 +246,10 @@ public final class RedlineCore extends JavaPlugin {
         // the "server links" button of the pause menu
         Bukkit.getServerLinks().addLink(Text.mm("<#5865F2><bold>Discord"), java.net.URI.create("https://discord.rlgmng.eu"));
         Bukkit.getServerLinks().addLink(Text.mm("<gold><bold>VIP a VIP+"), java.net.URI.create(Vip.SHOP_URL));
+        Bukkit.getServerLinks().addLink(Text.mm("<green><bold>Hlasování"), java.net.URI.create(CraftlistVotes.VOTE_URL));
+        Bukkit.getServerLinks().addLink(Text.mm("<red><bold>Web"), java.net.URI.create("https://rlgmng.eu"));
+        Bukkit.getServerLinks().addLink(Text.mm("<#E1306C><bold>Instagram"), java.net.URI.create("https://instagram.rlgmng.eu"));
+        Bukkit.getServerLinks().addLink(Text.mm("<#25F4EE><bold>TikTok"), java.net.URI.create("https://www.tiktok.com/@redlinegamingeu"));
         antiCheat.start();
         chatRiddle.start();
         getServer().getPluginManager().registerEvents(chatRiddle, this);

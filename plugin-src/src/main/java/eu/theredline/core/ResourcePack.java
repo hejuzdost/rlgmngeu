@@ -351,7 +351,7 @@ public final class ResourcePack implements Listener {
             for (String[] l : langs)
                 put(z, "assets/minecraft/lang/" + l[0] + ".json", "{\"menu.game\":\"\uE122\",\"menu.returnToGame\":\"§f" + l[1] + "\",\"menu.disconnect\":\"§c" + l[2] + "\","
                         // the "Server Links" button and its screen say what is behind them
-                        + "\"menu.server_links\":\"§9Discord §fa §6VIP\",\"menu.server_links.title\":\"Discord a VIP\"}");
+                        + "\"menu.server_links\":\"§9Discord§f, §6VIP §fa další\",\"menu.server_links.title\":\"Odkazy RLGMNG\"}");
             for (PackArt.Theme t : PackArt.Theme.values()) for (int rows = 1; rows <= 6; rows++)
                 put(z, "assets/redline/textures/font/" + PackArt.panelFile(rows, t) + ".png", png(PackArt.panelImage(rows, t)));
             // the logo: the emblem from the web (shield with the R and PLAY RED) - in the tab, /help and the pause menu
