@@ -850,6 +850,21 @@ public final class MapEdits implements Listener {
                 tools(p, s);
                 Lang.msg(p, "medit.mm.cleared");
             }));
+            Runnable load = () -> {
+                List<int[]> auto = plugin.ttt().first().autoSpawns(s.entry.world(), 16);
+                if (auto.isEmpty()) {
+                    Lang.msg(p, "medit.mm.import.none");
+                    return;
+                }
+                s.mmSpawns.clear();
+                s.mmSpawns.addAll(auto);
+                markers(s);
+                tools(p, s);
+                p.closeInventory();
+                Lang.msg(p, "medit.mm.import.done", auto.size());
+            };
+            m.set(22, Items.make(Material.ENDER_EYE, Lang.t(p, "medit.mm.import"), Lang.lines(p, "medit.mm.import.lore")),
+                    ev -> { if (s.mmSpawns.isEmpty()) load.run(); else confirm(p, s, load); });
             m.set(23, Items.make(Material.GOLD_INGOT, Lang.t(p, "medit.mm.clear.gold"), Lang.lines(p, "medit.mm.clear.lore", s.mmGold.size())), ev -> confirm(p, s, () -> {
                 s.mmGold.clear();
                 markers(s);

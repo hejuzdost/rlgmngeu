@@ -310,6 +310,27 @@ public final class MmMap {
         return at(g[0], g[1], g[2], r);
     }
 
+    /** For the map editor: n spawns spread over the map the way the game picks them when none are set by hand. */
+    public List<int[]> autoSpawns(int n, Random r) {
+        List<int[]> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            int[] best = null;
+            double bestD = -1;
+            for (int k = 0; k < 40; k++) {
+                Location c = randomSpot(r);
+                int[] b = {c.getBlockX(), c.getBlockY(), c.getBlockZ()};
+                double d = Double.MAX_VALUE;
+                for (int[] o : out) d = Math.min(d, Math.pow(o[0] - b[0], 2) + Math.pow(o[1] - b[1], 2) + Math.pow(o[2] - b[2], 2));
+                if (d > bestD) {
+                    bestD = d;
+                    best = b;
+                }
+            }
+            out.add(best);
+        }
+        return out;
+    }
+
     /** n spots spread out as far as possible from each other (the editor's spawns first, shuffled, if it has any). */
     public List<Location> spawnPoints(int n, Random r) {
         List<Location> out = new ArrayList<>();

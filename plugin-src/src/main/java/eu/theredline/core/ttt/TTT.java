@@ -153,6 +153,12 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
     /** The maps (MmMap.ALL); the players vote for the next one. */
     private final List<MmMap> maps = new ArrayList<>();
 
+    /** For the map editor: spawns the way the game picks them on this map by itself (world "ttt_<key>"); empty when it isn't loaded. */
+    public List<int[]> autoSpawns(String world, int n) {
+        for (MmMap m : maps) if (world.equals("ttt_" + m.def.key())) return m.autoSpawns(n, new java.util.Random());
+        return List.of();
+    }
+
     /** The map of the world being played. */
     private MmMap map() {
         for (MmMap m : maps) if (m.world.equals(world)) return m;
