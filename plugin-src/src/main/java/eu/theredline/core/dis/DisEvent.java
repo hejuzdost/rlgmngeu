@@ -944,7 +944,7 @@ final class DisEvent {
         if (moved > 0.15) return 18;
         if (moved > 0.02) return 8;
         // standing still but swinging, eating or using something is noise too
-        return p.getItemInUseTicks() > 0 ? 10 : 0;
+        return p.hasActiveItem() ? 10 : 0;
     }
 
     /** The wardens of a WARDEN round (not aimed by aimMobs: a warden finds its prey by hearing). */
