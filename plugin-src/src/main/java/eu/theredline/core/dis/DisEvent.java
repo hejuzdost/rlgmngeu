@@ -287,6 +287,8 @@ final class DisEvent {
         mobs.clear();
         wardens.forEach(Entity::remove);
         wardens.clear();
+        lifted.forEach(Entity::remove);
+        lifted.clear();
         for (UUID u : falling.keySet()) {
             Entity e = w.getEntity(u);
             if (e != null) e.remove();
@@ -839,6 +841,11 @@ final class DisEvent {
             cz += dz / d * Math.min(speed, d);
         }
         boolean beam = t % 160 > 20 && t % 160 < 120;
+        // the light goes off: what it was lifting falls back down
+        if (!beam && !lifted.isEmpty()) {
+            for (FallingBlock fb : lifted) if (fb.isValid()) fb.setGravity(true);
+            lifted.clear();
+        }
         if (t % 160 == 21) sound(Sound.BLOCK_BEACON_ACTIVATE, 0.9f, 0.6f);
         if (t % 160 == 120) sound(Sound.BLOCK_BEACON_DEACTIVATE, 0.9f, 0.6f);
         // the saucer: a spinning ring of lights and a glowing dome
@@ -863,9 +870,42 @@ final class DisEvent {
             double ang = rnd.nextDouble() * Math.PI * 2;
             w.spawnParticle(Particle.END_ROD, cx + Math.cos(ang) * r * rnd.nextDouble(), y, cz + Math.sin(ang) * r * rnd.nextDouble(), 1, 0, 0.1, 0, 0.01);
         }
+        // the beam tears the blocks out of its circle and lifts them into the saucer (roofs and walls too)
+        if (t % 2 == 0) for (int i = 0; i < 3 && lifted.size() < 45; i++) {
+            double ang = rnd.nextDouble() * Math.PI * 2, r = rnd.nextDouble() * 3.2;
+            int bx = (int) Math.floor(cx + Math.cos(ang) * r), bz = (int) Math.floor(cz + Math.sin(ang) * r), by = top(bx, bz);
+            if (by <= Y - 3) continue;
+            Block b = w.getBlockAt(bx, by, bz);
+            Material m = b.getType();
+            if (m == Material.BEDROCK || m == Material.BARRIER || b.isLiquid()) continue;
+            b.setType(Material.AIR, false);
+            if (!m.isSolid()) continue;
+            lifted.add(w.spawn(new Location(w, bx + 0.5, by + 0.1, bz + 0.5), FallingBlock.class, fb -> {
+                fb.setBlockData(m.createBlockData());
+                fb.setDropItem(false);
+                fb.setHurtEntities(false);
+                fb.setGravity(false);
+                fb.setPersistent(false);
+                fb.addScoreboardTag(Disasters.TAG);
+            }));
+        }
+        for (Iterator<FallingBlock> it = lifted.iterator(); it.hasNext(); ) {
+            FallingBlock fb = it.next();
+            if (!fb.isValid()) { it.remove(); continue; }
+            Location fl = fb.getLocation();
+            if (fl.getY() > height - 1) {
+                w.spawnParticle(Particle.END_ROD, fl, 4, 0.2, 0.2, 0.2, 0.05);
+                fb.remove();
+                it.remove();
+                continue;
+            }
+            fb.setVelocity(new Vector((cx - fl.getX()) * 0.05, 0.3, (cz - fl.getZ()) * 0.05));
+            fb.setTicksLived(1);
+        }
         for (Player p : a) {
             Location l = p.getLocation();
-            if (Math.hypot(l.getX() - cx, l.getZ() - cz) > 3.5 || !outdoors(p)) continue;
+            // through walls and roofs too: the light goes through everything (and the roof goes up anyway)
+            if (Math.hypot(l.getX() - cx, l.getZ() - cz) > 3.5) continue;
             // pulled up and a little to the middle of the beam
             Vector pull = new Vector((cx - l.getX()) * 0.04, 0.42, (cz - l.getZ()) * 0.04);
             p.setVelocity(pull);
@@ -881,6 +921,30 @@ final class DisEvent {
                 eu.theredline.core.Lang.msg(p, "dis.ufo.taken");
             }
         }
+    }
+
+    /** Blocks the UFO's beam is lifting right now. */
+    private final List<FallingBlock> lifted = new ArrayList<>();
+
+    /** Where each player was at the last listen (how fast they move = how loud they are). */
+    private final Map<UUID, Location> lastHeard = new HashMap<>();
+
+    /**
+     * How far this player can be heard now: standing still nothing, sneaking only up close, walking, running and jumping
+     * further and further. It doesn't matter whether there is a wall between: the warden hears through anything.
+     */
+    private double loudness(Player p) {
+        Location now = p.getLocation(), before = lastHeard.put(p.getUniqueId(), now);
+        if (before == null || !before.getWorld().equals(now.getWorld())) return 0;
+        double moved = Math.hypot(now.getX() - before.getX(), now.getZ() - before.getZ());
+        boolean jump = !((org.bukkit.entity.Entity) p).isOnGround() && Math.abs(now.getY() - before.getY()) > 0.2;
+        if (p.isSneaking()) return moved > 0.05 ? 4 : 0;
+        if (jump) return 26;
+        if (p.isSprinting() && moved > 0.4) return 32;
+        if (moved > 0.15) return 18;
+        if (moved > 0.02) return 8;
+        // standing still but swinging, eating or using something is noise too
+        return p.getItemInUseTicks() > 0 ? 10 : 0;
     }
 
     /** The wardens of a WARDEN round (not aimed by aimMobs: a warden finds its prey by hearing). */
@@ -918,6 +982,21 @@ final class DisEvent {
             }
         }
         if (t % 30 == 0) sound(Sound.ENTITY_WARDEN_HEARTBEAT, 0.7f, 1f);
+        // it listens four times a second: every noise within reach makes it angrier at whoever made it and sends it there;
+        // angry enough, it hunts that player down
+        if (t % 5 == 0 && !wardens.isEmpty()) for (Player p : a) {
+            double loud = loudness(p);
+            if (loud <= 0) continue;
+            for (org.bukkit.entity.Warden wd : wardens) {
+                if (wd.getLocation().distance(p.getLocation()) > loud) continue;
+                wd.increaseAnger(p, loud >= 18 ? 30 : 12);
+                wd.setDisturbanceLocation(p.getLocation());
+                if (wd.getAnger(p) >= 80) wd.setTarget(p);
+                else wd.getPathfinder().moveTo(p.getLocation(), 1.1);
+                w.spawnParticle(Particle.SCULK_CHARGE_POP, p.getLocation().add(0, 0.2, 0), 6, 0.3, 0.05, 0.3, 0.01);
+                if (rnd.nextInt(3) == 0) w.playSound(wd.getLocation(), Sound.ENTITY_WARDEN_LISTENING, 1.2f, 1f);
+            }
+        }
         // the dark it brings, short: just enough to feel it
         if (t % 60 == 1) for (Player p : a) p.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 50, 0, false, false));
         // a reminder for whoever runs about close to it
