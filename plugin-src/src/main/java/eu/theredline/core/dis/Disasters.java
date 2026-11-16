@@ -1034,6 +1034,28 @@ public final class Disasters implements Arena {
         return world != null && e.getWorld().equals(world);
     }
 
+    /** When each player last shoved somebody. */
+    private final Map<UUID, Long> shoved = new java.util.HashMap<>();
+    private static final long SHOVE_EVERY_MS = 10_000L;
+
+    /** A push away from the one who hit, without any damage; the next one in 10 seconds. */
+    private void shove(Player by, Player p) {
+        long now = System.currentTimeMillis(), last = shoved.getOrDefault(by.getUniqueId(), 0L);
+        if (now - last < SHOVE_EVERY_MS) {
+            by.sendActionBar(Text.mm(Lang.t(by, "dis.shove.wait", (SHOVE_EVERY_MS - (now - last)) / 1000 + 1)));
+            return;
+        }
+        shoved.put(by.getUniqueId(), now);
+        org.bukkit.util.Vector dir = p.getLocation().toVector().subtract(by.getLocation().toVector()).setY(0);
+        if (dir.lengthSquared() < 1.0E-4) dir = by.getLocation().getDirection().setY(0);
+        if (dir.lengthSquared() < 1.0E-4) return;
+        p.setVelocity(p.getVelocity().add(dir.normalize().multiply(0.95)).setY(0.38));
+        p.playHurtAnimation(0);
+        p.getWorld().playSound(p.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1f, 1f);
+        p.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, p.getLocation().add(0, 1, 0), 6, 0.2, 0.3, 0.2, 0.02);
+        by.sendActionBar(Text.mm(Lang.t(by, "dis.shove.done", plugin.disguise().shownName(p))));
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onDamage(EntityDamageEvent e) {
         if (!mine(e.getEntity())) return;
@@ -1054,6 +1076,8 @@ public final class Disasters implements Arena {
             // players only fight in the last seconds, and only those still alive
             if (a != null && (!pvp || !alive.contains(a.getUniqueId()))) {
                 e.setCancelled(true);
+                // before the fighting: a shove instead of a hit, once every 10 seconds (no damage, it just pushes)
+                if (!pvp && be.getDamager() instanceof Player && alive.contains(a.getUniqueId()) && !a.equals(p)) shove(a, p);
                 return;
             }
         }
