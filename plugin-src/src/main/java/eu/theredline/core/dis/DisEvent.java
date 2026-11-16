@@ -43,7 +43,8 @@ final class DisEvent {
         SPIDERS(Material.COBWEB, 60), CREEPERS(Material.CREEPER_HEAD, 60), BEES(Material.HONEYCOMB, 55), PHANTOMS(Material.PHANTOM_MEMBRANE, 60),
         WITHER(Material.WITHER_SKELETON_SKULL, 60), GRAVITY(Material.FEATHER, 60), BLACKHOLE(Material.ENDER_EYE, 65), ANVILS(Material.ANVIL, 55),
         GAS(Material.SLIME_BALL, 70), DARKNESS(Material.SCULK, 60), ICEAGE(Material.PACKED_ICE, 65), HAIL(Material.ICE, 55),
-        LASER(Material.REDSTONE_BLOCK, 60), RADIATION(Material.GLOWSTONE_DUST, 70);
+        LASER(Material.REDSTONE_BLOCK, 60), RADIATION(Material.GLOWSTONE_DUST, 70),
+        UFO(Material.BEACON, 65), WARDEN(Material.SCULK_SHRIEKER, 70), HURRICANE(Material.WIND_CHARGE, 60), GEYSERS(Material.HEART_OF_THE_SEA, 60);
 
         final Material icon;
         final int seconds;
@@ -227,7 +228,9 @@ final class DisEvent {
             case ACID, BLIZZARD -> { w.setStorm(true); w.setWeatherDuration(20 * 200); }
             case LIGHTNING -> { w.setStorm(true); w.setThundering(true); w.setWeatherDuration(20 * 200); w.setThunderDuration(20 * 200); }
             // the undead burn by day: their disasters come at night
-            case DARKNESS, ZOMBIES, SKELETONS, PHANTOMS -> w.setTime(18000);
+            case DARKNESS, ZOMBIES, SKELETONS, PHANTOMS, WARDEN -> w.setTime(18000);
+            case UFO -> { w.setTime(15000); cx = 0; cz = 0; dirX = 0; dirZ = 0; }
+            case HURRICANE -> { w.setStorm(true); w.setThundering(true); w.setWeatherDuration(20 * 200); w.setThunderDuration(20 * 200); }
             case TSUNAMI -> { dirX = rnd.nextBoolean() ? 1 : -1; level = (int) (-dirX * (EDGE + 5)); }
             case RADIATION -> level = EDGE + 4;
             case FLOOD, LAVA, GAS -> level = Y;
@@ -272,12 +275,18 @@ final class DisEvent {
             case HAIL -> hail();
             case LASER -> laser();
             case RADIATION -> radiation();
+            case UFO -> ufo();
+            case WARDEN -> warden();
+            case HURRICANE -> hurricane();
+            case GEYSERS -> geysers();
         }
     }
 
     void end() {
         mobs.forEach(Entity::remove);
         mobs.clear();
+        wardens.forEach(Entity::remove);
+        wardens.clear();
         for (UUID u : falling.keySet()) {
             Entity e = w.getEntity(u);
             if (e != null) e.remove();
@@ -796,6 +805,224 @@ final class DisEvent {
             for (Player p : alive()) {
                 Location l = p.getLocation();
                 if (Math.hypot(l.getX() - s[0] - 0.5, l.getZ() - s[1] - 0.5) < 2.8) hurt(p, 18);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- the four new ones
+
+    /** A short line in the middle of the screen of everyone still playing. */
+    private void say(String key) {
+        for (Player p : alive()) p.showTitle(net.kyori.adventure.title.Title.title(net.kyori.adventure.text.Component.empty(),
+                eu.theredline.core.Text.mm(eu.theredline.core.Lang.t(p, key)),
+                net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1400), java.time.Duration.ofMillis(300))));
+    }
+
+    /**
+     * UFO: a saucer drifts over the map after one player after another (a little slower than a sprint). Its beam is on
+     * for five seconds, then off for three while it moves on; whoever stands in the light outdoors is pulled up, and
+     * whoever it lifts all the way is dropped from the saucer. Its shadow on the ground shows where the beam will be.
+     */
+    private void ufo() {
+        int height = Y + 28;
+        List<Player> a = alive();
+        // a new victim every few seconds: the saucer heads for them
+        if ((t % 160 == 1 || t == 1) && !a.isEmpty()) {
+            Location l = a.get(rnd.nextInt(a.size())).getLocation();
+            dirX = l.getX();
+            dirZ = l.getZ();
+        }
+        double dx = dirX - cx, dz = dirZ - cz, d = Math.hypot(dx, dz);
+        if (d > 0.3) {
+            double speed = 0.2;
+            cx += dx / d * Math.min(speed, d);
+            cz += dz / d * Math.min(speed, d);
+        }
+        boolean beam = t % 160 > 20 && t % 160 < 120;
+        if (t % 160 == 21) sound(Sound.BLOCK_BEACON_ACTIVATE, 0.9f, 0.6f);
+        if (t % 160 == 120) sound(Sound.BLOCK_BEACON_DEACTIVATE, 0.9f, 0.6f);
+        // the saucer: a spinning ring of lights and a glowing dome
+        for (int k = 0; k < 16; k++) {
+            double ang = k * Math.PI / 8 + t * 0.15;
+            w.spawnParticle(Particle.END_ROD, cx + Math.cos(ang) * 4, height, cz + Math.sin(ang) * 4, 1, 0, 0, 0, 0);
+            if (k % 2 == 0) w.spawnParticle(Particle.DUST, cx + Math.cos(-ang) * 2.5, height + 0.6, cz + Math.sin(-ang) * 2.5, 1, 0, 0, 0, 0,
+                    new Particle.DustOptions(Color.fromRGB(0x7CFF6B), 1.6f));
+        }
+        w.spawnParticle(Particle.DUST, cx, height + 1.2, cz, 6, 0.8, 0.2, 0.8, 0, new Particle.DustOptions(Color.fromRGB(0xB8FFFF), 2f));
+        if (t % 50 == 0) w.playSound(new Location(w, cx, height, cz), Sound.BLOCK_BEACON_AMBIENT, 4f, 1.6f);
+        // its shadow on the ground (always), the cone of light (while it is on)
+        int ground = Math.max(Y, top((int) Math.floor(cx), (int) Math.floor(cz)));
+        for (int k = 0; k < 12; k++) {
+            double ang = k * Math.PI / 6 + t * 0.1;
+            w.spawnParticle(Particle.DUST, cx + Math.cos(ang) * 3.5, ground + 1.1, cz + Math.sin(ang) * 3.5, 1, 0, 0, 0, 0,
+                    new Particle.DustOptions(beam ? Color.fromRGB(0x7CFF6B) : Color.fromRGB(0x2A2A2A), 1.4f));
+        }
+        if (!beam) return;
+        if (t % 2 == 0) for (double y = ground + 1; y < height; y += 1.5) {
+            double r = 1 + (y - ground) / (height - ground) * 2.5;
+            double ang = rnd.nextDouble() * Math.PI * 2;
+            w.spawnParticle(Particle.END_ROD, cx + Math.cos(ang) * r * rnd.nextDouble(), y, cz + Math.sin(ang) * r * rnd.nextDouble(), 1, 0, 0.1, 0, 0.01);
+        }
+        for (Player p : a) {
+            Location l = p.getLocation();
+            if (Math.hypot(l.getX() - cx, l.getZ() - cz) > 3.5 || !outdoors(p)) continue;
+            // pulled up and a little to the middle of the beam
+            Vector pull = new Vector((cx - l.getX()) * 0.04, 0.42, (cz - l.getZ()) * 0.04);
+            p.setVelocity(pull);
+            p.setFallDistance(0);
+            if (t % 20 == 0) p.playSound(l, Sound.BLOCK_BEACON_POWER_SELECT, 0.6f, 1.8f);
+            if (l.getY() > height - 3) {
+                // taken aboard - and thrown out at once, from halfway down (the fall still hurts)
+                hurt(p, 4);
+                p.teleport(l.clone().add(0, -(l.getY() - ground - 11), 0));
+                double ang = rnd.nextDouble() * Math.PI * 2;
+                p.setVelocity(new Vector(Math.cos(ang) * 0.9, 0.3, Math.sin(ang) * 0.9));
+                p.playSound(l, Sound.ENTITY_ENDERMAN_SCREAM, 0.8f, 0.6f);
+                eu.theredline.core.Lang.msg(p, "dis.ufo.taken");
+            }
+        }
+    }
+
+    /** The wardens of a WARDEN round (not aimed by aimMobs: a warden finds its prey by hearing). */
+    private final List<org.bukkit.entity.Warden> wardens = new ArrayList<>();
+
+    /**
+     * Warden: it cannot see, it hears. Walking, running, jumping and placing blocks make sounds it follows; sneaking
+     * players are quiet. One warden (two from nine players), a new one when it digs away; it hits hard but not at once
+     * deadly, and its sonic boom is softened (Disasters.onDamage).
+     */
+    private void warden() {
+        wardens.removeIf(m -> !m.isValid());
+        List<Player> a = alive();
+        int want = a.size() >= 9 ? 2 : 1;
+        if (t % 100 == 1 && wardens.size() < want && !a.isEmpty()) {
+            for (int tries = 0; tries < 8; tries++) {
+                int x = rx(), z = rx(), y = top(x, z);
+                if (y < 0 || w.getBlockAt(x, y, z).isLiquid()) continue;
+                // never right next to somebody
+                boolean near = false;
+                for (Player p : a) if (p.getLocation().distanceSquared(new Location(w, x, y, z)) < 14 * 14) near = true;
+                if (near) continue;
+                org.bukkit.entity.Warden wd = w.spawn(new Location(w, x + 0.5, y + 1, z + 0.5), org.bukkit.entity.Warden.class, m -> {
+                    m.setPersistent(false);
+                    m.setRemoveWhenFarAway(false);
+                    m.addScoreboardTag(Disasters.TAG);
+                    var dmg = m.getAttribute(org.bukkit.attribute.Attribute.ATTACK_DAMAGE);
+                    if (dmg != null) dmg.setBaseValue(9);
+                });
+                wardens.add(wd);
+                w.spawnParticle(Particle.SCULK_SOUL, wd.getLocation().add(0, 1, 0), 30, 0.6, 1, 0.6, 0.03);
+                sound(Sound.ENTITY_WARDEN_EMERGE, 1f, 1f);
+                say("dis.warden.come");
+                break;
+            }
+        }
+        if (t % 30 == 0) sound(Sound.ENTITY_WARDEN_HEARTBEAT, 0.7f, 1f);
+        // the dark it brings, short: just enough to feel it
+        if (t % 60 == 1) for (Player p : a) p.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 50, 0, false, false));
+        // a reminder for whoever runs about close to it
+        if (t % 20 == 0) for (Player p : a) {
+            if (p.isSneaking() || !p.isSprinting()) continue;
+            for (org.bukkit.entity.Warden wd : wardens)
+                if (wd.getLocation().distanceSquared(p.getLocation()) < 20 * 20) { p.sendActionBar(eu.theredline.core.Text.mm(eu.theredline.core.Lang.t(p, "dis.warden.hush"))); break; }
+        }
+    }
+
+    /**
+     * Hurricane: the wind blows from one side in gusts and turns every eight seconds (an arrow tells each player where
+     * it will push them, relative to where they look). Out in the open it pushes hard; a wall on the windward side
+     * shelters. Leaves, glass and loose things fly off with it.
+     */
+    private void hurricane() {
+        int c = t % 160;
+        if (c == 1) {
+            double ang = rnd.nextDouble() * Math.PI * 2;
+            dirX = Math.cos(ang);
+            dirZ = Math.sin(ang);
+            for (Player p : alive()) {
+                // where the wind will push them, seen from where they look
+                double yaw = Math.toRadians(p.getLocation().getYaw());
+                double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+                double rel = Math.toDegrees(Math.atan2(fx * dirZ - fz * dirX, fx * dirX + fz * dirZ));
+                String arrow = rel > -45 && rel <= 45 ? "↑" : rel > 45 && rel <= 135 ? "←" : rel < -45 && rel >= -135 ? "→" : "↓";
+                p.showTitle(net.kyori.adventure.title.Title.title(eu.theredline.core.Text.mm("<aqua><bold>" + arrow),
+                        eu.theredline.core.Text.mm(eu.theredline.core.Lang.t(p, "dis.hurricane.turn")),
+                        net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1500), java.time.Duration.ofMillis(300))));
+            }
+            sound(Sound.ITEM_ELYTRA_FLYING, 0.9f, 0.5f);
+        }
+        // a lull while it turns, then gusts that come and go
+        double gust = c < 30 ? 0 : 0.6 + 0.4 * Math.sin(t * 0.2);
+        if (t % 2 == 0) for (Player p : alive()) {
+            Location l = p.getLocation();
+            w.spawnParticle(Particle.CLOUD, l.getX() - dirX * 6, l.getY() + 1.5, l.getZ() - dirZ * 6, 3, 3, 1, 3, 0);
+            w.spawnParticle(Particle.FALLING_WATER, l.getX(), l.getY() + 4, l.getZ(), 6, 5, 1, 5, 0);
+            if (gust <= 0 || sheltered(p)) continue;
+            p.setVelocity(p.getVelocity().add(new Vector(dirX * 0.11 * gust, 0, dirZ * 0.11 * gust)));
+            if (t % 40 == 0) hurt(p, 1);
+        }
+        if (t % 40 == 0 && gust > 0) sound(Sound.WEATHER_RAIN, 0.8f, 0.6f);
+        // the storm strips the map: leaves, panes and plants fly away with the wind
+        if (gust > 0.8 && t % 4 == 0) for (int i = 0; i < 6; i++) {
+            int x = rx(), z = rx(), y = top(x, z);
+            if (y <= Y - 3) continue;
+            Block b = w.getBlockAt(x, y, z);
+            Material m = b.getType();
+            String n = m.name();
+            if (!(n.endsWith("_LEAVES") || n.endsWith("_PANE") || n.endsWith("GLASS") || n.endsWith("_WOOL") || n.endsWith("_CARPET") || !m.isSolid())) continue;
+            b.setType(Material.AIR, false);
+            if (m.isSolid() && falling.size() < 30)
+                drop(m, x, z, y + 1, new Vector(dirX * 1.2, 0.5 + rnd.nextDouble() * 0.4, dirZ * 1.2), 0, 1.5, 2);
+        }
+    }
+
+    /** A solid block right next to the player on the side the wind comes from, at body height. */
+    private boolean sheltered(Player p) {
+        Location l = p.getLocation();
+        for (int k = 1; k <= 2; k++) {
+            int x = (int) Math.floor(l.getX() - dirX * k), z = (int) Math.floor(l.getZ() - dirZ * k);
+            if (w.getBlockAt(x, l.getBlockY(), z).getType().isSolid() || w.getBlockAt(x, l.getBlockY() + 1, z).getType().isSolid()) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Geysers: steam hisses out of the ground for two seconds, then the spot blows: whoever stands on it is shot high up
+     * (and the landing hurts). More geysers with every wave, most of them near players.
+     */
+    private void geysers() {
+        if (t % 50 == 0) {
+            int n = 1 + Math.min(6, t / 240) + alive().size() / 4;
+            for (int i = 0; i < n; i++) {
+                int[] a = aim();
+                strikes.add(new int[]{a[0], a[1], 40});
+            }
+        }
+        for (Iterator<int[]> it = strikes.iterator(); it.hasNext(); ) {
+            int[] s = it.next();
+            int y = Math.max(Y, top(s[0], s[1]));
+            double x = s[0] + 0.5, z = s[1] + 0.5;
+            if (--s[2] > 0) {
+                // the warning: steam and bubbling from a crack
+                w.spawnParticle(Particle.CLOUD, x, y + 1.1, z, 2, 0.5, 0.05, 0.5, 0.02);
+                if (s[2] % 4 == 0) w.spawnParticle(Particle.BUBBLE_POP, x, y + 1.1, z, 6, 0.6, 0.1, 0.6, 0.02);
+                if (s[2] == 30) w.playSound(new Location(w, x, y, z), Sound.BLOCK_FIRE_EXTINGUISH, 1.2f, 0.6f);
+                continue;
+            }
+            it.remove();
+            // the eruption: a column of water and steam
+            for (double k = 0; k < 18; k += 0.6) {
+                w.spawnParticle(Particle.FALLING_WATER, x, y + 1 + k, z, 4, 0.35, 0.2, 0.35, 0);
+                w.spawnParticle(Particle.CLOUD, x, y + 1 + k, z, 1, 0.3, 0.2, 0.3, 0.03);
+            }
+            w.spawnParticle(Particle.SPLASH, x, y + 1.2, z, 60, 1, 0.3, 1, 0.3);
+            w.playSound(new Location(w, x, y, z), Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 1.8f);
+            w.playSound(new Location(w, x, y, z), Sound.BLOCK_BUBBLE_COLUMN_UPWARDS_INSIDE, 1.6f, 0.8f);
+            for (Player p : alive()) {
+                Location l = p.getLocation();
+                if (Math.hypot(l.getX() - x, l.getZ() - z) > 1.9 || l.getY() > y + 4) continue;
+                hurt(p, 2);
+                p.setVelocity(new Vector((l.getX() - x) * 0.3, 2.1, (l.getZ() - z) * 0.3));
             }
         }
     }

@@ -137,7 +137,7 @@ public final class Disasters implements Arena {
     private final Map<DisEvent, Integer> eventEnds = new java.util.IdentityHashMap<>();
     private int runLength, runElapsed;
     private static final Set<String> CHEAP = Set.of("HAIL", "ZOMBIES", "SKELETONS", "SPIDERS", "BEES", "BLIZZARD", "SANDSTORM", "DARKNESS", "PHANTOMS"),
-            DEAR = Set.of("VOLCANO", "METEORS", "TSUNAMI", "WITHER", "BLACKHOLE", "LASER", "RADIATION", "TORNADO");
+            DEAR = Set.of("VOLCANO", "METEORS", "TSUNAMI", "WITHER", "BLACKHOLE", "LASER", "RADIATION", "TORNADO", "UFO", "WARDEN");
 
     public Disasters(RedlineCore plugin, int id) {
         this.plugin = plugin;
@@ -1058,6 +1058,8 @@ public final class Disasters implements Arena {
             }
         }
         e.setCancelled(false);
+        // the warden's sonic boom goes through walls and would kill at once: here it only hurts
+        if (e.getCause() == EntityDamageEvent.DamageCause.SONIC_BOOM) e.setDamage(Math.min(e.getDamage(), 6));
         if (e.getFinalDamage() >= p.getHealth() + p.getAbsorptionAmount()) {
             e.setCancelled(true);
             eliminate(p);
