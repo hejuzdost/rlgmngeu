@@ -4357,13 +4357,17 @@ duels.bot.level.hard: "Těžká"
 
 duels.bot.level.expert: "Expert"
 
-duels.bot.level.easy.lore: "<gray>Pomalé reakce, často mine,\n<gray>neuhýbá do stran.\n<dark_gray>Na rozehřátí.\n\n<yellow>Klikni a hraj"
+duels.bot.level.master: "Mistr"
 
-duels.bot.level.normal.lore: "<gray>Průměrný hráč: slušné tempo,\n<gray>trochu uhýbá, občas mine.\n\n<yellow>Klikni a hraj"
+duels.bot.level.easy.lore: "<gray>Začátečník: pomalé reakce, často mine,\n<gray>drží W a neuhýbá, dělá chyby.\n<dark_gray>Na rozehřátí.\n\n<yellow>Klikni a hraj"
 
-duels.bot.level.hard.lore: "<gray>Rychlé reakce, strafuje, dává\n<gray>crity a w-tapy.\n\n<yellow>Klikni a hraj"
+duels.bot.level.normal.lore: "<gray>Průměrný hráč: slušné tempo,\n<gray>trochu strafuje, občas w-tap.\n\n<yellow>Klikni a hraj"
 
-duels.bot.level.expert.lore: "<gray>Jako zkušený PvP hráč: málo mine,\n<gray>uhýbá a hlídá si životy.\n<gray>Pořád ale jen jako hráč.\n\n<yellow>Klikni a hraj"
+duels.bot.level.hard.lore: "<gray>Zkušený hráč: dobrý aim, strafing,\n<gray>w-tap, jump reset, ustoupí se vyléčit.\n\n<yellow>Klikni a hraj"
+
+duels.bot.level.expert.lore: "<gray>Velmi dobrý hráč: kombinuje techniky\n<gray>a mění taktiku podle toho, jak hraješ.\n\n<yellow>Klikni a hraj"
+
+duels.bot.level.master.lore: "<gray>Extrémně těžký soupeř: reakce 150 ms,\n<gray>hit select, crity, combo, adaptace.\n<gray>Pořád jen lidské limity.\n\n<yellow>Klikni a hraj"
 
 duels.bot.style: "<white><bold>Styl PvP: {0}"
 

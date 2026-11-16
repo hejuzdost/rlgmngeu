@@ -4357,13 +4357,17 @@ duels.bot.level.hard: "Hard"
 
 duels.bot.level.expert: "Expert"
 
-duels.bot.level.easy.lore: "<gray>Slow reactions, misses a lot,\n<gray>doesn't strafe.\n<dark_gray>To warm up.\n\n<yellow>Click to play"
+duels.bot.level.master: "Master"
 
-duels.bot.level.normal.lore: "<gray>An average player: a fair pace,\n<gray>strafes a bit, misses now and then.\n\n<yellow>Click to play"
+duels.bot.level.easy.lore: "<gray>A beginner: slow reactions, misses a lot,\n<gray>holds W, doesn't strafe, makes mistakes.\n<dark_gray>To warm up.\n\n<yellow>Click to play"
 
-duels.bot.level.hard.lore: "<gray>Quick reactions, strafes, lands\n<gray>critical hits and w-taps.\n\n<yellow>Click to play"
+duels.bot.level.normal.lore: "<gray>An average player: a fair pace,\n<gray>strafes a bit, w-taps now and then.\n\n<yellow>Click to play"
 
-duels.bot.level.expert.lore: "<gray>Like a skilled PvP player: rarely misses,\n<gray>dodges and watches its health.\n<gray>Still only as good as a player.\n\n<yellow>Click to play"
+duels.bot.level.hard.lore: "<gray>A skilled player: good aim, strafing,\n<gray>w-taps, jump resets, backs off to heal.\n\n<yellow>Click to play"
+
+duels.bot.level.expert.lore: "<gray>A very good player: combines techniques\n<gray>and changes tactics to how you play.\n\n<yellow>Click to play"
+
+duels.bot.level.master.lore: "<gray>An extremely hard opponent: 150 ms reactions,\n<gray>hit select, crits, combos, adaptation.\n<gray>Still only human limits.\n\n<yellow>Click to play"
 
 duels.bot.style: "<white><bold>Combat style: {0}"
 

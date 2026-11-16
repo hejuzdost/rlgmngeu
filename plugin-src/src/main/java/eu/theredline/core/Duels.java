@@ -171,6 +171,8 @@ public final class Duels implements Listener {
     }
 
     private final RedlineCore plugin;
+    /** Admin tests of the AI (/duel aitest). */
+    private final DuelSpar spar;
     private final Random rnd = new Random();
     private World world;
     private Location lobby;
@@ -188,6 +190,7 @@ public final class Duels implements Listener {
 
     public Duels(RedlineCore plugin) {
         this.plugin = plugin;
+        this.spar = new DuelSpar(plugin);
         for (Mode m : Mode.values()) for (boolean old : new boolean[]{true, false}) for (boolean r : new boolean[]{false, true})
             queues.put(new QueueKey(m, old, r), new LinkedHashSet<>());
     }
@@ -239,6 +242,7 @@ public final class Duels implements Listener {
         } else Bukkit.getScheduler().runTaskLater(plugin, this::setupArenas, 40L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::second, 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::botTick, 1L, 1L);
+        spar.start();
         // ranked queues are matched again every 2 seconds: the rank gap allowed grows while players wait
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (QueueKey k : new ArrayList<>(queues.keySet())) if (k.ranked() && queues.get(k).size() >= 2) tryMatch(k);
@@ -748,6 +752,20 @@ public final class Duels implements Listener {
             return;
         }
         switch (args[0].toLowerCase()) {
+            case "aitest" -> {
+                if (!Rank.of(p).top()) {
+                    Lang.msg(p, "cmd.player.unknown", args[0]);
+                    return;
+                }
+                spar.command(p, java.util.Arrays.copyOfRange(args, 1, args.length));
+            }
+            case "aistats" -> {
+                if (!Rank.of(p).top()) {
+                    Lang.msg(p, "cmd.player.unknown", args[0]);
+                    return;
+                }
+                aiStats(p);
+            }
             case "accept", "prijmout" -> accept(p);
             case "deny", "odmitnout" -> {
                 Object[] c = challenges.remove(p.getUniqueId());
@@ -1388,6 +1406,11 @@ public final class Duels implements Listener {
     public void onSpawn(EntitySpawnEvent e) {
         if (!isWorld(e.getEntity().getWorld())) return;
         Player owner = e.getEntity() instanceof Projectile pr && pr.getShooter() instanceof Player s ? s : null;
+        // the AI's arrows, potions and pearls: seen only by its player (and staff watching them)
+        if (owner == null && e.getEntity() instanceof Projectile pr && pr.getShooter() instanceof org.bukkit.entity.Mannequin bm) {
+            Match bmm = matches.get(bm.getUniqueId());
+            if (bmm != null) owner = Bukkit.getPlayer(bmm.a);
+        }
         if (owner == null && e.getEntity() instanceof Item) {
             for (Entity n : e.getEntity().getNearbyEntities(3, 3, 3)) if (n instanceof Player pl && matches.containsKey(pl.getUniqueId())) { owner = pl; break; }
         }
@@ -1404,7 +1427,21 @@ public final class Duels implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onSplash(PotionSplashEvent e) {
-        if (!(e.getEntity().getShooter() instanceof Player s) || !isWorld(s.getWorld())) return;
+        Player s = e.getEntity().getShooter() instanceof Player sp ? sp : null;
+        if (s == null && e.getEntity().getShooter() instanceof org.bukkit.entity.Mannequin bm && matches.get(bm.getUniqueId()) != null) s = Bukkit.getPlayer(matches.get(bm.getUniqueId()).a);
+        if (s == null || !isWorld(s.getWorld())) return;
+        Player shooter = s;
+        if (e.getEntity().getShooter() instanceof org.bukkit.entity.Mannequin bm) {
+            // the AI's potion heals the AI (and its player when they stand in it), nobody of another match
+            for (LivingEntity le : new ArrayList<>(e.getAffectedEntities()))
+                if (le instanceof Player p && !p.equals(shooter) && !sameMatch(p, shooter) || le instanceof org.bukkit.entity.Mannequin o && !o.equals(bm)) e.setIntensity(le, 0);
+            Match bmm = matches.get(bm.getUniqueId());
+            if (bmm != null && bmm.bot != null && e.getIntensity(shooter) > 0) bmm.bot.brain.onOpponentHealed(8 * e.getIntensity(shooter));
+            return;
+        }
+        // a player's potion seen by the AI: it reckons their health went up
+        Match sm = matches.get(s.getUniqueId());
+        if (sm != null && sm.bot != null && e.getIntensity(s) > 0) sm.bot.brain.onOpponentHealed(8 * e.getIntensity(s));
         for (LivingEntity le : new ArrayList<>(e.getAffectedEntities()))
             if (le instanceof Player p && !p.equals(s) && !sameMatch(p, s)) e.setIntensity(le, 0);
     }
@@ -1468,6 +1505,14 @@ public final class Duels implements Listener {
         }
     }
 
+    /** When each player last swung an arm (server tick): the AI sees a swing coming like a player would. */
+    private final Map<UUID, Long> swings = new HashMap<>();
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSwing(io.papermc.paper.event.player.PlayerArmSwingEvent e) {
+        if (isWorld(e.getPlayer().getWorld()) && matches.containsKey(e.getPlayer().getUniqueId())) swings.put(e.getPlayer().getUniqueId(), (long) Bukkit.getCurrentTick());
+    }
+
     /** The bot is hit: only by its own player, by the rules of the mode; it falls like a player. */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onBotDamage(EntityDamageEvent e) {
@@ -1500,7 +1545,12 @@ public final class Duels implements Listener {
             e.setCancelled(true);
             return;
         }
-        m.bot.hurt();
+        // an axe on its raised shield takes the shield out for 5 s, as it would a player's
+        if (attacker != null && e instanceof EntityDamageByEntityEvent && attacker.getInventory().getItemInMainHand().getType().name().endsWith("_AXE") && m.bot.shieldHitByAxe()) {
+            e.setCancelled(true);
+            return;
+        }
+        m.bot.hurt(m.mode == Mode.SUMO || m.mode == Mode.BOXING ? 1 : e.getFinalDamage());
         if (m.mode == Mode.SUMO) {
             e.setDamage(0);
             return;
@@ -1549,11 +1599,11 @@ public final class Duels implements Listener {
     /** Step two: how good the AI is (and the combat style). */
     private void botLevelMenu(Player p, Mode mode) {
         Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, Lang.t(p, "duels.title.botlevel", mode.name));
-        Material[] icons = {Material.LIME_CONCRETE, Material.YELLOW_CONCRETE, Material.ORANGE_CONCRETE, Material.RED_CONCRETE};
+        Material[] icons = {Material.LIME_CONCRETE, Material.YELLOW_CONCRETE, Material.ORANGE_CONCRETE, Material.RED_CONCRETE, Material.PURPLE_CONCRETE};
         DuelBot.Level[] levels = DuelBot.Level.values();
         for (int i = 0; i < levels.length; i++) {
             DuelBot.Level lv = levels[i];
-            m.set(10 + i * 2, Items.make(icons[i], lv.color + "<bold>" + Lang.t(p, lv.key()), Lang.lines(p, lv.key() + ".lore")), e -> startBot(p, mode, lv));
+            m.set(11 + i, Items.make(icons[i], lv.color + "<bold>" + Lang.t(p, lv.key()), Lang.lines(p, lv.key() + ".lore")), e -> startBot(p, mode, lv));
         }
         boolean old = botStyle.getOrDefault(p.getUniqueId(), true);
         if (!mode.modernOnly) m.set(22, Items.make(old ? Material.GOLDEN_SWORD : Material.NETHERITE_SWORD, Lang.t(p, "duels.bot.style", Lang.t(p, old ? "duels.style.old.short" : "duels.style.new.short")),
@@ -1612,7 +1662,9 @@ public final class Duels implements Listener {
         // only its own player sees it (other matches may share the arena)
         for (Player o : world.getPlayers()) if (!o.equals(p)) o.hideEntity(plugin, body);
         Match m = new Match(nextMatch++, mode, old, false, p.getUniqueId(), body.getUniqueId(), arena, slot);
-        m.bot = new DuelBot(body, lv, mode, old);
+        // sumo platforms and spleef floors: the AI sees where the middle and the edge are
+        Location center = mode == Mode.SUMO || mode.spleef() ? arena.a().clone().add(arena.b()).multiply(0.5) : null;
+        m.bot = new DuelBot(body, lv, mode, old, center, b -> onSpleefFloor(m, b));
         plugin.discord().gameLog("🤖 **" + p.getName() + "** `[Duels]` vs AI (" + lv.name().toLowerCase() + "), " + mode.name + ", aréna " + arena.name());
         m.botChunk = botAt.getChunk();
         matches.put(p.getUniqueId(), m);
@@ -1673,7 +1725,7 @@ public final class Duels implements Listener {
                 plugin.getLogger().info("Duels AI: " + pl.getName() + " vs bot at " + b.getBlockX() + " " + b.getBlockY() + " " + b.getBlockZ()
                         + ", " + (int) b.distance(pl.getLocation()) + " blocks away, sees it: " + pl.canSee(m.bot.body) + ", chunk ticking: " + b.getChunk().isEntitiesLoaded());
             }
-            m.bot.tick(pl);
+            m.bot.tick(pl, pl == null ? -1000 : swings.getOrDefault(pl.getUniqueId(), -1000L));
             // staff following the player see the bot too
             if (pl != null) for (Player w : world.getPlayers()) if (pl.equals(plugin.watch().target(w)) && !w.canSee(m.bot.body)) w.showEntity(plugin, m.bot.body);
         }
@@ -1801,12 +1853,28 @@ public final class Duels implements Listener {
     public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
         for (var q : queues.values()) q.remove(p.getUniqueId());
+        swings.remove(p.getUniqueId());
         challenges.remove(p.getUniqueId());
         Match m = matches.get(p.getUniqueId());
         if (m != null && !m.over) end(m, m.other(p.getUniqueId()), "duels.end.quit");
     }
 
+    /** /duel aistats: every AI fighting now, with its numbers and its share of the tick. */
+    private void aiStats(Player p) {
+        Text.msg(p, "<dark_gray>----- <white>Duels AI <dark_gray>-----");
+        double total = 0;
+        for (DuelBot d : DuelBot.LIVE.values()) {
+            Match m = matches.get(d.body.getUniqueId());
+            Player pl = m == null ? null : Bukkit.getPlayer(m.a);
+            Text.msg(p, d.level.color + d.level.name() + " <gray>vs " + (pl != null ? pl.getName() : "AI test") + ": " + DuelSpar.line(d));
+            if (d.thinks > 0) total += d.nanos / 1000.0 / d.thinks;
+        }
+        Text.msg(p, String.format(java.util.Locale.ROOT, "<gray>%d AI, dohromady <white>%.1f µs<gray>/tick (z 50 000 µs); server %.2f ms/tick, TPS %.1f",
+                DuelBot.LIVE.size(), total, Bukkit.getAverageTickTime(), Bukkit.getTPS()[0]));
+    }
+
     public void shutdown() {
+        spar.stopAll();
         for (Match m : new java.util.HashSet<>(matches.values())) {
             m.over = true;
             finish(m);
