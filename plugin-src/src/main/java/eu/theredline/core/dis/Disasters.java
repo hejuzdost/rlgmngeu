@@ -167,6 +167,8 @@ public final class Disasters implements Arena {
         world.setGameRule(GameRules.FIRE_DAMAGE, true);
         world.setGameRule(GameRules.DROWNING_DAMAGE, true);
         world.setGameRule(GameRules.KEEP_INVENTORY, true);
+        // hits between players reach the game (it decides: a shove before the fighting, real hits in the last seconds)
+        world.setGameRule(GameRules.PVP, true);
         world.setStorm(false);
         room();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
