@@ -1163,6 +1163,7 @@ pk.record: "<gold><bold>Nový osobní rekord:</bold> <white>{0}"
 pk.paidtoday: "<gray>Tentokrát bez coinů, další odměna za tuhle trasu je za <white>{0}</white>."
 pk.broadcast: "<white>{0} <gray>dokončil <red>{1}</red> za <white>{2}<gray>!"
 pk.left: "Odešel jsi z parkouru."
+pk.building: "<yellow>Parkour se právě staví, zkus to prosím za chvilku."
 
 # shared game lobby
 sb.gamelobby: "Herní lobby"

@@ -180,8 +180,8 @@ public final class DataStore {
             d.bestFish = s.getString("lobby.fish-best");
             d.pkEasyDay = s.getLong("lobby.parkour.easy-day", -1);
             d.pkHardDay = s.getLong("lobby.parkour.hard-day", -1);
-            d.pkEasyBest = s.getLong("lobby.parkour2.easy-best");
-            d.pkHardBest = s.getLong("lobby.parkour2.hard-best");
+            d.pkEasyBest = s.getLong("lobby.parkour3.easy-best");
+            d.pkHardBest = s.getLong("lobby.parkour3.hard-best");
             ConfigurationSection counts = s.getConfigurationSection("staff.punish-counts");
             if (counts != null) for (String k : counts.getKeys(false)) d.punishCounts.put(k, counts.getInt(k));
             d.lastSeen = s.getLong("staff.last-seen");
@@ -426,8 +426,8 @@ public final class DataStore {
             s.set("lobby.fish-best", d.bestFish);
             s.set("lobby.parkour.easy-day", d.pkEasyDay);
             s.set("lobby.parkour.hard-day", d.pkHardDay);
-            s.set("lobby.parkour2.easy-best", d.pkEasyBest);
-            s.set("lobby.parkour2.hard-best", d.pkHardBest);
+            s.set("lobby.parkour3.easy-best", d.pkEasyBest);
+            s.set("lobby.parkour3.hard-best", d.pkHardBest);
         });
         try {
             file.getParentFile().mkdirs();

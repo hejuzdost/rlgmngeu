@@ -1163,6 +1163,7 @@ pk.record: "<gold><bold>New personal best:</bold> <white>{0}"
 pk.paidtoday: "<gray>No coins this time, the next reward for this course is in <white>{0}</white>."
 pk.broadcast: "<white>{0} <gray>finished <red>{1}</red> in <white>{2}<gray>!"
 pk.left: "You left the parkour."
+pk.building: "<yellow>The parkour is being built right now, please try again in a moment."
 
 # shared game lobby
 sb.gamelobby: "Game Lobby"

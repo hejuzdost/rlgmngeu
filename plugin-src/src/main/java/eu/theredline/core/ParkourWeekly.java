@@ -31,7 +31,7 @@ public final class ParkourWeekly {
 
     public ParkourWeekly(RedlineCore plugin) {
         this.plugin = plugin;
-        this.file = new File(plugin.getDataFolder(), "parkour2-weekly.yml");
+        this.file = new File(plugin.getDataFolder(), "parkour3-weekly.yml");
         for (Parkour.Kind k : Parkour.Kind.values()) best.put(k, new HashMap<>());
     }
 

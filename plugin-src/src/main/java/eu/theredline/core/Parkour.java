@@ -6,11 +6,16 @@ import org.bukkit.Color;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.TreeType;
 import org.bukkit.World;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.MultipleFacing;
+import org.bukkit.block.data.type.Fence;
+import org.bukkit.block.data.type.Wall;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
@@ -32,13 +37,17 @@ import java.util.Random;
 import java.util.UUID;
 
 /**
- * Two parkour courses in the mountains (world "parkour"): rock ledges over deep chasms between
- * snowy peaks and spruce forest. Courses come from a fixed seed, so the builder and the game
- * always agree where every jump is. Teleporting to the start starts the timer, golden platforms
- * are checkpoints, the emerald platform is the finish. The reward is paid every 2 hours.
+ * Two parkour maps in their own world: the easy "Údolí vodopádů" (a valley with a lake, waterfalls, giant trees,
+ * cherry isles, an aqueduct and a windmill, see {@link PkEasy}) and the hard "Nebeská citadela" (the ruins of a sky
+ * citadel above the clouds, see {@link PkHard}). Both are drawn from code into a {@link PkCanvas}, so the builder
+ * and the game always agree where every jump is, and are built into the world a few chunks a tick the first time.
+ * Teleporting to the start starts the timer, golden platforms are checkpoints, the emerald platform is the finish.
+ * The reward is paid every 2 hours. (The old maps stay in the world "parkour2", which is no longer loaded.)
  */
 public final class Parkour implements Listener {
-    public static final String WORLD = "parkour2";
+    public static final String WORLD = "parkour3";
+    /** Raise to rebuild the maps (into a fresh world: the old blocks are not cleared). */
+    private static final int MAP_VERSION = 1;
     private static final long REWARD_EVERY_MS = 2 * 60 * 60 * 1000L;
 
     public enum Kind {
@@ -75,75 +84,85 @@ public final class Parkour implements Listener {
         COURSES.put(Kind.HARD, new Course(Kind.HARD, ParkourCourses.hard(Kind.HARD.x, Kind.HARD.z)));
     }
 
-    // ---------------------------------------------------------------- the mountains
+    // ---------------------------------------------------------------- building the maps
 
     private World world;
-    private final Map<String, BlockData> cache = new HashMap<>();
-
-    private void put(int x, int y, int z, String s) {
-        world.getBlockAt(x, y, z).setBlockData(cache.computeIfAbsent(s, k -> Bukkit.createBlockData("minecraft:" + k)), false);
-    }
-
-    private static double ridge(double x, double z) {
-        double v = Math.sin(x * 0.045) * Math.cos(z * 0.05) * 0.5 + Math.sin(x * 0.11 + z * 0.07) * 0.25
-                + Math.cos(z * 0.13 - x * 0.04) * 0.15 + Math.sin(x * 0.27) * Math.sin(z * 0.23) * 0.1;
-        return (v + 1) / 2; // 0..1
-    }
+    /** False while the maps are still going into the world. */
+    private boolean ready;
 
     /**
-     * The land around a course, a valley along its whole way, then the course itself: a green valley with a river and
-     * snowy peaks for the easy one, a black volcanic ridge with lava in the deep for the hard one.
+     * Puts both maps into the world, chunk by chunk, at most ~25 ms a tick so the server keeps running; remembers
+     * the version in the world when done (a restart halfway just starts again).
      */
-    private void buildCourse(Course c) {
-        boolean hard = c.plan().hard;
-        Random r = new Random(hard ? 14014 : 7007);
-        List<int[]> path = c.plan().path;
-        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
-        for (int[] p : path) {
-            minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
-            minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]);
+    private void buildMaps(NamespacedKey key) {
+        List<int[]> jobs = new ArrayList<>(); // course, chunk x, chunk z
+        Kind[] kinds = Kind.values();
+        for (int i = 0; i < kinds.length; i++) {
+            PkCanvas c = COURSES.get(kinds[i]).plan().c;
+            for (int cx = c.x0 >> 4; cx <= (c.x0 + c.sx - 1) >> 4; cx++)
+                for (int cz = c.z0 >> 4; cz <= (c.z0 + c.sz - 1) >> 4; cz++) jobs.add(new int[]{i, cx, cz});
         }
-        int m = 34, chasm = ParkourCourses.CHASM;
-        for (int x = minX - m; x <= maxX + m; x++) {
-            for (int z = minZ - m; z <= maxZ + m; z++) {
-                double near = Double.MAX_VALUE;
-                for (int i = 1; i < path.size() && near > 0.5; i++) {
-                    int[] a = path.get(i - 1), b = path.get(i);
-                    near = Math.min(near, seg(x, z, a[0], a[1], b[0], b[1]));
-                }
-                double edge = Math.min(Math.min(x - (minX - m), (maxX + m) - x), Math.min(z - (minZ - m), (maxZ + m) - z));
-                int h = (int) (Y - 6 + ridge(x, z) * 70 * Math.min(1, edge / 10.0));
-                if (near < 10) h = Math.min(h, chasm - (int) (2 * ridge(z, x)));
-                else if (near < 17) h = Math.min(h, chasm + (int) ((near - 10) * 5));
-                for (int y = 60; y <= h; y++) {
-                    String b;
-                    if (hard) {
-                        if (y == h) b = h > Y + 30 ? (r.nextInt(3) == 0 ? "tuff" : "basalt") : h > chasm + 4 ? (r.nextInt(4) == 0 ? "blackstone" : "basalt") : (r.nextInt(5) == 0 ? "magma_block" : "blackstone");
-                        else b = r.nextInt(5) == 0 ? "basalt" : r.nextInt(7) == 0 ? "tuff" : "blackstone";
-                    } else {
-                        if (y == h) b = h > Y + 38 ? "snow_block" : h > Y + 22 ? (r.nextInt(3) == 0 ? "stone" : "andesite") : h < chasm + 2 ? "gravel" : "grass_block";
-                        else if (y > h - 3 && h <= Y + 22) b = "dirt";
-                        else b = r.nextInt(6) == 0 ? "andesite" : r.nextInt(9) == 0 ? "tuff" : "stone";
-                    }
-                    put(x, y, z, b);
-                }
-                // the river or the lava along the bottom
-                if (near < 7) put(x, Math.max(h, chasm - 3) + 1, z, hard ? "lava" : "water");
-                if (!hard && h > Y + 38 && r.nextInt(3) == 0) put(x, h + 1, z, "snow[layers=" + (1 + r.nextInt(3)) + "]");
-                if (!hard && h <= Y + 18 && h > chasm + 2 && near > 13 && r.nextInt(45) == 0)
-                    world.generateTree(new Location(world, x, h + 1, z), r.nextBoolean() ? TreeType.REDWOOD : TreeType.TALL_REDWOOD);
+        Map<Kind, BlockData[]> palettes = new EnumMap<>(Kind.class);
+        for (Kind k : kinds) palettes.put(k, palette(COURSES.get(k).plan().c));
+        long started = System.currentTimeMillis();
+        plugin.getLogger().info("Building the parkour maps: " + jobs.size() + " chunks");
+        java.util.Iterator<int[]> it = jobs.iterator();
+        Bukkit.getScheduler().runTaskTimer(plugin, task -> {
+            long t0 = System.nanoTime();
+            while (it.hasNext() && System.nanoTime() - t0 < 25_000_000L) {
+                int[] j = it.next();
+                Kind k = kinds[j[0]];
+                buildChunk(COURSES.get(k).plan().c, palettes.get(k), j[1], j[2]);
+            }
+            if (it.hasNext()) return;
+            task.cancel();
+            world.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, MAP_VERSION);
+            world.save();
+            ready = true;
+            for (Course c : COURSES.values()) c.plan().c.free();
+            plugin.getLogger().info("Built the parkour maps in " + (System.currentTimeMillis() - started) / 1000 + " s");
+        }, 1L, 1L);
+    }
+
+    private BlockData[] palette(PkCanvas c) {
+        BlockData[] out = new BlockData[c.palette.size()];
+        for (int i = 1; i < out.length; i++) {
+            try {
+                out[i] = Bukkit.createBlockData("minecraft:" + c.palette.get(i));
+            } catch (IllegalArgumentException ex) {
+                plugin.getLogger().warning("Parkour map: unknown block " + c.palette.get(i));
             }
         }
-        for (Map.Entry<Long, String> e : c.plan().blocks.entrySet()) {
-            long k = e.getKey();
-            put(ParkourCourses.kx(k), ParkourCourses.ky(k), ParkourCourses.kz(k), e.getValue());
+        return out;
+    }
+
+    private void buildChunk(PkCanvas c, BlockData[] pal, int cx, int cz) {
+        int xa = Math.max(c.x0, cx << 4), xb = Math.min(c.x0 + c.sx - 1, (cx << 4) + 15);
+        int za = Math.max(c.z0, cz << 4), zb = Math.min(c.z0 + c.sz - 1, (cz << 4) + 15);
+        for (int x = xa; x <= xb; x++) for (int z = za; z <= zb; z++) for (int y = c.y0; y < c.y0 + c.sy; y++) {
+            short id = c.id(x, y, z);
+            if (id == 0 || pal[id] == null) continue;
+            BlockData d = pal[id];
+            if (d instanceof Wall || d instanceof Fence || d.getMaterial() == Material.IRON_BARS || d.getMaterial().name().endsWith("_PANE"))
+                d = connect(c, pal, x, y, z, d.clone());
+            world.getBlockAt(x, y, z).setBlockData(d, false);
         }
     }
 
-    private static double seg(double px, double pz, double x1, double z1, double x2, double z2) {
-        double dx = x2 - x1, dz = z2 - z1, len2 = dx * dx + dz * dz;
-        double t = len2 == 0 ? 0 : Math.max(0, Math.min(1, ((px - x1) * dx + (pz - z1) * dz) / len2));
-        return Math.hypot(px - (x1 + t * dx), pz - (z1 + t * dz));
+    private static final BlockFace[] SIDES = {BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST};
+
+    /** Fences, walls and panes joined to what is next to them (placing without physics leaves them unjoined). */
+    private static BlockData connect(PkCanvas c, BlockData[] pal, int x, int y, int z, BlockData d) {
+        for (BlockFace f : SIDES) {
+            BlockData o = pal[c.id(x + f.getModX(), y, z + f.getModZ())];
+            boolean joins;
+            if (o == null) joins = false;
+            else if (d instanceof Fence) joins = o instanceof Fence || o.getMaterial().isOccluding();
+            else joins = o instanceof Wall || o.getMaterial() == Material.IRON_BARS || o.getMaterial().name().endsWith("_PANE") || o.getMaterial().isOccluding();
+            if (d instanceof Wall w) w.setHeight(f, joins ? Wall.Height.LOW : Wall.Height.NONE);
+            else if (d instanceof MultipleFacing mf) mf.setFace(f, joins);
+        }
+        return d;
     }
 
     // ---------------------------------------------------------------- runtime
@@ -170,12 +189,12 @@ public final class Parkour implements Listener {
 
     public void start() {
         world = Worlds.arena(WORLD, 6000);
-        if (Worlds.needsBuild(plugin, world, "parkour_version", 1)) {
-            long t = System.currentTimeMillis();
-            for (Course c : COURSES.values()) buildCourse(c);
-            world.save();
-            plugin.getLogger().info("Built the mountain parkour in " + (System.currentTimeMillis() - t) + " ms");
-        }
+        NamespacedKey key = new NamespacedKey(plugin, "parkour_map");
+        Integer built = world.getPersistentDataContainer().get(key, PersistentDataType.INTEGER);
+        if (built != null && built == MAP_VERSION) {
+            ready = true;
+            for (Course c : COURSES.values()) c.plan().c.free();
+        } else buildMaps(key);
         for (Course c : COURSES.values()) world.addPluginChunkTicket(c.start().cx() >> 4, c.start().cz() >> 4, plugin);
         Bukkit.getScheduler().runTaskTimer(plugin, this::timers, 2L, 2L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::refreshBoards, 100L, 600L);
@@ -252,6 +271,10 @@ public final class Parkour implements Listener {
     /** Teleports to the start and starts the timer straight away. */
     public void play(Player p, Kind k) {
         if (plugin.busy(p) && !inRun(p)) return;
+        if (!ready) {
+            Lang.msg(p, "pk.building");
+            return;
+        }
         if (!plugin.lobby().isLobby(p.getWorld()) && !p.getWorld().equals(world)) {
             Lang.msg(p, "ttt.lobbyfirst");
             return;

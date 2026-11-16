@@ -27,7 +27,7 @@ final class PlayerReset {
     private static final List<String> WORLDS = List.of("survival", "survival_nether", "survival_the_end", "bublina", "bublina_nether", "bublina_the_end", "skyblock");
     /** Whole folders and files of the plugin that hold nothing but player progress. */
     private static final List<String> PLUGIN_DATA = List.of("survival", "skyblock", "factory.yml", "factory-gangs.yml", "vip.yml", "staff-rewards.yml", "weekly-stats.yml",
-            "parkour-weekly.yml", "parkour2-weekly.yml", "blocklog.db", "blocklog.db-shm", "blocklog.db-wal");
+            "parkour-weekly.yml", "parkour2-weekly.yml", "parkour3-weekly.yml", "blocklog.db", "blocklog.db-shm", "blocklog.db-wal");
     private static final List<String> VANILLA = List.of("advancements", "stats", "data");
 
     private PlayerReset() {}
