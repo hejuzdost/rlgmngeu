@@ -597,6 +597,11 @@ public final class Duels implements Listener {
         sidebar(p);
     }
 
+    /** The Duels lobby's items again (the wardrobe changed the gadget, cosmetics went on or off). */
+    public void lobbyItems(Player p) {
+        if (isWorld(p.getWorld()) && !fighting(p)) items(p);
+    }
+
     private void items(Player p) {
         PlayerInventory inv = p.getInventory();
         inv.clear();
@@ -604,8 +609,12 @@ public final class Duels implements Listener {
         inv.setItem(1, Items.tag(Items.make(Material.DIAMOND_SWORD, Lang.t(p, "duels.item.ranked"), Lang.lines(p, "duels.item.ranked.lore")), "duels_ranked"));
         inv.setItem(2, Items.tag(Items.make(Material.ZOMBIE_HEAD, Lang.t(p, "duels.item.bot"), Lang.lines(p, "duels.item.bot.lore")), "duels_bot"));
         inv.setItem(4, Items.tag(Items.make(Material.BOOK, Lang.t(p, "duels.item.stats")), "duels_stats"));
-        if (!plugin.cosmetics().isOff(p))
+        if (!plugin.cosmetics().isOff(p)) {
             inv.setItem(6, Items.tag(Items.make(Material.ARMOR_STAND, Lang.t(p, "item.wardrobe.name"), Lang.lines(p, "item.wardrobe.lore")), "wardrobe"));
+            // the chosen gadget, to play with while waiting (slot 5: slot 4 is the stats book here)
+            eu.theredline.core.Cosmetics.Cosmetic g = eu.theredline.core.Cosmetics.byId(plugin.data(p).gadget);
+            if (g != null) inv.setItem(5, plugin.cosmetics().gadgetItem(p, g));
+        }
         if (inQueue(p)) inv.setItem(7, Items.tag(Items.make(Material.RED_DYE, Lang.t(p, "duels.item.leavequeue")), "duels_leave"));
         inv.setItem(8, Items.tag(Items.make(Material.OAK_DOOR, Lang.t(p, "duels.item.hub")), "duels_hub"));
     }
@@ -628,6 +637,7 @@ public final class Duels implements Listener {
             case "duels_stats" -> stats(p);
             case "duels_bot" -> botMenu(p);
             case "wardrobe" -> Menus.wardrobe(p);
+            case "gadget" -> plugin.cosmetics().useGadget(p);
             case "duels_leave" -> leaveQueue(p);
             case "duels_hub" -> {
                 leaveQueue(p);

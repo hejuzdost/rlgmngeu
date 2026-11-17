@@ -530,8 +530,9 @@ public final class Menus {
             // only the gadget's hotbar slot changes: handing out the whole lobby inventory again used to take the
             // worn cosmetics off (they only came back after the gadget was used)
             Cosmetic g = Cosmetics.byId(d.gadget);
-            boolean here = pl.lobby().isLobby(p.getWorld()) || pl.duels().isWorld(p.getWorld()) && !pl.duels().fighting(p);
-            if (here && !pl.cosmetics().isOff(p)) p.getInventory().setItem(4, g == null ? null : pl.cosmetics().gadgetItem(p, g));
+            // the Duels lobby has its own items (the gadget in slot 5 there), the hub has it in slot 4
+            if (pl.duels().isWorld(p.getWorld()) && !pl.duels().fighting(p)) pl.duels().lobbyItems(p);
+            else if (pl.lobby().isLobby(p.getWorld()) && !pl.cosmetics().isOff(p)) p.getInventory().setItem(4, g == null ? null : pl.cosmetics().gadgetItem(p, g));
             refreshWorn(p, false);
         } else refreshWorn(p, false);
         category(p, c.kind());
