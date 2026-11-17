@@ -95,7 +95,19 @@ public final class MapEdits implements Listener {
         // edit worlds left over from the last run (never loaded at startup)
         File[] old = dimensions().listFiles((d, n) -> n.startsWith(PREFIX));
         if (old != null) for (File f : old) deleteDir(f);
+        // worlds of things taken off the server (the casino): put aside once, before anything loads them
+        for (String gone : REMOVED_WORLDS) {
+            File dir = folder(gone);
+            if (!dir.isDirectory()) continue;
+            File to = new File(plugin.getDataFolder(), "removed-worlds/" + gone + "-" + java.time.LocalDate.now());
+            to.getParentFile().mkdirs();
+            if (dir.renameTo(to)) plugin.getLogger().info("The world " + gone + " is gone from the server (kept in " + to.getPath() + ")");
+            else plugin.getLogger().warning("Could not put the removed world " + gone + " aside");
+        }
     }
+
+    /** Worlds of parts the server no longer has; their folders are moved aside on the next start. */
+    private static final String[] REMOVED_WORLDS = {"casino"};
 
     public void start() {
         Bukkit.getScheduler().runTaskTimer(plugin, this::sweep, 20L * 60, 20L * 60);
