@@ -58,7 +58,133 @@ public final class PackIcons {
         for (int v : CHIPS) m.put(chip(v), chipImage(v));
         for (int t = 0; t < 8; t++) m.put(ore(t), oreImage(t));
         m.put("crest", crest());
+        m.put("duels_lobby", duelsBack());
+        m.put("duels_unranked", crossedSwords(new int[]{0xFFF4F7FA, 0xFFC4CCD6, 0xFF8C96A4}, 0xFF3A6BD8, 0xFF7A4A24, 0xFFC4CCD6, false));
+        m.put("duels_ranked", crossedSwords(new int[]{0xFFFFF2A8, 0xFFFFC628, 0xFFC08A00}, 0xFFE0283C, 0xFF5A1A6E, 0xFFFF3A4C, true));
+        m.put("duels_bot", robotHead());
+        m.put("duels_stats", statsBoard());
         return m;
+    }
+
+    // ---------------------------------------------------------------- the Duels lobby hotbar
+
+    /** Every clear pixel next to a drawn one becomes the outline colour (the dark Minecraft item edge). */
+    private static void outline(BufferedImage i, int c) {
+        int w = i.getWidth(), h = i.getHeight();
+        boolean[][] solid = new boolean[w][h];
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) solid[x][y] = (i.getRGB(x, y) >>> 24) != 0;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            if (solid[x][y]) continue;
+            boolean near = x > 0 && solid[x - 1][y] || x < w - 1 && solid[x + 1][y] || y > 0 && solid[x][y - 1] || y < h - 1 && solid[x][y + 1];
+            if (near) i.setRGB(x, y, c);
+        }
+    }
+
+    /** A picture from rows of letters ('.' = clear) and a palette of letter -> colour. */
+    private static BufferedImage grid(Map<Character, Integer> pal, String... rows) {
+        BufferedImage i = new BufferedImage(rows[0].length(), rows.length, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < rows.length; y++) for (int x = 0; x < rows[y].length(); x++) {
+            Integer c = pal.get(rows[y].charAt(x));
+            if (c != null) i.setRGB(x, y, c);
+        }
+        return i;
+    }
+
+    /** Back to the lobby: a red arrow turning back, with a light top edge. */
+    private static BufferedImage duelsBack() {
+        Map<Character, Integer> pal = Map.of('O', 0xFF3A0006, 'R', 0xFFD81E2C, 'L', 0xFFFF7A7A, 'D', 0xFF8E0A18);
+        return grid(pal,
+                "................",
+                "................",
+                "....O...........",
+                "...ORO..........",
+                "..ORRROOOOOO....",
+                ".ORLLLLLLLLLLO..",
+                "ORRRRRRRRRRRRRO.",
+                ".ORDDOOOOOODRRRO",
+                "..ODO......ORRDO",
+                "...O.......ORRDO",
+                "...........ORRDO",
+                "..........ORRDO.",
+                ".....OOOOORRRDO.",
+                ".....OLLLRRRDO..",
+                ".....OOOOOOOO...",
+                "................");
+    }
+
+    /** Two swords crossed: tips in the top corners, hilts in the bottom ones; blade colours (light, middle, dark), guard, grip, pommel; {@code gem} adds a jewel between the tips. */
+    private static BufferedImage crossedSwords(int[] blade, int guard, int grip, int pommel, boolean gem) {
+        BufferedImage i = img();
+        // the right one first, so the left one lies on top where they cross
+        for (int side = 1; side >= 0; side--) {
+            boolean flip = side == 1;
+            java.util.function.IntUnaryOperator fx = x -> flip ? 15 - x : x;
+            for (int k = 0; k <= 9; k++) {
+                px(i, fx.applyAsInt(1 + k), 1 + k, k < 2 ? blade[0] : blade[1]);
+                px(i, fx.applyAsInt(2 + k), 1 + k, k > 6 ? blade[2] : blade[0]);
+            }
+            // a short guard close to the corner, so the two hilts stay apart
+            for (int[] g : new int[][]{{10, 12}, {11, 11}, {12, 10}}) px(i, fx.applyAsInt(g[0]), g[1], guard);
+            px(i, fx.applyAsInt(12), 12, grip);
+            px(i, fx.applyAsInt(13), 13, grip);
+            px(i, fx.applyAsInt(14), 14, pommel);
+        }
+        if (gem) {
+            for (int[] d : new int[][]{{7, 0}, {8, 0}, {6, 1}, {9, 1}, {7, 2}, {8, 2}}) px(i, d[0], d[1], 0xFFFFC21A);
+            for (int[] d : new int[][]{{7, 1}, {8, 1}}) px(i, d[0], d[1], 0xFFFF3A4C);
+        }
+        outline(i, 0xFF141018);
+        return i;
+    }
+
+    /** A robot's head: grey metal, glowing cyan eyes, a grille mouth, bolts at the sides and an antenna with a red light. */
+    private static BufferedImage robotHead() {
+        Map<Character, Integer> pal = Map.of('M', 0xFF9AA4B2, 'H', 0xFFCDD5DF, 'S', 0xFF5E6878, 'E', 0xFF4FF0FF, 'G', 0xFFB8FBFF,
+                'K', 0xFF1C2230, 'A', 0xFF7E8898, 'R', 0xFFFF3040, 'B', 0xFF3A4252);
+        BufferedImage i = grid(pal,
+                ".......R........",
+                "......RRR.......",
+                ".......A........",
+                ".......A........",
+                "..HHHHHHHHHHHH..",
+                "..HMMMMMMMMMMS..",
+                "..HMMMMMMMMMMS..",
+                ".BHMGEEMMGEEMSB.",
+                ".BHMEEEMMEEEMSB.",
+                "..HMMMMMMMMMMS..",
+                "..HMMMMMMMMMMS..",
+                "..HMMKMKMKMKMS..",
+                "..HMMKMKMKMKMS..",
+                "..HMMMMMMMMMMS..",
+                "..SSSSSSSSSSSS..",
+                "................");
+        outline(i, 0xFF10141C);
+        return i;
+    }
+
+    /** Statistics: a dark board with three rising bars (red, gold, green) and an arrow going up. */
+    private static BufferedImage statsBoard() {
+        Map<Character, Integer> pal = Map.of('F', 0xFF2A2E3A, 'B', 0xFF4A5164, 'R', 0xFFE0283C, 'r', 0xFFFF7A7A, 'Y', 0xFFFFC21A,
+                'y', 0xFFFFE99A, 'G', 0xFF3CCB5A, 'g', 0xFFAEF5BE, 'W', 0xFFF2F2F2, 'L', 0xFF8C94A8);
+        BufferedImage i = grid(pal,
+                "................",
+                ".BBBBBBBBBBBBBB.",
+                ".BFFFFFFFFFFWWB.",
+                ".BFFFFFFFFFFFWB.",
+                ".BFFFFFFFgGFWFB.",
+                ".BFFFFFFFGGWFFB.",
+                ".BFFFFyYFGGFFFB.",
+                ".BFFFFYYFGGFFFB.",
+                ".BFFFFYYFGGFFFB.",
+                ".BFrRFYYFGGFFFB.",
+                ".BFRRFYYFGGFFFB.",
+                ".BFRRFYYFGGFFFB.",
+                ".BLLLLLLLLLLLLB.",
+                ".BFFFFFFFFFFFFB.",
+                ".BBBBBBBBBBBBBB.",
+                "................");
+        outline(i, 0xFF0E1018);
+        return i;
     }
 
     // ---------------------------------------------------------------- the crest (R in the shield, as in the logo)

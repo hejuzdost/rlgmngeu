@@ -605,10 +605,11 @@ public final class Duels implements Listener {
     private void items(Player p) {
         PlayerInventory inv = p.getInventory();
         inv.clear();
-        inv.setItem(0, Items.tag(Items.make(Material.IRON_SWORD, Lang.t(p, "duels.item.unranked"), Lang.lines(p, "duels.item.unranked.lore")), "duels_unranked"));
-        inv.setItem(1, Items.tag(Items.make(Material.DIAMOND_SWORD, Lang.t(p, "duels.item.ranked"), Lang.lines(p, "duels.item.ranked.lore")), "duels_ranked"));
-        inv.setItem(2, Items.tag(Items.make(Material.ZOMBIE_HEAD, Lang.t(p, "duels.item.bot"), Lang.lines(p, "duels.item.bot.lore")), "duels_bot"));
-        inv.setItem(4, Items.tag(Items.make(Material.BOOK, Lang.t(p, "duels.item.stats")), "duels_stats"));
+        // our own icons from the resource pack (the vanilla item shows without it)
+        inv.setItem(0, Items.tag(PackIcons.model(Items.make(Material.IRON_SWORD, Lang.t(p, "duels.item.unranked"), Lang.lines(p, "duels.item.unranked.lore")), "duels_unranked"), "duels_unranked"));
+        inv.setItem(1, Items.tag(PackIcons.model(Items.make(Material.DIAMOND_SWORD, Lang.t(p, "duels.item.ranked"), Lang.lines(p, "duels.item.ranked.lore")), "duels_ranked"), "duels_ranked"));
+        inv.setItem(2, Items.tag(PackIcons.model(Items.make(Material.ZOMBIE_HEAD, Lang.t(p, "duels.item.bot"), Lang.lines(p, "duels.item.bot.lore")), "duels_bot"), "duels_bot"));
+        inv.setItem(4, Items.tag(PackIcons.model(Items.make(Material.BOOK, Lang.t(p, "duels.item.stats")), "duels_stats"), "duels_stats"));
         if (!plugin.cosmetics().isOff(p)) {
             inv.setItem(6, Items.tag(Items.make(Material.ARMOR_STAND, Lang.t(p, "item.wardrobe.name"), Lang.lines(p, "item.wardrobe.lore")), "wardrobe"));
             // the chosen gadget, to play with while waiting (slot 5: slot 4 is the stats book here)
@@ -616,7 +617,7 @@ public final class Duels implements Listener {
             if (g != null) inv.setItem(5, plugin.cosmetics().gadgetItem(p, g));
         }
         if (inQueue(p)) inv.setItem(7, Items.tag(Items.make(Material.RED_DYE, Lang.t(p, "duels.item.leavequeue")), "duels_leave"));
-        inv.setItem(8, Items.tag(Items.make(Material.OAK_DOOR, Lang.t(p, "duels.item.hub")), "duels_hub"));
+        inv.setItem(8, Items.tag(PackIcons.model(Items.make(Material.RED_DYE, Lang.t(p, "duels.item.hub")), "duels_lobby"), "duels_hub"));
     }
 
     @EventHandler(priority = EventPriority.HIGH)
