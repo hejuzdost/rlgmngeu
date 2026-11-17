@@ -185,8 +185,8 @@ public final class Duels implements Listener {
     /** Pending challenges: target -> (challenger, mode, old). */
     private final Map<UUID, Object[]> challenges = new HashMap<>();
     private int nextMatch = 1;
-    private TextDisplay board;
-    private int boardMode;
+    /** The mode stations and the hall of fame south of the plaza. */
+    private DuelsHall hall;
 
     public Duels(RedlineCore plugin) {
         this.plugin = plugin;
@@ -247,7 +247,6 @@ public final class Duels implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (QueueKey k : new ArrayList<>(queues.keySet())) if (k.ranked() && queues.get(k).size() >= 2) tryMatch(k);
         }, 40L, 40L);
-        Bukkit.getScheduler().runTaskTimer(plugin, this::refreshBoard, 100L, 160L);
     }
 
     private void paste(String resource, int cx, int cz, Runnable done) {
@@ -313,15 +312,10 @@ public final class Duels implements Listener {
         for (int i = 0; i < autoPvp.size(); i++) pvpArenas.add(edited("pvp", i, autoPvp.get(i)));
         for (int i = 0; i < autoSumo.size(); i++) sumoArenas.add(edited("sumo", i, autoSumo.get(i)));
         world.setSpawnLocation(lobby);
-        if (board != null) board.remove();
-        board = world.spawn(lobby.clone().add(0, 3.2, 6), TextDisplay.class, t -> {
-            t.setBillboard(Display.Billboard.CENTER);
-            t.setBackgroundColor(Color.fromARGB(150, 10, 0, 0));
-            t.setShadowed(true);
-            t.setPersistent(false);
-            t.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(1.1f, 1.1f, 1.1f), new AxisAngle4f()));
-        });
-        refreshBoard();
+        if (hall == null) {
+            hall = new DuelsHall(plugin, this);
+            hall.build(world, hall::spawn);
+        }
         plugin.getLogger().info("Duels: lobby at " + lobby.toVector() + ", " + pvpArenas.size() + " PvP arenas, " + sumoArenas.size() + " sumo arenas");
     }
 
@@ -625,6 +619,11 @@ public final class Duels implements Listener {
         Player p = e.getPlayer();
         if (!isWorld(p.getWorld()) || fighting(p)) return;
         if (e.getAction() == Action.PHYSICAL) return;
+        // a station's figure was just clicked: its menu is open, the item in hand must not open another over it
+        if (hall != null && hall.justClicked(p)) {
+            e.setCancelled(true);
+            return;
+        }
         String tag = Items.tag(e.getItem());
         if (tag == null) {
             if (p.getGameMode() != GameMode.CREATIVE) e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
@@ -1346,20 +1345,64 @@ public final class Duels implements Listener {
         if (!elo.isEmpty()) p.sendMessage(Text.mm(Lang.t(p, "duels.team.tag") + elo));
     }
 
-    /** The ranked leaderboard in the lobby: the best ranks (one ELO for all modes, the number itself stays hidden). */
-    private void refreshBoard() {
-        if (board == null || !board.isValid()) return;
-        List<PlayerData> top = new ArrayList<>(plugin.dataStore().all().values());
-        top.removeIf(d -> d.name == null || !DuelRank.placed(d));
-        top.sort((x, y) -> Integer.compare(y.rankedElo, x.rankedElo));
-        StringBuilder sb = new StringBuilder("<red><bold>RANKED DUELS</bold>\n<gray>Top 10\n");
-        for (int i = 0; i < 10; i++) {
-            if (i < top.size()) {
-                DuelRank.Tier t = DuelRank.of(top.get(i).rankedElo);
-                sb.append("\n<gold>#").append(i + 1).append(" <white>").append(DuelRank.glyph(t)).append(" ").append(top.get(i).name).append(" ").append(t.color()).append(t.label());
-            } else sb.append("\n<dark_gray>#").append(i + 1).append(" ---");
-        }
-        board.text(Text.mm(sb.toString()));
+    // ---------------------------------------------------------------- the stations in the hall (DuelsHall)
+
+    /** Players waiting for this mode (both styles, normal and ranked). */
+    public int waiting(Mode mode) {
+        int n = 0;
+        for (var en : queues.entrySet()) if (en.getKey().mode() == mode) n += en.getValue().size();
+        return n;
+    }
+
+    /** Players in matches of this mode right now (the AI's figure not counted). */
+    public int playing(Mode mode) {
+        int n = 0;
+        for (Match m : new java.util.HashSet<>(matches.values())) if (m.mode == mode && !m.over) n += m.online().size();
+        return n;
+    }
+
+    /** Players in the Duels world who are not fighting. */
+    public int lobbyCount() {
+        return world == null ? 0 : (int) world.getPlayers().stream().filter(p -> !matches.containsKey(p.getUniqueId())).count();
+    }
+
+    /** Matches being fought. */
+    public int matchCount() {
+        return new java.util.HashSet<>(matches.values()).size();
+    }
+
+    /** A station's figure was clicked: this mode normal, ranked or against the AI. */
+    public void stationMenu(Player p, Mode mode) {
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "duels.hall.menu.title", mode.name));
+        PlayerData d = plugin.data(p);
+        List<String> info = new ArrayList<>(Lang.lines(p, "duels.mode." + mode.key() + ".lore"));
+        info.add("");
+        info.add(Lang.t(p, "duels.mode.queue", waiting(mode), playing(mode)));
+        m.set(4, Items.make(mode.icon, "<red><bold>" + mode.name, info));
+        int normal = queues.get(new QueueKey(mode, true, false)).size() + queues.get(new QueueKey(mode, false, false)).size();
+        int ranked = queues.get(new QueueKey(mode, true, true)).size() + queues.get(new QueueKey(mode, false, true)).size();
+        ItemStack a = Items.make(Material.IRON_SWORD, Lang.t(p, "duels.hall.menu.normal"), Lang.lines(p, "duels.hall.menu.normal.lore", normal, d.duelWins, d.duelLosses));
+        if (normal > 0) Items.glow(a);
+        m.set(11, a, e -> {
+            if (mode.modernOnly) choose(p, mode, false, false, null);
+            else styleMenu(p, mode, false, null);
+        });
+        ItemStack b = Items.make(Material.DIAMOND_SWORD, Lang.t(p, "duels.hall.menu.ranked"), Lang.lines(p, "duels.hall.menu.ranked.lore", ranked, rankText(p, d)));
+        if (ranked > 0) Items.glow(b);
+        m.set(13, b, e -> {
+            if (mode.modernOnly) choose(p, mode, false, true, null);
+            else styleMenu(p, mode, true, null);
+        });
+        if (java.util.Arrays.asList(BOT_MODES).contains(mode))
+            m.set(15, Items.make(Material.ZOMBIE_HEAD, Lang.t(p, "duels.hall.menu.bot"), Lang.lines(p, "duels.hall.menu.bot.lore", d.duelBotWins, d.duelBotLosses)), e -> botLevelMenu(p, mode));
+        else m.set(15, Items.make(Material.GRAY_DYE, Lang.t(p, "duels.hall.menu.nobot"), Lang.lines(p, "duels.hall.menu.nobot.lore")));
+        if (inQueue(p)) m.set(22, Items.make(Material.RED_DYE, Lang.t(p, "duels.item.leavequeue")), e -> {
+            p.closeInventory();
+            leaveQueue(p);
+        });
+        m.set(18, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
+        m.fill(Material.GRAY_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
     }
 
     // ---------------------------------------------------------------- sidebar

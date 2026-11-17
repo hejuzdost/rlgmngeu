@@ -315,7 +315,7 @@ public final class Leaderboards implements org.bukkit.event.Listener {
      * The skin a statue wears: what the player wears right now when online, else the skin they picked with
      * /skin, else the Mojang skin of their name (warez names without one keep the default look).
      */
-    private java.util.concurrent.CompletableFuture<Disguise.Skin> skinOf(String name) {
+    java.util.concurrent.CompletableFuture<Disguise.Skin> skinOf(String name) {
         Player online = Bukkit.getPlayerExact(name);
         if (online != null) for (ProfileProperty pp : online.getPlayerProfile().getProperties())
             if (pp.getName().equals("textures") && pp.getSignature() != null)
