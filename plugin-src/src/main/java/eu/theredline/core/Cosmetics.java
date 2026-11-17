@@ -224,7 +224,7 @@ public final class Cosmetics {
             cage("redline_cage", Rarity.RELIC, Material.REDSTONE_BLOCK, "RED_STAINED_GLASS|RED_NETHER_BRICKS|REDLINE"),
             // badges after the name (the RLGMNG shield with a pictogram)
             // the winner's sound and animation in the victory show
-            // music for the lobby and the casino (CC0 electronic tracks from OpenGameArt): extra = sound key | length in seconds
+            // music for the lobby (CC0 electronic tracks from OpenGameArt): extra = sound key | length in seconds
             new Cosmetic("music_oldskool", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_CAT, "rlgmng:music.oldskool|32"),
             new Cosmetic("music_revelation", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_FAR, "rlgmng:music.revelation|60"),
             new Cosmetic("music_start_of_rise", Kind.MUSIC, Rarity.COMMON, Material.MUSIC_DISC_MALL, "rlgmng:music.start_of_rise|60"),

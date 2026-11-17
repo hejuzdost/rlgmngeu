@@ -635,7 +635,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                 .addField("🆘 Pomoc", mention("helper") + " zeptej se bota\n" + mention("tickets") + " tickety\n" + mention("ideas") + " tvoje nápady", true)
                 .addField("🎉 Zábava", mention("giveaway") + " soutěže\n" + mention("levels") + " levely za aktivitu\n" + mention("counting") + " počítání", true)
                 .addField("⭐ Redline Originals", "Tři hry, které jsme vyrobili ručně: **Bublina** · **Katastrofy** · **Redline Factory**", false)
-                .addField("🎲 Další hry", "BedWars · Murder Mystery · Find the Spy · Pillars · Speed Builders · Build Battle · Party Games · Block Party · Duels · Parkour · Survival · Skyblock · Casino", false)
+                .addField("🎲 Další hry", "BedWars · Murder Mystery · Find the Spy · Pillars · Speed Builders · Build Battle · Party Games · Block Party · Duels · Parkour · Survival · Skyblock", false)
                 .build(), List.of(Button.link(INVITE, "Pozvat kamarády")));
         post("rules", card("📜 Pravidla").setDescription(plain(Lang.t(Lang.Language.CS, "help.page.rules"))
                 + "\n\n**Discord:** žádný spam, reklama, NSFW ani urážky. Piš do správných kanálů. Tým má poslední slovo.").build(), List.of());
@@ -1276,7 +1276,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                         "Ve hře `/chyba <popis>` (pošle i obrázek místa), nebo tlačítko v " + mention("tickets") + ". Za užitečná hlášení bývá odměna."),
                 new Faq(new String[]{"hry", "minihr", "co hrat", "hlavni", "original", "redline original", "bublina", "katastrofy", "factory", "bedwars", "murder", "pillars", "speed builders", "build battle", "block party", "duel", "spy", "spion", "party games"}, "🎲 Hry",
                         "Redline Originals, naše ručně vyrobené hry: **Bublina** (survival s mluvící koulí), **Katastrofy** a **Redline Factory**.\nDalší hry: BedWars (Solos/Duos/Quads), Murder Mystery, Find the Spy, Pillars, Speed Builders, Build Battle, Party Games, Block Party, Duels, Parkour, "
-                                + "Survival, Skyblock a Casino.\nVšechno najdeš v lobby přes **kompas** nebo u NPC."),
+                                + "Survival a Skyblock.\nVšechno najdeš v lobby přes **kompas** nebo u NPC."),
                 new Faq(new String[]{"coin", "penize", "vydelat", "gg"}, "🪙 Coiny",
                         "Coiny dostáváš za hry (výhry, zabití), denní odměnu u kurýra, za GG po hře (25), za propojení Discordu (500) a za úrovně.\nVIP dává víc coinů z her."),
                 new Faq(new String[]{"bedn", "crate", "kosmetik", "klobou", "kridl", "plast", "gadget", "satnik"}, "🎁 Bedny a kosmetika",

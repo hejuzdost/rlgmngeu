@@ -106,10 +106,7 @@ public final class Npcs implements Listener {
                         l -> "<aqua>" + PackIcons.title("SKYBLOCK") + "\n" + Lang.t(l, "npc.playing", plugin.skyblock().playingCount()),
                         p -> plugin.skyblock().enter(p)),
                 new Def("npc:fisherman", false, at("fisher"), 45, Material.FISHING_ROD, null,
-                        l -> "<aqua>" + PackIcons.title(Lang.t(l, "npc.fisher")) + "\n" + Lang.t(l, "npc.fisher.sub"), p -> Lang.msg(p, "npc.fisher.tip")),
-                new Def("npc:croupier", false, at("casino"), -45, Material.GOLD_INGOT, Material.GOLDEN_HELMET,
-                        l -> "<gradient:#ffd36a:#ff7a1a>" + PackIcons.title("CASINO") + "</gradient>\n" + Lang.t(l, "npc.casino"),
-                        p -> plugin.casino().enter(p))));
+                        l -> "<aqua>" + PackIcons.title(Lang.t(l, "npc.fisher")) + "\n" + Lang.t(l, "npc.fisher.sub"), p -> Lang.msg(p, "npc.fisher.tip"))));
         // the hub has a platform for each of these too
         if (at("quests") != null) defs.add(new Def("npc:sage", false, at("quests"), 90, Material.WRITABLE_BOOK, null,
                 l -> "<yellow>" + PackIcons.title(Lang.t(l, "npc.quests")) + "\n" + Lang.t(l, "npc.quests.sub"), p -> plugin.quests().menu(p)));

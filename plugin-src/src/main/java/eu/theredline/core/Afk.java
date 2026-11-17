@@ -48,7 +48,7 @@ public final class Afk implements Listener {
     private static final int FLOOR = 64;
     private static final Set<String> LOBBY_COMMANDS = Set.of("lobby", "hub", "l");
 
-    private enum Place { LOBBY, SURVIVAL, BUBBLE, SKYBLOCK, FACTORY, CASINO }
+    private enum Place { LOBBY, SURVIVAL, BUBBLE, SKYBLOCK, FACTORY }
 
     private record Cell(Place place, Location back, long at) {}
 
@@ -145,8 +145,7 @@ public final class Afk implements Listener {
         World w = p.getWorld();
         Place place = plugin.survival().isBubble(w) ? Place.BUBBLE : plugin.survival().isSurvival(w) ? Place.SURVIVAL
                 : plugin.skyblock().isSkyblock(w) ? Place.SKYBLOCK
-                : plugin.tycoon().isTycoon(w) ? Place.FACTORY
-                : plugin.casino().isCasino(w) ? Place.CASINO : Place.LOBBY;
+                : plugin.tycoon().isTycoon(w) ? Place.FACTORY : Place.LOBBY;
         Location back = plugin.lobby().isLobby(w) && !plugin.gameLobby().inside(p.getLocation()) && !plugin.busy(p) ? p.getLocation() : null;
         p.leaveVehicle();
         p.closeInventory();
@@ -181,7 +180,6 @@ public final class Afk implements Listener {
                 case BUBBLE -> plugin.survival().enterBubble(p);
                 case SKYBLOCK -> plugin.skyblock().enter(p);
                 case FACTORY -> plugin.tycoon().enter(p);
-                case CASINO -> plugin.casino().enter(p);
                 case LOBBY -> {
                     if (c.back() != null) p.teleport(c.back());
                 }

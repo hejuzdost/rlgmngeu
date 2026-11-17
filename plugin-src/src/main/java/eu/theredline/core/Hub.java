@@ -65,7 +65,6 @@ public final class Hub {
         s.put("survival", at(52.5, 9.5, 0, platform));
         s.put("skyblock", at(56.5, 9.5, 0, platform));
         s.put("tycoon", at(60.5, 9.5, 0, platform));
-        s.put("casino", at(64.5, 9.5, 0, platform));
         // south edge on pedestals, looking north: the other minigames
         s.put("blockparty", at(52.5, 31.5, 180, platform));
         s.put("pvp", at(56.5, 31.5, 180, platform));
@@ -175,7 +174,7 @@ public final class Hub {
      */
     private static void extraPlatforms(RedlineCore plugin, World w) {
         if (Worlds.needsBuild(plugin, w, "hub_platforms", 1)) build(plugin, w, new Object[][]{{48, 8, Material.PURPLE_CONCRETE}, {48, 32, Material.CYAN_CONCRETE}});
-        // the plaza rows: survival, skyblock, factory, casino in the north; block party, duels, parkour, party games in the south
+        // the plaza rows: survival, skyblock, factory in the north; block party, duels, parkour, party games in the south
         if (Worlds.needsBuild(plugin, w, "hub_pedestals", 1)) build(plugin, w, new Object[][]{
                 {52, 9, Material.GREEN_CONCRETE}, {56, 9, Material.LIGHT_BLUE_CONCRETE}, {60, 9, Material.RED_CONCRETE}, {64, 9, Material.YELLOW_CONCRETE},
                 {52, 31, Material.MAGENTA_CONCRETE}, {56, 31, Material.ORANGE_CONCRETE}, {60, 31, Material.LIME_CONCRETE}, {64, 31, Material.PINK_CONCRETE}});

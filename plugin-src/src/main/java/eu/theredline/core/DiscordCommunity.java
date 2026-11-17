@@ -56,7 +56,7 @@ final class DiscordCommunity {
             {"murder", "🔪", "Murder Mystery"}, {"duels", "⚔", "Duels"}, {"pillars", "🗼", "Pillars"},
             {"speedbuilders", "🧱", "Speed Builders"}, {"buildbattle", "🏗", "Build Battle"}, {"blockparty", "🎶", "Block Party"}, {"partygames", "🎊", "Party Games"},
             {"spy", "🕵", "Find the Spy"},
-            {"parkour", "🏃", "Parkour"}, {"survival", "🌲", "Survival"}, {"skyblock", "🏝", "Skyblock"}, {"casino", "🎰", "Casino"}};
+            {"parkour", "🏃", "Parkour"}, {"survival", "🌲", "Survival"}, {"skyblock", "🏝", "Skyblock"}};
     /** Level roles: from level, name, colour. */
     static final Object[][] LEVEL_ROLES = {{5, "⭐ Aktivní", 0x9AD0FF}, {10, "🔥 Stálice", 0xFF9F43}, {20, "💠 Veterán", 0x48DBFB},
             {35, "👑 Legenda", 0xFECA57}, {50, "🌌 Mýtus", 0xA55EEA}};

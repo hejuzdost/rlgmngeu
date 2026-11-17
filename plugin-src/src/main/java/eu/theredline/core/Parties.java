@@ -116,7 +116,7 @@ public final class Parties implements Listener {
         for (Player m : others(pt)) {
             if (target.inQueue(m)) { brought++; continue; }
             if (!movable(m, leader)) continue;
-            // games are joined from the lobby: from the Duels lobby, casino or factory first back there
+            // games are joined from the lobby: from the Duels lobby or factory first back there
             if (!plugin.lobby().isLobby(m.getWorld())) plugin.lobby().sendToLobby(m, true);
             plugin.leaveQueues(m);
             target.join(m);
@@ -128,7 +128,7 @@ public final class Parties implements Listener {
         if (brought > 0) Lang.msg(leader, "party.brought", brought);
     }
 
-    /** The leader went to the Duels lobby, survival, skyblock, the factory or the casino: the party comes too. */
+    /** The leader went to the Duels lobby, survival, skyblock, or the factory: the party comes too. */
     public void followTo(Player leader, String dest) {
         Party pt = led(leader);
         if (pt == null) return;
@@ -144,7 +144,7 @@ public final class Parties implements Listener {
         if (brought > 0) Lang.msg(leader, "party.brought", brought);
     }
 
-    /** The leader got into the Duels lobby, survival, skyblock, the factory or the casino (any way): the party comes. */
+    /** The leader got into the Duels lobby, survival, skyblock, or the factory (any way): the party comes. */
     @EventHandler
     public void onWorld(org.bukkit.event.player.PlayerChangedWorldEvent e) {
         Player p = e.getPlayer();
@@ -165,7 +165,7 @@ public final class Parties implements Listener {
             {"bp", Material.MUSIC_DISC_CAT, "<light_purple><bold>Block Party"}, {"spb", Material.SEA_LANTERN, "<aqua><bold>Speed Builders"},
             {"bb", Material.BRICKS, "<light_purple><bold>Build Battle"}, {"spy", Material.SPYGLASS, "<aqua><bold>Find the Spy"}, {"duels", Material.DIAMOND_SWORD, "<red><bold>Duels"},
             {"survival", Material.GRASS_BLOCK, "<green><bold>Survival"}, {"bubble", Material.HEART_OF_THE_SEA, "<light_purple><bold>Bublina Survival"}, {"skyblock", Material.OAK_SAPLING, "<aqua><bold>Skyblock"},
-            {"tycoon", Material.DROPPER, "<red><bold>Redline Factory"}, {"casino", Material.GOLD_INGOT, "<gold><bold>Casino"},
+            {"tycoon", Material.DROPPER, "<red><bold>Redline Factory"},
             {"lobby", Material.LODESTONE, "<white><bold>Lobby"}};
 
     private static String alias(String s) {
@@ -180,7 +180,6 @@ public final class Parties implements Listener {
             case "findthespy", "fts", "spion" -> "spy";
             case "duel", "pvp" -> "duels";
             case "factory", "tovarna" -> "tycoon";
-            case "kasino" -> "casino";
             case "bublina", "bubbles" -> "bubble";
             case "hub", "spawn" -> "lobby";
             case "ke", "mne", "me", "here", "tady" -> "here";
@@ -210,7 +209,6 @@ public final class Parties implements Listener {
         if (plugin.survival().isSurvival(w)) return "survival";
         if (plugin.skyblock().isSkyblock(w)) return "skyblock";
         if (plugin.tycoon().isTycoon(w)) return "tycoon";
-        if (plugin.casino().isCasino(w)) return "casino";
         if (plugin.lobby().isLobby(w) && !plugin.gameLobby().inside(p.getLocation())) return "lobby";
         return "";
     }
@@ -223,7 +221,6 @@ public final class Parties implements Listener {
             case "bubble" -> plugin.survival().enterBubble(p);
             case "skyblock" -> plugin.skyblock().enter(p);
             case "tycoon" -> plugin.tycoon().enter(p);
-            case "casino" -> plugin.casino().enter(p);
             case "lobby" -> {
                 plugin.leaveQueues(p);
                 plugin.lobby().sendToLobby(p, true);

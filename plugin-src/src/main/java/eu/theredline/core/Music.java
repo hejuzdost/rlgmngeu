@@ -34,7 +34,6 @@ public final class Music implements Listener {
     private boolean here(Player p) {
         if (!plugin.accounts().authenticated(p) || plugin.cosmetics().isOff(p)) return false;
         if (plugin.lobby().isLobby(p.getWorld())) return !plugin.busy(p) && !plugin.crates().inSession(p);
-        if (plugin.casino().isCasino(p.getWorld())) return !plugin.busy(p);
         return plugin.duels().isWorld(p.getWorld()) && !plugin.duels().fighting(p);
     }
 

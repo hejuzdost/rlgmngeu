@@ -27,7 +27,6 @@ import java.util.UUID;
 
 /**
  * Slime pads in the lobby: step on one and you fly in an arc to the island it points at.
- * Also the casino doorway (walking in takes you inside).
  */
 public final class LaunchPads implements Listener {
     private static final String TAG = "rl_plugin_holo", SEAT = "rl_pad_seat";
@@ -65,10 +64,6 @@ public final class LaunchPads implements Listener {
         Player p = e.getPlayer();
         if (!plugin.lobby().isLobby(p.getWorld()) || p.getGameMode() == GameMode.SPECTATOR || flying.contains(p.getUniqueId())) return;
         int bx = e.getTo().getBlockX(), by = e.getTo().getBlockY(), bz = e.getTo().getBlockZ();
-        if (by == LobbyBuilder.Y + 1 && bx == LobbyBuilder.CASINO_DOOR[0] && bz == LobbyBuilder.CASINO_DOOR[1]) {
-            if (!plugin.busy(p)) plugin.casino().enter(p);
-            return;
-        }
         if (by != LobbyBuilder.Y + 1 || e.getTo().clone().add(0, -0.5, 0).getBlock().getType() != Material.SLIME_BLOCK) return;
         for (LobbyBuilder.Pad pad : LobbyBuilder.PADS) {
             if (Math.abs(bx - pad.x()) > 1 || Math.abs(bz - pad.z()) > 1) continue;

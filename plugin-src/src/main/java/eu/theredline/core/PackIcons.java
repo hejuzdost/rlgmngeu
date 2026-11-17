@@ -10,7 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Pixel art drawn into the resource pack by code: playing cards and casino chips, tycoon ores,
+ * Pixel art drawn into the resource pack by code: playing cards and chips, tycoon ores,
  * the boss bar skins, the HUD icons (timer, checkpoint, cash) and the RLGMNG title font.
  */
 public final class PackIcons {

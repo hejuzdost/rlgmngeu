@@ -86,7 +86,6 @@ public final class Boards {
         if (pl.survival().isSurvival(w)) survival(pl, p);
         else if (pl.skyblock().isSkyblock(w)) section(pl, p, "Skyblock", "<aqua><bold>☁ SKYBLOCK", pl.skyblock().board(p));
         else if (pl.tycoon().isTycoon(w)) section(pl, p, "Factory", "<red><bold>⚙ REDLINE FACTORY", pl.tycoon().board(p));
-        else if (pl.casino().isCasino(w)) section(pl, p, "Casino", "<gold><bold>♦ CASINO", casinoLines(pl, p));
         else if (pl.parkour().isCourseWorld(w)) section(pl, p, "Parkour", "<green><bold>⛰ PARKOUR", pl.parkour().board(p));
         else if (PartyGames.isWorld(w.getName())) {
             for (PartyGames a : pl.partyGames().all()) if (a.isArena(w)) game(p, "Party Games", "<gold><bold>★ PARTY GAMES", a.board(p));
@@ -105,15 +104,6 @@ public final class Boards {
             if (pl.gameLobby().inside(p.getLocation())) waiting(pl, p);
             else lobby(pl, p);
         }
-    }
-
-    private static List<String> casinoLines(RedlineCore pl, Player p) {
-        boolean free = pl.data(p).casinoSpinDay != LocalDate.now().toEpochDay();
-        List<String> l = new ArrayList<>();
-        l.add(Lang.t(p, "sb.casino.wheel", Lang.t(p, free ? "sb.casino.ready" : "sb.casino.used")));
-        l.add(Lang.t(p, "sb.casino.jackpot", Text.fmt(pl.casino().jackpot())));
-        l.add(Lang.t(p, "sb.casino.games"));
-        return l;
     }
 
     /**

@@ -421,8 +421,7 @@ public final class GameLobby implements Listener {
         if (eu.theredline.core.spb.SpeedBuilders.isWorld(world.getName())) return "spb";
         if (plugin.survival().isBubble(world)) return "bubble";
         if (plugin.survival().isSurvival(world)) return "survival";
-        // the casino and the parkour courses are servers of their own: their players see (and chat with) only each other
-        if (plugin.casino().isCasino(world)) return "casino";
+        // the parkour courses are a server of their own: their players see (and chat with) only each other
         if (plugin.parkour().isCourseWorld(world)) return "parkour";
         if (BlockParty.isWorld(world.getName())) return "bp";
         if (eu.theredline.core.dis.Disasters.isWorld(world.getName())) return "dis";
@@ -451,11 +450,10 @@ public final class GameLobby implements Listener {
 
     /**
      * Where news about a player belongs (a rebirth, a jackpot, a level, a legendary fish...): the player's
-     * zone - their game, the hub, survival, skyblock, the factory... with the casino on its own. Only VIP
+     * zone - their game, the hub, survival, skyblock, the factory... Only VIP
      * news and the server's own notices go to everyone.
      */
     public String newsZone(Player p) {
-        if (plugin.casino().isCasino(p.getWorld())) return "casino";
         return zone(p);
     }
 
@@ -520,12 +518,10 @@ public final class GameLobby implements Listener {
             case "afk" -> "AFK";
             case "survival" -> "Survival";
             case "bubble" -> Lang.t(p, "bub.surv.plain");
-            case "casino" -> "Casino";
             case "parkour" -> "Parkour";
             default -> zone.startsWith("duels") ? "Duels"
                     : plugin.skyblock().isSkyblock(w) ? "Skyblock"
                     : plugin.tycoon().isTycoon(w) ? "Redline Factory"
-                    : plugin.casino().isCasino(w) ? "Casino"
                     : plugin.parkour().isCourseWorld(w) ? "Parkour"
                     : plugin.lobby().isLobby(w) && inside(p.getLocation()) ? "Game Lobby" : "Lobby";
         };

@@ -31,7 +31,7 @@ public final class Menu implements InventoryHolder {
         inv = Bukkit.createInventory(this, rows * 9, Text.mm(backgrounds() ? PackArt.panel(rows, theme) + theme.title + title : title));
     }
 
-    /** A menu drawn in one of the themed panels (casino felt, shop wood, crates, tycoon, admin). */
+    /** A menu drawn in one of the themed panels (felt, shop wood, crates, tycoon, admin). */
     public static Menu themed(PackArt.Theme theme, int rows, String title) {
         return new Menu(rows, title, theme);
     }

@@ -23,7 +23,6 @@ public final class CommandGate implements Listener {
             Map.entry("survival", "survival"), Map.entry("smp", "survival"),
             Map.entry("bublina", "bubble"), Map.entry("bub", "bubble"), Map.entry("bubbles", "bubble"),
             Map.entry("tycoon", "tycoon"), Map.entry("tovarna", "tycoon"), Map.entry("factory", "tycoon"),
-            Map.entry("casino", "casino"), Map.entry("kasino", "casino"),
             Map.entry("is", "skyblock"), Map.entry("island", "skyblock"), Map.entry("ostrov", "skyblock"),
             Map.entry("skyblock", "skyblock"), Map.entry("sb", "skyblock"));
 
@@ -79,7 +78,6 @@ public final class CommandGate implements Listener {
             case "survival" -> plugin.survival().isSurvival(w);
             case "bubble" -> plugin.survival().isBubble(w);
             case "tycoon" -> plugin.tycoon().isTycoon(w);
-            case "casino" -> plugin.casino().isCasino(w);
             default -> plugin.skyblock().isSkyblock(w);
         };
         if (there || inLobby) return;

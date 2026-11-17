@@ -73,7 +73,6 @@ public final class RedlineCore extends JavaPlugin {
     private LogoBoard logoBoard;
     private SurvivalExtras extras;
     private Market market;
-    private Casino casino;
     private Skyblock skyblock;
     private LaunchPads pads;
     private SurvivalSpawn sspawn;
@@ -195,7 +194,6 @@ public final class RedlineCore extends JavaPlugin {
         extras = new SurvivalExtras(this);
         market = new Market(this);
         market.load();
-        casino = new Casino(this);
         skyblock = new Skyblock(this);
         pads = new LaunchPads(this);
         sspawn = new SurvivalSpawn(this);
@@ -228,7 +226,7 @@ public final class RedlineCore extends JavaPlugin {
         PluginManager pm = getServer().getPluginManager();
         Protection protection = new Protection(this);
         for (org.bukkit.event.Listener l : new org.bukkit.event.Listener[]{afk, weekly, watch, accounts, new CommandGate(this), victory, afterGame, new Cages.NoFall(), jumpRun, discord, lobby, new Menu.Listen(), new Fishing(this), crates,
-                survival, protection, pack, names, chat, punishments, npcs, new Motd(this), new VanillaCommands(this), cosmetics, jobs, claims, duels, parkour, gameLobby, shop, antiCheat, reports, disguise, duty, help, extras, casino, skyblock, pads, sspawn, bspawn, packRoom, bubble, tycoon, devMode, buildMode, mapEdits, staffTools, parties, tips, new TeamChat(this), worldVotes, lobbyTutorial, new ChatFilter(this), new GameEnderChests(this), new Seats(this), new PrivateMessages(this), new StaffChat(this), new DoubleJump(this), blockLog, perms, lobbyDecor, vip, oldPvp, staffRewards, leaderboards}) {
+                survival, protection, pack, names, chat, punishments, npcs, new Motd(this), new VanillaCommands(this), cosmetics, jobs, claims, duels, parkour, gameLobby, shop, antiCheat, reports, disguise, duty, help, extras, skyblock, pads, sspawn, bspawn, packRoom, bubble, tycoon, devMode, buildMode, mapEdits, staffTools, parties, tips, new TeamChat(this), worldVotes, lobbyTutorial, new ChatFilter(this), new GameEnderChests(this), new Seats(this), new PrivateMessages(this), new StaffChat(this), new DoubleJump(this), blockLog, perms, lobbyDecor, vip, oldPvp, staffRewards, leaderboards}) {
             pm.registerEvents(l, this);
         }
 
@@ -280,7 +278,6 @@ public final class RedlineCore extends JavaPlugin {
         bubble.start();
         bubbleReset.data();
         tycoon.start();
-        casino.start();
         skyblock.start();
         names.start();
         npcs.start();
@@ -453,7 +450,6 @@ public final class RedlineCore extends JavaPlugin {
     public Leaderboards leaderboards() { return leaderboards; }
     public SurvivalExtras extras() { return extras; }
     public Market market() { return market; }
-    public Casino casino() { return casino; }
     public Skyblock skyblock() { return skyblock; }
     public LaunchPads pads() { return pads; }
     public SurvivalSpawn sspawn() { return sspawn; }
@@ -661,7 +657,7 @@ public final class RedlineCore extends JavaPlugin {
 
     /**
      * Coins earned by playing, and the same amount of level XP - both multiplied by the event boost, VIP and
-     * the player's own boost. Shop sales, casino wins and refunds use addCoins (no XP, no boosts).
+     * the player's own boost. Shop sales and refunds use addCoins (no XP, no boosts).
      */
     public void gameCoins(Player p, long amount, String reason) {
         double ev = boost(), vip = Vip.multiplier(p), own = boosts.personal(p, Boosts.Kind.COINS), all = coinMultiplier(p);
@@ -1245,10 +1241,6 @@ public final class RedlineCore extends JavaPlugin {
             case "tycoon" -> {
                 if (sender instanceof Player p && args.length > 0 && args[0].equalsIgnoreCase("top")) tycoon.top(p);
                 else if (sender instanceof Player p) tycoon.enter(p);
-                return true;
-            }
-            case "casino" -> {
-                if (sender instanceof Player p) casino.enter(p);
                 return true;
             }
             case "shop" -> {

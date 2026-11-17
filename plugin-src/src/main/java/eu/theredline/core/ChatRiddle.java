@@ -34,7 +34,7 @@ public final class ChatRiddle implements Listener {
             {"lektvar", "potion"}, {"kouzelný", "enchanted"}, {"dynamit", "dynamite"}, {"kovadlina", "anvil"}, {"pec", "furnace"},
             {"stůl", "table"}, {"židle", "chair"}, {"okno", "window"}, {"dveře", "door"}, {"žebřík", "ladder"},
             {"skyblock", "skyblock"}, {"bedwars", "bedwars"}, {"parkour", "parkour"}, {"turnaj", "tournament"},
-            {"kasino", "casino"}, {"ruleta", "roulette"}, {"továrna", "factory"}, {"meteorit", "meteorite"}, {"nákladák", "truck"},
+            {"továrna", "factory"}, {"meteorit", "meteorite"}, {"nákladák", "truck"},
             {"hrad", "castle"}, {"věž", "tower"}, {"most", "bridge"}, {"ostrov", "island"}, {"oceán", "ocean"},
             {"poušť", "desert"}, {"džungle", "jungle"}, {"hora", "mountain"}, {"jeskyně", "cave"}, {"sopka", "volcano"},
             {"blesk", "lightning"}, {"bouřka", "storm"}, {"sluníčko", "sunshine"}, {"měsíc", "moon"}, {"hvězda", "star"},

@@ -55,7 +55,7 @@ public final class PlayerData {
     /** Linked Discord account (user id) and whether the one-time link reward was paid. */
     public String discordId;
     public boolean discordRewarded;
-    /** Confirmed being 18+ (asked once, before the first casino visit). */
+    /** Confirmed being 18+ (asked once; kept from the casino the server had). */
     public boolean adult;
     public int fishCaught;
     public int cratesOpened;
@@ -123,7 +123,7 @@ public final class PlayerData {
     public int partyWins;
     /** Block Party rounds played; the biggest fish ever caught (species id and length in cm). */
     public int partyRounds, bestFishCm;
-    /** Epoch day of the last free casino wheel spin. */
+    /** Epoch day of the last free wheel spin (from the casino the server had; kept so old data loads). */
     public long casinoSpinDay = -1;
     /** Minutes played on the whole server (new accounts can't send coins yet: stops alt farming). */
     public int playMinutes;

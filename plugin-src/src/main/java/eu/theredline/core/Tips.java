@@ -15,13 +15,13 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Tips in chat for where each player is: the hub, the game they wait for in the game lobby (BedWars,
- * Pillars...), survival, skyblock, the factory, the casino, the Duels lobby, a parkour course. Never during
+ * Pillars...), survival, skyblock, the factory, the Duels lobby, a parkour course. Never during
  * a running game. Every few minutes (announcer.minutes; off with announcer.enabled), each player on their
  * own clock, in their language, one tip after another so they don't repeat.
  * The tips are tip.&lt;place&gt;.1, .2 ... in the language files; adding one there is enough.
  */
 public final class Tips implements Listener {
-    private static final String[] ZONES = {"hub", "bw", "ttt", "pl", "bb", "spb", "bp", "pg", "duels", "survival", "bubble", "skyblock", "tycoon", "casino", "parkour"};
+    private static final String[] ZONES = {"hub", "bw", "ttt", "pl", "bb", "spb", "bp", "pg", "duels", "survival", "bubble", "skyblock", "tycoon", "parkour"};
 
     private final RedlineCore plugin;
     private final Map<String, Integer> counts = new HashMap<>();
@@ -67,7 +67,6 @@ public final class Tips implements Listener {
         if (plugin.survival().isSurvival(w)) return "survival";
         if (plugin.skyblock().isSkyblock(w)) return "skyblock";
         if (plugin.tycoon().isTycoon(w)) return "tycoon";
-        if (plugin.casino().isCasino(w)) return "casino";
         if (plugin.parkour().isCourseWorld(w)) return "parkour";
         return null;
     }

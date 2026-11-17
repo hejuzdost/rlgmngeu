@@ -1280,10 +1280,6 @@ discord.unlinked: "<gray>Discord unlinked."
 discord.linked: "<green>Account linked with Discord!</green> <gray>{0} coins added, your role is on its way."
 start.noqueue: "<red>You're not waiting for any game. <gray>Join one, then type <white>/start</white>."
 cmd.noaccess: "<red>You don't have access to that."
-casino.age.question: "<white>The casino is only for players aged 18 or over.\n\n<gray>Are you <white><bold>18</bold></white> or older?\n\n<dark_gray>You only play for in-game coins, never real money."
-casino.age.yes: "Yes, I'm 18+"
-casino.age.no: "No"
-casino.age.denied: "<red>The casino is for players aged 18+. <gray>You can come back and answer again any time."
 play.join: "<green><bold>Join the game"
 play.join.lore: "<gray>You join the queue and the game\n<gray>starts as soon as there are enough of you.\n\n<yellow>Click to play!"
 play.watch: "<aqua><bold>Watch a game"
@@ -1470,7 +1466,7 @@ help.btn.start: "Getting started"
 help.btn.support: "Help & reports"
 help.btn.survival: "Survival"
 help.btn.vip: "VIP"
-help.btn.worlds: "Factory & casino"
+help.btn.worlds: "Redline Factory"
 help.head.commands: "COMMANDS"
 help.head.crates: "CRATES & COSMETICS"
 help.head.discord: "DISCORD"
@@ -1483,7 +1479,7 @@ help.head.start: "GETTING STARTED"
 help.head.support: "HELP"
 help.head.survival: "SURVIVAL"
 help.head.vip: "VIP & VIP+"
-help.head.worlds: "FACTORY & CASINO"
+help.head.worlds: "REDLINE FACTORY"
 help.intro: "<white>Welcome to <red><bold>RLGMNG</bold></red><gray>.eu</gray>, the minigame network!\n<gray>Pick a topic. Come back any time with <white>/help</white>."
 help.page.commands: "<red>▸</red> <white>/help</white> <gray>guide · </gray><white>/rules</white> <gray>rules</gray>\n<red>▸</red> <white>/lobby</white> <gray>back to the hub · </gray><white>/afk</white> <gray>to the AFK dungeon</gray>\n<red>▸</red> <white>/lang</white><gray>, </gray><white>/flag</white> <gray>language and flag</gray>\n<red>▸</red> <white>/party</white><gray>, </gray><white>/pc</white> <gray>party · </gray><white>/quests</white> <gray>quests · </gray><white>/nabidka</white> <gray>daily offer</gray>\n<red>▸</red> <white>/level</white> <gray>levels · </gray><white>/boost</white> <gray>boosts · </gray><white>/vip</white> <gray>VIP</gray>\n<red>▸</red> <white>/wardrobe</white> <gray>wardrobe (in the lobby)</gray>\n<red>▸</red> <white>/coins</white><gray>, </gray><white>/pay</white><gray>, </gray><white>/baltop</white> <gray>coins</gray>\n<red>▸</red> <white>/discord</white><gray>, </gray><white>/link</white> <gray>Discord</gray>\n<red>▸</red> <white>/vote</white> <gray>vote, free crate · </gray><white>/skin</white> <gray>skin (VIP), </gray><white>/skin reset</white> <gray>your own</gray>\n<red>▸</red> <white>/bug</white><gray>, </gray><white>/report</white> <gray>reporting</gray>\n<red>▸</red> <white>/duel <player></white> <gray>challenge to a duel</gray>"
 help.page.crates: "<red>▸</red> <gray>The Mystery Crate in the south of the courtyard, for coins, win cosmetics.\n<red>▸</red> <gold>Daily offer</gold> <gray>(</gray><white>/nabidka</white><gray>), 6 items a day to buy straight away.\n<red>▸</red> <gray>Rarities: <gray>Common</gray>, <aqua>Rare</aqua>, <light_purple>Epic</light_purple>, <gold>Legendary</gold>, <#ff2a45><bold>RELIC</bold></#ff2a45>.\n<red>▸</red> <gray>Hats, trails, boots, capes, wings, morphs, gadgets, <light_purple>music</light_purple>, <aqua>cages</aqua>, <gold>victory sounds and animations</gold>.\n<red>▸</red> <gray>Now and then <green>VIP</green> (up to 3 months), <gold>VIP+ for a month</gold> or <light_purple>a x2 boost</light_purple>!\n<red>▸</red> <gray>Free crates also drop in games, VIPs are luckier.\n<red>▸</red> <gray>Every <red>vote</red> on CraftList gives a free crate too: <white>/vote</white> <gray>(every 2 h).\n<red>▸</red> <gray>A duplicate = some coins back.\n<red>▸</red> <white>/wardrobe</white><gray>: the wardrobe (lobby only)"
@@ -1495,7 +1491,7 @@ help.page.skyblock: "<gray>You start on a tiny island in the void and grow it.\n
 help.page.start: "<gold>★ Redline Originals:</gold> <light_purple>Bubbles</light_purple><gray>, </gray><dark_red>Disasters</dark_red><gray>, </gray><red>Redline Factory</red> <gray>and</gray> <aqua>Find the Spy</aqua><gray>.\n<red>▸</red> <gray>You're in the <white>hub</white>, a castle with a courtyard, a pirate ship and game platforms.\n<red>▸</red> <gold>Compass</gold> <gray>(slot 1) has every minigame and world in one place; your inventory (E) has your profile, settings, party and the guide.\n<red>▸</red> <gray>Click an <white>NPC</white> on a platform to jump straight into a game.\n<red>▸</red> <gray>In the lobby you get <aqua>speed</aqua> and <aqua>jump boost</aqua> to get around fast.\n<red>▸</red> <gray>The courier at spawn gives a <gold>daily reward</gold>, the <red>Vote</red> NPC a free crate per vote, the castle holds the <white>Hall of Fame</white>.\n<red>▸</red> <gray>The Esc menu has a <white>Discord and VIP</white> link.\n<red>▸</red> <gray>Language: <white>/lang</white> · flag by your name: <white>/flag</white>"
 help.page.support: "<red>▸</red> <gray>Found a bug? <white>/bugreport <description></white>, sends the team a picture too.\n<red>▸</red> <gray>Someone breaking the rules? <white>/report <player></white>.\n<red>▸</red> <gray>Useful reports often get a <gold>reward</gold>.\n<red>▸</red> <gray>Staff wear their rank: <aqua>Helper</aqua>, <dark_green>Moderator</dark_green>, <red>Admin</red>.\n<red>▸</red> <gray>The server is in <gold><bold>BETA</bold></gold>, thanks for your patience!"
 help.page.survival: "<gray>A world of its own with a separate inventory, everything is remembered.\n\n<red>▸</red> <white>/sethome</white><gray>, </gray><white>/home</white><gray>, </gray><white>/homes</white><gray>: homes\n<red>▸</red> <white>/warp</white><gray>: warps · </gray><white>/rtp</white><gray>: random place\n<red>▸</red> <white>/tpa <player></white><gray>, </gray><white>/tpaccept</white><gray>: teleports\n<red>▸</red> <white>/res</white><gray>: land claims · </gray><white>/jobs</white><gray>: jobs\n<red>▸</red> <white>/market</white><gray>: player market · </gray><white>/shop</white><gray>: server shop\n<red>▸</red> <white>/spawn</white><gray>: survival spawn · </gray><white>/lobby</white><gray>: back to the hub"
-help.page.worlds: "<gold><bold>Redline Factory</bold></gold>\n<red>▸</red> <gray>Build a factory: droppers make ore, belts carry it to your vault.\n<red>▸</red> <gray>Buy better droppers and faster belts, then <white>rebirth</white> for a bonus.\n\n<yellow><bold>Casino</bold></yellow>\n<red>▸</red> <gray>Slots, blackjack, roulette and a <gold>free wheel spin every day</gold>.\n<red>▸</red> <red>The house always wins in the end, play for fun."
+help.page.worlds: "<gold><bold>Redline Factory</bold></gold>\n<red>▸</red> <gray>Build a factory: droppers make ore, belts carry it to your vault.\n<red>▸</red> <gray>Buy better droppers and faster belts, then <white>rebirth</white> for a bonus."
 help.tip.commands: "Every useful command"
 help.tip.crates: "Rarities, cages, free crates, wardrobe"
 help.tip.discord: "A reward and a role for linking"
@@ -1508,10 +1504,9 @@ help.tip.start: "Hub, compass, NPCs, first steps"
 help.tip.support: "Bugs, players, staff"
 help.tip.survival: "Homes, warps, claims, jobs, market"
 help.tip.vip: "Perks for supporters"
-help.tip.worlds: "Redline Factory and the Casino"
+help.tip.worlds: "Redline Factory"
 help.title: "Guide"
 help.page.rules: "<white>1.</white> <gray>Be respectful, no insults, racism, threats or spam.\n<white>2.</white> <gray>No cheats, hacked clients, macros or autoclickers.\n<white>3.</white> <gray>Don't abuse bugs, report them with <white>/bugreport</white>.\n<white>4.</white> <gray>No advertising other servers or websites.\n<white>5.</white> <gray>No stealing or griefing other players' builds on Survival.\n<white>6.</white> <gray>One player = one account. No alts to farm coins.\n<white>7.</white> <gray>No real-money trading outside the official store.\n<white>8.</white> <gray>Names, skins and builds must be appropriate.\n<white>9.</white> <gray>Respect the staff (Helper, Moderator, Admin), their word goes.\n\n<gray>Breaking a rule = warning, mute, kick or ban depending on severity.\n<gray>Report players with <white>/report</white>."
-npc.casino: "<gray>Slots, blackjack & daily wheel"
 duel.npc.queue: "<gray>Queue: <yellow>{0}"
 duel.npc.fight: "<red>{0} <gray>vs <red>{1} <dark_gray>| <gray>queue {2}"
 duel.queuepos: "<red>PvP</red> <gray>queue: <white>#{0}</white> of {1}, waiting for an opponent"
@@ -1578,41 +1573,6 @@ market.gone: "<red>This item is no longer for sale."
 market.bought: "You bought <white>{0}</white> for <gold>{1} coins</gold> from <white>{2}</white>."
 market.sold: "<green>Sold!</green> <white>{1}</white> bought your <white>{0}</white>. <gold>+{2} coins"
 market.cancelled: "Your item was taken off the market (collect it in <white>My items</white>)."
-casino.item.exit: "<red><bold>Back to the lobby"
-casino.welcome.sub: "<gray>Good luck!"
-casino.welcome: "Welcome to the <gold>casino</gold>! Click a slot machine, a blackjack table or the wheel in the middle. There are <white>6 kinds</white> of machines, each played differently, the name hangs above it. <dark_gray>(the house always wins in the end)"
-casino.reason: "casino"
-casino.bet: "<gold>Bet {0} coins"
-casino.slots.title: "<dark_gray>Slot machine"
-casino.slots.paytable: "<white><bold>Paytable"
-casino.slots.paytable.lore: "<gray>3x <dark_red>7</dark_red>: <gold>250x\n<gray>3x <aqua>Diamond</aqua>: <gold>80x\n<gray>3x <white>Star</white>: <gold>30x\n<gray>3x <yellow>Bell</yellow>: <gold>12x\n<gray>3x <red>Cherry</red>: <gold>10x\n<gray>3x <green>Melon</green>: <gold>8x\n<gray>2x <red>Cherry</red> (1st+2nd): <gold>2x\n<gray>any other pair (1st+2nd): <gold>bet back"
-casino.slots.spin: "<green><bold>SPIN</bold> <gray>({0} coins)"
-casino.slots.win: "<gold>You won {0} coins!</gold> <gray>({1}x)"
-casino.slots.jackpot: "<gold><bold>JACKPOT!</bold> <white>{0}</white> won <gold>{1} coins</gold> on the slots!"
-casino.bj.title: "<dark_gray>Blackjack: choose your bet"
-casino.bj.deal: "<gold>Deal, {0} coins"
-casino.bj.rules: "<gray>Get closer to 21 than the dealer.\n<gray>Blackjack pays 3:2, the dealer\n<gray>stands on 17."
-casino.bj.table: "<dark_gray>Blackjack, bet {0}"
-casino.bj.dealer: "<gray>Dealer: <white>{0}"
-casino.bj.you: "<gray>You: <white>{0}"
-casino.bj.hit: "<green><bold>Hit"
-casino.bj.stand: "<red><bold>Stand"
-casino.bj.double: "<gold><bold>Double</bold> <gray>(+{0})"
-casino.bj.again: "<gold><bold>Play again"
-casino.bj.bust: "<red>Bust!</red> <gray>You {1}, dealer {2}."
-casino.bj.blackjack: "<gold><bold>BLACKJACK!</bold> +{0} coins"
-casino.bj.win: "<green>You win {0} coins!</green> <gray>You {1}, dealer {2}."
-casino.bj.push: "<yellow>Push, your bet is back.</yellow> <gray>({1} : {2})"
-casino.bj.lose: "<red>The dealer wins.</red> <gray>You {1}, dealer {2}."
-casino.wheel.prize: "+{0} coins"
-casino.wheel.busy: "<white>{0}</white><yellow> is turning the Lucky Wheel, wait until it stops."
-casino.wheel.go: "<gold>🎡 The wheel is turning! <yellow>You win where it stops."
-casino.wheel.used: "<red>You already spun the wheel today, come back tomorrow!"
-casino.wheel.busy: "<red>The wheel is spinning, wait a moment."
-casino.wheel.spinning: "<white>{0} <gray>spins the <gold>wheel of fortune</gold>..."
-casino.wheel.won: "<gray>from the wheel of fortune"
-casino.wheel.reason: "wheel of fortune"
-casino.wheel.result: "<white>{0} <gray>won <gold>{1} coins</gold> on the wheel!"
 sb.created: "<aqua>Your island is ready!</aqua> <gray>Open the chest for starter items."
 sb.welcome: "Welcome to <aqua>Skyblock</aqua>! <white>/is</white> opens your island menu, <white>/lobby</white> takes you back."
 sb.usage: "<white>/is</white> <gray>menu, <white>/is home</white>, <white>/is sethome</white>, <white>/is level</white>, <white>/is top</white>, <white>/is invite <player></white>, <white>/is kick <player></white>, <white>/is leave</white>, <white>/is visit <player></white>, <white>/is reset"
@@ -1654,7 +1614,6 @@ pad.crate: "Mystery Crate"
 pad.fame: "Hall of Fame"
 pad.pond: "Fishing pond"
 pad.survival: "Survival & Skyblock"
-pad.casino: "Casino"
 pad.pvp: "PvP Arena"
 pad.spawn: "Spawn"
 sspawn.guide: "<gold><bold>HOW TO START</bold>\n\n<white>1.</white> <gray>Walk into the <light_purple>portal</light_purple>, it drops you somewhere random in the world.\n<white>2.</white> <gray>Find a nice spot and protect it: <white>/res</white>\n<white>3.</white> <gray>Pick a job for coins: <white>/jobs</white>\n<white>4.</white> <gray>Set a home: <white>/sethome</white>, come back with <white>/home</white>\n<white>5.</white> <gray>Buy and sell here: <gold>shop</gold> and <aqua>market</aqua>\n<white>6.</white> <gray>Friends: <white>/tpa <name></white>\n\n<dark_gray>Back to the spawn: /warp spawn"
@@ -1663,39 +1622,7 @@ sspawn.shop: "<gold><bold>SHOP</bold>\n<gray>buy and sell items"
 sspawn.market: "<aqua><bold>MARKET</bold>\n<gray>trade with players"
 menu.skyblock.name: "<aqua><bold>Skyblock"
 menu.skyblock.lore: "<gray>One island, one tree and nothing below you.\n<gray>The rest is up to you.\n\n<green>Click to play"
-menu.casino.name: "<gold><bold>Casino"
-menu.casino.lore: "<gray>Slots, blackjack, roulette\n<gray>and a wheel of fortune. Coins spin fast here.\n\n<green>Click to enter"
-casino.centre.title: "<dark_gray>Roulette & wheel of fortune"
-casino.spinning: "<yellow>Spinning..."
-casino.wheel.name: "<gold><bold>Wheel of fortune"
-casino.wheel.lore.ready: "<gray>One free spin every day.\n<gray>Win 10 to 1000 coins!\n\n<green>Your spin is ready"
-casino.wheel.lore.used: "<gray>One free spin every day.\n\n<red>Come back tomorrow"
-casino.wheel.title: "<dark_gray>Wheel of fortune"
-casino.wheel.spin: "<green><bold>SPIN (free)"
-casino.roulette.name: "<red><bold>Roulette"
-casino.roulette.lore: "<gray>European roulette, 0 to 36, one round for everyone at the table.\n<gray>Red/black pays 1:1, dozens 2:1, a number 35:1.\n<gray>A round every 30 s, bet on as many things as you like.\n\n<green>Click to play"
 
-casino.roulette.title: "<dark_gray>Roulette: chip {0}"
-casino.roulette.red: "<red><bold>Red"
-casino.roulette.black: "<dark_gray><bold>Black"
-casino.roulette.even: "<white><bold>Even"
-casino.roulette.odd: "<gray><bold>Odd"
-casino.roulette.low: "<aqua><bold>1 to 18"
-casino.roulette.high: "<blue><bold>19 to 36"
-casino.roulette.dozen1: "<yellow><bold>1 to 12"
-casino.roulette.dozen2: "<gold><bold>13 to 24"
-casino.roulette.dozen3: "<light_purple><bold>25 to 36"
-casino.roulette.zero: "<green><bold>Zero (0)"
-casino.roulette.number: "<white><bold>Single number..."
-casino.roulette.pick: "<dark_gray>Pick a number"
-casino.roulette.pays: "<gray>Pays <gold>{0}:1\n<gray>Bet: <gold>{1} coins\n\n<yellow>Click to bet and spin"
-casino.roulette.placed: "<gray>You bet <gold>{0} coins</gold> on <white>{1}</white>..."
-casino.roulette.win: "<green>The ball stops on {0}<green>! You win <gold>{1} coins</gold>!"
-casino.roulette.lose: "<gray>The ball stops on {0}<gray>. Not this time."
-sb.casino.wheel: "<white>Daily wheel: {0}"
-sb.casino.ready: "<green>ready"
-sb.casino.used: "<gray>tomorrow"
-sb.casino.games: "<gray>Slots • Blackjack • Roulette"
 sb.pk.course: "<white>Course: <green>{0}"
 sb.pk.time: "<white>Time: <yellow>{0}"
 sb.pk.cp: "<white>Checkpoint: <gold>{0}/{1}"
@@ -1962,10 +1889,6 @@ bl.nothing: "Nothing logged here."
 bl.rolledback: "<green>Rolled back <white>{0}</white> block changes by <white>{1}</white>."
 bl.rolledback.staff: "<gray>[Staff] <white>{0}</white> rolled back <white>{1}</white> block changes by <white>{2}</white>."
 bl.usage: "<gray>/bl inspect <dark_gray>|</dark_gray> near [radius] <dark_gray>|</dark_gray> player <name> [30m/2h/3d] <dark_gray>|</dark_gray> rollback <name> <time> [radius]"
-casino.jackpot.lore: "<gray>Every spin adds 3 % of the bet.\n<gray>Three <dark_red><bold>7</bold></dark_red> win the jackpot on top\n<gray>of the 250x, all of it at a bet of\n<gold>{0}</gold><gray>, a share at smaller bets."
-casino.jackpot.name: "<gold><bold>JACKPOT: {0}</bold> :coin:"
-casino.jackpot.reason: "JACKPOT"
-casino.jackpot.won: "<gold><bold>★ PROGRESSIVE JACKPOT! ★</bold> <white>{0}</white> won <gold>{1} coins</gold> on the slots!"
 daily.msg: "<gold><bold>Daily bonus:</bold> <yellow>+{0} coins</yellow> <gray>(day {1} in a row). Come back tomorrow for <gold>{2}</gold>!"
 daily.reason: "daily bonus, day {0}"
 event.boost: "<gold><bold>Event!</bold> <yellow>All games pay <white>x{0}</white> coins and XP right now."
@@ -2196,7 +2119,7 @@ pg.infect.msg: "<dark_green>☠ <white>{0}</white> <gray>infected <white>{1}</wh
 menu.label.games: "<gold><bold>Minigames"
 menu.label.games.lore: "<gray>The fights on top, the calmer ones below.\n<gray>Click a game: play or spectate."
 menu.label.worlds: "<green><bold>Worlds of their own"
-menu.label.worlds.lore: "<gray>Survival, Skyblock and the casino."
+menu.label.worlds.lore: "<gray>Survival and Skyblock."
 menu.boost.lore: "<gray>Double XP and coins for a while.\n\n<yellow>Click for the boosts"
 item.teampick.chosen: "<white><bold>Team: {0}</bold> <gray>(right-click)"
 party.brought: "<light_purple>Party: <gray>you take <white>{0}</white> players along."
@@ -2345,9 +2268,6 @@ tip.tycoon.2: "Upgraders over the belt multiply the value of every product that 
 
 tip.tycoon.3: "<white>Rebirth</white> starts you over, but gives you coins, more income and tokens for permanent perks."
 
-tip.casino.1: "The <gold>wheel of fortune</gold> in the middle is free once a day."
-tip.casino.2: "The slots jackpot grows with every bet, three sevens win it."
-tip.casino.3: "The casino always wins in the end, play for fun, not for everything."
 tip.parkour.1: "The item in your hotbar takes you back to your last checkpoint."
 tip.parkour.2: "Every week the best time on each course counts, go for first place!"
 spb.judge.chosen.sub: "<gray>The Guardian has chosen its victim!"
@@ -3012,7 +2932,7 @@ tut.2.sub: "<gray>BedWars, Murder Mystery, Pillars and more: click an NPC and pl
 
 tut.3.title: "<green><bold>Worlds of their own"
 
-tut.3.sub: "<gray>Survival, Skyblock and the Casino"
+tut.3.sub: "<gray>Survival and Skyblock"
 
 tut.4.title: "<light_purple><bold>More fun"
 
@@ -3870,45 +3790,25 @@ discord.coins: "<gold>🎁 Discord: <green>+{0} coins</green> <gray>({1})"
 
 rf.bank.enter: "<gold><bold>▼ Bank entrance</bold>\n<gray>Deposit your money at the counter inside"
 
-casino.rl.title: "<dark_gray>Roulette #{0} · chip {1}"
 
-casino.rl.number: "<white><bold>Number {0}"
 
-casino.rl.pays: "<gray>Pays <gold>{0}:1"
 
-casino.rl.your: "<gold>Your bet: {0} :coin:"
 
-casino.rl.howto: "<yellow>Left click: add a chip\n<yellow>Right click: take a chip back"
 
-casino.rl.clear: "<red><bold>Cancel my bets"
 
-casino.rl.clear.lore: "<gray>Gives all your chips back\n<gray>(only while bets are open)."
 
-casino.rl.cleared: "<gray>Bets cancelled, <gold>{0}</gold> :coin: back."
 
-casino.rl.closed: "<red>Bets are closed, the ball is spinning. Wait for the next round."
 
-casino.rl.max: "<red>You can bet at most {0} :coin: in one round."
 
-casino.rl.phase.bet: "<green><bold>⏳ Bets: {0} s"
 
-casino.rl.phase.spin: "<yellow><bold>🎡 The ball is spinning…"
 
-casino.rl.phase.result: "<gold><bold>Result: {0}"
 
-casino.rl.status: "<gray>Your bets: <gold>{0}</gold> :coin:\n<gray>Balance: <gold>{1}</gold> :coin:\n<gray>Last numbers: {2}\n\n<gray>You can close the menu, your bets stay.\n<gray>Click the table to open it again."
 
-casino.rl.newround: "<green>🎡 New roulette round, bets are open (20 s)!"
 
-casino.rl.spin.title: "<gold><bold>🎡 It's spinning!"
 
-casino.rl.spin.sub: "<gray>Watch the ball on the table"
 
-casino.rl.win: "<green>🎡 It's {0}<green>! You won <gold>{1}</gold> :coin: <gray>(bet {2})."
 
-casino.rl.lose: "<gray>🎡 It's {0}<gray>. Nothing this time, you bet <gold>{1}</gold> :coin:."
 
-casino.rl.bigwin: "<gold>🎡 {0} just won <yellow>{1}</yellow> :coin: at the roulette!"
 
 npc.vip.sub: "<gray>VIP and VIP+ perks · weekly reward"
 npc.vote: "VOTE"
@@ -4130,109 +4030,57 @@ duels.ed.notworld: "<red>You can only set a spawn in the Duels world, teleport t
 
 duels.ed.set: "<green>Spawn <white>{0}</white> of arena <white>{1}</white> set to <white>{2}</white>. <gray>(red column = A, blue = B)"
 
-casino.bar.title: "🍸 Bar"
 
-casino.bar.state: "<gold><bold>How you are"
 
-casino.bar.state.lore: "<gray>Drunk: {0}\n<dark_gray>It wears off slowly, water and coffee help.\n<dark_gray>Leaving the casino sobers you up."
 
-casino.bar.alcohol: "<gray>Alcohol: <gold>{0}"
 
-casino.bar.price: "<gray>Price: <gold>{0} ⛃"
 
-casino.bar.click: "<yellow>Click to buy"
 
-casino.bar.nocoins: "<red>You can't afford that, it costs {0} coins."
 
-casino.bar.full: "<red>Your inventory is full."
 
-casino.bar.bought: "<green>Bought: <white>{0}</white> <gray>(-{1} coins), right click to eat / drink."
 
-casino.bar.level: "<gray>Drunk: {0}"
 
-casino.bar.stage.1: "<gold>🍺 It's going to your head…"
 
-casino.bar.stage.2: "<gold>🍺 The world is swaying a bit. Maybe that's enough?"
 
-casino.bar.stage.3: "<red>🍺 You're wasted. One more and it's lights out…"
 
-casino.bar.hic: "<gold>*hic*"
 
-casino.bar.sober: "<green>You're sober again."
 
-casino.bar.blackout.title: "<dark_gray><bold>💫 Blackout…"
 
-casino.bar.blackout.sub: "<gray>That was one too many…"
 
-casino.bar.wake: "<gray>You woke up on a sofa in the lounge. <dark_gray>Your head hurts, but your money's still there."
 
-casino.bar.n.water: "<aqua>Water"
 
-casino.bar.n.cola: "<dark_red>Cola"
 
-casino.bar.n.coffee: "<gold>Espresso"
 
-casino.bar.n.beer: "<yellow>Beer"
 
-casino.bar.n.wine: "<dark_red>Red wine"
 
-casino.bar.n.cocktail: "<light_purple>Redline cocktail"
 
-casino.bar.n.shot: "<white>Shot"
 
-casino.bar.n.whiskey: "<gold>Whiskey"
 
-casino.bar.n.champagne: "<yellow><bold>Champagne"
 
-casino.bar.n.popcorn: "<yellow>Popcorn"
 
-casino.bar.n.fries: "<gold>Fries"
 
-casino.bar.n.hotdog: "<red>Hot dog"
 
-casino.bar.n.pizza: "<gold>Pizza"
 
-casino.bar.n.burger: "<gold>Burger"
 
-casino.bar.d.water: "<gray>Refreshing, sobers you up a little."
 
-casino.bar.d.cola: "<gray>Cold, sweet, fizzy."
 
-casino.bar.d.coffee: "<gray>Strong, wakes you up a bit."
 
-casino.bar.d.beer: "<gray>Ice-cold draught."
 
-casino.bar.d.wine: "<gray>A glass for a better mood."
 
-casino.bar.d.cocktail: "<gray>The house special.\n<gray>Sweet, but treacherous."
 
-casino.bar.d.shot: "<gray>Quick and sharp."
 
-casino.bar.d.whiskey: "<gray>Neat, like a high roller."
 
-casino.bar.d.champagne: "<gray>To celebrate a win!"
 
-casino.bar.d.popcorn: "<gray>A little snack for the game."
 
-casino.bar.d.fries: "<gray>Crispy and salted."
 
-casino.bar.d.hotdog: "<gray>With mustard."
 
-casino.bar.d.pizza: "<gray>A slice of pizza."
 
-casino.bar.d.burger: "<gray>Really fills you up."
 
-casino.cashier: "<gold>💰 Cashier:</gold> <gray>you have <gold>{0} coins</gold>, the slots' jackpot is <gold>{1}</gold>. Good luck!"
 
-casino.guest.0: "<gray>\"I'm on a roll today!\""
 
-casino.guest.1: "<gray>\"One more round and I'm going home… probably.\""
 
-casino.guest.2: "<gray>\"Have you tried the Redline cocktail? It's great.\""
 
-casino.guest.3: "<gray>\"The Lucky Wheel gave me a thousand!\""
 
-casino.guest.4: "<gray>\"Shh, don't disturb me, I'm in the middle of a game.\""
 
 bw.item.bw_golem: "<white><bold>Bed Guardian"
 
@@ -4456,7 +4304,6 @@ cosmetic.boost_30m: "2× boost (30 min)|2× coins and XP for 30 minutes, switch 
 cosmetic.boost_1h: "2× boost (1 h)|2× coins and XP for an hour, switch on in the lobby with /boost"
 cosmetic.boost_10h: "2× boost (10 h)|2× coins and XP for 10 hours, switch on in the lobby with /boost"
 cosmetic.boost_24h: "2× boost (24 h)|2× coins and XP for a whole day, switch on in the lobby with /boost"
-sb.casino.jackpot: "<white>Jackpot: <gold>{0} :coin:"
 sb.level.counting: "<gray>Counting your island..."
 sb.level.reason: "island level {0}"
 sb.level.result: "<green>Island level: <white><bold>{0}</bold></white> <gray>({1}/100 points to the next level)"
@@ -5184,56 +5031,6 @@ admin.ac.clear.title.all: "<dark_gray>Delete the whole AntiCheat log?"
 admin.ac.clear.warn: "<gray>This can't be undone."
 admin.ac.clear.yes: "<red><bold>Yes, delete"
 staff.ac.cleared: "<white>{0} <gray>deleted AntiCheat records: <white>{1}"
-casino.sl.fruit: "<dark_gray>Fruit Rush"
-casino.sl.fruit.how: "<gray>Nine fields, five paylines:\n<gray>three rows and two diagonals.\n<gray>Wins are multiples of the whole bet."
-casino.sl.gems: "<dark_gray>Gem Mine"
-casino.sl.gems.free: "<gray>3× {0}<gray>: <gold>{1} free spins"
-casino.sl.gems.got: "<gold><bold>{0} FREE SPINS!"
-casino.sl.gems.how: "<gray>Three of a kind in the middle row.\n<gray>Amethyst stands in for anything.\n<gray>Rare but big wins."
-casino.sl.gems.left: "<aqua>Free spins: <white>{0}"
-casino.sl.pay: "<gray>3× {0}<gray>: <gold>{1}×"
-casino.sl.risk: "<dark_gray>Risk It!"
-casino.sl.risk.black: "<white><bold>Black <gray>(for {0} coins)"
-casino.sl.risk.how: "<gray>Three of a kind in the middle row.\n<gray>Double a win up to 5 times\n<gray>by guessing a card's colour."
-casino.sl.risk.isblack: "<white><bold>Black"
-casino.sl.risk.isred: "<red><bold>Red"
-casino.sl.risk.lost: "<red>Wrong! {0} coins are gone."
-casino.sl.risk.red: "<red><bold>Red <gray>(for {0} coins)"
-casino.sl.risk.take: "<gold><bold>Take {0} coins"
-casino.sl.risk.won: "<gold>You won {0} coins.</gold> <gray>Take it or risk it?"
-casino.sl.rocket: "<dark_gray>Rocket"
-casino.sl.rocket.boom: "<red><bold>BOOM! {0}×"
-casino.sl.rocket.cash: "<green><bold>CASH OUT {0} coins"
-casino.sl.rocket.go: "<green><bold>LAUNCH</bold> <gray>({0} coins)"
-casino.sl.rocket.how: "<gray>The multiplier climbs until the rocket blows.\n<gray>Cash out in time!\n<gray>It can blow any moment, even right at the start."
-casino.sl.rocket.last: "<gray>Last flights: {0}"
-casino.sl.rocket.lost: "<red>The rocket blew at {0}×, {1} coins are gone."
-casino.sl.rocket.now: "<green><bold>{0}×"
-casino.sl.scratch: "<dark_gray>Scratch Card"
-casino.sl.scratch.all: "<yellow><bold>Scratch everything"
-casino.sl.scratch.buy: "<green><bold>BUY A TICKET</bold> <gray>({0} coins)"
-casino.sl.scratch.empty: "<gray>Buy a ticket first"
-casino.sl.scratch.field: "<gray>Click to scratch"
-casino.sl.scratch.how: "<gray>Buy a ticket and scratch nine fields.\n<gray>Three of a kind win."
-casino.sl.scratch.none: "<gray>No win on this ticket."
-casino.sl.win: "<gold>You won {0} coins!</gold> <gray>({1}<gray>)"
-casino.sym.apple: "<red>Apple"
-casino.sym.beacon: "<aqua><bold>Beacon"
-casino.sym.berries: "<red>Berries"
-casino.sym.card: "<white>Card"
-casino.sym.coal: "<dark_gray>Coal"
-casino.sym.diamond: "<aqua>Diamond"
-casino.sym.emerald: "<green>Emerald"
-casino.sym.enchanted: "<light_purple><bold>Enchanted apple"
-casino.sym.glow: "<yellow>Glow berries"
-casino.sym.gold: "<gold>Gold"
-casino.sym.golden: "<gold>Golden apple"
-casino.sym.iron: "<white>Iron"
-casino.sym.melon: "<green>Melon"
-casino.sym.nugget: "<yellow>Nugget"
-casino.sym.pick: "<aqua>Pickaxe"
-casino.sym.star: "<white><bold>Star"
-casino.sym.wild: "<light_purple><bold>Amethyst"
 afk.already: "<gray>You're already in the cell. Just move, or type <white>/lobby<gray>."
 afk.cant: "<red>You can't go to the AFK dungeon right now."
 afk.title: "<red><bold>YOU ARE AFK"

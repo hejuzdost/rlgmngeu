@@ -160,7 +160,6 @@ public final class Menus {
         // row 5: the worlds of their own
         m.set(38, Items.make(Material.GRASS_BLOCK, Lang.t(p, "menu.survival.name"), Lang.lines(p, "menu.survival.lore")), e -> { click(p); p.closeInventory(); pl.survival().enter(p); });
         m.set(40, Items.make(Material.OAK_SAPLING, Lang.t(p, "menu.skyblock.name"), Lang.lines(p, "menu.skyblock.lore")), e -> { click(p); p.closeInventory(); pl.skyblock().enter(p); });
-        m.set(42, Items.make(Material.GOLD_INGOT, Lang.t(p, "menu.casino.name"), Lang.lines(p, "menu.casino.lore")), e -> { click(p); p.closeInventory(); pl.casino().enter(p); });
 
         // row 6: places in the hub and what to spend coins on
         m.set(45, Items.make(Material.LODESTONE, Lang.t(p, "menu.spawn.name"), Lang.lines(p, "menu.spawn.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().spawn()); });
@@ -493,7 +492,7 @@ public final class Menus {
         RedlineCore pl = RedlineCore.get();
         boolean lobby = pl.lobby().isLobby(p.getWorld()) && !pl.ttt().isPlaying(p) && !pl.crates().inSession(p);
         if (lobby && items) pl.lobby().giveLobbyItems(p);
-        else if (lobby || pl.duels().isWorld(p.getWorld()) && !pl.duels().fighting(p) || pl.casino().isCasino(p.getWorld())) pl.cosmetics().applyAll(p);
+        else if (lobby || pl.duels().isWorld(p.getWorld()) && !pl.duels().fighting(p)) pl.cosmetics().applyAll(p);
         // the client sometimes keeps a stale armour slot: send the inventory again next tick
         Bukkit.getScheduler().runTaskLater(pl, () -> { if (p.isOnline()) p.updateInventory(); }, 2L);
     }

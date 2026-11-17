@@ -163,7 +163,6 @@ public final class AdminMenu {
         Object[][] spots = {
                 {Material.LODESTONE, "Lobby", plugin.lobby().spawn()},
                 {Material.GRASS_BLOCK, "Survival spawn", plugin.survival().spawn()},
-                {Material.GOLD_INGOT, "Casino", plugin.casino().spawn()},
                 {Material.DIAMOND_SWORD, "PvP arena", plugin.duels().stands()},
                 {Material.MUSIC_DISC_CAT, "Block Party", plugin.blockParty().first().balcony()},
                 {Material.SNOW_BLOCK, "Parkour", Bukkit.getWorld(Parkour.WORLD) == null ? null : Bukkit.getWorld(Parkour.WORLD).getSpawnLocation()},

@@ -401,14 +401,6 @@ public final class ResourcePack implements Listener {
                         "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"rlgmng:item/" + hat.getKey() + "\"}}");
                 put(z, "assets/rlgmng/models/item/" + hat.getKey() + ".json", hat.getValue());
             }
-            // casino furniture: models with their own painted textures
-            for (var model : CasinoModels.models().entrySet()) {
-                put(z, "assets/rlgmng/items/" + model.getKey() + ".json",
-                        "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"rlgmng:item/" + model.getKey() + "\"}}");
-                put(z, "assets/rlgmng/models/item/" + model.getKey() + ".json", model.getValue());
-            }
-            for (var tex : CasinoModels.textures().entrySet())
-                put(z, "assets/rlgmng/textures/block/casino/" + tex.getKey() + ".png", png(tex.getValue()));
             // Redline Factory: own blocks (note block states), 3D models, icons and their painted textures
             put(z, "assets/minecraft/blockstates/note_block.json", FactoryBlocks.blockstates());
             for (var model : FactoryArt.blockModels().entrySet())

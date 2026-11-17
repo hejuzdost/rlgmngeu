@@ -236,9 +236,6 @@ commands:
   tycoon:
     description: RedLine Factory tycoon
     aliases: [tovarna, factory]
-  casino:
-    description: Go to the casino
-    aliases: [kasino]
   shop:
     description: Survival shop
     aliases: [obchod]

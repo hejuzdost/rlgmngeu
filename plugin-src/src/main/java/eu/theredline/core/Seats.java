@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Sitting on stairs in the lobby and the casino: right click a stair (the right way up) and the player sits on it,
+ * Sitting on stairs in the lobby: right click a stair (the right way up) and the player sits on it,
  * looking away from its back; sneak to get up. One player per stair. The seat is an empty item display that is never
  * saved, so a restart leaves nothing behind.
  */
@@ -47,7 +47,7 @@ public final class Seats implements Listener {
     private boolean here(Player p) {
         World w = p.getWorld();
         GameMode g = p.getGameMode();
-        return (plugin.lobby().isLobby(w) || plugin.casino().isCasino(w)) && (g == GameMode.ADVENTURE || g == GameMode.SURVIVAL)
+        return plugin.lobby().isLobby(w) && (g == GameMode.ADVENTURE || g == GameMode.SURVIVAL)
                 && !plugin.busy(p) && p.getVehicle() == null && !p.isSneaking() && !p.isFlying()
                 && !plugin.buildMode().isActive(p) && !plugin.mapEdits().isActive(p);
     }

@@ -1280,10 +1280,6 @@ discord.unlinked: "<gray>Discord byl odpojen."
 discord.linked: "<green>Účet je propojený s Discordem!</green> <gray>{0} coinů máš na účtu, role přijde za chvíli."
 start.noqueue: "<red>Nečekáš ve frontě na žádnou hru. <gray>Připoj se a pak napiš <white>/start</white>."
 cmd.noaccess: "<red>Na tohle nemáš přístup."
-casino.age.question: "<white>Do kasina můžou jen hráči od 18 let.\n\n<gray>Je ti <white><bold>18 let</bold></white> nebo víc?\n\n<dark_gray>Hraje se jen o herní coiny, ne o skutečné peníze."
-casino.age.yes: "Ano, je mi 18+"
-casino.age.no: "Ne"
-casino.age.denied: "<red>Kasino je jen pro hráče od 18 let. <gray>Kdykoli se můžeš vrátit a odpovědět znovu."
 play.join: "<green><bold>Připojit do hry"
 play.join.lore: "<gray>Zařadíš se do fronty\n<gray>a jakmile vás bude dost, jede se.\n\n<yellow>Klikni a hraj!"
 play.watch: "<aqua><bold>Sledovat hru"
@@ -1470,7 +1466,7 @@ help.btn.start: "Začínáme"
 help.btn.support: "Pomoc a nahlášení"
 help.btn.survival: "Survival"
 help.btn.vip: "VIP"
-help.btn.worlds: "Továrna a kasino"
+help.btn.worlds: "Redline Factory"
 help.head.commands: "PŘÍKAZY"
 help.head.crates: "BEDNY A KOSMETIKA"
 help.head.discord: "DISCORD"
@@ -1483,7 +1479,7 @@ help.head.start: "ZAČÍNÁME"
 help.head.support: "POMOC"
 help.head.survival: "SURVIVAL"
 help.head.vip: "VIP A VIP+"
-help.head.worlds: "TOVÁRNA A KASINO"
+help.head.worlds: "REDLINE FACTORY"
 help.intro: "<white>Vítej na <red><bold>RLGMNG</bold></red><gray>.eu</gray>, síti miniher!\n<gray>Vyber si téma. Zpátky se kdykoli dostaneš přes <white>/help</white>."
 help.page.commands: "<red>▸</red> <white>/help</white> <gray>návod · </gray><white>/pravidla</white> <gray>pravidla</gray>\n<red>▸</red> <white>/lobby</white> <gray>zpět do hubu · </gray><white>/afk</white> <gray>do AFK kobky</gray>\n<red>▸</red> <white>/lang</white><gray>, </gray><white>/vlajka</white> <gray>jazyk a vlajka</gray>\n<red>▸</red> <white>/party</white><gray>, </gray><white>/pc</white> <gray>parta · </gray><white>/ukoly</white> <gray>úkoly · </gray><white>/nabidka</white> <gray>denní nabídka</gray>\n<red>▸</red> <white>/level</white> <gray>levely · </gray><white>/boost</white> <gray>boosty · </gray><white>/vip</white> <gray>VIP</gray>\n<red>▸</red> <white>/wardrobe</white> <gray>šatník (v lobby)</gray>\n<red>▸</red> <white>/coins</white><gray>, </gray><white>/pay</white><gray>, </gray><white>/baltop</white> <gray>coiny</gray>\n<red>▸</red> <white>/discord</white><gray>, </gray><white>/link</white> <gray>Discord</gray>\n<red>▸</red> <white>/vote</white> <gray>hlasování, bedna zdarma · </gray><white>/skin</white> <gray>skin (VIP), </gray><white>/skin reset</white> <gray>původní</gray>\n<red>▸</red> <white>/chyba</white><gray>, </gray><white>/report</white> <gray>nahlášení</gray>\n<red>▸</red> <white>/duel <hráč></white> <gray>výzva k duelu</gray>"
 help.page.crates: "<red>▸</red> <gray>Tajemná bedna na jihu nádvoří: za coiny, padá z ní kosmetika.\n<red>▸</red> <gold>Denní nabídka</gold> <gray>(</gray><white>/nabidka</white><gray>): 6 věcí denně k přímé koupi.\n<red>▸</red> <gray>Rarity: <gray>Běžné</gray>, <aqua>Vzácné</aqua>, <light_purple>Epické</light_purple>, <gold>Legendární</gold>, <#ff2a45><bold>RELIKVIE</bold></#ff2a45>.\n<red>▸</red> <gray>Klobouky, stopy, boty, pláště, křídla, proměny, gadgety, <light_purple>hudba</light_purple>, <aqua>klece</aqua>, <gold>vítězné zvuky a animace</gold>.\n<red>▸</red> <gray>Občas i <green>VIP</green> (až na 3 měsíce), <gold>VIP+ na měsíc</gold> nebo <light_purple>boost x2</light_purple>!\n<red>▸</red> <gray>Bedny zdarma padají i ze her, VIP mají víc štěstí.\n<red>▸</red> <gray>Bednu zdarma dostaneš i za každý <red>hlas</red> na CraftListu: <white>/vote</white> <gray>(každé 2 h).\n<red>▸</red> <gray>Za duplikát dostaneš část coinů zpět.\n<red>▸</red> <white>/wardrobe</white><gray>: šatník (jen v lobby)"
@@ -1495,7 +1491,7 @@ help.page.skyblock: "<gray>Začínáš na malém ostrůvku v prázdnotě a rozš
 help.page.start: "<gold>★ Redline Originals:</gold> <light_purple>Bublina</light_purple><gray>, </gray><dark_red>Katastrofy</dark_red><gray>, </gray><red>Redline Factory</red> <gray>a</gray> <aqua>Find the Spy</aqua><gray>.\n<red>▸</red> <gray>Jsi v <white>hubu</white>: hrad s nádvořím, pirátskou lodí a platformami her.\n<red>▸</red> <gold>Kompas</gold> <gray>(1. slot) má všechny minihry a světy na jednom místě, v inventáři (E) máš profil, nastavení, partu a návod.\n<red>▸</red> <gray>Klikni na <white>NPC</white> na platformě a jdeš rovnou hrát.\n<red>▸</red> <gray>V lobby máš <aqua>rychlost</aqua> a <aqua>vyšší skok</aqua>, ať jsi všude hned.\n<red>▸</red> <gray>Kurýr u spawnu dává <gold>denní odměnu</gold>, NPC <red>Hlasuj</red> bednu zdarma za hlas, v hradě je <white>Síň slávy</white>.\n<red>▸</red> <gray>V menu na Esc najdeš odkaz <white>Discord a VIP</white>.\n<red>▸</red> <gray>Jazyk: <white>/lang</white> · vlajka u jména: <white>/vlajka</white>"
 help.page.support: "<red>▸</red> <gray>Našel jsi chybu? <white>/chyba <popis></white> pošle týmu i obrázek místa.\n<red>▸</red> <gray>Někdo porušuje pravidla? <white>/report <hráč></white>.\n<red>▸</red> <gray>Za užitečná hlášení bývá <gold>odměna</gold>.\n<red>▸</red> <gray>Tým poznáš podle ranku: <aqua>Helper</aqua>, <dark_green>Moderátor</dark_green>, <red>Admin</red>.\n<red>▸</red> <gray>Server je v <gold><bold>BETA</bold></gold> verzi, díky za trpělivost!"
 help.page.survival: "<gray>Vlastní svět s odděleným inventářem, všechno se ti pamatuje.\n\n<red>▸</red> <white>/sethome</white><gray>, </gray><white>/home</white><gray>, </gray><white>/homes</white><gray>: domovy\n<red>▸</red> <white>/warp</white><gray>: warpy · </gray><white>/rtp</white><gray>: náhodné místo\n<red>▸</red> <white>/tpa <hráč></white><gray>, </gray><white>/tpaccept</white><gray>: teleporty\n<red>▸</red> <white>/res</white><gray>: ochrana pozemku · </gray><white>/jobs</white><gray>: práce\n<red>▸</red> <white>/market</white><gray>: obchod s hráči · </gray><white>/shop</white><gray>: obchod serveru\n<red>▸</red> <white>/spawn</white><gray>: spawn survivalu · </gray><white>/lobby</white><gray>: zpět do hubu"
-help.page.worlds: "<gold><bold>Redline Factory</bold></gold>\n<red>▸</red> <gray>Postav si továrnu: droppery vyrábí rudu, pás ji veze do trezoru.\n<red>▸</red> <gray>Kupuj lepší droppery a rychlejší pásy, pak dej <white>rebirth</white> pro bonus.\n\n<yellow><bold>Kasino</bold></yellow>\n<red>▸</red> <gray>Automaty, blackjack, ruleta a <gold>kolo štěstí zdarma každý den</gold>.\n<red>▸</red> <red>Kasino nakonec vždycky vyhraje, tak hraj pro zábavu."
+help.page.worlds: "<gold><bold>Redline Factory</bold></gold>\n<red>▸</red> <gray>Postav si továrnu: droppery vyrábí rudu, pás ji veze do trezoru.\n<red>▸</red> <gray>Kupuj lepší droppery a rychlejší pásy, pak dej <white>rebirth</white> pro bonus."
 help.tip.commands: "Všechny užitečné příkazy"
 help.tip.crates: "Rarity, klece, bedny zdarma, šatník"
 help.tip.discord: "Odměna a role za propojení"
@@ -1508,10 +1504,9 @@ help.tip.start: "Hub, kompas, NPC a první kroky"
 help.tip.support: "Chyby, hráči, tým"
 help.tip.survival: "Domovy, warpy, pozemky, joby, trh"
 help.tip.vip: "Výhody pro podporovatele"
-help.tip.worlds: "Redline Factory a Kasino"
+help.tip.worlds: "Redline Factory"
 help.title: "Návod"
 help.page.rules: "<white>1.</white> <gray>Chovej se slušně. Žádné urážky, rasismus, výhrůžky ani spam.\n<white>2.</white> <gray>Žádné cheaty, hacknuté klienty, makra ani autoclickery.\n<white>3.</white> <gray>Chyby ve hře nezneužívej, nahlas je přes <white>/chyba</white>.\n<white>4.</white> <gray>Žádná reklama na jiné servery ani weby.\n<white>5.</white> <gray>Na Survivalu se nekrade a negriefuje.\n<white>6.</white> <gray>Jeden hráč, jeden účet. Žádné alty na farmení coinů.\n<white>7.</white> <gray>Žádný obchod se skutečnými penězi mimo oficiální obchod.\n<white>8.</white> <gray>Jména, skiny a stavby musí být slušné.\n<white>9.</white> <gray>Respektuj tým (Helper, Moderátor, Admin). Jeho slovo platí.\n\n<gray>Za porušení přijde varování, mute, kick nebo ban podle závažnosti.\n<gray>Hráče nahlásíš přes <white>/report</white>."
-npc.casino: "<gray>Automaty, blackjack a denní kolo"
 duel.npc.queue: "<gray>Fronta: <yellow>{0}"
 duel.npc.fight: "<red>{0} <gray>vs <red>{1} <dark_gray>| <gray>fronta {2}"
 duel.queuepos: "<red>PvP</red> <gray>fronta: <white>#{0}</white> z {1}, čekáme na soupeře"
@@ -1578,41 +1573,6 @@ market.gone: "<red>Tenhle item už není na prodej."
 market.bought: "Koupil jsi <white>{0}</white> za <gold>{1} coinů</gold> od hráče <white>{2}</white>."
 market.sold: "<green>Prodáno!</green> <white>{1}</white> koupil tvůj <white>{0}</white>. <gold>+{2} coinů"
 market.cancelled: "Item je stažený z trhu (vyzvedneš si ho v <white>Moje itemy</white>)."
-casino.item.exit: "<red><bold>Zpět do lobby"
-casino.welcome.sub: "<gray>Hodně štěstí!"
-casino.welcome: "Vítej v <gold>kasinu</gold>! Klikni na automat, blackjackový stůl nebo kolo uprostřed. Automatů je tu <white>6 druhů</white> a každý se hraje jinak, název visí nad ním. <dark_gray>(kasino nakonec vždycky vyhraje)"
-casino.reason: "kasino"
-casino.bet: "<gold>Sázka {0} coinů"
-casino.slots.title: "<dark_gray>Automat"
-casino.slots.paytable: "<white><bold>Výherní tabulka"
-casino.slots.paytable.lore: "<gray>3x <dark_red>7</dark_red>: <gold>250x\n<gray>3x <aqua>Diamant</aqua>: <gold>80x\n<gray>3x <white>Hvězda</white>: <gold>30x\n<gray>3x <yellow>Zvonek</yellow>: <gold>12x\n<gray>3x <red>Třešeň</red>: <gold>10x\n<gray>3x <green>Meloun</green>: <gold>8x\n<gray>2x <red>Třešeň</red> (1.+2.): <gold>2x\n<gray>jiná dvojice (1.+2.): <gold>sázka zpět"
-casino.slots.spin: "<green><bold>ZATOČIT</bold> <gray>({0} coinů)"
-casino.slots.win: "<gold>Vyhrál jsi {0} coinů!</gold> <gray>({1}x)"
-casino.slots.jackpot: "<gold><bold>JACKPOT!</bold> <white>{0}</white> vyhrál <gold>{1} coinů</gold> na automatu!"
-casino.bj.title: "<dark_gray>Blackjack: vyber sázku"
-casino.bj.deal: "<gold>Rozdat za {0} coinů"
-casino.bj.rules: "<gray>Dostaň se blíž k 21 než dealer.\n<gray>Blackjack platí 3:2, dealer\n<gray>stojí na 17."
-casino.bj.table: "<dark_gray>Blackjack: sázka {0}"
-casino.bj.dealer: "<gray>Dealer: <white>{0}"
-casino.bj.you: "<gray>Ty: <white>{0}"
-casino.bj.hit: "<green><bold>Další karta"
-casino.bj.stand: "<red><bold>Stačí"
-casino.bj.double: "<gold><bold>Zdvojnásobit</bold> <gray>(+{0})"
-casino.bj.again: "<gold><bold>Hrát znovu"
-casino.bj.bust: "<red>Přes 21!</red> <gray>Ty {1}, dealer {2}."
-casino.bj.blackjack: "<gold><bold>BLACKJACK!</bold> +{0} coinů"
-casino.bj.win: "<green>Vyhráváš {0} coinů!</green> <gray>Ty {1}, dealer {2}."
-casino.bj.push: "<yellow>Remíza, sázka se ti vrací.</yellow> <gray>({1} : {2})"
-casino.bj.lose: "<red>Dealer vyhrál.</red> <gray>Ty {1}, dealer {2}."
-casino.wheel.prize: "+{0} coinů"
-casino.wheel.busy: "<yellow>Kolo štěstí teď točí <white>{0}</white><yellow>, počkej, až se zastaví."
-casino.wheel.go: "<gold>🎡 Kolo se točí! <yellow>Vyhraješ, kde se zastaví."
-casino.wheel.used: "<red>Dneska už jsi točil, přijď zítra!"
-casino.wheel.busy: "<red>Kolo se zrovna točí, chvilku počkej."
-casino.wheel.spinning: "<white>{0} <gray>točí <gold>kolem štěstí</gold>..."
-casino.wheel.won: "<gray>z kola štěstí"
-casino.wheel.reason: "kolo štěstí"
-casino.wheel.result: "<white>{0} <gray>vyhrál na kole <gold>{1} coinů</gold>!"
 sb.created: "<aqua>Ostrov je hotový!</aqua> <gray>Startovní věci máš v truhle."
 sb.welcome: "Vítej na <aqua>Skyblocku</aqua>! <white>/is</white> otevře menu ostrova, <white>/lobby</white> tě vrátí zpět."
 sb.usage: "<white>/is</white> <gray>menu, <white>/is home</white>, <white>/is sethome</white>, <white>/is level</white>, <white>/is top</white>, <white>/is invite <hráč></white>, <white>/is kick <hráč></white>, <white>/is leave</white>, <white>/is visit <hráč></white>, <white>/is reset"
@@ -1654,7 +1614,6 @@ pad.crate: "Mystery Crate"
 pad.fame: "Síň slávy"
 pad.pond: "Rybník"
 pad.survival: "Survival a Skyblock"
-pad.casino: "Kasino"
 pad.pvp: "PvP Aréna"
 pad.spawn: "Spawn"
 sspawn.guide: "<gold><bold>JAK ZAČÍT</bold>\n\n<white>1.</white> <gray>Vejdi do <light_purple>portálu</light_purple>, hodí tě na náhodné místo ve světě.\n<white>2.</white> <gray>Najdi si pěkné místo a ochraň ho: <white>/res</white>\n<white>3.</white> <gray>Vezmi si práci za coiny: <white>/jobs</white>\n<white>4.</white> <gray>Nastav si domov: <white>/sethome</white>, vrátíš se přes <white>/home</white>\n<white>5.</white> <gray>Nakupuj a prodávej tady: <gold>obchod</gold> a <aqua>trh</aqua>\n<white>6.</white> <gray>Za kámoši: <white>/tpa <jméno></white>\n\n<dark_gray>Zpět na spawn: /warp spawn"
@@ -1663,39 +1622,7 @@ sspawn.shop: "<gold><bold>OBCHOD</bold>\n<gray>nákup a prodej itemů"
 sspawn.market: "<aqua><bold>TRH</bold>\n<gray>obchoduj s hráči"
 menu.skyblock.name: "<aqua><bold>Skyblock"
 menu.skyblock.lore: "<gray>Jeden ostrov, jeden strom a pod tebou nic.\n<gray>Všechno ostatní je na tobě.\n\n<green>Klikni a hraj"
-menu.casino.name: "<gold><bold>Kasino"
-menu.casino.lore: "<gray>Automaty, blackjack, ruleta\n<gray>a kolo štěstí. Tady se coiny točí rychle.\n\n<green>Klikni a vstup"
-casino.centre.title: "<dark_gray>Ruleta a kolo štěstí"
-casino.spinning: "<yellow>Točí se..."
-casino.wheel.name: "<gold><bold>Kolo štěstí"
-casino.wheel.lore.ready: "<gray>Jedno točení zdarma každý den.\n<gray>Vyhraj 10 až 1000 coinů!\n\n<green>Můžeš točit"
-casino.wheel.lore.used: "<gray>Jedno točení zdarma každý den.\n\n<red>Přijď zítra"
-casino.wheel.title: "<dark_gray>Kolo štěstí"
-casino.wheel.spin: "<green><bold>ZATOČIT (zdarma)"
-casino.roulette.name: "<red><bold>Ruleta"
-casino.roulette.lore: "<gray>Evropská ruleta, 0 až 36, jedno kolo pro všechny u stolu.\n<gray>Červená/černá platí 1:1, tucty 2:1, číslo 35:1.\n<gray>Kolo každých 30 s, sázet můžeš na víc věcí.\n\n<green>Klikni a hraj"
 
-casino.roulette.title: "<dark_gray>Ruleta: žeton {0}"
-casino.roulette.red: "<red><bold>Červená"
-casino.roulette.black: "<dark_gray><bold>Černá"
-casino.roulette.even: "<white><bold>Sudá"
-casino.roulette.odd: "<gray><bold>Lichá"
-casino.roulette.low: "<aqua><bold>1 až 18"
-casino.roulette.high: "<blue><bold>19 až 36"
-casino.roulette.dozen1: "<yellow><bold>1 až 12"
-casino.roulette.dozen2: "<gold><bold>13 až 24"
-casino.roulette.dozen3: "<light_purple><bold>25 až 36"
-casino.roulette.zero: "<green><bold>Nula (0)"
-casino.roulette.number: "<white><bold>Jedno číslo..."
-casino.roulette.pick: "<dark_gray>Vyber číslo"
-casino.roulette.pays: "<gray>Výhra <gold>{0}:1\n<gray>Sázka: <gold>{1} coinů\n\n<yellow>Klikni, vsaď a zatoč"
-casino.roulette.placed: "<gray>Vsadil jsi <gold>{0} coinů</gold> na <white>{1}</white>..."
-casino.roulette.win: "<green>Kulička je na {0}<green>! Bereš <gold>{1} coinů</gold>!"
-casino.roulette.lose: "<gray>Kulička je na {0}<gray>. Tentokrát nic."
-sb.casino.wheel: "<white>Denní kolo: {0}"
-sb.casino.ready: "<green>připraveno"
-sb.casino.used: "<gray>zítra"
-sb.casino.games: "<gray>Automaty • Blackjack • Ruleta"
 sb.pk.course: "<white>Trasa: <green>{0}"
 sb.pk.time: "<white>Čas: <yellow>{0}"
 sb.pk.cp: "<white>Checkpoint: <gold>{0}/{1}"
@@ -1962,10 +1889,6 @@ bl.nothing: "Tady není nic zaznamenáno."
 bl.rolledback: "<green>Vráceno <white>{0}</white> změn bloků hráče <white>{1}</white>."
 bl.rolledback.staff: "<gray>[Staff] <white>{0}</white> vrátil <white>{1}</white> změn bloků hráče <white>{2}</white>."
 bl.usage: "<gray>/bl inspect <dark_gray>|</dark_gray> near [okruh] <dark_gray>|</dark_gray> player <jméno> [30m/2h/3d] <dark_gray>|</dark_gray> rollback <jméno> <čas> [okruh]"
-casino.jackpot.lore: "<gray>Každé zatočení přidá 3 % sázky.\n<gray>Tři <dark_red><bold>7</bold></dark_red> vyhrají jackpot navíc\n<gray>k 250x, celý při sázce\n<gold>{0}</gold><gray>, část při menších sázkách."
-casino.jackpot.name: "<gold><bold>JACKPOT: {0}</bold> :coin:"
-casino.jackpot.reason: "JACKPOT"
-casino.jackpot.won: "<gold><bold>★ PROGRESIVNÍ JACKPOT! ★</bold> <white>{0}</white> vyhrál <gold>{1} coinů</gold> na automatu!"
 daily.msg: "<gold><bold>Denní bonus:</bold> <yellow>+{0} coinů</yellow> <gray>({1}. den v řadě). Zítra dostaneš <gold>{2}</gold>!"
 daily.reason: "denní bonus, den {0}"
 event.boost: "<gold><bold>Akce!</bold> <yellow>Všechny hry teď dávají <white>x{0}</white> coinů a XP."
@@ -2196,7 +2119,7 @@ pg.infect.msg: "<dark_green>☠ <white>{0}</white> <gray>nakazil hráče <white>
 menu.label.games: "<gold><bold>Minihry"
 menu.label.games.lore: "<gray>Nahoře akční, pod nimi klidnější.\n<gray>Klikni na hru: hrát nebo sledovat."
 menu.label.worlds: "<green><bold>Vlastní světy"
-menu.label.worlds.lore: "<gray>Survival, Skyblock a kasino."
+menu.label.worlds.lore: "<gray>Survival a Skyblock."
 menu.boost.lore: "<gray>Na chvíli dvakrát víc XP a coinů.\n\n<yellow>Klikni pro boosty"
 item.teampick.chosen: "<white><bold>Tým: {0}</bold> <gray>(pravý klik)"
 party.brought: "<light_purple>Parta: <gray>bereš s sebou <white>{0}</white> hráčů."
@@ -2345,9 +2268,6 @@ tip.tycoon.2: "Upgradery nad pásem násobí hodnotu každého produktu, který 
 
 tip.tycoon.3: "<white>Rebirth</white> tě vrátí na začátek, ale dá ti coiny, vyšší příjem a tokeny na trvalé perky."
 
-tip.casino.1: "<gold>Kolo štěstí</gold> uprostřed sálu je jednou denně zdarma."
-tip.casino.2: "Jackpot automatů roste s každou sázkou, vyhraje ho trojice sedmiček."
-tip.casino.3: "Kasino nakonec vždycky vyhraje, tak hraj pro zábavu."
 tip.parkour.1: "Předmětem v inventáři se vrátíš na poslední checkpoint."
 tip.parkour.2: "Každý týden se počítá nejlepší čas na trati, zkus se dostat na první místo!"
 spb.judge.chosen.sub: "<gray>Guardian si vybral oběť!"
@@ -3012,7 +2932,7 @@ tut.2.sub: "<gray>BedWars, Murder Mystery, Pillars a další: klikni na NPC a hr
 
 tut.3.title: "<green><bold>Vlastní světy"
 
-tut.3.sub: "<gray>Survival, Skyblock a Casino"
+tut.3.sub: "<gray>Survival a Skyblock"
 
 tut.4.title: "<light_purple><bold>Další zábava"
 
@@ -3870,45 +3790,25 @@ discord.coins: "<gold>🎁 Discord: <green>+{0} coinů</green> <gray>({1})"
 
 rf.bank.enter: "<gold><bold>▼ Vstup do banky</bold>\n<gray>Peníze ulož u přepážky uvnitř"
 
-casino.rl.title: "<dark_gray>Ruleta #{0} · žeton {1}"
 
-casino.rl.number: "<white><bold>Číslo {0}"
 
-casino.rl.pays: "<gray>Vyplácí <gold>{0}:1"
 
-casino.rl.your: "<gold>Tvoje sázka: {0} :coin:"
 
-casino.rl.howto: "<yellow>Levý klik: přidat žeton\n<yellow>Pravý klik: vzít žeton zpět"
 
-casino.rl.clear: "<red><bold>Zrušit moje sázky"
 
-casino.rl.clear.lore: "<gray>Vrátí všechny tvé žetony\n<gray>(jen dokud běží sázky)."
 
-casino.rl.cleared: "<gray>Sázky jsou zrušené, vracíme <gold>{0}</gold> :coin:."
 
-casino.rl.closed: "<red>Sázky jsou zavřené, kulička se točí. Počkej na další kolo."
 
-casino.rl.max: "<red>Na jedno kolo můžeš vsadit nejvýš {0} :coin:."
 
-casino.rl.phase.bet: "<green><bold>⏳ Sázky: {0} s"
 
-casino.rl.phase.spin: "<yellow><bold>🎡 Kulička se točí…"
 
-casino.rl.phase.result: "<gold><bold>Padlo: {0}"
 
-casino.rl.status: "<gray>Tvoje sázky: <gold>{0}</gold> :coin:\n<gray>Zůstatek: <gold>{1}</gold> :coin:\n<gray>Poslední čísla: {2}\n\n<gray>Menu klidně zavři, sázky zůstanou.\n<gray>Klikem na stůl ho otevřeš znovu."
 
-casino.rl.newround: "<green>🎡 Nové kolo rulety, sázej (20 s)!"
 
-casino.rl.spin.title: "<gold><bold>🎡 Točí se!"
 
-casino.rl.spin.sub: "<gray>Sleduj kuličku na stole"
 
-casino.rl.win: "<green>🎡 Padlo {0}<green>! Bereš <gold>{1}</gold> :coin: <gray>(vsazeno {2})."
 
-casino.rl.lose: "<gray>🎡 Padlo {0}<gray>. Tentokrát nic, vsazeno <gold>{1}</gold> :coin:."
 
-casino.rl.bigwin: "<gold>🎡 {0} právě vyhrál na ruletě <yellow>{1}</yellow> :coin:!"
 
 npc.vip.sub: "<gray>Výhody VIP a VIP+ · týdenní odměna"
 npc.vote: "HLASUJ"
@@ -4130,109 +4030,57 @@ duels.ed.notworld: "<red>Spawn nastavíš jen ve světě Duels, nejdřív se tel
 
 duels.ed.set: "<green>Spawn <white>{0}</white> arény <white>{1}</white> je na <white>{2}</white>. <gray>(červený sloup A, modrý B)"
 
-casino.bar.title: "🍸 Bar"
 
-casino.bar.state: "<gold><bold>Tvůj stav"
 
-casino.bar.state.lore: "<gray>Opilost: {0}\n<dark_gray>Pomalu vyprchává, voda a káva pomůžou.\n<dark_gray>Odchodem z kasina vystřízlivíš."
 
-casino.bar.alcohol: "<gray>Alkohol: <gold>{0}"
 
-casino.bar.price: "<gray>Cena: <gold>{0} ⛃"
 
-casino.bar.click: "<yellow>Klikni a kup"
 
-casino.bar.nocoins: "<red>Na tohle nemáš, stojí to {0} coinů."
 
-casino.bar.full: "<red>Máš plný inventář."
 
-casino.bar.bought: "<green>Máš <white>{0}</white> <gray>(-{1} coinů), pravým tlačítkem sníš nebo vypiješ."
 
-casino.bar.level: "<gray>Opilost: {0}"
 
-casino.bar.stage.1: "<gold>🍺 Začíná ti to stoupat do hlavy…"
 
-casino.bar.stage.2: "<gold>🍺 Svět se trochu houpe. Možná už stačí?"
 
-casino.bar.stage.3: "<red>🍺 Jsi na šrot. Ještě jedna a jdeš spát…"
 
-casino.bar.hic: "<gold>*hik*"
 
-casino.bar.sober: "<green>Vystřízlivěl jsi."
 
-casino.bar.blackout.title: "<dark_gray><bold>💫 Okno…"
 
-casino.bar.blackout.sub: "<gray>Tohle byla ta poslední…"
 
-casino.bar.wake: "<gray>Probudil ses na gauči v lounge. <dark_gray>Hlava třeští, ale peníze máš."
 
-casino.bar.n.water: "<aqua>Voda"
 
-casino.bar.n.cola: "<dark_red>Cola"
 
-casino.bar.n.coffee: "<gold>Espresso"
 
-casino.bar.n.beer: "<yellow>Pivo"
 
-casino.bar.n.wine: "<dark_red>Červené víno"
 
-casino.bar.n.cocktail: "<light_purple>Koktejl Redline"
 
-casino.bar.n.shot: "<white>Panák"
 
-casino.bar.n.whiskey: "<gold>Whiskey"
 
-casino.bar.n.champagne: "<yellow><bold>Šampaňské"
 
-casino.bar.n.popcorn: "<yellow>Popcorn"
 
-casino.bar.n.fries: "<gold>Hranolky"
 
-casino.bar.n.hotdog: "<red>Hot dog"
 
-casino.bar.n.pizza: "<gold>Pizza"
 
-casino.bar.n.burger: "<gold>Burger"
 
-casino.bar.d.water: "<gray>Osvěží a trochu tě vystřízliví."
 
-casino.bar.d.cola: "<gray>Studená, sladká, bublinky."
 
-casino.bar.d.coffee: "<gray>Silné, trochu tě probere."
 
-casino.bar.d.beer: "<gray>Vychlazené čepované."
 
-casino.bar.d.wine: "<gray>Sklenka na lepší náladu."
 
-casino.bar.d.cocktail: "<gray>Specialita podniku.\n<gray>Sladký, ale zrádný."
 
-casino.bar.d.shot: "<gray>Rychlý a ostrý."
 
-casino.bar.d.whiskey: "<gray>Na ex, jako velký hráč."
 
-casino.bar.d.champagne: "<gray>Na oslavu výhry!"
 
-casino.bar.d.popcorn: "<gray>Malá svačinka ke hře."
 
-casino.bar.d.fries: "<gray>Křupavé, osolené."
 
-casino.bar.d.hotdog: "<gray>S hořčicí."
 
-casino.bar.d.pizza: "<gray>Kousek pizzy."
 
-casino.bar.d.burger: "<gray>Pořádně tě zasytí."
 
-casino.cashier: "<gold>💰 Pokladna:</gold> <gray>máš <gold>{0} coinů</gold>, jackpot automatů je <gold>{1}</gold>. Hodně štěstí!"
 
-casino.guest.0: "<gray>„Dneska mi to padá!“"
 
-casino.guest.1: "<gray>„Ještě jedno kolo a jdu domů… asi.“"
 
-casino.guest.2: "<gray>„Zkoušel jsi koktejl Redline? Bomba.“"
 
-casino.guest.3: "<gray>„Kolo štěstí mi dalo tisícovku!“"
 
-casino.guest.4: "<gray>„Pst, nevyrušuj, mám rozehranou hru.“"
 
 bw.item.bw_golem: "<white><bold>Ochránce postele"
 
@@ -4456,7 +4304,6 @@ cosmetic.boost_30m: "Boost 2× (30 min)|2× coiny a XP na 30 minut, zapni v lobb
 cosmetic.boost_1h: "Boost 2× (1 h)|2× coiny a XP na hodinu, zapni v lobby přes /boost"
 cosmetic.boost_10h: "Boost 2× (10 h)|2× coiny a XP na 10 hodin, zapni v lobby přes /boost"
 cosmetic.boost_24h: "Boost 2× (24 h)|2× coiny a XP na celý den, zapni v lobby přes /boost"
-sb.casino.jackpot: "<white>Jackpot: <gold>{0} :coin:"
 sb.level.counting: "<gray>Počítám tvůj ostrov..."
 sb.level.reason: "level ostrova {0}"
 sb.level.result: "<green>Level ostrova: <white><bold>{0}</bold></white> <gray>({1}/100 bodů k dalšímu levelu)"
@@ -5184,56 +5031,6 @@ admin.ac.clear.title.all: "<dark_gray>Smazat celý AntiCheat log?"
 admin.ac.clear.warn: "<gray>Tohle už nejde vrátit."
 admin.ac.clear.yes: "<red><bold>Ano, smazat"
 staff.ac.cleared: "<white>{0} <gray>smazal AntiCheat záznamy: <white>{1}"
-casino.sl.fruit: "<dark_gray>Ovocná smršť"
-casino.sl.fruit.how: "<gray>Devět políček, pět výherních linií:\n<gray>tři řady a dvě úhlopříčky.\n<gray>Výhra je násobek celé sázky."
-casino.sl.gems: "<dark_gray>Drahokamový důl"
-casino.sl.gems.free: "<gray>3× {0}<gray>: <gold>{1} otoček zdarma"
-casino.sl.gems.got: "<gold><bold>{0} OTOČEK ZDARMA!"
-casino.sl.gems.how: "<gray>Tři stejné v prostřední řadě.\n<gray>Ametyst nahradí cokoli.\n<gray>Vzácné, ale velké výhry."
-casino.sl.gems.left: "<aqua>Otočky zdarma: <white>{0}"
-casino.sl.pay: "<gray>3× {0}<gray>: <gold>{1}×"
-casino.sl.risk: "<dark_gray>Riskuj!"
-casino.sl.risk.black: "<white><bold>Černá <gray>(o {0} coinů)"
-casino.sl.risk.how: "<gray>Tři stejné v prostřední řadě.\n<gray>Výhru můžeš až 5× zdvojnásobit,\n<gray>když uhodneš barvu karty."
-casino.sl.risk.isblack: "<white><bold>Černá"
-casino.sl.risk.isred: "<red><bold>Červená"
-casino.sl.risk.lost: "<red>Vedle! {0} coinů je pryč."
-casino.sl.risk.red: "<red><bold>Červená <gray>(o {0} coinů)"
-casino.sl.risk.take: "<gold><bold>Beru {0} coinů"
-casino.sl.risk.won: "<gold>Výhra {0} coinů.</gold> <gray>Bereš, nebo riskneš?"
-casino.sl.rocket: "<dark_gray>Raketa"
-casino.sl.rocket.boom: "<red><bold>BUM! {0}×"
-casino.sl.rocket.cash: "<green><bold>VYBRAT {0} coinů"
-casino.sl.rocket.go: "<green><bold>ODPÁLIT</bold> <gray>({0} coinů)"
-casino.sl.rocket.how: "<gray>Násobek roste, dokud raketa nevybuchne.\n<gray>Vyber si coiny včas!\n<gray>Může bouchnout kdykoli, i hned na začátku."
-casino.sl.rocket.last: "<gray>Poslední lety: {0}"
-casino.sl.rocket.lost: "<red>Raketa bouchla na {0}×, {1} coinů je pryč."
-casino.sl.rocket.now: "<green><bold>{0}×"
-casino.sl.scratch: "<dark_gray>Stírací los"
-casino.sl.scratch.all: "<yellow><bold>Setřít všechno"
-casino.sl.scratch.buy: "<green><bold>KOUPIT LOS</bold> <gray>({0} coinů)"
-casino.sl.scratch.empty: "<gray>Nejdřív si kup los"
-casino.sl.scratch.field: "<gray>Klikni a setři"
-casino.sl.scratch.how: "<gray>Kup los a setři devět políček.\n<gray>Tři stejné symboly vyhrávají."
-casino.sl.scratch.none: "<gray>Tenhle los nevyhrál."
-casino.sl.win: "<gold>Vyhrál jsi {0} coinů!</gold> <gray>({1}<gray>)"
-casino.sym.apple: "<red>Jablko"
-casino.sym.beacon: "<aqua><bold>Maják"
-casino.sym.berries: "<red>Bobule"
-casino.sym.card: "<white>Karta"
-casino.sym.coal: "<dark_gray>Uhlí"
-casino.sym.diamond: "<aqua>Diamant"
-casino.sym.emerald: "<green>Smaragd"
-casino.sym.enchanted: "<light_purple><bold>Očarované jablko"
-casino.sym.glow: "<yellow>Svítivé bobule"
-casino.sym.gold: "<gold>Zlato"
-casino.sym.golden: "<gold>Zlaté jablko"
-casino.sym.iron: "<white>Železo"
-casino.sym.melon: "<green>Meloun"
-casino.sym.nugget: "<yellow>Nuget"
-casino.sym.pick: "<aqua>Krumpáč"
-casino.sym.star: "<white><bold>Hvězda"
-casino.sym.wild: "<light_purple><bold>Ametyst"
 afk.already: "<gray>V kobce už jsi. Stačí se pohnout, nebo napiš <white>/lobby<gray>."
 afk.cant: "<red>Teď do AFK kobky jít nemůžeš."
 afk.title: "<red><bold>JSI AFK"
