@@ -299,7 +299,7 @@ public final class ResourcePack implements Listener {
                       {"type":"bitmap","file":"redline:font/hud_cash.png","ascent":7,"height":8,"chars":["\\uE142"]},
                       {"type":"bitmap","file":"redline:font/hud_star.png","ascent":7,"height":8,"chars":["\\uE143"]},
                       {"type":"bitmap","file":"redline:font/hud_person.png","ascent":7,"height":8,"chars":["\\uE144"]},
-                      @PANELS@@BADGES@{"type":"space","advances":{"\\uF001":-8,"\\uF002":-169,"\uF003":-1}}
+                      @PANELS@@BADGES@{"type":"space","advances":{"\\uF001":-8,"\\uF002":-169,"\\uF003":-1}}
                     ]}""").replace("@BADGES@", PackArt.badgeProviders() + NameBadges.providers() + DuelRank.providers() + LevelBadge.providers()).replace("@PANELS@", PackArt.panelProviders()));
             // HUD icons, the title font, boss bar skins and flat item icons (PackIcons)
             String[] hudNames = {"clock", "flag", "cash", "star", "person"};
