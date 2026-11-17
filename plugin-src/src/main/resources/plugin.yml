@@ -159,6 +159,9 @@ commands:
   boost:
     description: Your double coins and XP boosts - switch one on in the lobby
     aliases: [boosty, boosts, booster]
+  store:
+    description: The RLGMNG web shop - VIP, VIP+, coins, boosts and packs
+    aliases: [webstore, eshop, buy, koupit]
   vip:
     description: VIP and VIP+ perks and the weekly reward
     aliases: [vipplus]

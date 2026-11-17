@@ -1140,6 +1140,11 @@ public final class RedlineCore extends JavaPlugin {
                 if (sender instanceof Player p) vip.command(p, args);
                 return true;
             }
+            case "store" -> {
+                if (sender instanceof Player p) vip.store(p);
+                else sender.sendMessage(Vip.SHOP_URL);
+                return true;
+            }
             case "fly" -> {
                 if (sender instanceof Player p) vip.fly(p);
                 return true;

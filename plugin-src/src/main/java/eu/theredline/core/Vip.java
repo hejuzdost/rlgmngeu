@@ -317,6 +317,31 @@ public final class Vip implements Listener {
     static final String SHOP_URL = "https://rlgmng.eu/shop";
 
     /**
+     * /store: a window with the RLGMNG shop - what is in it and one button that opens it in the browser (Minecraft
+     * asks before it leaves the game); the link goes to the chat too, for clients that don't show the window.
+     */
+    public void store(Player p) {
+        Lang.msg(p, "store.chat", SHOP_URL);
+        try {
+            var open = io.papermc.paper.registry.data.dialog.ActionButton.builder(Text.mm(Lang.t(p, "store.button")))
+                    .tooltip(Text.mm("<gray>" + SHOP_URL.replace("https://", "")))
+                    .width(200)
+                    .action(io.papermc.paper.registry.data.dialog.action.DialogAction.staticAction(net.kyori.adventure.text.event.ClickEvent.openUrl(SHOP_URL)))
+                    .build();
+            io.papermc.paper.dialog.Dialog d = io.papermc.paper.dialog.Dialog.create(b -> b.empty()
+                    .base(io.papermc.paper.registry.data.dialog.DialogBase.builder(Text.mm(Text.BRAND + " <dark_gray>· <gold>" + Lang.t(p, "store.title")))
+                            .canCloseWithEscape(true)
+                            .body(List.of(io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(Text.mm(Lang.t(p, "store.body")), 300)))
+                            .build())
+                    .type(io.papermc.paper.registry.data.dialog.type.DialogType.notice(open)));
+            p.showDialog(d);
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Could not show the store window: " + ex);
+        }
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 1.4f);
+    }
+
+    /**
      * The gold ingot in the lobby: VIP and VIP+ side by side with their price and main perks, every perk by game,
      * paying by card, how VIP gets switched on and the terms.
      */
