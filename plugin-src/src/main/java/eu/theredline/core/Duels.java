@@ -197,11 +197,12 @@ public final class Duels implements Listener {
 
     // ---------------------------------------------------------------- the world
 
-    private static final String[] PVP_MAPS = {"demonslayer", "dragonegg", "espacial", "gunter", "hallowen", "jujutsukaisen"};
-    /** Sumo platform centres in the sumo pack (relative to its middle) and their top height (ground 100). */
-    private static final int[][] SUMO_SPOTS = {{11, -25, 96}, {11, 25, 96}, {11, 0, 96}, {-14, 25, 98}, {-14, -25, 98}, {-14, 0, 98}};
-    private static final String[] SUMO_NAMES = {"Desert", "Mesa", "Stone", "End", "Tuff", "Snow"};
-    private static final int ARENA_X = 1000, ARENA_STEP = 300, SUMO_X = 3000, BUILD_Z = 2000, BUILD_SLOTS = 6;
+    /**
+     * The maps (built from code by {@link DuelsMaps}): the standard arenas side by side from MAPS_X, the sumo platforms
+     * after them, the Mini UHC copies (players build in them) in a row at UHC_Z. Built once per MAPS_VERSION. (The old
+     * schematic arenas at x 1000-3000 are still in the world, but nothing sends anyone there any more.)
+     */
+    private static final int MAPS_X = 20000, MAPS_STEP = 400, UHC_Z = 3000, MAPS_VERSION = 1, BUILD_SLOTS = 6;
     /** Spleef arenas: built afresh for every match, each in its own slot (numbered from 100, next to the Mini UHC slots). */
     private static final int SPLEEF_X = 6000, SPLEEF_STEP = 100, SPLEEF_R = 12, SPLEEF_Y = 100, SPLEEF_SLOTS = 6, SPLEEF_BASE = 100;
 
@@ -225,15 +226,8 @@ public final class Duels implements Listener {
         NamespacedKey key = new NamespacedKey(plugin, "duels_version");
         Integer built = world.getPersistentDataContainer().get(key, PersistentDataType.INTEGER);
         if (built == null || built != VERSION) {
-            plugin.getLogger().info("Building the Duels world (lobby and arenas)...");
-            paste("duels/lobby.schem", 0, 0, () -> {});
-            for (int i = 0; i < PVP_MAPS.length; i++) paste("duels/" + PVP_MAPS[i] + ".schematic", ARENA_X + i * ARENA_STEP, 0, () -> {});
-            paste("duels/sumo.schem", SUMO_X, 0, () -> {
-                // the sumo pack has end portal blocks in one floor: harmless black instead
-                for (int x = SUMO_X - 25; x <= SUMO_X + 25; x++) for (int z = -40; z <= 40; z++) for (int y = 90; y <= 100; y++) {
-                    Block bl = world.getBlockAt(x, y, z);
-                    if (bl.getType() == Material.END_PORTAL || bl.getType() == Material.END_GATEWAY) bl.setType(Material.BLACK_CONCRETE, false);
-                }
+            plugin.getLogger().info("Building the Duels world (lobby)...");
+            paste("duels/lobby.schem", 0, 0, () -> {
                 world.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, VERSION);
                 world.save();
                 plugin.getLogger().info("Duels world built.");
@@ -277,46 +271,108 @@ public final class Duels implements Listener {
         return new Location(world, x + 0.5, GROUND + 1, z + 0.5, yaw, 0);
     }
 
-    /** Spawns along the long side of a flat PvP arena, 18 blocks in from each end. */
-    private Arena pvpArena(String name, int cx, int cz) {
-        int w = 0, l = 0;
-        for (int d = 1; d < 120; d++) if (!world.getBlockAt(cx + d, groundY(cx + d, cz), cz).getType().isAir()) w = d;
-        for (int d = 1; d < 120; d++) if (!world.getBlockAt(cx, groundY(cx, cz + d), cz + d).getType().isAir()) l = d;
-        boolean alongX = w >= l;
-        int reach = Math.max(10, (alongX ? w : l) - 18);
-        Location a = alongX ? ground(cx - reach, cz, -90, 220) : ground(cx, cz - reach, 0, 220);
-        Location b = alongX ? ground(cx + reach, cz, 90, 220) : ground(cx, cz + reach, 180, 220);
-        return new Arena(name, a, b, Math.min(a.getY(), b.getY()) - 8);
+    /** A map's arena where its copy stands (middle at ox, oz): its two spawns facing each other. */
+    private Arena arena(DuelsMaps.Def d, int ox, int oz) {
+        Location a = new Location(world, ox + d.ax() + 0.5, DuelsMaps.FLOOR + 1, oz + 0.5, -90, 0);
+        Location b = new Location(world, ox + d.bx() + 0.5, DuelsMaps.FLOOR + 1, oz + 0.5, 90, 0);
+        return new Arena(d.name(), a, b, d.minY());
     }
 
-    private int groundY(int x, int z) {
-        return Math.max(world.getMinHeight(), world.getHighestBlockYAt(x, z) );
+    /** Key of an arena in duels-arenas.yml (spawn edits, switched off): by the map's id, so it never lands on another map. */
+    private static String ek(String kind, int i) {
+        List<DuelsMaps.Def> l = kind.equals("sumo") ? DuelsMaps.SUMO : DuelsMaps.STANDARD;
+        return kind + ":" + (i < l.size() ? l.get(i).id() : String.valueOf(i));
     }
 
     private void setupArenas() {
         lobby = ground(0, 0, 0, 300);
-        pvpArenas.clear();
-        sumoArenas.clear();
-        autoPvp.clear();
-        autoSumo.clear();
-        for (int i = 0; i < PVP_MAPS.length; i++) {
-            String n = PVP_MAPS[i];
-            autoPvp.add(pvpArena(Character.toUpperCase(n.charAt(0)) + n.substring(1), ARENA_X + i * ARENA_STEP, 0));
-        }
-        for (int i = 0; i < SUMO_SPOTS.length; i++) {
-            int[] s = SUMO_SPOTS[i];
-            int x = SUMO_X + s[0], z = s[1], top = s[2];
-            autoSumo.add(new Arena(SUMO_NAMES[i], new Location(world, x - 2.5, top + 1, z + 0.5, -90, 0), new Location(world, x + 3.5, top + 1, z + 0.5, 90, 0), top - 1.5));
-        }
-        loadEdits();
-        for (int i = 0; i < autoPvp.size(); i++) pvpArenas.add(edited("pvp", i, autoPvp.get(i)));
-        for (int i = 0; i < autoSumo.size(); i++) sumoArenas.add(edited("sumo", i, autoSumo.get(i)));
         world.setSpawnLocation(lobby);
         if (hall == null) {
             hall = new DuelsHall(plugin, this);
             hall.build(world, hall::spawn);
         }
-        plugin.getLogger().info("Duels: lobby at " + lobby.toVector() + ", " + pvpArenas.size() + " PvP arenas, " + sumoArenas.size() + " sumo arenas");
+        buildMaps(() -> {
+            pvpArenas.clear();
+            sumoArenas.clear();
+            autoPvp.clear();
+            autoSumo.clear();
+            for (int i = 0; i < DuelsMaps.STANDARD.size(); i++) autoPvp.add(arena(DuelsMaps.STANDARD.get(i), MAPS_X + i * MAPS_STEP, 0));
+            for (int i = 0; i < DuelsMaps.SUMO.size(); i++) autoSumo.add(arena(DuelsMaps.SUMO.get(i), MAPS_X + (DuelsMaps.STANDARD.size() + i) * MAPS_STEP, 0));
+            loadEdits();
+            for (int i = 0; i < autoPvp.size(); i++) pvpArenas.add(edited("pvp", i, autoPvp.get(i)));
+            for (int i = 0; i < autoSumo.size(); i++) sumoArenas.add(edited("sumo", i, autoSumo.get(i)));
+            buildSlots.clear();
+            plugin.getLogger().info("Duels: lobby at " + lobby.toVector() + ", " + pvpArenas.size() + " PvP arenas, " + sumoArenas.size() + " sumo arenas");
+        });
+    }
+
+    /**
+     * Lays the maps once per MAPS_VERSION: every standard map, both sumo platforms and the six Mini UHC copies. Each map
+     * is worked out off the main thread, then laid 10 000 blocks a tick; matches can start only when all are done.
+     * (A new MAPS_VERSION must move MAPS_X or UHC_Z: maps are laid over the void, not over old maps.)
+     */
+    private void buildMaps(Runnable done) {
+        NamespacedKey key = new NamespacedKey(plugin, "duels_maps");
+        Integer have = world.getPersistentDataContainer().get(key, PersistentDataType.INTEGER);
+        if (have != null && have == MAPS_VERSION) {
+            done.run();
+            return;
+        }
+        // id, x, z of every copy to lay
+        List<Object[]> jobs = new ArrayList<>();
+        for (int i = 0; i < DuelsMaps.STANDARD.size(); i++) jobs.add(new Object[]{DuelsMaps.STANDARD.get(i).id(), MAPS_X + i * MAPS_STEP, 0});
+        for (int i = 0; i < DuelsMaps.SUMO.size(); i++) jobs.add(new Object[]{DuelsMaps.SUMO.get(i).id(), MAPS_X + (DuelsMaps.STANDARD.size() + i) * MAPS_STEP, 0});
+        for (int s = 0; s < BUILD_SLOTS; s++) jobs.add(new Object[]{DuelsMaps.STANDARD.get(s % DuelsMaps.STANDARD.size()).id(), MAPS_X + s * MAPS_STEP, UHC_Z});
+        plugin.getLogger().info("Duels: building " + jobs.size() + " map copies...");
+        Map<String, BlockData> states = new HashMap<>();
+        java.util.concurrent.CompletableFuture<List<Object[]>>[] next = new java.util.concurrent.CompletableFuture[1];
+        java.util.function.Function<Object[], java.util.concurrent.CompletableFuture<List<Object[]>>> work = j -> java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            List<Object[]> blocks = new ArrayList<>();
+            int ox = (int) j[1], oz = (int) j[2];
+            DuelsMaps.build((String) j[0], (x, y, z, b) -> blocks.add(new Object[]{ox + x, y, oz + z, b}));
+            return blocks;
+        });
+        int[] job = {0}, pos = {0};
+        next[0] = work.apply(jobs.get(0));
+        List<Object[]>[] current = new List[1];
+        Bukkit.getScheduler().runTaskTimer(plugin, task -> {
+            if (current[0] == null) {
+                if (!next[0].isDone()) return;
+                try {
+                    current[0] = next[0].join();
+                } catch (Exception e) {
+                    plugin.getLogger().warning("Duels: could not work out map " + jobs.get(job[0])[0] + ": " + e);
+                    current[0] = List.of();
+                }
+                pos[0] = 0;
+                if (job[0] + 1 < jobs.size()) next[0] = work.apply(jobs.get(job[0] + 1));
+            }
+            List<Object[]> blocks = current[0];
+            int end = Math.min(blocks.size(), pos[0] + 10_000);
+            for (int i = pos[0]; i < end; i++) {
+                Object[] b = blocks.get(i);
+                BlockData bd = states.computeIfAbsent((String) b[3], s -> {
+                    try {
+                        return Bukkit.createBlockData("minecraft:" + s);
+                    } catch (IllegalArgumentException e) {
+                        plugin.getLogger().warning("Duels maps: unknown block " + s);
+                        return null;
+                    }
+                });
+                if (bd != null) world.getBlockAt((int) b[0], (int) b[1], (int) b[2]).setBlockData(bd, false);
+            }
+            pos[0] = end;
+            if (end < blocks.size()) return;
+            plugin.getLogger().info("Duels: laid " + jobs.get(job[0])[0] + " at " + jobs.get(job[0])[1] + " " + jobs.get(job[0])[2] + " (" + blocks.size() + " blocks)");
+            current[0] = null;
+            job[0]++;
+            if (job[0] < jobs.size()) return;
+            task.cancel();
+            world.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, MAPS_VERSION);
+            world.save();
+            plugin.getLogger().info("Duels: all maps built.");
+            done.run();
+        }, 1L, 1L);
     }
 
     // ---------------------------------------------------------------- the arena editor (/admin -> Minigame editing)
@@ -374,7 +430,7 @@ public final class Duels implements Listener {
 
     /** The arena with its saved spawns (if any); how low you may fall follows the spawns. */
     private Arena edited(String kind, int i, Arena auto) {
-        String[] e = spawnEdits.get(kind + ":" + i);
+        String[] e = spawnEdits.get(ek(kind, i));
         if (e == null) return auto;
         Location a = parse(e[0]), b = parse(e[1]);
         if (a == null || b == null) return auto;
@@ -383,7 +439,7 @@ public final class Duels implements Listener {
 
     private Arena pick(String kind, List<Arena> list) {
         List<Arena> on = new ArrayList<>();
-        for (int i = 0; i < list.size(); i++) if (!arenasOff.contains(kind + ":" + i)) on.add(list.get(i));
+        for (int i = 0; i < list.size(); i++) if (!arenasOff.contains(ek(kind, i))) on.add(list.get(i));
         return on.isEmpty() ? null : on.get(rnd.nextInt(on.size()));
     }
 
@@ -411,7 +467,7 @@ public final class Duels implements Listener {
     }
 
     private ItemStack arenaIcon(Player p, String kind, int i, Arena a, Material icon) {
-        boolean off = arenasOff.contains(kind + ":" + i), own = spawnEdits.containsKey(kind + ":" + i);
+        boolean off = arenasOff.contains(ek(kind, i)), own = spawnEdits.containsKey(ek(kind, i));
         ItemStack it = Items.make(off ? Material.GRAY_DYE : icon, (off ? "<gray><strikethrough>" : "<white><bold>") + a.name(), Lang.lines(p, "duels.ed.arena.lore",
                 Lang.t(p, kind.equals("sumo") ? "duels.ed.kind.sumo" : "duels.ed.kind.pvp"), xyz(a.a()), xyz(a.b()),
                 Lang.t(p, own ? "duels.ed.own" : "duels.ed.auto"), Lang.t(p, off ? "word.off" : "word.on")));
@@ -426,7 +482,7 @@ public final class Duels implements Listener {
         List<Arena> list = kind.equals("sumo") ? sumoArenas : pvpArenas;
         if (i >= list.size()) return;
         Arena a = list.get(i);
-        String key = kind + ":" + i;
+        String key = ek(kind, i);
         Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, Lang.t(p, "duels.ed.arena.title", a.name()));
         m.set(10, Items.make(Material.RED_CONCRETE, Lang.t(p, "duels.ed.tp.a"), xyz(a.a())), e -> { p.closeInventory(); p.teleport(a.a()); });
         m.set(11, Items.make(Material.BLUE_CONCRETE, Lang.t(p, "duels.ed.tp.b"), xyz(a.b())), e -> { p.closeInventory(); p.teleport(a.b()); });
@@ -466,14 +522,14 @@ public final class Duels implements Listener {
         Arena now = list.get(i);
         Location l = p.getLocation();
         Location at = new Location(world, l.getBlockX() + 0.5, l.getBlockY(), l.getBlockZ() + 0.5, Math.round(l.getYaw() / 45f) * 45f, 0);
-        String key = kind + ":" + i;
+        String key = ek(kind, i);
         String[] e = spawnEdits.getOrDefault(key, new String[]{fmt(now.a()), fmt(now.b())});
         e = e.clone();
         e[first ? 0 : 1] = fmt(at);
         spawnEdits.put(key, e);
         saveEdits();
         list.set(i, edited(kind, i, (kind.equals("sumo") ? autoSumo : autoPvp).get(i)));
-        for (Integer s : new ArrayList<>(buildSlots.keySet())) if (kind.equals("pvp") && s % PVP_MAPS.length == i && !busySlots.contains(s)) buildSlots.remove(s);
+        for (Integer s : new ArrayList<>(buildSlots.keySet())) if (kind.equals("pvp") && s % DuelsMaps.STANDARD.size() == i && !busySlots.contains(s)) buildSlots.remove(s);
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, first ? 1.2f : 1.6f);
         Lang.msg(p, "duels.ed.set", first ? "A" : "B", now.name(), xyz(at));
         arenaMenu(p, kind, i, back);
@@ -953,31 +1009,17 @@ public final class Duels implements Listener {
         e.getEntity().remove();
     }
 
-    /** A Mini UHC copy of one PvP arena (pasted the first time the slot is used). */
+    /** A Mini UHC copy of a standard map (laid with the others by buildMaps; what players change is put back after each match). */
     private Arena buildArena(int slot) {
         Arena have = buildSlots.get(slot);
         if (have != null) return have;
-        int cz = BUILD_Z + slot * ARENA_STEP;
-        String map = PVP_MAPS[slot % PVP_MAPS.length];
-        // the copy is pasted synchronously-ish: the players wait in the countdown while it builds
-        File f = plugin.cache("duels_" + map + ".schematic");
-        try (InputStream in = plugin.getResource("duels/" + map + ".schematic")) {
-            if (in != null) Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            Schematic sc = Schematic.load(f);
-            int x0 = -sc.width / 2, z0 = cz - sc.length / 2, y0 = GROUND + sc.offset[1];
-            for (int x = 0; x < sc.width; x++) for (int z = 0; z < sc.length; z++) for (int y = 0; y < sc.height; y++) {
-                BlockData bd = sc.at(x, y, z);
-                if (!bd.getMaterial().isAir()) world.getBlockAt(x0 + x, y0 + y, z0 + z).setBlockData(bd, false);
-            }
-        } catch (Exception e) {
-            plugin.getLogger().warning("Mini UHC arena " + slot + ": " + e);
-            return null;
-        }
-        Arena a = pvpArena("UHC " + (slot + 1), 0, cz);
-        int mi = slot % PVP_MAPS.length;
-        String[] own = spawnEdits.get("pvp:" + mi);
+        int mi = slot % DuelsMaps.STANDARD.size();
+        int ox = MAPS_X + slot * MAPS_STEP, oz = UHC_Z;
+        Arena a = arena(DuelsMaps.STANDARD.get(mi), ox, oz);
+        // the map's own spawns moved in the editor apply to its copies too
+        String[] own = spawnEdits.get(ek("pvp", mi));
         if (own != null) {
-            double dx = -(ARENA_X + mi * ARENA_STEP), dz = cz;
+            double dx = ox - (MAPS_X + mi * MAPS_STEP), dz = oz;
             Location ea = parse(own[0]), eb = parse(own[1]);
             if (ea != null && eb != null) {
                 ea.add(dx, 0, dz);
