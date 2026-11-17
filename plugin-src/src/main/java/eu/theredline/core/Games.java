@@ -31,6 +31,24 @@ public final class Games<T extends Arena> {
 
     public void start() {
         create();
+        // every 5 s (spread out so the games don't all check at the same moment): a spare server ready in advance
+        long first = 200L + ThreadLocalRandom.current().nextInt(100);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::keepSpare, first, 100L);
+    }
+
+    /**
+     * Opening a server loads (and maybe builds) its maps, which takes a while: done when someone wants to play, they
+     * waited for it. So the next one is opened ahead: as soon as no server can take a new player soon (every one is
+     * playing, full, or starts within ten seconds), one more is made while nobody waits for it yet.
+     */
+    private void keepSpare() {
+        if (list.size() >= max || Bukkit.getOnlinePlayers().isEmpty()) return;
+        for (T a : list) {
+            boolean takes = (a.open() || a.joinsLate()) && a.waiting() < a.capacity();
+            int in = a.startsIn();
+            if (takes && (in < 0 || in > 10)) return;
+        }
+        create();
     }
 
     private T create() {
