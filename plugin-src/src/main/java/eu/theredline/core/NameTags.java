@@ -75,7 +75,7 @@ public final class NameTags implements Listener {
         if (t == null) t = sb.registerNewTeam(name);
         t.prefix(Text.mm(gamePrefix.containsKey(target.getUniqueId()) ? gamePrefix.get(target.getUniqueId()) : prefix(viewer, target)));
         String badge = NameBadges.in(viewer, target);
-        t.suffix(Text.mm(" " + Levels.tag(target) + (badge.isEmpty() ? "" : " " + badge)));
+        t.suffix(Text.mm(" " + Levels.tag(viewer, target) + (badge.isEmpty() ? "" : " " + badge)));
         var own = Vip.nameColor(target);
         t.color(gameColor.getOrDefault(target.getUniqueId(), own != null ? own : Rank.shown(target).color));
         // a disguised player's real name stays hidden; Disguise draws the nick instead

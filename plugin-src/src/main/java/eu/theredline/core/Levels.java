@@ -77,6 +77,16 @@ public final class Levels {
         return "<dark_gray>[" + star(pl.data(p).prestige) + color(lv) + lv + "<dark_gray>]";
     }
 
+    /** The level as {@code viewer} sees it: the pill badge from the resource pack, or "[24]" without the pack. */
+    public static String tag(Player viewer, Player target) {
+        if (viewer == null || !RedlineCore.get().pack().hasPack(viewer)) return tag(target);
+        RedlineCore pl = RedlineCore.get();
+        if (pl.disguise().nicked(target)) return "<white>" + LevelBadge.of(pl.disguise().fakeLevel(target)) + "</white>";
+        PlayerData d = pl.data(target);
+        String star = star(d.prestige);
+        return (star.isEmpty() ? "" : star + "<reset>") + "<white>" + LevelBadge.of(d.level) + "</white>";
+    }
+
     public static float progress(PlayerData d) {
         return Math.max(0f, Math.min(0.999f, d.levelXp / (float) need(d.level)));
     }

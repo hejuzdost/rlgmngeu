@@ -135,7 +135,7 @@ public final class Chat implements Listener {
         e.renderer((source, displayName, message, viewer) -> {
             Player v = viewer instanceof Player vp ? vp : null;
             return Text.mm(plugin.names().prefix(v, source))
-                    .append(Text.mm(Levels.tag(source).isEmpty() ? "" : Levels.tag(source) + " "))
+                    .append(Text.mm(Levels.tag(v, source).isEmpty() ? "" : Levels.tag(v, source) + " "))
                     .append(Vip.nameColor(source) != null ? Component.text(plugin.disguise().shownName(source), Vip.nameColor(source))
                             : rank == Rank.VIP_PLUS ? Text.mm("<gradient:#ffe066:#ff8a00>" + net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(plugin.disguise().shownName(source)) + "</gradient>")
                             : Component.text(plugin.disguise().shownName(source), rank.color))

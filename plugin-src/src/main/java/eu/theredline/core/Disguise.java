@@ -101,7 +101,7 @@ public final class Disguise implements Listener {
             t.setTeleportDuration(1);
             t.setShadowed(false);
         });
-        td.text(Text.mm(plugin.names().flag(p, p) + " " + nickTag(p) + "<gray>" + shownName(p) + " " + Levels.tag(p)));
+        td.text(Text.mm(plugin.names().flag(p, p) + " " + nickTag(p) + "<gray>" + shownName(p) + " " + Levels.tag(p, p)));
         tags.put(p.getUniqueId(), td);
         showTags();
     }
@@ -122,7 +122,7 @@ public final class Disguise implements Listener {
     private void updateTab(Player p) {
         PlayerData d = plugin.dataStore().get(p.getUniqueId());
         if (d.nick == null) p.playerListName(null);
-        else p.playerListName(Text.mm(plugin.names().flag(p, p) + " " + nickTag(p) + "<gray>" + d.nick + " " + Levels.tag(p)));
+        else p.playerListName(Text.mm(plugin.names().flag(p, p) + " " + nickTag(p) + "<gray>" + d.nick + " " + Levels.tag(p, p)));
         org.bukkit.entity.TextDisplay td = tags.remove(p.getUniqueId());
         if (td != null) td.remove();
     }

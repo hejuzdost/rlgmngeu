@@ -299,8 +299,8 @@ public final class ResourcePack implements Listener {
                       {"type":"bitmap","file":"redline:font/hud_cash.png","ascent":7,"height":8,"chars":["\\uE142"]},
                       {"type":"bitmap","file":"redline:font/hud_star.png","ascent":7,"height":8,"chars":["\\uE143"]},
                       {"type":"bitmap","file":"redline:font/hud_person.png","ascent":7,"height":8,"chars":["\\uE144"]},
-                      @PANELS@@BADGES@{"type":"space","advances":{"\\uF001":-8,"\\uF002":-169}}
-                    ]}""").replace("@BADGES@", PackArt.badgeProviders() + NameBadges.providers() + DuelRank.providers()).replace("@PANELS@", PackArt.panelProviders()));
+                      @PANELS@@BADGES@{"type":"space","advances":{"\\uF001":-8,"\\uF002":-169,"\uF003":-1}}
+                    ]}""").replace("@BADGES@", PackArt.badgeProviders() + NameBadges.providers() + DuelRank.providers() + LevelBadge.providers()).replace("@PANELS@", PackArt.panelProviders()));
             // HUD icons, the title font, boss bar skins and flat item icons (PackIcons)
             String[] hudNames = {"clock", "flag", "cash", "star", "person"};
             int hi = 0;
@@ -319,6 +319,7 @@ public final class ResourcePack implements Listener {
                 put(z, "assets/rlgmng/textures/item/icons/" + icon.getKey() + ".png", png(icon.getValue()));
             }
             for (Rank r : Rank.values()) if (PackArt.hasBadge(r)) put(z, "assets/redline/textures/font/badge_" + r.name().toLowerCase() + ".png", png(PackArt.badge(r)));
+            for (var lv : LevelBadge.images().entrySet()) put(z, "assets/redline/textures/font/" + lv.getKey() + ".png", png(lv.getValue()));
             for (DuelRank.Tier t : DuelRank.TIERS) put(z, "assets/redline/textures/font/rank_" + t.id() + ".png", png(DuelRank.image(t)));
             for (String id : NameBadges.ART.keySet()) {
                 Cosmetics.Cosmetic c = Cosmetics.byId(id);
