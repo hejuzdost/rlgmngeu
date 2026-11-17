@@ -1368,16 +1368,21 @@ public final class Duels implements Listener {
         Match m = matches.get(p.getUniqueId());
         List<String> l = new ArrayList<>();
         if (m == null) {
+            // the player's duel profile: rank and ELO, the record, then what goes on in Duels now
             PlayerData d = plugin.data(p);
-            l.add(Lang.t(p, "sb.coins", Text.fmt(d.coins)));
-            l.add(Lang.t(p, "sb.level", Levels.label(d), Math.round(Levels.progress(d) * 100)));
+            boolean placed = DuelRank.placed(d);
+            l.add(Lang.t(p, "duels.sb.rank", placed ? DuelRank.label(p, d) : Lang.t(p, "duels.sb.unranked", d.rankedGames, DuelRank.PLACEMENT)));
+            l.add(placed ? Lang.t(p, "duels.sb.elo", d.rankedElo) : Lang.t(p, "duels.sb.elo.later"));
             l.add(" ");
-            l.add(Lang.t(p, "duels.sb.wins", d.duelWins));
-            l.add(Lang.t(p, "duels.sb.fighting", matches.size() / 2));
+            int games = d.duelWins + d.duelLosses;
+            l.add(Lang.t(p, "duels.sb.record", d.duelWins, d.duelLosses));
+            l.add(Lang.t(p, "duels.sb.rate", games == 0 ? 0 : Math.round(d.duelWins * 100.0 / games)));
+            l.add(Lang.t(p, "duels.sb.rankedwins", d.duelRankedWins));
+            l.add("  ");
             int q = 0;
             for (var s : queues.values()) q += s.size();
-            l.add(Lang.t(p, "duels.sb.queue", q));
-            if (inQueue(p)) l.add(Lang.t(p, "duels.sb.inqueue"));
+            l.add(inQueue(p) ? Lang.t(p, "duels.sb.inqueue") : Lang.t(p, "duels.sb.live", matches.size() / 2, q));
+            l.add(Lang.t(p, "sb.coins", Text.fmt(d.coins)));
         } else {
             Player o = Bukkit.getPlayer(m.other(p.getUniqueId()));
             l.add(Lang.t(p, "duels.sb.mode", m.mode.name, Lang.t(p, m.old ? "duels.style.old.short" : "duels.style.new.short")));
