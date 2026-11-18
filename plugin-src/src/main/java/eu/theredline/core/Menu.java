@@ -47,14 +47,30 @@ public final class Menu implements InventoryHolder {
         return inv;
     }
 
+    /** "Back" and "Close" in any language, as they are named. */
+    private static final java.util.Set<String> BACK = java.util.Set.of("Zpět", "Back"), CLOSE = java.util.Set.of("Zavřít", "Close");
+
+    /** The back arrow and the close barrier of every menu look the same: the pack's own icons. */
+    private static ItemStack icon(ItemStack item) {
+        if (item == null || (item.getType() != Material.ARROW && item.getType() != Material.BARRIER) || !item.hasItemMeta()) return item;
+        var meta = item.getItemMeta();
+        if (meta.hasItemModel() || meta.displayName() == null) return item;
+        String name = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(meta.displayName()).trim();
+        String model = item.getType() == Material.ARROW && BACK.contains(name) ? "menu_back" : item.getType() == Material.BARRIER && CLOSE.contains(name) ? "lobby_leave" : null;
+        if (model == null) return item;
+        meta.setItemModel(new org.bukkit.NamespacedKey("rlgmng", model));
+        item.setItemMeta(meta);
+        return item;
+    }
+
     public Menu set(int slot, ItemStack item) {
-        inv.setItem(slot, item);
+        inv.setItem(slot, icon(item));
         actions.remove(slot);
         return this;
     }
 
     public Menu set(int slot, ItemStack item, Consumer<InventoryClickEvent> action) {
-        inv.setItem(slot, item);
+        inv.setItem(slot, icon(item));
         actions.put(slot, action);
         return this;
     }

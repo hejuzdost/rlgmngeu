@@ -64,6 +64,7 @@ public final class PackIcons {
         m.put("duels_bot", robotHead());
         m.put("duels_stats", statsBoard());
         lobbyIcons(m);
+        sharedIcons(m);
         return m;
     }
 
@@ -294,6 +295,47 @@ public final class PackIcons {
         rect(i, 6, 11, 4, 1, 0xFF22408A);
         outline(i, OUT);
         m.put("gl_vote", i);
+    }
+
+    /** The items every game and menu shares: play again, restart, checkpoint and the menus' back button. */
+    private static void sharedIcons(Map<String, BufferedImage> m) {
+        // play again: a green disc with a white play triangle
+        BufferedImage i = img();
+        disc(i, 8, 8, 7.4, 0xFF187A30);
+        disc(i, 7.6, 7.6, 6.6, 0xFF3CCB5A);
+        int[] widths = {1, 2, 3, 4, 4, 3, 2, 1};
+        for (int k = 0; k < widths.length; k++) rect(i, 6, 4 + k, widths[k], 1, WHITE);
+        outline(i, OUT);
+        m.put("play_again", i);
+
+        // restart: a yellow arrow going round
+        i = img();
+        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+            double d = Math.hypot(x + 0.5 - 8, y + 0.5 - 8), a = Math.toDegrees(Math.atan2(y + 0.5 - 8, x + 0.5 - 8));
+            if (d >= 3.6 && d <= 6.2 && !(a > -80 && a < -20)) px(i, x, y, d < 4.6 ? 0xFFC08A00 : GOLD);
+        }
+        for (int[] h : new int[][]{{9, 0}, {9, 1}, {10, 1}, {9, 2}, {10, 2}, {11, 2}, {9, 3}, {10, 3}, {9, 4}}) px(i, h[0], h[1], GOLD);
+        outline(i, OUT);
+        m.put("restart", i);
+
+        // a checkpoint: a red flag on a pole
+        i = img();
+        rect(i, 4, 1, 1, 14, GREY_L);
+        rect(i, 5, 1, 1, 14, GREY_D);
+        rect(i, 6, 2, 7, 5, RED);
+        rect(i, 6, 2, 7, 1, RED_L);
+        rect(i, 12, 3, 1, 3, RED_D);
+        rect(i, 2, 14, 6, 1, GREY_D);
+        outline(i, OUT);
+        m.put("checkpoint", i);
+
+        // a menu's back button: a light arrow pointing left
+        i = img();
+        for (int k = 0; k < 5; k++) rect(i, 2 + k, 7 - k, 1, 2 + k * 2, k == 0 ? GREY_L : WHITE);
+        rect(i, 7, 6, 7, 4, WHITE);
+        rect(i, 7, 9, 7, 1, GREY_L);
+        outline(i, OUT);
+        m.put("menu_back", i);
     }
 
     /** A wrapped gift: red with a gold ribbon and bow; {@code ready} sparkles, otherwise a small clock sits on it. */
