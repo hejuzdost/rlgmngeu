@@ -307,7 +307,7 @@ public final class Leaderboards implements org.bukkit.event.Listener {
             if (!statue.isValid() || !name.equals(hubShown[i][place])) return;
             PlayerProfile prof = Bukkit.createProfile(UUID.nameUUIDFromBytes(("statue:" + name).getBytes()), name);
             if (skin != null) prof.setProperty(new ProfileProperty("textures", skin.value(), skin.signature()));
-            statue.setProfile(ResolvableProfile.resolvableProfile(prof));
+            statue.setProfile(Heads.look(prof));
         }));
     }
 
@@ -415,7 +415,7 @@ public final class Leaderboards implements org.bukkit.event.Listener {
             if (!statue.isValid() || !name.equals(shown[i][place])) return;
             PlayerProfile prof = Bukkit.createProfile(UUID.nameUUIDFromBytes(("statue:" + name).getBytes()), name);
             if (skin != null) prof.setProperty(new ProfileProperty("textures", skin.value(), skin.signature()));
-            statue.setProfile(ResolvableProfile.resolvableProfile(prof));
+            statue.setProfile(Heads.look(prof));
         }));
     }
 }

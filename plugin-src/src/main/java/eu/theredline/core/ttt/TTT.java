@@ -660,7 +660,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
         at.setPitch(0);
         at.setYaw(yaw);
         world.spawn(at, org.bukkit.entity.Mannequin.class, m -> {
-            m.setProfile(io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile(profile));
+            m.setProfile(eu.theredline.core.Heads.look(profile));
             m.setPose(org.bukkit.entity.Pose.SLEEPING, true);
             m.setAI(false);
             m.setImmovable(true);

@@ -355,7 +355,7 @@ public final class DuelsHall implements Listener {
             if (!statue.isValid() || !name.equals(statueName[place])) return;
             PlayerProfile prof = Bukkit.createProfile(UUID.nameUUIDFromBytes(("statue:" + name).getBytes()), name);
             if (skin != null) prof.setProperty(new ProfileProperty("textures", skin.value(), skin.signature()));
-            statue.setProfile(ResolvableProfile.resolvableProfile(prof));
+            statue.setProfile(Heads.look(prof));
         }));
     }
 

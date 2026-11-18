@@ -20,8 +20,9 @@ final class GrimHook {
         GrimAPIProvider.getAsync().thenAccept(api -> Bukkit.getScheduler().runTask(plugin, () -> {
             GrimHook hook = new GrimHook(api);
             // flags come on the player's network thread: AntiCheat.onFlag only reads thread-safe state
-            api.getEventBus().get(FlagEvent.class).onFlag(plugin, (user, check, verbose, cancelled) -> cancelled
-                    || ac.onFlag(user.getUniqueId(), user.getName(), user.getWorldName(), check.getCheckName(), (int) Math.round(check.getViolations()), verbose));
+            // (the verbose text is only built when the flag counts: Grim's supplier handler, its string one is deprecated)
+            api.getEventBus().get(FlagEvent.class).onFlagSupplier(plugin, (user, check, verbose, cancelled) -> cancelled
+                    || ac.onFlag(user.getUniqueId(), user.getName(), user.getWorldName(), check.getCheckName(), (int) Math.round(check.getViolations()), verbose.get()));
             ac.hooked(hook);
         }));
     }

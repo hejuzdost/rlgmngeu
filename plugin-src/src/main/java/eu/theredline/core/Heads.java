@@ -14,8 +14,21 @@ import org.bukkit.inventory.meta.SkullMeta;
  * they wear), a premium account is still looked up, and anyone else gets a complete profile (UUID and name) that
  * Paper never resolves.
  */
-final class Heads {
+public final class Heads {
     private Heads() {
+    }
+
+    /**
+     * The look of a statue or a body (a Mannequin) from a profile: with its skin when the profile has one; without a
+     * skin (a cracked account Mojang doesn't know) the plain default look, so the server never asks Mojang about it -
+     * those questions are what filled the console with "sessionserver ... 429" right after a start.
+     */
+    public static io.papermc.paper.datacomponent.item.ResolvableProfile look(com.destroystokyo.paper.profile.PlayerProfile prof) {
+        if (prof != null && prof.hasProperty("textures")) return io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile(prof);
+        return io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile()
+                .skinPatch(s -> s.body(net.kyori.adventure.key.Key.key("minecraft", "entity/player/wide/steve"))
+                        .model(org.bukkit.profile.PlayerTextures.SkinModel.CLASSIC))
+                .build();
     }
 
     static void owner(SkullMeta sm, OfflinePlayer op) {
