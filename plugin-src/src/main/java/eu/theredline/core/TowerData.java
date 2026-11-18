@@ -27,19 +27,19 @@ final class TowerData {
     /** Permanent upgrades bought with coins at the spawn. */
     enum Perk {
         VITALITY(Material.GOLDEN_APPLE, "Vitalita", "Vitality", "+1 srdce na startu runu.", "+1 heart at the start of a run.", false,
-                new long[]{25, 60, 120}, new int[]{0, 5, 10}),
+                new long[]{12, 30, 60}, new int[]{0, 5, 10}),
         SMITH(Material.ANVIL, "Kovářství", "Smithing", "+4 % poškození.", "+4% damage.", false,
-                new long[]{30, 70, 140}, new int[]{0, 5, 10}),
+                new long[]{15, 35, 70}, new int[]{0, 5, 10}),
         FORTUNE(Material.RABBIT_FOOT, "Štěstěna", "Fortune", "Lepší šance na vzácná vylepšení.", "Better odds of rare upgrades.", false,
-                new long[]{20, 45, 90, 160}, new int[]{0, 3, 8, 13}),
+                new long[]{10, 25, 50, 90}, new int[]{0, 3, 8, 13}),
         ARSENAL(Material.DIAMOND_SWORD, "Arzenál", "Arsenal", "Úroveň 1: Ostrost I a Síla I. Úroveň 2: Ochrana I.", "Level 1: Sharpness I and Power I. Level 2: Protection I.", false,
-                new long[]{50, 130}, new int[]{3, 10}),
+                new long[]{25, 60}, new int[]{3, 10}),
         REROLL(Material.ENDER_EYE, "Přehození", "Reroll", "+1 přehození nabídky vylepšení za run.", "+1 reroll of the upgrade offer per run.", false,
-                new long[]{40, 110}, new int[]{5, 12}),
+                new long[]{20, 50}, new int[]{5, 12}),
         PLUNDER(Material.GOLD_INGOT, "Kořist", "Plunder", "+5 % coinů z věže (platí i v Denní výzvě).", "+5% coins from the tower (also in the Daily Challenge).", true,
-                new long[]{25, 55, 110, 200}, new int[]{0, 5, 10, 15}),
+                new long[]{12, 30, 60, 100}, new int[]{0, 5, 10, 15}),
         LIFT(Material.LADDER, "Výtah", "Lift", "Volný výstup můžeš začít od 2., 3. nebo 4. fáze.", "Start a Free Climb at phase 2, 3 or 4.", false,
-                new long[]{35, 80, 150}, new int[]{5, 10, 15});
+                new long[]{15, 40, 80}, new int[]{5, 10, 15});
 
         final Material icon;
         final String cs, en, dcs, den;

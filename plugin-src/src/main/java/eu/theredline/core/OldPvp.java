@@ -39,7 +39,8 @@ public final class OldPvp implements Listener {
         if (!plugin.getConfig().getBoolean("pvp.old-combat", true)) return false;
         String w = p.getWorld().getName();
         return eu.theredline.core.bw.BwMap.isWorld(w)
-                || w.startsWith("ttt_") || w.startsWith("bb_") || eu.theredline.core.pl.Pillars.isWorld(w) || plugin.duels().oldCombat(p);
+                || w.startsWith("ttt_") || w.startsWith("bb_") || eu.theredline.core.pl.Pillars.isWorld(w) || plugin.duels().oldCombat(p)
+                || plugin.tower() != null && plugin.tower().isTower(p.getWorld());
     }
 
     private void apply(Player p) {

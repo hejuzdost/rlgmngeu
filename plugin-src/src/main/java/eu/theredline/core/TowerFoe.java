@@ -157,6 +157,14 @@ final class TowerFoe {
         setMax(body, hp);
         DuelBot bot = new DuelBot(body, lv, f.mode, false, null, null);
         bot.skipPreparation();
+        // in the tower they are opponents to beat, not duellists: hardly any combos, w-taps or strafe chains
+        double tame = rank == Rank.BOSS ? 0.5 : rank == Rank.NORMAL ? 0.2 : 0.35;
+        bot.brain.p.combo *= tame;
+        bot.brain.p.wtap *= tame;
+        bot.brain.p.stap *= tame;
+        bot.brain.p.jumpReset *= tame;
+        bot.brain.p.hitSelect *= tame;
+        bot.brain.p.cps = Math.min(bot.brain.p.cps, 8);
         // a Duels kit heals 31-64 times: in the tower a few heals by rank, no pearls (the rooms are small)
         bot.brain.healsLeft = Math.min(bot.brain.healsLeft, switch (rank) {
             case NORMAL -> 1;
