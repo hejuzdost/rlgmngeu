@@ -48,13 +48,13 @@ final class TowerTutorial implements Listener {
     }
 
     static final List<Shot> SHOTS = List.of(
-            new Shot(s -> p(off(s.centre(), 40, 28, 40), off(s.centre(), -10, 16, 46), s.centre(), off(s.towerBase(), 0, 20, 0)), 170,
+            new Shot(s -> p(off(s.centre(), 40, 28, 40), off(s.centre(), -10, 16, 46), s.centre(), off(s.towerBase(), 0, 20, 0)), 210,
                     "<gradient:#ff3b3b:#ffb03b><bold>Roguelike Tower", "<white>Věž, která se každý den mění.",
                     "<gradient:#ff3b3b:#ffb03b><bold>Roguelike Tower", "<white>A tower that changes every day."),
-            new Shot(s -> p(off(s.towerBase(), 30, 6, 30), off(s.towerBase(), -26, s.top() - 100 + 10, 22), off(s.towerBase(), 0, 8, 0), off(s.towerBase(), 0, s.top() - 100, 0)), 200,
+            new Shot(s -> p(off(s.towerBase(), 30, 6, 30), off(s.towerBase(), -26, s.top() - 100 + 10, 22), off(s.towerBase(), 0, 8, 0), off(s.towerBase(), 0, s.top() - 100, 0)), 260,
                     "<white><bold>25 pater, 5 fází", "<gray>Citadela, krypty, kovárna, observatoř a <red>Rudá koruna<gray>.",
                     "<white><bold>25 floors, 5 phases", "<gray>Citadel, crypts, forge, observatory and the <red>Redline Crown<gray>."),
-            new Shot(s -> p(off(s.gate(), 9, 5, 16), off(s.gate(), 2, 2, 7), off(s.gate(), 0, 2, 0), off(s.gate(), 0, 1, 0)), 170,
+            new Shot(s -> p(off(s.gate(), 9, 5, 16), off(s.gate(), 2, 2, 7), off(s.gate(), 0, 2, 0), off(s.gate(), 0, 1, 0)), 185,
                     "<gold><bold>Strážce brány", "<gray>Tady začíná run: <gold>Denní výzva<gray> nebo <aqua>Volný výstup<gray>.",
                     "<gold><bold>The Gatekeeper", "<gray>Runs start here: the <gold>Daily Challenge<gray> or a <aqua>Free Climb<gray>."),
             new Shot(s -> p(off(s.centre(), 0, 22, 20), off(s.centre(), 0, 26, -18), s.centre(), off(s.towerBase(), 0, 10, 0)), 190,
