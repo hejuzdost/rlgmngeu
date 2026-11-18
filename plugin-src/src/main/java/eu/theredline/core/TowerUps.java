@@ -19,7 +19,9 @@ final class TowerUps {
         COMMON("Běžné", "Common", "<gray>", Material.LIGHT_GRAY_STAINED_GLASS_PANE),
         RARE("Vzácné", "Rare", "<aqua>", Material.LIGHT_BLUE_STAINED_GLASS_PANE),
         EPIC("Epické", "Epic", "<light_purple>", Material.PURPLE_STAINED_GLASS_PANE),
-        LEGENDARY("Legendární", "Legendary", "<gold>", Material.ORANGE_STAINED_GLASS_PANE);
+        LEGENDARY("Legendární", "Legendary", "<gold>", Material.ORANGE_STAINED_GLASS_PANE),
+        /** Cursed relics: a big gain with a price. Never rolled; one may replace an offer now and then. */
+        CURSED("Prokleté", "Cursed", "<dark_red>", Material.BLACK_STAINED_GLASS_PANE);
 
         final String cs, en, color;
         final Material pane;
@@ -76,7 +78,12 @@ final class TowerUps {
         STORM(Rarity.LEGENDARY, 1, Material.TRIDENT, "Pán bouře", "Storm Lord", "Kritický zásah sešle blesk (6 poškození kolem cíle).", "Critical hits call lightning (6 damage around the target)."),
         LORD(Rarity.LEGENDARY, 1, Material.REDSTONE_BLOCK, "Upíří lord", "Vampire Lord", "Léčíš se 12 % poškození; přebytek se mění ve štít (max 4 srdce).", "Heal 12% of damage dealt; the excess becomes shield (max 4 hearts)."),
         AEGIS(Rarity.LEGENDARY, 1, Material.NETHERITE_CHESTPLATE, "Egida", "Aegis", "Odolnost I napořád a 4 s nesmrtelnosti na začátku místnosti.", "Resistance I for good and 4 s of immunity when a room starts."),
-        MIDAS(Rarity.LEGENDARY, 1, Material.GOLD_BLOCK, "Midasův dotek", "Midas Touch", "+40 % coinů a každé zabití tě vyléčí o 1 srdce.", "+40% coins and every kill heals 1 heart.");
+        MIDAS(Rarity.LEGENDARY, 1, Material.GOLD_BLOCK, "Midasův dotek", "Midas Touch", "+40 % coinů a každé zabití tě vyléčí o 1 srdce.", "+40% coins and every kill heals 1 heart."),
+        // ---- cursed relics
+        BLOOD_PACT(Rarity.CURSED, 1, Material.WITHER_ROSE, "Krvavý pakt", "Blood Pact", "+50 % poškození na blízko, ale každé patro tě stojí 1 srdce (max 5).", "+50% melee damage, but every floor costs you 1 heart (max 5)."),
+        GREED_CROWN(Rarity.CURSED, 1, Material.GOLDEN_HELMET, "Chamtivá koruna", "Crown of Greed", "Dvojnásob coinů a střepů z runu, ale nepřátelé tě zraní o 25 % víc.", "Double coins and shards from the run, but enemies hurt you 25% more."),
+        SHADOW_CLOAK(Rarity.CURSED, 1, Material.ECHO_SHARD, "Stínový plášť", "Shadow Cloak", "+25 % rychlosti a 15 % šance na úhyb, ale po místnosti se nevyléčíš.", "+25% speed and 15% dodge chance, but no healing after rooms."),
+        STORM_EYE(Rarity.CURSED, 1, Material.ENDER_EYE, "Oko bouře", "Eye of the Storm", "+40 % šance na kritický zásah, ale přijímáš o 30 % víc poškození.", "+40% critical hit chance, but you take 30% more damage.");
 
         final Rarity rarity;
         final int max;
@@ -141,14 +148,20 @@ final class TowerUps {
                 if (want.ordinal() < minRarity.ordinal()) want = minRarity;
                 List<Up> pool = new ArrayList<>();
                 for (Up u : Up.values())
-                    if (u.rarity == want && owned.getOrDefault(u, 0) < u.max && !out.contains(u)) pool.add(u);
+                    if (u.rarity == want && u.rarity != Rarity.CURSED && owned.getOrDefault(u, 0) < u.max && !out.contains(u)) pool.add(u);
                 if (pool.isEmpty()) continue;
                 out.add(pool.get(r.nextInt(pool.size())));
                 break;
             }
         }
         // everything taken (a very long run): fill with whatever is left
-        if (out.size() < 3) for (Up u : Up.values()) if (out.size() < 3 && owned.getOrDefault(u, 0) < u.max && !out.contains(u)) out.add(u);
+        if (out.size() < 3) for (Up u : Up.values()) if (out.size() < 3 && u.rarity != Rarity.CURSED && owned.getOrDefault(u, 0) < u.max && !out.contains(u)) out.add(u);
+        // now and then (from the third floor) a cursed relic tempts in place of the last one
+        if (floor >= 3 && out.size() == 3 && r.nextDouble() < 0.15) {
+            List<Up> cursed = new ArrayList<>();
+            for (Up u : Up.values()) if (u.rarity == Rarity.CURSED && owned.getOrDefault(u, 0) < u.max) cursed.add(u);
+            if (!cursed.isEmpty()) out.set(2, cursed.get(r.nextInt(cursed.size())));
+        }
         return out;
     }
 

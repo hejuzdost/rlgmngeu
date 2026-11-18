@@ -119,6 +119,9 @@ public final class TowerGame implements Listener {
         /** Bought at the trader: sword tier (0 iron, 1 diamond, 2 netherite), armour tier per piece (0 chain .. 3 netherite), enchantments. */
         int swordTier = -1, sharp, prot, power, fireAspect;
         boolean flame;
+        /** The class picked for this run; floors paid in blood (Blood Pact). */
+        TowerData.Klass klass = TowerData.Klass.KNIGHT;
+        int bloodFloors;
         final int[] armour = {-1, -1, -1, -1};
 
         Hero(UUID id) {
@@ -197,6 +200,8 @@ public final class TowerGame implements Listener {
         State state = State.BUILDING;
         long startMs, floorStart, chooseUntil;
         boolean ranked, afterBoss;
+        /** Ascension picked at the start (Free Climb): the tower as if this many times climbed already. */
+        int asc;
 
         Run(int id, int slot, Mode mode, long seed) {
             this.id = id;
@@ -214,7 +219,7 @@ public final class TowerGame implements Listener {
         }
 
         int ascension() {
-            return (floor - 1) / TOP;
+            return (floor - 1) / TOP + asc;
         }
 
         Theme theme() {
@@ -349,6 +354,49 @@ public final class TowerGame implements Listener {
         if (!data.of(p).tutorial) Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline() && isTower(p.getWorld()) && !inRun(p)) tutorial.start(p, spawn, false);
         }, 30L);
+    }
+
+/** Picking (or buying with shards) the class for the next runs. */
+    void classMenu(Player p) {
+        TowerData.Stats st = data.of(p);
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, tr(p, "Vyber třídu", "Pick a class"));
+        int[] slots = {10, 12, 14, 16};
+        TowerData.Klass[] all = TowerData.Klass.values();
+        for (int i = 0; i < all.length; i++) {
+            TowerData.Klass k = all[i];
+            boolean owned = st.classes.contains(k.name()), picked = st.klass().equals(k);
+            List<String> lore = new ArrayList<>();
+            lore.add("<white>" + (cs(p) ? k.dcs : k.den));
+            lore.add("");
+            if (picked) lore.add(tr(p, "<green>✔ Vybraná třída", "<green>✔ Your class"));
+            else if (owned) lore.add(tr(p, "<green>▶ Klikni pro výběr", "<green>▶ Click to pick"));
+            else {
+                lore.add(tr(p, "<gray>Cena: <aqua>", "<gray>Price: <aqua>") + k.cost + " ⬢" + (st.shards < k.cost ? tr(p, " <red>(máš " + st.shards + ")", " <red>(you have " + st.shards + ")") : ""));
+                lore.add(tr(p, "<green>▶ Klikni pro koupi", "<green>▶ Click to buy"));
+            }
+            ItemStack it = Items.make(k.icon, (picked ? "<gold><bold>" : owned ? "<aqua><bold>" : "<gray><bold>") + (cs(p) ? k.cs : k.en), lore);
+            if (picked) Items.glow(it);
+            m.set(slots[i], it, e -> {
+                if (inRun(p)) return;
+                if (!st.classes.contains(k.name())) {
+                    if (st.shards < k.cost) {
+                        say(p, "<red>Na tuhle třídu nemáš dost střepů věže.", "<red>Not enough tower shards for this class.");
+                        Sfx.play(p, Sfx.ERROR, 0.7f, 1f);
+                        return;
+                    }
+                    st.shards -= k.cost;
+                    st.classes.add(k.name());
+                    say(p, "<green>Odemčena třída <white>" + k.cs + "<green>!", "<green>Class <white>" + k.en + "<green> unlocked!");
+                }
+                st.klass = k.name();
+                data.markDirty();
+                Sfx.play(p, Sfx.CONFIRM, 0.7f, 1.2f);
+                classMenu(p);
+            });
+        }
+        m.set(22, Items.make(Material.ARROW, tr(p, "<gray>Zpět", "<gray>Back")), e -> startMenu(p));
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
     }
 
     /** The Guide: the tutorial again. */
@@ -525,6 +573,26 @@ public final class TowerGame implements Listener {
                 party.size() > 1 ? List.of(tr(p, "<gray>Spolu s tebou půjdou členové party,", "<gray>Party members at the tower spawn"), tr(p, "<gray>kteří stojí na spawnu věže (max 4).", "<gray>go with you (up to 4)."), tr(p, "<gray>Run s party není na žebříčku.", "<gray>Party runs are not on the board."))
                         : List.of(tr(p, "<gray>Se svou party můžete jít spolu (max 4).", "<gray>You can climb with your party (up to 4)."), tr(p, "<gray>Založ ji u NPC v lobby nebo /party.", "<gray>Make one at the lobby NPC or /party."))));
         m.set(31, Items.make(Material.KNOWLEDGE_BOOK, tr(p, "<green><bold>Jak hrát", "<green><bold>How to play")), e -> help(p));
+        TowerData.Klass kl = st.klass();
+        m.set(29, Items.glow(Items.make(kl.icon, tr(p, "<gold><bold>Třída: ", "<gold><bold>Class: ") + (cs(p) ? kl.cs : kl.en),
+                "<white>" + (cs(p) ? kl.dcs : kl.den), "", tr(p, "<green>▶ Klikni pro změnu třídy", "<green>▶ Click to change class"))), e -> classMenu(p));
+        List<String> al = new ArrayList<>();
+        if (st.ascMax == 0) {
+            al.add(tr(p, "<gray>Zdolej 25. patro ve Volném výstupu", "<gray>Clear floor 25 in a Free Climb"));
+            al.add(tr(p, "<gray>a odemkneš <light_purple>Ascension 1<gray>.", "<gray>to unlock <light_purple>Ascension 1<gray>."));
+        } else {
+            al.add(tr(p, "<gray>Vybráno: <light_purple>", "<gray>Picked: <light_purple>") + (st.ascSel == 0 ? tr(p, "žádná", "none") : "A" + st.ascSel) + tr(p, " <dark_gray>(odemčeno do A", " <dark_gray>(unlocked to A") + st.ascMax + ")");
+            al.add(tr(p, "<gray>Každý stupeň: silnější nepřátelé,", "<gray>Every level: stronger enemies,"));
+            al.add(tr(p, "<gray>víc coinů a střepů. Jen Volný výstup.", "<gray>more coins and shards. Free Climb only."));
+            al.add("");
+            al.add(tr(p, "<green>▶ Klikni pro změnu", "<green>▶ Click to change"));
+        }
+        m.set(33, Items.make(st.ascMax == 0 ? Material.GRAY_DYE : Material.END_CRYSTAL, "<light_purple><bold>Ascension" + (st.ascSel > 0 ? " " + st.ascSel : ""), al), e -> {
+            if (st.ascMax == 0) return;
+            st.ascSel = (st.ascSel + 1) % (st.ascMax + 1);
+            data.markDirty();
+            startMenu(p);
+        });
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
@@ -557,12 +625,15 @@ public final class TowerGame implements Listener {
         r.ranked = mode == Mode.DAILY && team.size() == 1;
         if (team.size() == 1) say(leader, "<green>Jdeš sám: <aqua>+50 % ⬢ střepů<green> a <gold>+25 % coinů<green> na konci runu.", "<green>Climbing alone: <aqua>+50% ⬢ shards<green> and <gold>+25% coins<green> at the end of the run.");
         r.startFloor = startFloor;
+        if (mode == Mode.FREE) r.asc = Math.max(0, Math.min(data.of(leader).ascSel, data.of(leader).ascMax));
+        if (r.asc > 0) say(leader, "<light_purple>Ascension " + r.asc + ": <gray>silnější nepřátelé, větší odměny.", "<light_purple>Ascension " + r.asc + ": <gray>stronger enemies, bigger rewards.");
         r.floor = startFloor;
         r.startMs = System.currentTimeMillis();
         runs.add(r);
         for (Player p : team) {
             r.members.add(p.getUniqueId());
             Hero h = new Hero(p.getUniqueId());
+            h.klass = data.of(p).klass();
             r.heroes.put(p.getUniqueId(), h);
             byPlayer.put(p.getUniqueId(), r);
             if (mode == Mode.FREE) h.rerolls = data.of(p).perk(Perk.REROLL);
@@ -1062,8 +1133,8 @@ public final class TowerGame implements Listener {
         // the shield belongs in the off hand (a teleport or a full inventory must never lose it)
         if (p.getInventory().getItemInOffHand().getType().isAir()) p.getInventory().setItemInOffHand(Items.unbreakable(new ItemStack(Material.SHIELD)));
         int regen = h.lv(Up.REGEN);
-        if (regen > 0 && tick >= h.regenAt) {
-            h.regenAt = tick + (regen == 1 ? 120 : regen == 2 ? 80 : 60);
+        if ((regen > 0 || h.klass == TowerData.Klass.ALCHEMIST) && tick >= h.regenAt) {
+            h.regenAt = tick + (regen == 0 ? 160 : regen == 1 ? 120 : regen == 2 ? 80 : 60);
             heal(p, 1);
         }
         if (h.lv(Up.JUMP) > 0 && p.isOnGround() && !p.getAllowFlight()) p.setAllowFlight(true);
@@ -1692,6 +1763,12 @@ public final class TowerGame implements Listener {
             data.of(p).floors++;
             if (!h.dead) {
                 double healAmt = maxHealth(p) * 0.2 + 3 * h.lv(Up.MEND);
+                if (h.lv(Up.SHADOW_CLOAK) > 0) healAmt = 0;
+                if (h.lv(Up.BLOOD_PACT) > 0 && h.bloodFloors < 5) {
+                    h.bloodFloors++;
+                    applyStats(p, r, h);
+                    p.sendActionBar(Text.mm(tr(p, "<dark_red>Krvavý pakt si vzal srdce.", "<dark_red>The Blood Pact took a heart.")));
+                }
                 if (TowerUps.synergy(h.ups, Up.REGEN, Up.MEND)) healAmt *= 2;
                 heal(p, healAmt);
             }
@@ -1882,12 +1959,13 @@ public final class TowerGame implements Listener {
 
     private void applyStats(Player p, Run r, Hero h) {
         clearStats(p);
-        double hearts = 4 * h.lv(Up.HEART) - h.sacrificed + (r.mode == Mode.FREE ? 2 * data.of(p).perk(Perk.VITALITY) : 0)
+        double hearts = (h.klass == TowerData.Klass.KNIGHT ? 4 : h.klass == TowerData.Klass.ARCHER ? -2 : h.klass == TowerData.Klass.BERSERKER ? -4 : 0)
+                - 2 * Math.min(5, h.bloodFloors) + 4 * h.lv(Up.HEART) - h.sacrificed + (r.mode == Mode.FREE ? 2 * data.of(p).perk(Perk.VITALITY) : 0)
                 + 12 * h.lv(Up.GIANT) - 8 * h.lv(Up.GLASS);
         // never below 3 hearts, whatever was traded away
         hearts = Math.max(hearts, -14);
         mod(p, Attribute.MAX_HEALTH, "hp", hearts, AttributeModifier.Operation.ADD_NUMBER);
-        mod(p, Attribute.MOVEMENT_SPEED, "speed", 0.06 * h.lv(Up.SWIFT) + 0.04 * h.lv(Up.FURY) - 0.06 * h.lv(Up.GIANT), AttributeModifier.Operation.ADD_SCALAR);
+        mod(p, Attribute.MOVEMENT_SPEED, "speed", 0.06 * h.lv(Up.SWIFT) + 0.04 * h.lv(Up.FURY) - 0.06 * h.lv(Up.GIANT) + 0.25 * h.lv(Up.SHADOW_CLOAK) + (h.klass == TowerData.Klass.BERSERKER ? 0.08 : 0), AttributeModifier.Operation.ADD_SCALAR);
         // the enemies' hits push less in the tower (no long combos), more with Steady Stance
         mod(p, Attribute.KNOCKBACK_RESISTANCE, "kb", Math.min(1, 0.35 + 0.25 * h.lv(Up.STANCE)), AttributeModifier.Operation.ADD_NUMBER);
     }
@@ -1923,7 +2001,14 @@ public final class TowerGame implements Listener {
         }
         inv.clear();
         equip(p, r, h);
-        inv.setItem(2, new ItemStack(Material.ARROW, Math.min(64, Math.max(arrows, 16 + 12 * h.lv(Up.QUIVER)))));
+        inv.setItem(2, new ItemStack(Material.ARROW, Math.min(64, Math.max(arrows, 16 + 12 * h.lv(Up.QUIVER) + (h.klass == TowerData.Klass.ARCHER ? 16 : 0)))));
+        if (h.klass == TowerData.Klass.ALCHEMIST) for (int i = 0; i < 2; i++) {
+            ItemStack pot = new ItemStack(Material.POTION);
+            org.bukkit.inventory.meta.PotionMeta pm = (org.bukkit.inventory.meta.PotionMeta) pot.getItemMeta();
+            pm.setBasePotionType(org.bukkit.potion.PotionType.STRONG_HEALING);
+            pot.setItemMeta(pm);
+            inv.addItem(pot);
+        }
         for (ItemStack it : keep) inv.addItem(it);
         inv.setItem(6, shopItem(p));
         inv.setItem(7, Items.tag(PackIcons.model(Items.make(Material.BOOK, tr(p, "<yellow><bold>Tvůj build", "<yellow><bold>Your build")), "tw_build"), "tw_build"));
@@ -1971,7 +2056,7 @@ public final class TowerGame implements Listener {
         if (h.fireAspect > 0) sw.addUnsafeEnchantment(Enchantment.FIRE_ASPECT, h.fireAspect);
         inv.setItem(0, sw);
         ItemStack bow = Items.unbreakable(new ItemStack(Material.BOW));
-        int power = Math.min(5, (arsenal >= 1 ? 1 : 0) + h.power);
+        int power = Math.min(5, (arsenal >= 1 ? 1 : 0) + h.power + (h.klass == TowerData.Klass.ARCHER ? 1 : 0));
         if (power > 0) bow.addUnsafeEnchantment(Enchantment.POWER, power);
         if (h.flame) bow.addUnsafeEnchantment(Enchantment.FLAME, 1);
         inv.setItem(1, bow);
@@ -2222,11 +2307,15 @@ public final class TowerGame implements Listener {
         if (r.mode == Mode.FREE) mult += 0.04 * data.of(p).perk(Perk.SMITH);
         mult += arrow ? 0.12 * h.lv(Up.FOCUS) : 0.10 * h.lv(Up.EDGE) + 0.08 * h.lv(Up.FURY);
         mult += 0.35 * h.lv(Up.GLASS);
+        if (arrow && h.klass == TowerData.Klass.ARCHER) mult += 0.2;
+        if (!arrow && h.klass == TowerData.Klass.BERSERKER) mult += 0.2;
+        if (!arrow) mult += 0.5 * h.lv(Up.BLOOD_PACT);
         if (f.tough()) mult += 0.25 * h.lv(Up.SLAYER);
         if (h.lv(Up.BERSERK) > 0 && p.getHealth() < maxHealth(p) / 2) mult += 0.3;
         if (h.lv(Up.EXECUTE) > 0 && f.body.getHealth() < f.maxHealth * 0.2) mult += 0.5;
         if (TowerUps.synergy(h.ups, Up.FIRE, Up.VENOM) && f.body.getFireTicks() > 0 && f.body.hasPotionEffect(PotionEffectType.POISON)) mult += 0.25;
-        boolean crit = h.lv(Up.CRIT) > 0 && r.rnd.nextDouble() < 0.10 * h.lv(Up.CRIT);
+        double critChance = 0.10 * h.lv(Up.CRIT) + 0.4 * h.lv(Up.STORM_EYE);
+        boolean crit = critChance > 0 && r.rnd.nextDouble() < critChance;
         if (crit) {
             mult *= 1.6;
             world.spawnParticle(Particle.CRIT, f.body.getLocation().add(0, 1.2, 0), 20, 0.3, 0.4, 0.3, 0.2);
@@ -2250,7 +2339,7 @@ public final class TowerGame implements Listener {
                 world.spawnParticle(Particle.SNOWFLAKE, b.getLocation().add(0, 1, 0), 15, 0.3, 0.5, 0.3, 0.02);
             }
             if (h.lv(Up.VENOM) > 0 && r.rnd.nextDouble() < 0.3) b.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 60, h.lv(Up.VENOM) - 1));
-            double vamp = 0.06 * h.lv(Up.VAMP) + (h.lv(Up.LORD) > 0 ? 0.12 : 0);
+            double vamp = 0.06 * h.lv(Up.VAMP) + (h.lv(Up.LORD) > 0 ? 0.12 : 0) + (h.klass == TowerData.Klass.BERSERKER ? 0.05 : 0);
             if (crit && TowerUps.synergy(h.ups, Up.CRIT, Up.VAMP)) vamp *= 2;
             if (vamp > 0) {
                 double amt = dealt * vamp, room = maxHealth(p) - p.getHealth();
@@ -2342,7 +2431,8 @@ public final class TowerGame implements Listener {
             return;
         }
         // Evasion: now and then a blow simply misses
-        if (h.lv(Up.DODGE) > 0 && damager != null && r.rnd.nextDouble() < 0.07 * h.lv(Up.DODGE)) {
+        double dodge = 0.07 * h.lv(Up.DODGE) + 0.15 * h.lv(Up.SHADOW_CLOAK);
+        if (dodge > 0 && damager != null && r.rnd.nextDouble() < dodge) {
             e.setCancelled(true);
             world.spawnParticle(Particle.CLOUD, p.getLocation().add(0, 1, 0), 8, 0.3, 0.4, 0.3, 0.02);
             p.playSound(p.getLocation(), Sound.ENTITY_BREEZE_DEFLECT, 0.7f, 1.4f);
@@ -2355,7 +2445,9 @@ public final class TowerGame implements Listener {
             e.setCancelled(true);
             return;
         }
-        double reduce = Math.min(0.6, 0.06 * h.lv(Up.HIDE));
+        double curse = 1 + 0.25 * h.lv(Up.GREED_CROWN) + 0.3 * h.lv(Up.STORM_EYE);
+        if (curse > 1) e.setDamage(e.getDamage() * curse);
+        double reduce = Math.min(0.6, 0.06 * h.lv(Up.HIDE) + (h.klass == TowerData.Klass.KNIGHT ? 0.08 : 0));
         if (reduce > 0) e.setDamage(e.getDamage() * (1 - reduce));
         if (e.getDamage() > 0.01) h.hurtThisFloor = true;
         // thorns: a part of a melee hit goes back
@@ -3067,7 +3159,7 @@ public final class TowerGame implements Listener {
             else if (r.state == State.READY || r.state == State.CHOOSE) extra = tr(p, "<green>Brána otevřena", "<green>Gate open");
             else extra = kindName(p, room.spec);
             bar.name(Text.mm(room.spec.theme().color + "<bold>" + tr(p, "Patro ", "Floor ") + r.floor + "</bold> <dark_gray>· <gray>" + extra
-                    + " <dark_gray>· <gold>" + Math.round(h.pot) + " ⛁" + (r.ranked ? " <dark_gray>· <yellow>★" : "")));
+                    + " <dark_gray>· <gold>" + Math.round(h.pot) + " ⛁" + (r.ranked ? " <dark_gray>· <yellow>★" : "") + (r.asc > 0 ? " <dark_gray>· <light_purple>A" + r.asc : "")));
             bar.progress(progress);
             bar.color(room.spec.theme().bar);
         }
@@ -3094,7 +3186,11 @@ public final class TowerGame implements Listener {
         int reached = r.cleared;
         if (p != null) {
             TowerData.Stats st = data.of(p);
-            double mult = 1 + 0.1 * h.lv(Up.GREED) + (h.lv(Up.MIDAS) > 0 ? 0.4 : 0) + 0.05 * st.perk(Perk.PLUNDER);
+            double mult = 1 + 0.1 * h.lv(Up.GREED) + (h.lv(Up.MIDAS) > 0 ? 0.4 : 0) + 0.05 * st.perk(Perk.PLUNDER) + h.lv(Up.GREED_CROWN) + 0.25 * r.asc;
+            if (r.mode == Mode.FREE && reached >= TOP * (1) && r.asc + 1 > st.ascMax && st.ascMax < 10) {
+                st.ascMax = r.asc + 1;
+                say(p, "<light_purple><bold>Odemčena Ascension " + st.ascMax + "!</bold> <gray>Vyber ji u Strážce brány.", "<light_purple><bold>Ascension " + st.ascMax + " unlocked!</bold> <gray>Pick it at the Gatekeeper.");
+            }
             // alone it is harder: a solo climber gets a quarter more coins and half as many shards again
             boolean solo = r.heroes.size() == 1;
             if (solo) mult += 0.25;
@@ -3113,7 +3209,7 @@ public final class TowerGame implements Listener {
             }
             data.history(st, TowerData.today() + "|" + r.mode + "|" + reached + "|" + ms / 1000 + "|" + paid + "|" + why);
             st.coins += paid;
-            long shardsPaid = Math.round(h.shards * factor * (solo ? 1.5 : 1));
+            long shardsPaid = Math.round(h.shards * factor * (solo ? 1.5 : 1) * (1 + h.lv(Up.GREED_CROWN)) * (1 + 0.5 * r.asc));
             st.shards += shardsPaid;
             st.shardsEarned += shardsPaid;
             data.markDirty();

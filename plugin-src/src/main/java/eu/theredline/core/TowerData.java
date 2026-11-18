@@ -66,7 +66,42 @@ final class TowerData {
         }
     }
 
+    /** The class a climber starts with: each its own strength and weakness, bought once with shards. */
+    enum Klass {
+        KNIGHT(Material.IRON_CHESTPLATE, "Rytíř", "Knight", "+2 srdce a o 8 % méně přijatého poškození.", "+2 hearts and 8% less damage taken.", 0),
+        ARCHER(Material.BOW, "Lučištník", "Archer", "Luk se Silou I, +16 šípů a +20 % poškození lukem, ale -1 srdce.", "A Power I bow, +16 arrows and +20% bow damage, but -1 heart.", 20),
+        ALCHEMIST(Material.BREWING_STAND, "Alchymista", "Alchemist", "Na začátku každé fáze 2 lektvary léčení a pomalá regenerace.", "2 healing potions at the start of every phase and a slow regeneration.", 30),
+        BERSERKER(Material.NETHERITE_AXE, "Berserker", "Berserker", "+20 % poškození na blízko, +8 % rychlosti a 5 % vampirismu, ale -2 srdce.", "+20% melee damage, +8% speed and 5% vampirism, but -2 hearts.", 40);
+
+        final Material icon;
+        final String cs, en, dcs, den;
+        /** In tower shards. */
+        final long cost;
+
+        Klass(Material icon, String cs, String en, String dcs, String den, long cost) {
+            this.icon = icon;
+            this.cs = cs;
+            this.en = en;
+            this.dcs = dcs;
+            this.den = den;
+            this.cost = cost;
+        }
+    }
+
     static final class Stats {
+        String klass = "KNIGHT";
+        final java.util.Set<String> classes = new java.util.LinkedHashSet<>(java.util.List.of("KNIGHT"));
+        /** The highest Ascension unlocked (floor 25 of a Free Climb at one opens the next), and the one picked. */
+        int ascMax, ascSel;
+
+        Klass klass() {
+            try {
+                return Klass.valueOf(klass);
+            } catch (IllegalArgumentException e) {
+                return Klass.KNIGHT;
+            }
+        }
+
         int runs, deaths, kills, bosses, floors, bestFree, bestDaily, puzzles;
         long timeMs, coins, bestFreeMs, shards, shardsEarned;
         boolean tutorial;
@@ -144,6 +179,10 @@ final class TowerData {
                 st.shards = s.getLong("shards");
                 st.shardsEarned = s.getLong("shards-earned");
                 st.tutorial = s.getBoolean("tutorial");
+                st.klass = s.getString("class", "KNIGHT");
+                st.classes.addAll(s.getStringList("classes"));
+                st.ascMax = s.getInt("asc-max");
+                st.ascSel = s.getInt("asc-sel");
                 ConfigurationSection pk = s.getConfigurationSection("perks");
                 if (pk != null) for (String n : pk.getKeys(false)) {
                     try {
@@ -198,6 +237,10 @@ final class TowerData {
             y.set(b + "shards", st.shards);
             y.set(b + "shards-earned", st.shardsEarned);
             y.set(b + "tutorial", st.tutorial);
+            y.set(b + "class", st.klass);
+            y.set(b + "classes", new java.util.ArrayList<>(st.classes));
+            y.set(b + "asc-max", st.ascMax);
+            y.set(b + "asc-sel", st.ascSel);
             st.perks.forEach((k, v) -> y.set(b + "perks." + k.name(), v));
             y.set(b + "history", st.history);
         });
