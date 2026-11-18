@@ -276,6 +276,7 @@ public final class Lobby implements Listener {
         p.sendMessage(Text.mm(rule));
         if (!first) {
             p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1f);
+            plugin.lobbyTutorial().offer(p);
             return;
         }
         d.welcomed = true;
@@ -283,6 +284,8 @@ public final class Lobby implements Listener {
         int gift = plugin.getConfig().getInt("welcome-coins", 100);
         plugin.addCoins(p, gift, Lang.t(p, "reason.welcome"));
         Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) Lang.msg(p, "welcome.gift", gift); }, 60L);
+        // and right away: would they like the tour?
+        plugin.lobbyTutorial().offer(p);
     }
 
     /** Re-translate everything this player sees after they switch language. */

@@ -53,6 +53,7 @@ public final class DataStore {
             d.coins = s.getLong("coins");
             d.welcomed = s.getBoolean("welcomed");
             d.lobbyTutorial = s.getBoolean("lobby-tutorial");
+            d.tourNo = s.getBoolean("lobby-tour-no");
             d.lang = s.getString("lang");
             d.region = s.getString("region");
             d.rank = s.getString("rank");
@@ -313,6 +314,7 @@ public final class DataStore {
             s.set("bublina.notes", d.bubbleNotes.isEmpty() ? null : java.util.List.copyOf(d.bubbleNotes));
             s.set("welcomed", d.welcomed);
             s.set("lobby-tutorial", d.lobbyTutorial ? true : null);
+            s.set("lobby-tour-no", d.tourNo ? true : null);
             s.set("lang", d.lang);
             s.set("region", d.region);
             s.set("rank", d.rank);

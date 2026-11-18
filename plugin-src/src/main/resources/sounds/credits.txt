@@ -134,3 +134,4 @@ spy_taunt_horn: "Bicycle / Bike Horn - Triple Honk 2" by manofham - https://free
 spy_taunt_laugh: "Taunting Cartoon Laugh Low Quality" by qubodup - https://freesound.org/s/857083/ (CC0)
 spy_taunt_kazoo: "kazoo excess.wav" by Saltbearer - https://freesound.org/s/506308/ (CC0)
 spy_smoke: "Gas Grenade.wav" by Themiwa100 - https://freesound.org/s/551429/ (CC0)
+music_tour: "Ambient Relaxing Loop" by isaiah658 - https://opengameart.org/content/ambient-relaxing-loop (CC0)

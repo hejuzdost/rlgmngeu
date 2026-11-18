@@ -68,6 +68,8 @@ public final class Sfx {
         FILES.put("music.castle", List.of("music_castle"));
         FILES.put("music.rainy_streets", List.of("music_rainy_streets"));
         FILES.put("music.airship", List.of("music_airship"));
+        // the lobby tour's calm background (CC0, "Ambient Relaxing Loop" by isaiah658, OpenGameArt)
+        FILES.put("music.tour", List.of("music_tour"));
         FILES.put(GAME_START, List.of("game_start"));
         FILES.put(VICTORY, List.of("game_victory"));
         FILES.put(CASINO_WIN, List.of("casino_win"));

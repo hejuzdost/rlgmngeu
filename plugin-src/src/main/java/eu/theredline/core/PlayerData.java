@@ -9,6 +9,8 @@ public final class PlayerData {
     public boolean welcomed;
     /** Watched the whole lobby tutorial (and got its reward). */
     public boolean lobbyTutorial;
+    /** Said "don't ask again" to the tour window after joining. */
+    public boolean tourNo;
     /** "en" or "cs"; null until the player has picked a language. */
     public String lang;
     /** Region flag shown before the name ("cz", "sk", "de", ...); null = guessed from the language. */
