@@ -305,8 +305,13 @@ public final class Leaderboards implements org.bukkit.event.Listener {
         hubShown[i][place] = name;
         skinOf(name).thenAccept(skin -> Bukkit.getScheduler().runTask(plugin, () -> {
             if (!statue.isValid() || !name.equals(hubShown[i][place])) return;
+            // no known skin: a Mojang lookup for an offline name is only refused (HTTP 429 in the console)
+            if (skin == null) {
+                statue.setProfile(io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile().skinPatch(sp -> sp.body(net.kyori.adventure.key.Key.key("minecraft", "entity/player/wide/steve"))).build());
+                return;
+            }
             PlayerProfile prof = Bukkit.createProfile(UUID.nameUUIDFromBytes(("statue:" + name).getBytes()), name);
-            if (skin != null) prof.setProperty(new ProfileProperty("textures", skin.value(), skin.signature()));
+            prof.setProperty(new ProfileProperty("textures", skin.value(), skin.signature()));
             statue.setProfile(Heads.look(prof));
         }));
     }
@@ -413,8 +418,13 @@ public final class Leaderboards implements org.bukkit.event.Listener {
         statue.setCustomNameVisible(true);
         skinOf(name).thenAccept(skin -> Bukkit.getScheduler().runTask(plugin, () -> {
             if (!statue.isValid() || !name.equals(shown[i][place])) return;
+            // no known skin: a Mojang lookup for an offline name is only refused (HTTP 429 in the console)
+            if (skin == null) {
+                statue.setProfile(io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile().skinPatch(sp -> sp.body(net.kyori.adventure.key.Key.key("minecraft", "entity/player/wide/steve"))).build());
+                return;
+            }
             PlayerProfile prof = Bukkit.createProfile(UUID.nameUUIDFromBytes(("statue:" + name).getBytes()), name);
-            if (skin != null) prof.setProperty(new ProfileProperty("textures", skin.value(), skin.signature()));
+            prof.setProperty(new ProfileProperty("textures", skin.value(), skin.signature()));
             statue.setProfile(Heads.look(prof));
         }));
     }

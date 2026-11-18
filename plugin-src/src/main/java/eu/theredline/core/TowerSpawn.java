@@ -629,8 +629,13 @@ final class TowerSpawn {
         statueNames[place] = name;
         plugin.leaderboards().skinOf(name).thenAccept(skin -> Bukkit.getScheduler().runTask(plugin, () -> {
             if (!st.isValid() || !name.equals(statueNames[place])) return;
+            // no known skin: a Mojang lookup for an offline name is only refused (HTTP 429 in the console)
+            if (skin == null) {
+                st.setProfile(io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile().skinPatch(sp -> sp.body(net.kyori.adventure.key.Key.key("minecraft", "entity/player/wide/steve"))).build());
+                return;
+            }
             PlayerProfile prof = Bukkit.createProfile(UUID.nameUUIDFromBytes(("towerstatue:" + name).getBytes()), name);
-            if (skin != null) prof.setProperty(new ProfileProperty("textures", skin.value(), skin.signature()));
+            prof.setProperty(new ProfileProperty("textures", skin.value(), skin.signature()));
             st.setProfile(ResolvableProfile.resolvableProfile(prof));
         }));
     }

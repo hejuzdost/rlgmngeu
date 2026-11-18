@@ -1068,6 +1068,8 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
      * put right: whatever got past the record of changes (fire, pistons, things grown or fallen) can't stay.
      */
     private void sweep(World w, Theme t) {
+        // the server is stopping: the recorded changes are undone already, no task may be started now
+        if (!plugin.isEnabled()) return;
         Map<Long, BlockData> want = plan(t);
         BlockData air = Material.AIR.createBlockData();
         int[] x = {-PlMaps.R};
