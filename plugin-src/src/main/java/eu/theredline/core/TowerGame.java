@@ -190,6 +190,38 @@ public final class TowerGame implements Listener {
             return l.getZ() - oz;
         }
 
+        /** Where one can walk in the room (worked out once), and its lowest floor. */
+        private Set<Long> reach;
+        private int lowest;
+
+        Set<Long> reach() {
+            if (reach == null) {
+                reach = TowerBuild.walkable(plan);
+                lowest = Integer.MAX_VALUE;
+                for (int x = 1; x < TowerBuild.SIZE - 1; x++)
+                    for (int z = 1; z < TowerBuild.SIZE - 1; z++)
+                        for (int y = -6; y < TowerBuild.H; y++) if (reach.contains(TowerBuild.key(x, y, z))) lowest = Math.min(lowest, y);
+                if (lowest == Integer.MAX_VALUE) lowest = 1;
+            }
+            return reach;
+        }
+
+        /** A foe that sank under the floor or into a wall (it can't be hit there). */
+        boolean lost(LivingEntity e) {
+            Location l = e.getLocation();
+            reach();
+            if (l.getY() - oy < lowest - 0.6) return true;
+            org.bukkit.block.Block feet = l.getBlock(), head = feet.getRelative(0, 1, 0);
+            return feet.getType().isOccluding() && head.getType().isOccluding();
+        }
+
+        /** A place a foe may teleport to: somewhere a player can walk. */
+        boolean walkableAt(Location l) {
+            int x = (int) Math.floor(lx(l)), y = (int) Math.floor(l.getY() - oy + 0.01), z = (int) Math.floor(lz(l));
+            Set<Long> rs = reach();
+            return rs.contains(TowerBuild.key(x, y, z)) || rs.contains(TowerBuild.key(x, y + 1, z)) || rs.contains(TowerBuild.key(x, y - 1, z));
+        }
+
         boolean inside(Location l) {
             double x = lx(l), z = lz(l), y = l.getY() - oy;
             return l.getWorld() == world && x > 0.3 && x < TowerBuild.SIZE - 0.3 && z > -5.5 && z < TowerBuild.SIZE - 0.3 && y > -7 && y < TowerBuild.H;
@@ -1279,7 +1311,7 @@ public final class TowerGame implements Listener {
                 continue;
             }
             Location fl = f.body.getLocation();
-            if (!room.inside(fl) || fl.getY() < room.oy - 3) {
+            if (!room.inside(fl) || fl.getY() < room.oy - 3 || tick % 10 == 0 && room.lost(f.body)) {
                 List<int[]> s = spawnSpots(r, 1);
                 if (!s.isEmpty()) f.body.teleport(room.at(s.get(0)));
             }
@@ -2822,7 +2854,8 @@ private void ensureShield(Player p) {
     public void onFoeTeleport(EntityTeleportEvent e) {
         Run r = byFoe.get(e.getEntity().getUniqueId());
         if (r == null || r.room == null || e.getTo() == null) return;
-        if (!r.room.inside(e.getTo())) e.setCancelled(true);
+        // shulkers stay put (they hopped under the floor and couldn't be killed), others only onto walkable ground
+        if (e.getEntity() instanceof org.bukkit.entity.Shulker || !r.room.inside(e.getTo()) || !r.room.walkableAt(e.getTo())) e.setCancelled(true);
     }
 
     /** Foes never turn on each other. */
