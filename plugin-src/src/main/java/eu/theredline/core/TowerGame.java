@@ -122,6 +122,10 @@ public final class TowerGame implements Listener {
         /** The class picked for this run; floors paid in blood (Blood Pact). */
         TowerData.Klass klass = TowerData.Klass.KNIGHT;
         int bloodFloors;
+        /** Flurry: the enemy being chained, how long the chain is, the last hit. */
+        UUID flurryTarget;
+        int flurry;
+        long flurryAt;
         final int[] armour = {-1, -1, -1, -1};
 
         Hero(UUID id) {
@@ -1965,7 +1969,7 @@ public final class TowerGame implements Listener {
         // never below 3 hearts, whatever was traded away
         hearts = Math.max(hearts, -14);
         mod(p, Attribute.MAX_HEALTH, "hp", hearts, AttributeModifier.Operation.ADD_NUMBER);
-        mod(p, Attribute.MOVEMENT_SPEED, "speed", 0.06 * h.lv(Up.SWIFT) + 0.04 * h.lv(Up.FURY) - 0.06 * h.lv(Up.GIANT) + 0.25 * h.lv(Up.SHADOW_CLOAK) + (h.klass == TowerData.Klass.BERSERKER ? 0.08 : 0), AttributeModifier.Operation.ADD_SCALAR);
+        mod(p, Attribute.MOVEMENT_SPEED, "speed", 0.06 * h.lv(Up.SWIFT) - 0.06 * h.lv(Up.GIANT) + 0.25 * h.lv(Up.SHADOW_CLOAK) + (h.klass == TowerData.Klass.BERSERKER ? 0.08 : 0), AttributeModifier.Operation.ADD_SCALAR);
         // the enemies' hits push less in the tower (no long combos), more with Steady Stance
         mod(p, Attribute.KNOCKBACK_RESISTANCE, "kb", Math.min(1, 0.35 + 0.25 * h.lv(Up.STANCE)), AttributeModifier.Operation.ADD_NUMBER);
     }
@@ -2305,7 +2309,16 @@ public final class TowerGame implements Listener {
         }
         double mult = 1;
         if (r.mode == Mode.FREE) mult += 0.04 * data.of(p).perk(Perk.SMITH);
-        mult += arrow ? 0.12 * h.lv(Up.FOCUS) : 0.10 * h.lv(Up.EDGE) + 0.08 * h.lv(Up.FURY);
+        mult += arrow ? 0.12 * h.lv(Up.FOCUS) : 0.10 * h.lv(Up.EDGE);
+        // Flurry (made for 1.7 combat): a chain of hits on one enemy grows stronger, a break or a hit taken ends it
+        if (!arrow && h.lv(Up.FURY) > 0) {
+            if (f.body.getUniqueId().equals(h.flurryTarget) && tick - h.flurryAt <= 30) h.flurry = Math.min(5, h.flurry + 1);
+            else h.flurry = 0;
+            h.flurryTarget = f.body.getUniqueId();
+            h.flurryAt = tick;
+            mult += 0.03 * h.lv(Up.FURY) * h.flurry;
+            if (h.flurry >= 3) world.spawnParticle(Particle.CRIT, f.body.getLocation().add(0, 1.2, 0), 4 + h.flurry * 2, 0.3, 0.4, 0.3, 0.1);
+        }
         mult += 0.35 * h.lv(Up.GLASS);
         if (arrow && h.klass == TowerData.Klass.ARCHER) mult += 0.2;
         if (!arrow && h.klass == TowerData.Klass.BERSERKER) mult += 0.2;
@@ -2445,6 +2458,7 @@ public final class TowerGame implements Listener {
             e.setCancelled(true);
             return;
         }
+        h.flurry = 0;
         double curse = 1 + 0.25 * h.lv(Up.GREED_CROWN) + 0.3 * h.lv(Up.STORM_EYE);
         if (curse > 1) e.setDamage(e.getDamage() * curse);
         double reduce = Math.min(0.6, 0.06 * h.lv(Up.HIDE) + (h.klass == TowerData.Klass.KNIGHT ? 0.08 : 0));

@@ -53,7 +53,7 @@ final class TowerUps {
         // ---- rare
         VAMP(Rarity.RARE, 3, Material.REDSTONE, "Vampirismus", "Vampirism", "Vyléčí 6 % způsobeného poškození na blízko.", "Heals 6% of the melee damage you deal."),
         CRIT(Rarity.RARE, 3, Material.FLINT, "Kritické zásahy", "Critical Hits", "+10 % šance na zásah za 160 %.", "+10% chance to hit for 160%."),
-        FURY(Rarity.RARE, 3, Material.GOLDEN_SWORD, "Rychlé čepele", "Quick Blades", "+8 % poškození na blízko a +4 % rychlosti.", "+8% melee damage and +4% speed."),
+        FURY(Rarity.RARE, 3, Material.GOLDEN_SWORD, "Smršť", "Flurry", "Každý další zásah do stejného nepřítele bez přerušení +3 % poškození (až 5×).", "Every further hit on the same enemy without a break: +3% damage (up to 5 times)."),
         FIRE(Rarity.RARE, 2, Material.BLAZE_POWDER, "Ohnivé čepele", "Flaming Blades", "Zásahy zapálí nepřítele na 3 s (+2 s za úroveň).", "Hits set enemies on fire for 3 s (+2 s a level)."),
         FROST(Rarity.RARE, 2, Material.SNOWBALL, "Mrazivý úder", "Frost Strike", "25 % šance (+15 %) zpomalit nepřítele na 2 s.", "25% chance (+15%) to slow the enemy for 2 s."),
         VENOM(Rarity.RARE, 2, Material.SPIDER_EYE, "Jedovaté ostří", "Venom Edge", "30 % šance otrávit nepřítele na 3 s.", "30% chance to poison the enemy for 3 s."),
