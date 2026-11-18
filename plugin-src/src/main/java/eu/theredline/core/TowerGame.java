@@ -1998,14 +1998,27 @@ public final class TowerGame implements Listener {
     /** The start of a phase: the gear (the phase's own or better, if bought) and the potions, apples and arrows kept. */
     private void kit(Player p, Run r, Hero h) {
         PlayerInventory inv = p.getInventory();
+        // nothing is wiped: only the kit's own pieces (sword, bow, arrows, shield, the menu items) are taken out to be
+        // handed back new; potions, apples and everything else bought stays where it was
         List<ItemStack> keep = new ArrayList<>();
         int arrows = 0;
-        for (ItemStack it : inv.getStorageContents()) {
-            if (it == null) continue;
-            if (it.getType() == Material.ARROW) arrows += it.getAmount();
-            else if (it.getType() == Material.POTION || it.getType() == Material.SPLASH_POTION || it.getType() == Material.GOLDEN_APPLE || it.getType() == Material.ENCHANTED_GOLDEN_APPLE) keep.add(it);
+        ItemStack off = inv.getItemInOffHand();
+        if (!off.getType().isAir() && off.getType() != Material.SHIELD) keep.add(off.clone());
+        inv.setItemInOffHand(null);
+        for (int i = 0; i < 36; i++) {
+            ItemStack it = inv.getItem(i);
+            if (it == null || it.getType().isAir()) continue;
+            Material m = it.getType();
+            boolean kitPiece = m == Material.ARROW || m == Material.BOW || m == Material.SHIELD || m.name().endsWith("_SWORD")
+                    || m == Material.GLASS_BOTTLE || Items.tag(it) != null && Items.tag(it).startsWith("tw_");
+            if (m == Material.ARROW) arrows += it.getAmount();
+            if (kitPiece) inv.setItem(i, null);
+            // the kit's slots get freed for the kit, what stood there moves up
+            else if (i <= 2 || i >= 5 && i <= 8) {
+                keep.add(it.clone());
+                inv.setItem(i, null);
+            }
         }
-        inv.clear();
         equip(p, r, h);
         inv.setItem(2, new ItemStack(Material.ARROW, Math.min(64, Math.max(arrows, 16 + 12 * h.lv(Up.QUIVER) + (h.klass == TowerData.Klass.ARCHER ? 16 : 0)))));
         if (h.klass == TowerData.Klass.ALCHEMIST) for (int i = 0; i < 2; i++) {
@@ -2013,15 +2026,36 @@ public final class TowerGame implements Listener {
             org.bukkit.inventory.meta.PotionMeta pm = (org.bukkit.inventory.meta.PotionMeta) pot.getItemMeta();
             pm.setBasePotionType(org.bukkit.potion.PotionType.STRONG_HEALING);
             pot.setItemMeta(pm);
-            inv.addItem(pot);
+            keep.add(pot);
         }
-        for (ItemStack it : keep) inv.addItem(it);
         inv.setItem(6, shopItem(p));
-        upsItem(p, h);
-        Bukkit.getScheduler().runTaskLater(plugin, () -> ensureShield(p), 3L);
         inv.setItem(7, Items.tag(PackIcons.model(Items.make(Material.BOOK, tr(p, "<yellow><bold>Tvůj build", "<yellow><bold>Your build")), "tw_build"), "tw_build"));
         inv.setItem(8, Items.tag(PackIcons.model(Items.make(Material.RED_DYE, tr(p, "<red><bold>Opustit run", "<red><bold>Leave the run"),
                 tr(p, "<gray>Po bossovi s plnou odměnou,", "<gray>After a boss with the full reward,"), tr(p, "<gray>jinak 75 % odměn.", "<gray>else 75% of the rewards.")), "tw_flag"), "tw_quit"));
+        upsItem(p, h);
+        // what was moved goes back: first onto matching stacks, then free slots (3, 4, then the inventory), never over the kit
+        int[] order = new int[29];
+        order[0] = 3;
+        order[1] = 4;
+        for (int i = 9; i < 36; i++) order[i - 7] = i;
+        for (ItemStack it : keep) {
+            for (int i : order) {
+                ItemStack cur = inv.getItem(i);
+                if (cur != null && cur.isSimilar(it) && cur.getAmount() < cur.getMaxStackSize()) {
+                    int move = Math.min(it.getAmount(), cur.getMaxStackSize() - cur.getAmount());
+                    cur.setAmount(cur.getAmount() + move);
+                    it.setAmount(it.getAmount() - move);
+                    if (it.getAmount() <= 0) break;
+                }
+            }
+            if (it.getAmount() <= 0) continue;
+            int free = -1;
+            for (int i : order) if (free < 0 && (inv.getItem(i) == null || inv.getItem(i).getType().isAir())) free = i;
+            if (free >= 0) inv.setItem(free, it);
+            else p.getWorld().dropItem(p.getLocation(), it);
+        }
+        ensureShield(p);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> ensureShield(p), 3L);
         p.setFoodLevel(17);
         p.setSaturation(0);
         applyStats(p, r, h);
@@ -2801,9 +2835,13 @@ private void ensureShield(Player p) {
         }
         String spot = st[0] + "," + st[1] + "," + st[2];
         long done = r.online().stream().filter(o -> room.looted.contains(spot + ":" + o.getUniqueId())).count();
-        if (done >= r.alive().size()) {
-            Entity mk = room.marks.remove(spot);
-            if (mk != null) mk.remove();
+        // the lid opens: for good once everyone has looted it, else it shuts again
+        boolean all = done >= r.alive().size();
+        if (room.marks.get(spot) instanceof org.bukkit.entity.ItemDisplay d && d.isValid()) {
+            d.setItemStack(chestModel(st[3], true));
+            if (!all) Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (d.isValid()) d.setItemStack(chestModel(st[3], false));
+            }, 30L);
         }
         int phase = r.phase();
         double mult = 1 + 0.5 * r.ascension();
@@ -2812,14 +2850,15 @@ private void ensureShield(Player p) {
         String what;
         switch (st[3]) {
             case 1 -> {
-                coins = Math.round((4 + r.rnd.nextInt(6) + phase) * mult);
+                coins = Math.round((10 + r.rnd.nextInt(9) + 3 * phase) * mult);
+                shards = 2;
                 arrows = r.rnd.nextBoolean() ? 8 : 0;
-                what = tr(p, "Starý sud", "An old barrel");
+                what = tr(p, "<aqua>Vzácná truhla", "<aqua>A rare chest");
             }
             case 2 -> {
-                coins = Math.round((15 + r.rnd.nextInt(16) + 4 * phase) * mult);
+                coins = Math.round((18 + r.rnd.nextInt(16) + 4 * phase) * mult);
                 shards = 3 + r.rnd.nextInt(3);
-                what = tr(p, "<light_purple>Vzácný trezor", "<light_purple>A rare vault");
+                what = tr(p, "<light_purple>Legendární truhla", "<light_purple>A legendary chest");
             }
             default -> {
                 coins = Math.round((6 + r.rnd.nextInt(7) + 2 * phase) * mult);
@@ -2833,35 +2872,35 @@ private void ensureShield(Player p) {
         h.pot += coins;
         h.shards += shards;
         if (arrows > 0) p.getInventory().addItem(new ItemStack(Material.ARROW, arrows));
-        if (b.getState() instanceof org.bukkit.block.Lidded lid) {
-            lid.open();
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (b.getState() instanceof org.bukkit.block.Lidded l2) l2.close();
-            }, 30L);
-        }
         Location at = b.getLocation().add(0.5, 1, 0.5);
         world.spawnParticle(st[3] == 2 ? Particle.TOTEM_OF_UNDYING : Particle.WAX_ON, at, st[3] == 2 ? 40 : 18, 0.3, 0.3, 0.3, 0.3);
-        p.playSound(at, st[3] == 2 ? Sound.BLOCK_VAULT_OPEN_SHUTTER : st[3] == 1 ? Sound.BLOCK_BARREL_OPEN : Sound.BLOCK_CHEST_OPEN, 1f, 1f);
+        p.playSound(at, st[3] == 2 ? Sound.BLOCK_VAULT_OPEN_SHUTTER : st[3] == 1 ? Sound.BLOCK_ENDER_CHEST_OPEN : Sound.BLOCK_CHEST_OPEN, 1f, 1f);
         p.playSound(at, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.4f);
         p.sendActionBar(Text.mm("<gold>" + what + "<gold>! +" + coins + " ⛁" + (shards > 0 ? " <aqua>+" + shards + " ⬢" : "") + (arrows > 0 ? tr(p, " <white>+" + arrows + " šípů", " <white>+" + arrows + " arrows") : "")));
     }
 
-/** A glowing gold outline round each hidden chest: seen across the room, gone once it is looted. */
+/** Each hidden chest is a model (basic, rare, legendary) on its invisible block: no glow, it has to be found. */
     private void markStashes(Run r) {
         Room room = r.room;
         for (int[] st : room.plan.stashes) {
-            Block b = world.getBlockAt(room.ox + st[0], room.oy + st[1], room.oz + st[2]);
-            BlockData bd = b.getBlockData();
-            org.bukkit.entity.BlockDisplay d = world.spawn(b.getLocation(), org.bukkit.entity.BlockDisplay.class, x -> {
-                x.setBlock(bd);
+            float yaw = st.length > 4 ? st[4] * 90f : 0f;
+            org.bukkit.entity.ItemDisplay d = world.spawn(room.at(st[0] + 0.5, st[1] + 0.5, st[2] + 0.5), org.bukkit.entity.ItemDisplay.class, x -> {
+                x.setRotation(yaw + 180f, 0f);
+                x.setItemStack(chestModel(st[3], false));
+                x.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.NONE);
                 x.setPersistent(false);
-                x.setGlowing(true);
-                x.setGlowColorOverride(org.bukkit.Color.fromRGB(255, 196, 30));
-                x.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(-0.01f, -0.01f, -0.01f), new org.joml.AxisAngle4f(), new org.joml.Vector3f(1.02f, 1.02f, 1.02f), new org.joml.AxisAngle4f()));
                 x.addScoreboardTag(TowerFoe.TAG + "_mark");
             });
             room.marks.put(st[0] + "," + st[1] + "," + st[2], d);
         }
+    }
+
+    private static ItemStack chestModel(int kind, boolean open) {
+        ItemStack it = new ItemStack(Material.PAPER);
+        var meta = it.getItemMeta();
+        meta.setItemModel(new org.bukkit.NamespacedKey("rlgmng", (kind == 2 ? "tw_chest_legendary" : kind == 1 ? "tw_chest_rare" : "tw_chest_basic") + (open ? "_open" : "")));
+        it.setItemMeta(meta);
+        return it;
     }
 
     private void unmark(Room room) {
@@ -3406,13 +3445,6 @@ private void ensureShield(Player p) {
             for (int i = 0; i < room.runes.size(); i++) if (!room.runeLit[i]) {
                 int[] t = room.runes.get(i);
                 world.spawnParticle(Particle.END_ROD, room.at(t[0] + 0.5, t[1] + 1.2, t[2] + 0.5), 3, 0.2, 0.4, 0.2, 0.01);
-            }
-        if (tick % 20 == 0)
-            for (int[] st : room.plan.stashes) {
-                Location at = room.at(st[0] + 0.5, st[1] + 0.6, st[2] + 0.5);
-                world.spawnParticle(Particle.WAX_ON, at, 6, 0.35, 0.35, 0.35, 0.1);
-                world.spawnParticle(Particle.DUST, at.clone().add(0, 0.6, 0), 4, 0.25, 0.3, 0.25, 0, new Particle.DustOptions(org.bukkit.Color.fromRGB(255, 200, 40), 1.3f));
-                if (st[3] == 2) world.spawnParticle(Particle.END_ROD, at.clone().add(0, 0.8, 0), 2, 0.2, 0.4, 0.2, 0.02);
             }
         if (room.plan.ambience.isEmpty()) return;
         int[] s = room.plan.ambience.get(r.rnd.nextInt(room.plan.ambience.size()));

@@ -213,9 +213,49 @@ public final class DecorModels {
                         + "\"ground\":{\"translation\":[0,2,0],\"scale\":[0.5,0.5,0.5]},"
                         + "\"gui\":{\"rotation\":[20,200,0],\"translation\":[0,-1,0],\"scale\":[0.8,0.8,0.8]}"));
 
+        // Roguelike Tower's hidden chests: basic (spruce and iron), rare (dark oak, gold and amethyst) and legendary
+        // (gold, quartz and a ruby), each closed and opened (the lid stands up at the back, the inside is empty)
+        String[][] chests = {
+                {"tw_chest_basic", "block/spruce_planks", "block/stripped_dark_oak_log", "block/iron_block", "block/iron_block"},
+                {"tw_chest_rare", "block/dark_oak_planks", "block/gold_block", "block/gold_block", "block/amethyst_block"},
+                {"tw_chest_legendary", "block/gold_block", "block/quartz_block", "block/red_nether_bricks", "block/redstone_block"}};
+        for (String[] c : chests) {
+            m.put(c[0], chest(c[1], c[2], c[3], c[4], false, c[0].endsWith("legendary")));
+            m.put(c[0] + "_open", chest(c[1], c[2], c[3], c[4], true, c[0].endsWith("legendary")));
+        }
+
         Map<String, String> out = new LinkedHashMap<>();
         m.forEach((id, model) -> out.put(id, json(model)));
         return out;
+    }
+
+    /**
+     * A treasure chest (front to the south): the box, a frame on the corners and the base, bands over the lid, a lock in
+     * front with its gem. Open: the lid stands up along the back and the inside shows dark and empty.
+     */
+    private static Model chest(String body, String frame, String band, String gem, boolean open, boolean crown) {
+        Model c = new Model();
+        c.box(1.5, 0.6, 2.5, 14.5, 9, 13.5, body);
+        c.box(1, 0, 2, 15, 1, 14, frame);
+        for (double[] k : new double[][]{{1, 2}, {13.8, 2}, {1, 12.8}, {13.8, 12.8}}) c.box(k[0], 0, k[1], k[0] + 1.2, 9.2, k[1] + 1.2, frame);
+        c.box(1, 8.4, 2, 15, 9.2, 14, frame);
+        if (!open) {
+            c.box(1.5, 9.2, 2.5, 14.5, 12.4, 13.5, body);
+            c.box(1.2, 12.4, 2.2, 14.8, 13.2, 13.8, frame);
+            for (double x : new double[]{4.2, 11}) c.box(x, 9.2, 2.2, x + 1, 13.4, 13.8, band);
+            c.box(7, 7.2, 13.5, 9, 10.6, 14.3, band);
+            c.box(7.5, 7.8, 14.3, 8.5, 9.6, 14.7, gem);
+            if (crown) for (double[] k : new double[][]{{1.2, 2.2}, {13.6, 2.2}, {1.2, 12.6}, {13.6, 12.6}}) c.box(k[0], 13.2, k[1], k[0] + 1.2, 14.6, k[1] + 1.2, band);
+        } else {
+            // the empty inside and the lid standing up at the back
+            c.box(2.4, 8.9, 3.4, 13.6, 9.1, 12.6, "block/black_concrete");
+            c.box(1.5, 9.2, 1.4, 14.5, 18, 2.6, body);
+            c.box(1.2, 17.6, 1.2, 14.8, 18.4, 2.8, frame);
+            for (double x : new double[]{4.2, 11}) c.box(x, 9.2, 1.2, x + 1, 18.4, 2.8, band);
+            c.box(7, 7.2, 13.5, 9, 9.2, 14.3, band);
+        }
+        c.display("\"gui\":{\"rotation\":[25,200,0],\"translation\":[0,-1,0],\"scale\":[0.6,0.6,0.6]}");
+        return c;
     }
 
     private static String num(double d) {

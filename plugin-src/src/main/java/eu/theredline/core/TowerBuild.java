@@ -1224,10 +1224,12 @@ final class TowerBuild {
         int n = 1 + (r.nextInt(3) == 0 ? 1 : 0) + (r.nextInt(8) == 0 ? 1 : 0);
         for (int i = 0; i < n && !spots.isEmpty(); i++) {
             int[] s = spots.remove(r.nextInt(spots.size()));
-            int roll = r.nextInt(100), kind = roll < 10 ? 2 : roll < 45 ? 1 : 0;
-            String face = new String[]{"north", "south", "east", "west"}[r.nextInt(4)];
-            pl.set(s[0], 1, s[1], bd(kind == 0 ? "chest[facing=" + face + "]" : kind == 1 ? "barrel[facing=up]" : "vault[facing=" + face + "]"));
-            pl.stashes.add(new int[]{s[0], 1, s[1], kind});
+            // 0 basic, 1 rare, 2 legendary: the game shows the chest as a model over an invisible (but clickable) block
+            int roll = r.nextInt(100), kind = roll < 10 ? 2 : roll < 35 ? 1 : 0;
+            // facing away from the wall it stands by (0 south, 1 west, 2 north, 3 east)
+            int face = pl.solid(s[0], 1, s[1] + 1) ? 2 : pl.solid(s[0], 1, s[1] - 1) ? 0 : pl.solid(s[0] + 1, 1, s[1]) ? 1 : pl.solid(s[0] - 1, 1, s[1]) ? 3 : r.nextInt(4);
+            pl.set(s[0], 1, s[1], bd("barrier"));
+            pl.stashes.add(new int[]{s[0], 1, s[1], kind, face});
             // keep the neighbours of the stash free of new stashes
             spots.removeIf(o -> Math.abs(o[0] - s[0]) < 6 && Math.abs(o[1] - s[1]) < 6);
         }

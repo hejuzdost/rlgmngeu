@@ -391,25 +391,26 @@ final class TowerRooms3 {
         crownFrame(d, seed);
         for (int z = 1; z < L; z++) for (int x = M - 1; x <= M + 1; x++) d.b(x, 0, z, Material.RED_CONCRETE);
         for (int x = 1; x < L; x++) for (int z = 19; z <= 21; z++) d.b(x, 0, z, Material.RED_CONCRETE);
-        // the four sunken vaults with their hoards
-        for (int[] q : new int[][]{{5, 5}, {25, 5}, {5, 25}, {25, 25}}) {
-            for (int x = q[0]; x <= q[0] + 10; x++) for (int z = q[1]; z <= q[1] + 10; z++) {
-                boolean edge = x == q[0] || z == q[1] || x == q[0] + 10 || z == q[1] + 10;
-                if (edge) {
-                    d.b(x, 0, z, Material.GOLD_BLOCK);
-                    boolean gate = (x == q[0] + 5 && (z == q[1] || z == q[1] + 10)) || (z == q[1] + 5 && (x == q[0] || x == q[0] + 10));
-                    if (!gate) d.b(x, 1, z, Material.IRON_BARS);
-                    else d.stairs(x, 0, z, "polished_blackstone_brick", z == q[1] ? "north" : z == q[1] + 10 ? "south" : x == q[0] ? "west" : "east", false);
-                    continue;
-                }
-                d.b(x, 0, z, Material.AIR);
-                d.b(x, -1, z, Material.POLISHED_BLACKSTONE);
-                double dd = Math.hypot(x - q[0] - 5, z - q[1] - 5);
-                if (dd < 3.2 && r.nextInt(4) > 0) d.b(x, 0, z, dd < 1.5 ? Material.GOLD_BLOCK : Material.RAW_GOLD_BLOCK);
-                if (dd < 1.5 && r.nextBoolean()) d.b(x, 1, z, Material.GOLD_BLOCK);
+        // the four hoards: a gold-edged dais in each quarter with a heap of gold on it (open all round, nothing to fall
+        // into or get stuck behind - the fight goes round them)
+        for (int[] q : new int[][]{{9, 9}, {31, 9}, {9, 31}, {31, 31}}) {
+            for (int x = q[0] - 3; x <= q[0] + 3; x++) for (int z = q[1] - 3; z <= q[1] + 3; z++) {
+                boolean edge = Math.abs(x - q[0]) == 3 || Math.abs(z - q[1]) == 3;
+                d.b(x, 0, z, edge ? Material.GOLD_BLOCK : Material.POLISHED_BLACKSTONE_BRICKS);
             }
-            d.b(q[0] + 2, 0, q[1] + 2, "chest[facing=south]");
-            d.b(q[0] + 8, 0, q[1] + 8, Material.DECORATED_POT);
+            for (int x = q[0] - 2; x <= q[0] + 2; x++) for (int z = q[1] - 2; z <= q[1] + 2; z++) {
+                double dd = Math.hypot(x - q[0], z - q[1]);
+                if (dd < 1.2) {
+                    d.b(x, 1, z, Material.GOLD_BLOCK);
+                    d.b(x, 2, z, r.nextBoolean() ? "light_weighted_pressure_plate" : "gold_block");
+                } else if (dd < 2.3 && r.nextInt(3) > 0) d.b(x, 1, z, r.nextBoolean() ? Material.RAW_GOLD_BLOCK : Material.GOLD_BLOCK);
+                else if (r.nextInt(3) == 0) d.b(x, 1, z, "light_weighted_pressure_plate");
+            }
+            for (int[] c : new int[][]{{-3, -3}, {3, -3}, {-3, 3}, {3, 3}}) {
+                d.b(q[0] + c[0], 1, q[1] + c[1], Material.CHISELED_QUARTZ_BLOCK);
+                d.b(q[0] + c[0], 2, q[1] + c[1], "gold_block");
+                d.b(q[0] + c[0], 3, q[1] + c[1], "candle[candles=3,lit=true]");
+            }
         }
         // pillars banded in gold at the crossing, arches over the carpets
         for (int[] p : new int[][]{{17, 17}, {23, 17}, {17, 23}, {23, 23}}) {
@@ -425,11 +426,12 @@ final class TowerRooms3 {
             d.b(t[0], 1, t[1], Material.CHISELED_QUARTZ_BLOCK);
             d.b(t[0], 2, t[1], r.nextBoolean() ? "player_head[rotation=" + r.nextInt(16) + "]" : "dragon_head[rotation=8]");
         }
-        // strongboxes on shelves along the walls
-        for (int side = 0; side < 4; side++) for (int a = 3; a <= 37; a += 2) {
+        // shelves of treasure along the walls (gold, pots, candles: nothing that looks like a chest to open)
+        for (int side = 0; side < 4; side++) for (int a = 3; a <= 37; a++) {
             if (side < 2 && Math.abs(a - M) <= 4 || side >= 2 && Math.abs(a - M) <= 2) continue;
-            d.onWall(side, a, 1, 1, r.nextInt(3) == 0 ? "barrel[facing=up]" : "chest[facing=" + TowerRooms.facing(side) + "]");
-            if (r.nextBoolean()) d.onWall(side, a, 1, 2, "red_nether_brick_slab[type=bottom]");
+            d.onWall(side, a, 1, 2, "dark_oak_slab[type=top]");
+            int k = r.nextInt(6);
+            d.onWall(side, a, 1, 3, k == 0 ? "decorated_pot" : k == 1 ? "gold_block" : k == 2 ? "candle[candles=2,lit=true]" : k == 3 ? "light_weighted_pressure_plate" : "air");
         }
         for (int[] c : new int[][]{{10, 10}, {30, 10}, {10, 30}, {30, 30}, {20, 20}}) d.chandelier(c[0], 11, c[1], "gold", false, false);
         d.way(M - 1, 1, M + 1, L - 1);
