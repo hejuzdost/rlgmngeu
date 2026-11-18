@@ -253,7 +253,35 @@ final class TowerBuild {
         /** Hall with a puzzle board. */
         PUZZLE,
         /** A quiet shrine: altar, chests, candles. */
-        SHRINE
+        SHRINE,
+        // the hand-designed rooms (TowerRooms): three fighting rooms and a boss hall for every phase
+        GATEHOUSE, CHAPEL, BARRACKS, VARN_HALL,
+        OSSUARY, FLOODED_NAVE, FAMILY_TOMB, MORRA_SANCTUM,
+        SMELTERY, ANVIL_HALL, MAGMA_WORKS, IGNAR_FOUNDRY,
+        ORRERY, LIBRARY, GEODE, KAEL_DOME,
+        BANQUET, TREASURY, GALLERY, THRONE_ROOM
+    }
+
+    /** The fighting rooms of a phase. */
+    static Layout[] designs(Theme t) {
+        return switch (t) {
+            case RUINS -> new Layout[]{Layout.GATEHOUSE, Layout.CHAPEL, Layout.BARRACKS};
+            case CRYPT -> new Layout[]{Layout.OSSUARY, Layout.FLOODED_NAVE, Layout.FAMILY_TOMB};
+            case FORGE -> new Layout[]{Layout.SMELTERY, Layout.ANVIL_HALL, Layout.MAGMA_WORKS};
+            case ASTRAL -> new Layout[]{Layout.ORRERY, Layout.LIBRARY, Layout.GEODE};
+            case CROWN -> new Layout[]{Layout.BANQUET, Layout.TREASURY, Layout.GALLERY};
+        };
+    }
+
+    /** The boss hall of a phase. */
+    static Layout bossArena(Theme t) {
+        return switch (t) {
+            case RUINS -> Layout.VARN_HALL;
+            case CRYPT -> Layout.MORRA_SANCTUM;
+            case FORGE -> Layout.IGNAR_FOUNDRY;
+            case ASTRAL -> Layout.KAEL_DOME;
+            case CROWN -> Layout.THRONE_ROOM;
+        };
     }
 
     /** What a planned room offers the game. */
@@ -346,7 +374,7 @@ final class TowerBuild {
     }
 
     /** Smooth value noise 0..1 (for worn patches that look grown, not scattered). */
-    private static double noise(long seed, double x, double z) {
+    static double noise(long seed, double x, double z) {
         int x0 = (int) Math.floor(x), z0 = (int) Math.floor(z);
         double fx = x - x0, fz = z - z0;
         fx = fx * fx * (3 - 2 * fx);
@@ -370,10 +398,19 @@ final class TowerBuild {
         Random r = new Random(seed);
         Plan pl = new Plan(theme, layout);
         Palette p = theme.palette();
+        // a hand-designed room: drawn completely by TowerRooms, then only its hidden chests and the enemies' places
+        if (TowerRooms.design(pl, r, seed)) {
+            stash(pl, r);
+            spawnPoints(pl);
+            return pl;
+        }
         // the walkway from the entrance to the exit stays clear, and round both gates
         for (int z = 0; z < SIZE; z++) for (int x = MID - 2; x <= MID + 2; x++) pl.keep[x][z] = true;
         for (int x = MID - 5; x <= MID + 5; x++) for (int z : new int[]{1, 2, 3, 4, SIZE - 5, SIZE - 4, SIZE - 3, SIZE - 2}) pl.keep[x][z] = true;
-        shell(pl, p, r, seed);
+        // the mechanical rooms get the phase's own frame; the old generic layouts keep the old shell
+        boolean mechanical = layout == Layout.GAUNTLET || layout == Layout.PARKOUR || layout == Layout.PUZZLE || layout == Layout.SHRINE;
+        if (mechanical) TowerRooms.frame(pl, r, seed);
+        else shell(pl, p, r, seed);
         switch (layout) {
             case HALL -> hall(pl, p, r);
             case TERRACE -> terrace(pl, p, r);
@@ -387,8 +424,10 @@ final class TowerBuild {
             case PUZZLE -> puzzle(pl, p, r);
             case SHRINE -> shrine(pl, p, r);
         }
-        if (layout != Layout.GAUNTLET && layout != Layout.PARKOUR) clutter(pl, p, r);
-        life(pl, p, r);
+        if (!mechanical) {
+            clutter(pl, p, r);
+            life(pl, p, r);
+        }
         stash(pl, r);
         if (layout != Layout.PARKOUR && layout != Layout.GAUNTLET) spawnPoints(pl);
         return pl;
@@ -1194,16 +1233,72 @@ final class TowerBuild {
         }
     }
 
+    // ---------------------------------------------------------------- walking the room (for enemies and for checks)
+
+    private static boolean blocks(BlockData d) {
+        if (d == null) return false;
+        Material m = d.getMaterial();
+        if (m.isAir()) return false;
+        if (m == Material.LAVA) return true;
+        String n = m.name();
+        if (n.endsWith("_WALL") || n.endsWith("FENCE") || n.endsWith("PANE") || m == Material.IRON_BARS) return true;
+        return m.isSolid();
+    }
+
+    private static boolean supports(BlockData d) {
+        if (d == null) return false;
+        Material m = d.getMaterial();
+        return m.isSolid() || m == Material.WATER;
+    }
+
+    /** Somebody can stand here: room for feet and head, something under the feet. */
+    static boolean standable(Plan pl, int x, int y, int z) {
+        return !blocks(pl.get(x, y, z)) && !blocks(pl.get(x, y + 1, z)) && supports(pl.get(x, y - 1, z))
+                && (pl.get(x, y - 1, z) == null || pl.get(x, y - 1, z).getMaterial() != Material.LAVA);
+    }
+
+    /**
+     * Every place a player (or an enemy) can walk to from the entrance: steps up one block, drops down up to three. The
+     * key is {@link #key}; the exit's vestibule is part of it when the room can be crossed.
+     */
+    static java.util.Set<Long> walkable(Plan pl) {
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        java.util.ArrayDeque<int[]> q = new java.util.ArrayDeque<>();
+        int sy = 1;
+        while (sy > -4 && !standable(pl, MID, sy, SIZE - 3)) sy--;
+        q.add(new int[]{MID, sy, SIZE - 3});
+        seen.add(key(MID, sy, SIZE - 3));
+        while (!q.isEmpty()) {
+            int[] c = q.poll();
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int nx = c[0] + d[0], nz = c[2] + d[1];
+                if (nx < 1 || nx > SIZE - 2 || nz < -4 || nz > SIZE - 2) continue;
+                for (int dy = 1; dy >= -3; dy--) {
+                    int ny = c[1] + dy;
+                    if (dy == 1 && blocks(pl.get(c[0], c[1] + 2, c[2]))) continue;
+                    if (dy < 0 && (blocks(pl.get(nx, c[1], nz)) || blocks(pl.get(nx, c[1] + 1, nz)))) break;
+                    if (standable(pl, nx, ny, nz)) {
+                        if (seen.add(key(nx, ny, nz))) q.add(new int[]{nx, ny, nz});
+                        break;
+                    }
+                }
+            }
+        }
+        return seen;
+    }
+
     /** Places to put enemies: floor with three free blocks above, not by the entrance, not in a pit. */
     private static void spawnPoints(Plan pl) {
+        // only where one can walk to from the entrance: no enemy on a ledge it can't leave, none walled in
+        java.util.Set<Long> reach = walkable(pl);
         for (int x = 3; x <= SIZE - 4; x++)
             for (int z = 3; z <= SIZE - 9; z++)
-                for (int y = 4; y >= -2; y--) {
+                for (int y = 7; y >= -3; y--) {
                     if (pl.solid(x, y, z) && pl.free(x, y + 1, z) && pl.free(x, y + 2, z) && pl.free(x, y + 3, z)) {
                         BlockData d = pl.get(x, y, z);
                         Material m = d.getMaterial();
                         if (m == Material.MAGMA_BLOCK || m.name().contains("CAMPFIRE") || m.name().endsWith("_LEAVES")) break;
-                        if (y >= 0 && Math.hypot(x - MID, z - (SIZE - 2)) > 10) pl.spawns.add(new int[]{x, y + 1, z});
+                        if (Math.hypot(x - MID, z - (SIZE - 2)) > 10 && reach.contains(key(x, y + 1, z))) pl.spawns.add(new int[]{x, y + 1, z});
                         break;
                     }
                 }

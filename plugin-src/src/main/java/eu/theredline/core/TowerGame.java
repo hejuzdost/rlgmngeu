@@ -619,13 +619,13 @@ public final class TowerGame implements Listener {
             }
         }
         Layout layout = switch (kind) {
-            case BOSS -> Layout.ARENA;
+            case BOSS -> TowerBuild.bossArena(theme);
             case TRAP -> Layout.GAUNTLET;
             case PARKOUR -> Layout.PARKOUR;
             case PUZZLE -> Layout.PUZZLE;
             case REWARD, EVENT -> Layout.SHRINE;
             default -> {
-                List<Layout> opts = new ArrayList<>(List.of(Layout.HALL, Layout.TERRACE, Layout.RING, Layout.COURT, Layout.CROSS, Layout.BRIDGES));
+                List<Layout> opts = new ArrayList<>(List.of(TowerBuild.designs(theme)));
                 Collections.shuffle(opts, rnd);
                 Layout pick = opts.get(0);
                 for (Layout l : opts) if (!r.used.contains(theme + ":" + l)) { pick = l; break; }
