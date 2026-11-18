@@ -144,6 +144,9 @@ public final class Npcs implements Listener {
         if (at("pg") != null) defs.add(new Def("npc:dj", false, at("pg"), 90, Material.CAKE, null,
                 l -> Lang.t(l, "npc.update") + "\n<gradient:#ff5fd2:#ffd36a>" + PackIcons.title("PARTY GAMES") + "\n" + Lang.t(l, "npc.playing", plugin.partyGames().playingCount()),
                 p -> Spectate.choose(p, "pg")));
+        if (at("tower") != null) defs.add(new Def("npc:knight", false, at("tower"), 180, Material.NETHER_STAR, null,
+                l -> Lang.t(l, "npc.main") + "\n<gradient:#ff3b3b:#ffb03b>" + PackIcons.title("ROGUELIKE TOWER") + "</gradient>\n" + Lang.t(l, "npc.playing", plugin.tower().playingCount()),
+                p -> plugin.tower().enter(p)));
         if (at("dis") != null) defs.add(new Def("npc:survivor", false, at("dis"), -90, Material.TNT, null,
                 l -> Lang.t(l, "npc.main") + "\n<dark_red>" + PackIcons.title(Lang.t(l, "npc.dis")) + "\n" + Lang.t(l, "npc.playing", plugin.disasters().playingCount()),
                 p -> plugin.disasters().join(p)));

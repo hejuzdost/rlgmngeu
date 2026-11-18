@@ -70,6 +70,8 @@ public final class Hub {
         s.put("pvp", at(56.5, 31.5, 180, platform));
         s.put("parkour", at(60.5, 31.5, 180, platform));
         s.put("pg", at(64.5, 31.5, 180, platform));
+        // Roguelike Tower: the pedestal Party Games left (moved on the live server); same default spot, a config move wins
+        s.put("tower", at(64.5, 31.5, 180, platform));
         // in the gate, looking west at the spawn: quests, the daily offer and parties
         s.put("quests", at(66.5, 16.5, 90, plaza));
         s.put("dshop", at(66.5, 20.5, 90, plaza));
