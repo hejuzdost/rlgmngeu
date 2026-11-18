@@ -29,7 +29,7 @@ import java.util.UUID;
  * buyer and one post on Discord.
  */
 final class ShopDelivery {
-    private static final String USAGE = "rlshop coins <nick> <amount> | rlshop boost <nick> coins|xp|combo <minutes> [count]";
+    private static final String USAGE = "rlshop coins <nick> <amount> | rlshop boost <nick> coins|xp|combo <minutes> [count] | rlshop spent <nick> <transaction> <packageId> <price> [quantity] [currency]";
     private final RedlineCore plugin;
     private final File file;
 
@@ -43,6 +43,123 @@ final class ShopDelivery {
                 return true;
             }
         });
+        this.spendFile = new File(plugin.getDataFolder(), "shop-spending.yml");
+        this.spending = YamlConfiguration.loadConfiguration(spendFile);
+        rebuildJson();
+    }
+
+    // ---------------------------------------------------------------- who spent how much (top spender on the website)
+
+    /*
+     * Tebex runs, for every package:  rlshop spent {username} {transaction} {packageId} {packagePrice} {purchaseQuantity} {currency}
+     * shop-spending.yml keeps the total per nick (the same transaction + package counts once) and the last purchases;
+     * the website reads them from http://<server>:<pack port>/shop/top.json (Vip#shopCallback).
+     */
+    private final File spendFile;
+    private final YamlConfiguration spending;
+    /** The JSON for the website, rebuilt on the main thread after every change and read by the web thread. */
+    private volatile String topJson = "{\"top\":null,\"recent\":[]}";
+
+    private void spent(CommandSender sender, String[] a) {
+        // rlshop spent <nick> <transaction> <packageId> <price> [quantity] [currency]
+        if (a.length < 5 || !a[1].matches("[A-Za-z0-9_]{3,16}")) {
+            sender.sendMessage("Usage: rlshop spent <nick> <transaction> <packageId> <price> [quantity] [currency]");
+            return;
+        }
+        double price, total;
+        int qty;
+        try {
+            price = Double.parseDouble(a[4].replace(',', '.'));
+            qty = a.length > 5 && a[5].matches("\\d{1,3}") ? Math.max(1, Integer.parseInt(a[5])) : 1;
+        } catch (NumberFormatException e) {
+            sender.sendMessage("rlshop spent: bad price " + a[4]);
+            return;
+        }
+        total = price * qty;
+        if (!(total > 0) || total > 10_000) {
+            sender.sendMessage("rlshop spent: price out of range " + total);
+            return;
+        }
+        String tx = (a[2] + "|" + a[3]).replaceAll("[^A-Za-z0-9|_-]", "");
+        if (spending.getBoolean("tx." + tx.replace('|', '_'))) {
+            sender.sendMessage("rlshop spent: " + tx + " already counted");
+            return;
+        }
+        String key = "players." + a[1].toLowerCase(Locale.ROOT);
+        spending.set("tx." + tx.replace('|', '_'), true);
+        spending.set(key + ".name", a[1]);
+        spending.set(key + ".total", Math.round((spending.getDouble(key + ".total") + total) * 100) / 100.0);
+        if (a.length > 6 && a[6].matches("[A-Za-z]{3}")) spending.set("currency", a[6].toUpperCase(Locale.ROOT));
+        saveSpending();
+        sender.sendMessage("rlshop spent: " + a[1] + " +" + total + " -> " + spending.getDouble(key + ".total"));
+        plugin.getLogger().info("Web shop spending: " + a[1] + " +" + total + " (" + tx + ")");
+    }
+
+    /** One purchase for the "recent supporters" row (newest first, 8 kept). */
+    private void recent(String nick, String text) {
+        List<java.util.Map<?, ?>> list = new ArrayList<>(spending.getMapList("recent"));
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("name", nick);
+        m.put("package", text);
+        m.put("at", java.time.Instant.now().toString());
+        list.add(0, m);
+        while (list.size() > 8) list.remove(list.size() - 1);
+        spending.set("recent", list);
+        saveSpending();
+    }
+
+    private void saveSpending() {
+        try {
+            spending.save(spendFile);
+        } catch (java.io.IOException e) {
+            plugin.getLogger().warning("Could not save shop-spending.yml: " + e.getMessage());
+        }
+        rebuildJson();
+    }
+
+    private static String js(String s) {
+        StringBuilder b = new StringBuilder("\"");
+        for (char c : String.valueOf(s).toCharArray()) {
+            if (c == '"' || c == '\\') b.append('\\').append(c);
+            else if (c < 0x20) b.append(String.format("\\u%04x", (int) c));
+            else b.append(c);
+        }
+        return b.append('"').toString();
+    }
+
+    private void rebuildJson() {
+        String topName = null;
+        double best = 0;
+        ConfigurationSection players = spending.getConfigurationSection("players");
+        if (players != null) for (String k : players.getKeys(false)) {
+            double t = players.getDouble(k + ".total");
+            if (t > best) {
+                best = t;
+                topName = players.getString(k + ".name", k);
+            }
+        }
+        StringBuilder b = new StringBuilder("{\"top\":");
+        b.append(topName == null ? "null" : "{\"name\":" + js(topName) + ",\"total\":" + best + ",\"currency\":" + js(spending.getString("currency", "EUR")) + "}");
+        b.append(",\"recent\":[");
+        boolean first = true;
+        for (java.util.Map<?, ?> m : spending.getMapList("recent")) {
+            if (!first) b.append(',');
+            first = false;
+            b.append("{\"name\":").append(js(String.valueOf(m.get("name")))).append(",\"package\":").append(js(String.valueOf(m.get("package"))))
+                    .append(",\"at\":").append(js(String.valueOf(m.get("at")))).append('}');
+        }
+        topJson = b.append("]}").toString();
+    }
+
+    /** GET /shop/top.json (the web thread): the top spender and the last purchases. */
+    void topJson(com.sun.net.httpserver.HttpExchange ex) throws java.io.IOException {
+        byte[] out = topJson.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        ex.getResponseHeaders().add("Content-Type", "application/json; charset=utf-8");
+        ex.getResponseHeaders().add("Cache-Control", "public, max-age=30");
+        ex.sendResponseHeaders(200, out.length);
+        try (java.io.OutputStream o = ex.getResponseBody()) {
+            o.write(out);
+        }
     }
 
     /** One thing bought: coins (amount), boosts of one kind (minutes, count) or VIP / VIP+ ("vip" / "vipplus", days). */
@@ -116,12 +233,17 @@ final class ShopDelivery {
         List<String> lines = new ArrayList<>();
         for (Item it : items) lines.add(list((k, a) -> Lang.t(Lang.Language.CS, k, a), List.of(it)));
         plugin.discord().shop(shown, lines);
+        recent(shown, list((k, a) -> Lang.t(Lang.Language.CS, k, a), items).replaceAll("<[^>]+>", ""));
         plugin.getLogger().info("Web shop purchase announced: " + nick + " -> " + list((k, a) -> Lang.t(Lang.Language.CS, k, a), items).replaceAll("<[^>]+>", ""));
     }
 
     private void command(CommandSender sender, String[] a) {
         if (sender instanceof Player p && Rank.level(p) < 100) {
             Lang.msg(p, "cmd.noperm");
+            return;
+        }
+        if (a.length > 0 && a[0].equalsIgnoreCase("spent")) {
+            spent(sender, a);
             return;
         }
         List<Item> items = new ArrayList<>();

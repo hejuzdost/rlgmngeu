@@ -580,6 +580,11 @@ public final class Vip implements Listener {
      * announced); deactivation is ignored, our VIP runs out on its own. The secret in the path and the key must match.
      */
     void shopCallback(com.sun.net.httpserver.HttpExchange ex) throws java.io.IOException {
+        // the website's top spender and recent supporters (public, no secret)
+        if ("/shop/top.json".equals(ex.getRequestURI().getRawPath()) && "GET".equalsIgnoreCase(ex.getRequestMethod())) {
+            webShop.topJson(ex);
+            return;
+        }
         int code;
         String answer;
         try {
