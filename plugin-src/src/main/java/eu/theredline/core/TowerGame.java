@@ -121,6 +121,8 @@ public final class TowerGame implements Listener {
         }
         String offerWhy;
         int[] checkpoint;
+        /** Healing bought from the trader this phase (the stock refills with every phase). */
+        final Map<String, Integer> bought = new HashMap<>();
         boolean claimed;
         /** Bought at the trader: sword tier (0 iron, 1 diamond, 2 netherite), armour tier per piece (0 chain .. 3 netherite), enchantments. */
         int swordTier = -1, sharp, prot, power, fireAspect;
@@ -200,6 +202,8 @@ public final class TowerGame implements Listener {
         final long seed;
         final List<UUID> members = new ArrayList<>();
         final Map<UUID, Hero> heroes = new LinkedHashMap<>();
+        /** Elite traits this run has met already (each is explained once). */
+        final Set<TowerFoe.Trait> seenTraits = new HashSet<>();
         final Map<UUID, BossBar> bars = new HashMap<>();
         final Map<Integer, Map<Long, BlockData>> placed = new HashMap<>();
         final Set<String> used = new HashSet<>();
@@ -955,11 +959,90 @@ public final class TowerGame implements Listener {
         r.room.foes.add(f);
         r.room.spawned++;
         byFoe.put(f.body.getUniqueId(), r);
+        // elites (and from the forge on now and then a common one) come with a trait that asks for tactics
+        if (f.rank == Rank.ELITE || f.rank == Rank.NORMAL && r.phase() >= 2 && r.rnd.nextInt(100) < 8 + 3 * r.phase()) giveTrait(r, f);
         Location l = f.body.getLocation();
         world.spawnParticle(Particle.LARGE_SMOKE, l.clone().add(0, 1, 0), 20, 0.3, 0.6, 0.3, 0.02);
         world.spawnParticle(Particle.SOUL_FIRE_FLAME, l, 15, 0.4, 0.1, 0.4, 0.02);
         world.playSound(l, Sound.ENTITY_EVOKER_PREPARE_SUMMON, 0.6f, 1.2f);
         return f;
+    }
+
+    private void giveTrait(Run r, TowerFoe f) {
+        TowerFoe.Trait[] all = TowerFoe.Trait.values();
+        TowerFoe.Trait t = all[r.rnd.nextInt(all.length)];
+        // no commander or healer alone in a room: they only matter with others around
+        if ((t == TowerFoe.Trait.COMMANDER || t == TowerFoe.Trait.HEALER) && r.room.foes.size() < 2 && f.rank == Rank.NORMAL) t = TowerFoe.Trait.ARMOURED;
+        f.trait = t;
+        net.kyori.adventure.text.Component name = f.body.customName();
+        if (name == null) name = Text.mm("<gray>" + f.name);
+        f.body.customName(name.append(Text.mm(" <dark_gray>[" + t.color + t.cs + "<dark_gray>]")));
+        f.body.setCustomNameVisible(true);
+        if (t == TowerFoe.Trait.COMMANDER || t == TowerFoe.Trait.HEALER) f.body.setGlowing(true);
+        if (r.seenTraits.add(t)) {
+            TowerFoe.Trait tt = t;
+            for (Player p : r.online()) {
+                say(p, "<yellow>⚠ " + tt.color + "<bold>" + tt.cs + "</bold><gray>: " + tt.tipCs, "<yellow>⚠ " + tt.color + "<bold>" + tt.en + "</bold><gray>: " + tt.tipEn);
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 0.7f);
+            }
+        }
+    }
+
+    /** A trait's effect on a hero's hit (and on the others while a commander stands). */
+    private double traitMult(Run r, TowerFoe f, boolean arrow) {
+        double m = 1;
+        if (f.trait == TowerFoe.Trait.ARMOURED) m *= arrow ? 1.3 : 0.4;
+        if (f.trait == TowerFoe.Trait.WARDED && !arrow) m *= 1.15;
+        if (f.trait != TowerFoe.Trait.COMMANDER)
+            for (TowerFoe o : r.room.foes) if (o != f && o.trait == TowerFoe.Trait.COMMANDER && o.alive()) {
+                m *= 0.6;
+                break;
+            }
+        return m;
+    }
+
+    /** Healers heal every three seconds; shown by a line of hearts. */
+    private void traitTick(Run r, TowerFoe f) {
+        if (f.trait != TowerFoe.Trait.HEALER || tick % 60 != 0) return;
+        Location at = f.body.getLocation();
+        for (TowerFoe o : r.room.foes) {
+            if (o == f || !o.alive() || o.body.getLocation().distanceSquared(at) > 64) continue;
+            double hp = Math.min(o.maxHealth, o.body.getHealth() + o.maxHealth * 0.12);
+            o.body.setHealth(Math.min(hp, o.body.getAttribute(Attribute.MAX_HEALTH).getValue()));
+            org.bukkit.util.Vector d = o.body.getLocation().toVector().subtract(at.toVector());
+            for (double s = 0; s <= 1; s += 0.15) world.spawnParticle(Particle.HAPPY_VILLAGER, at.clone().add(0, 1.2, 0).add(d.clone().multiply(s)), 1, 0, 0, 0, 0);
+            world.spawnParticle(Particle.HEART, o.body.getLocation().add(0, 2, 0), 2, 0.3, 0.2, 0.3, 0);
+        }
+        world.playSound(at, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1.4f);
+    }
+
+    /** A volatile foe's death: a red ring for a second and a half, then the blast. */
+    private void volatileBlast(Run r, Location at, double strength) {
+        for (int i = 0; i < 30; i += 5) {
+            int k = i;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                for (int a = 0; a < 32; a++) {
+                    double ang = Math.PI * 2 * a / 32;
+                    world.spawnParticle(Particle.DUST, at.clone().add(Math.cos(ang) * 3.5, 0.2, Math.sin(ang) * 3.5), 1, 0, 0, 0, 0, new Particle.DustOptions(org.bukkit.Color.RED, 1.6f));
+                }
+                world.playSound(at, Sound.ENTITY_TNT_PRIMED, 0.6f, 1f + k * 0.02f);
+            }, i);
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (r.state == State.ENDED) return;
+            world.spawnParticle(Particle.EXPLOSION_EMITTER, at, 1);
+            world.playSound(at, Sound.ENTITY_GENERIC_EXPLODE, 1f, 1f);
+            for (Player p : r.alive())
+                if (p.getLocation().distanceSquared(at) <= 3.5 * 3.5) {
+                    special = true;
+                    try {
+                        p.damage(Math.max(4, 10 * strength));
+                    } finally {
+                        special = false;
+                    }
+                    p.setVelocity(p.getLocation().toVector().subtract(at.toVector()).setY(0).normalize().multiply(0.8).setY(0.4));
+                }
+        }, 30L);
     }
 
     private void spawnWave(Run r) {
@@ -1051,6 +1134,7 @@ public final class TowerGame implements Listener {
     private void killed(Run r, TowerFoe f, Player killer) {
         Location l = f.body.getLocation();
         removeFoe(r, f);
+        if (f.trait == TowerFoe.Trait.VOLATILE) volatileBlast(r, l.clone(), f.damage);
         world.spawnParticle(Particle.POOF, l.clone().add(0, 1, 0), 25, 0.3, 0.6, 0.3, 0.04);
         world.playSound(l, f.bot != null ? Sound.ENTITY_PLAYER_DEATH : Sound.ENTITY_GENERIC_DEATH, 0.7f, 1f);
         int phase = r.phase();
@@ -1200,6 +1284,7 @@ public final class TowerGame implements Listener {
                 if (!s.isEmpty()) f.body.teleport(room.at(s.get(0)));
             }
             f.aim(alive);
+            traitTick(r, f);
             if (!f.abilities.isEmpty()) bossTick(r, f, alive);
         }
         Kind k = room.spec.kind();
@@ -2021,7 +2106,10 @@ public final class TowerGame implements Listener {
         }
         equip(p, r, h);
         inv.setItem(2, new ItemStack(Material.ARROW, Math.min(64, Math.max(arrows, 16 + 12 * h.lv(Up.QUIVER) + (h.klass == TowerData.Klass.ARCHER ? 16 : 0)))));
-        if (h.klass == TowerData.Klass.ALCHEMIST) for (int i = 0; i < 2; i++) {
+        h.bought.clear();
+        int supply = perk(p, r, Perk.SUPPLY);
+        if (h.klass == TowerData.Klass.ALCHEMIST) supply += 2;
+        for (int i = 0; i < supply; i++) {
             ItemStack pot = new ItemStack(Material.POTION);
             org.bukkit.inventory.meta.PotionMeta pm = (org.bukkit.inventory.meta.PotionMeta) pot.getItemMeta();
             pm.setBasePotionType(org.bukkit.potion.PotionType.STRONG_HEALING);
@@ -2115,12 +2203,12 @@ public final class TowerGame implements Listener {
         int arsenal = r.mode == Mode.FREE ? data.of(p).perk(Perk.ARSENAL) : 0;
         PlayerInventory inv = p.getInventory();
         ItemStack sw = Items.unbreakable(new ItemStack(SWORDS[swordTier(r, h)]));
-        int sharp = Math.min(5, (ph >= 4 ? 1 : 0) + (arsenal >= 1 ? 1 : 0) + h.sharp);
+        int sharp = Math.min(5, (ph >= 4 ? 1 : 0) + (arsenal >= 1 ? 1 : 0) + (arsenal >= 3 ? 1 : 0) + h.sharp);
         if (sharp > 0) sw.addUnsafeEnchantment(Enchantment.SHARPNESS, sharp);
         if (h.fireAspect > 0) sw.addUnsafeEnchantment(Enchantment.FIRE_ASPECT, h.fireAspect);
         inv.setItem(0, sw);
         ItemStack bow = Items.unbreakable(new ItemStack(Material.BOW));
-        int power = Math.min(5, (arsenal >= 1 ? 1 : 0) + h.power + (h.klass == TowerData.Klass.ARCHER ? 1 : 0));
+        int power = Math.min(5, (arsenal >= 1 ? 1 : 0) + (arsenal >= 3 ? 1 : 0) + h.power + (h.klass == TowerData.Klass.ARCHER ? 1 : 0));
         if (power > 0) bow.addUnsafeEnchantment(Enchantment.POWER, power);
         if (h.flame) bow.addUnsafeEnchantment(Enchantment.FLAME, 1);
         inv.setItem(1, bow);
@@ -2140,8 +2228,23 @@ public final class TowerGame implements Listener {
     // ================================================================ the trader
 
     /** Prices rise a little with every floor. */
-    private static long price(Run r, int base) {
-        return Math.round(base * (1 + 0.03 * (r.floor - 1)));
+    private long price(Player p, Run r, int base) {
+        double disc = 1 - 0.06 * perk(p, r, Perk.BARTER);
+        return Math.round(base * (1 + 0.06 * (r.floor - 1)) * disc);
+    }
+
+    /** A Forge Master perk as it counts in this run (Free Climb all, the Daily Challenge only the fair ones). */
+    int perk(Player p, Run r, Perk k) {
+        return r.mode == Mode.FREE || k.daily ? data.of(p).perk(k) : 0;
+    }
+
+    /** What is left of a healing item this phase (the trader brings only so much up each phase). */
+    private int stockLeft(Hero h, String item, int max) {
+        return Math.max(0, max - h.bought.getOrDefault(item, 0));
+    }
+
+    private String stockLine(Player p, int left, int max) {
+        return (left > 0 ? "<gray>" : "<red>") + tr(p, "Zásoba v této fázi: ", "Stock this phase: ") + left + "/" + max;
     }
 
     /** The trader: only between fights (no enemy left in the room). */
@@ -2157,7 +2260,9 @@ public final class TowerGame implements Listener {
         }
         Menu m = Menu.themed(PackArt.Theme.SHOP, 6, tr(p, "Kupec věže · ", "Tower trader · ") + Math.round(h.pot) + " ⛁");
         // row 1: healing and arrows
-        buy(m, p, r, h, 10, Material.POTION, tr(p, "<red><bold>Lektvar léčení", "<red><bold>Healing potion"), tr(p, "<gray>Okamžité léčení II (vypij).", "<gray>Instant Health II (drink)."), price(r, 5), () -> {
+        buy(m, p, r, h, 10, Material.POTION, tr(p, "<red><bold>Lektvar léčení", "<red><bold>Healing potion"), tr(p, "<gray>Okamžité léčení II (vypij).", "<gray>Instant Health II (drink).") + "\n" + stockLine(p, stockLeft(h, "potion", 3), 3), price(p, r, 9), () -> {
+            if (stockLeft(h, "potion", 3) <= 0) return false;
+            h.bought.merge("potion", 1, Integer::sum);
             ItemStack it = new ItemStack(Material.POTION);
             org.bukkit.inventory.meta.PotionMeta pm = (org.bukkit.inventory.meta.PotionMeta) it.getItemMeta();
             pm.setBasePotionType(org.bukkit.potion.PotionType.STRONG_HEALING);
@@ -2165,7 +2270,9 @@ public final class TowerGame implements Listener {
             p.getInventory().addItem(it);
             return true;
         });
-        buy(m, p, r, h, 11, Material.SPLASH_POTION, tr(p, "<light_purple><bold>Lektvar regenerace", "<light_purple><bold>Regeneration potion"), tr(p, "<gray>Regenerace II na 10 s (hoď pod sebe).", "<gray>Regeneration II for 10 s (throw at your feet)."), price(r, 7), () -> {
+        buy(m, p, r, h, 11, Material.SPLASH_POTION, tr(p, "<light_purple><bold>Lektvar regenerace", "<light_purple><bold>Regeneration potion"), tr(p, "<gray>Regenerace II na 10 s (hoď pod sebe).", "<gray>Regeneration II for 10 s (throw at your feet).") + "\n" + stockLine(p, stockLeft(h, "regen", 2), 2), price(p, r, 13), () -> {
+            if (stockLeft(h, "regen", 2) <= 0) return false;
+            h.bought.merge("regen", 1, Integer::sum);
             ItemStack it = new ItemStack(Material.SPLASH_POTION);
             org.bukkit.inventory.meta.PotionMeta pm = (org.bukkit.inventory.meta.PotionMeta) it.getItemMeta();
             pm.setBasePotionType(org.bukkit.potion.PotionType.STRONG_REGENERATION);
@@ -2173,29 +2280,32 @@ public final class TowerGame implements Listener {
             p.getInventory().addItem(it);
             return true;
         });
-        buy(m, p, r, h, 12, Material.GOLDEN_APPLE, tr(p, "<gold><bold>Zlaté jablko", "<gold><bold>Golden apple"), tr(p, "<gray>Regenerace a 2 srdce štítu.", "<gray>Regeneration and 2 hearts of shield."), price(r, 8), () -> {
+        buy(m, p, r, h, 12, Material.GOLDEN_APPLE, tr(p, "<gold><bold>Zlaté jablko", "<gold><bold>Golden apple"), tr(p, "<gray>Regenerace a 2 srdce štítu.", "<gray>Regeneration and 2 hearts of shield.") + "\n" + stockLine(p, stockLeft(h, "apple", 2), 2), price(p, r, 15), () -> {
+            if (stockLeft(h, "apple", 2) <= 0) return false;
+            h.bought.merge("apple", 1, Integer::sum);
             p.getInventory().addItem(new ItemStack(Material.GOLDEN_APPLE));
             return true;
         });
-        buy(m, p, r, h, 13, Material.GLISTERING_MELON_SLICE, tr(p, "<green><bold>Plné vyléčení", "<green><bold>Full heal"), tr(p, "<gray>Hned celé zdraví.", "<gray>All your health, right now."), price(r, 12), () -> {
-            if (p.getHealth() >= maxHealth(p)) return false;
+        buy(m, p, r, h, 13, Material.GLISTERING_MELON_SLICE, tr(p, "<green><bold>Plné vyléčení", "<green><bold>Full heal"), tr(p, "<gray>Hned celé zdraví.", "<gray>All your health, right now.") + "\n" + stockLine(p, stockLeft(h, "full", 1), 1), price(p, r, 25), () -> {
+            if (p.getHealth() >= maxHealth(p) || stockLeft(h, "full", 1) <= 0) return false;
+            h.bought.merge("full", 1, Integer::sum);
             p.setHealth(maxHealth(p));
             return true;
         });
-        buy(m, p, r, h, 15, Material.ARROW, tr(p, "<white><bold>16 šípů", "<white><bold>16 arrows"), "", price(r, 3), () -> {
+        buy(m, p, r, h, 15, Material.ARROW, tr(p, "<white><bold>16 šípů", "<white><bold>16 arrows"), "", price(p, r, 5), () -> {
             p.getInventory().addItem(new ItemStack(Material.ARROW, 16));
             return true;
         });
-        buy(m, p, r, h, 16, Material.SPECTRAL_ARROW, tr(p, "<white><bold>48 šípů", "<white><bold>48 arrows"), tr(p, "<gray>Výhodné balení.", "<gray>The bulk pack."), price(r, 7), () -> {
+        buy(m, p, r, h, 16, Material.SPECTRAL_ARROW, tr(p, "<white><bold>48 šípů", "<white><bold>48 arrows"), tr(p, "<gray>Výhodné balení.", "<gray>The bulk pack."), price(p, r, 12), () -> {
             p.getInventory().addItem(new ItemStack(Material.ARROW, 48));
             return true;
         });
         // row 2: the weapon
         int st = swordTier(r, h);
         if (st < 2) {
-            int base = st == 0 ? 20 : 45;
+            int base = st == 0 ? 45 : 110;
             buy(m, p, r, h, 19, SWORDS[st + 1], tr(p, "<aqua><bold>", "<aqua><bold>") + (st == 0 ? tr(p, "Diamantový meč", "Diamond sword") : tr(p, "Netheritový meč", "Netherite sword")),
-                    tr(p, "<gray>Lepší meč na zbytek runu.", "<gray>A better sword for the rest of the run."), price(r, base), () -> {
+                    tr(p, "<gray>Lepší meč na zbytek runu.", "<gray>A better sword for the rest of the run."), price(p, r, base), () -> {
                 h.swordTier = st + 1;
                 equip(p, r, h);
                 return true;
@@ -2204,7 +2314,7 @@ public final class TowerGame implements Listener {
         // row 3: armour, piece by piece
         String[][] names = {{"Helma", "Helmet"}, {"Hrudní plát", "Chestplate"}, {"Kalhoty", "Leggings"}, {"Boty", "Boots"}};
         String[][] tiers = {{"kroužkové", "chain"}, {"železné", "iron"}, {"diamantové", "diamond"}, {"netheritové", "netherite"}};
-        int[] tierCost = {0, 6, 14, 30};
+        int[] tierCost = {0, 14, 34, 75};
         for (int i = 0; i < 4; i++) {
             int piece = i, cur = armourTier(r, h, i), slot = 28 + i;
             if (cur >= 3) {
@@ -2213,38 +2323,38 @@ public final class TowerGame implements Listener {
             }
             int next = cur + 1;
             buy(m, p, r, h, slot, ARMOUR[i][next], "<aqua><bold>" + names[i][cs(p) ? 0 : 1] + " <gray>(" + tiers[next][cs(p) ? 0 : 1] + ")",
-                    tr(p, "<gray>Teď máš: ", "<gray>Now: ") + tiers[cur][cs(p) ? 0 : 1], price(r, tierCost[next]), () -> {
+                    tr(p, "<gray>Teď máš: ", "<gray>Now: ") + tiers[cur][cs(p) ? 0 : 1], price(p, r, tierCost[next]), () -> {
                 h.armour[piece] = next;
                 equip(p, r, h);
                 return true;
             });
         }
         // the enchantments
-        buy(m, p, r, h, 21, Material.ENCHANTED_BOOK, tr(p, "<light_purple><bold>Ostrost +1", "<light_purple><bold>Sharpness +1"), tr(p, "<gray>Na meč. Teď: <white>", "<gray>On the sword. Now: <white>") + h.sharp + "<dark_gray>/4", price(r, 10 * (h.sharp + 1)), () -> {
+        buy(m, p, r, h, 21, Material.ENCHANTED_BOOK, tr(p, "<light_purple><bold>Ostrost +1", "<light_purple><bold>Sharpness +1"), tr(p, "<gray>Na meč. Teď: <white>", "<gray>On the sword. Now: <white>") + h.sharp + "<dark_gray>/4", price(p, r, 20 * (h.sharp + 1)), () -> {
             if (h.sharp >= 4) return false;
             h.sharp++;
             equip(p, r, h);
             return true;
         });
-        buy(m, p, r, h, 22, Material.ENCHANTED_BOOK, tr(p, "<light_purple><bold>Ochrana +1", "<light_purple><bold>Protection +1"), tr(p, "<gray>Na celé brnění. Teď: <white>", "<gray>On all armour. Now: <white>") + h.prot + "<dark_gray>/3", price(r, 12 * (h.prot + 1)), () -> {
+        buy(m, p, r, h, 22, Material.ENCHANTED_BOOK, tr(p, "<light_purple><bold>Ochrana +1", "<light_purple><bold>Protection +1"), tr(p, "<gray>Na celé brnění. Teď: <white>", "<gray>On all armour. Now: <white>") + h.prot + "<dark_gray>/3", price(p, r, 24 * (h.prot + 1)), () -> {
             if (h.prot >= 3) return false;
             h.prot++;
             equip(p, r, h);
             return true;
         });
-        buy(m, p, r, h, 23, Material.ENCHANTED_BOOK, tr(p, "<light_purple><bold>Síla luku +1", "<light_purple><bold>Power +1"), tr(p, "<gray>Na luk. Teď: <white>", "<gray>On the bow. Now: <white>") + h.power + "<dark_gray>/4", price(r, 8 * (h.power + 1)), () -> {
+        buy(m, p, r, h, 23, Material.ENCHANTED_BOOK, tr(p, "<light_purple><bold>Síla luku +1", "<light_purple><bold>Power +1"), tr(p, "<gray>Na luk. Teď: <white>", "<gray>On the bow. Now: <white>") + h.power + "<dark_gray>/4", price(p, r, 15 * (h.power + 1)), () -> {
             if (h.power >= 4) return false;
             h.power++;
             equip(p, r, h);
             return true;
         });
-        buy(m, p, r, h, 24, Material.ENCHANTED_BOOK, tr(p, "<light_purple><bold>Žár +1", "<light_purple><bold>Fire Aspect +1"), tr(p, "<gray>Meč zapaluje. Teď: <white>", "<gray>The sword sets fires. Now: <white>") + h.fireAspect + "<dark_gray>/2", price(r, 15 * (h.fireAspect + 1)), () -> {
+        buy(m, p, r, h, 24, Material.ENCHANTED_BOOK, tr(p, "<light_purple><bold>Žár +1", "<light_purple><bold>Fire Aspect +1"), tr(p, "<gray>Meč zapaluje. Teď: <white>", "<gray>The sword sets fires. Now: <white>") + h.fireAspect + "<dark_gray>/2", price(p, r, 28 * (h.fireAspect + 1)), () -> {
             if (h.fireAspect >= 2) return false;
             h.fireAspect++;
             equip(p, r, h);
             return true;
         });
-        buy(m, p, r, h, 25, Material.ENCHANTED_BOOK, tr(p, "<light_purple><bold>Plamen", "<light_purple><bold>Flame"), tr(p, "<gray>Hořící šípy.", "<gray>Burning arrows.") + (h.flame ? tr(p, " <green>✔ máš", " <green>✔ owned") : ""), price(r, 18), () -> {
+        buy(m, p, r, h, 25, Material.ENCHANTED_BOOK, tr(p, "<light_purple><bold>Plamen", "<light_purple><bold>Flame"), tr(p, "<gray>Hořící šípy.", "<gray>Burning arrows.") + (h.flame ? tr(p, " <green>✔ máš", " <green>✔ owned") : ""), price(p, r, 35), () -> {
             if (h.flame) return false;
             h.flame = true;
             equip(p, r, h);
@@ -2264,7 +2374,7 @@ public final class TowerGame implements Listener {
     private void buy(Menu m, Player p, Run r, Hero h, int slot, Material icon, String name, String desc, long cost, java.util.function.BooleanSupplier give) {
         boolean can = h.pot >= cost;
         List<String> lore = new ArrayList<>();
-        if (desc != null && !desc.isEmpty()) lore.add(desc);
+        if (desc != null && !desc.isEmpty()) lore.addAll(java.util.Arrays.asList(desc.split("\n")));
         lore.add("");
         lore.add(tr(p, "<gray>Cena: ", "<gray>Price: ") + (can ? "<gold>" : "<red>") + cost + " ⛁");
         lore.add(can ? tr(p, "<green>▶ Klikni pro koupi", "<green>▶ Click to buy") : tr(p, "<red>Nemáš dost coinů z runu", "<red>Not enough run coins"));
@@ -2347,6 +2457,15 @@ public final class TowerGame implements Listener {
         }
         e.setCancelled(false);
         Player hero = heroSource(damager);
+        // a warded foe: arrows bounce off
+        if (hero != null && !special && damager instanceof Projectile && f.trait == TowerFoe.Trait.WARDED) {
+            e.setCancelled(true);
+            damager.remove();
+            world.playSound(victim.getLocation(), Sound.ITEM_SHIELD_BLOCK, 1f, 1.3f);
+            world.spawnParticle(Particle.ENCHANTED_HIT, victim.getLocation().add(0, 1.2, 0), 10, 0.3, 0.4, 0.3, 0.1);
+            hero.sendActionBar(Text.mm(tr(hero, "<aqua>Šípy se od něj odráží - jdi na něj mečem!", "<aqua>Arrows bounce off - use the sword!")));
+            return;
+        }
         if (hero != null && !special) heroHits(e, hero, r, f, damager instanceof Projectile);
         if (f.bot != null) f.bot.hurt(e.getFinalDamage());
         if (f.body.getHealth() + f.body.getAbsorptionAmount() - e.getFinalDamage() <= 0) {
@@ -2369,6 +2488,7 @@ public final class TowerGame implements Listener {
         }
         double mult = 1;
         if (r.mode == Mode.FREE) mult += 0.04 * data.of(p).perk(Perk.SMITH);
+        if (f.tough()) mult += 0.10 * perk(p, r, Perk.HUNTER);
         mult += arrow ? 0.12 * h.lv(Up.FOCUS) : 0.10 * h.lv(Up.EDGE);
         // Flurry (made for 1.7 combat): a chain of hits on one enemy grows stronger, a break or a hit taken ends it
         if (!arrow && h.lv(Up.FURY) > 0) {
@@ -2394,6 +2514,7 @@ public final class TowerGame implements Listener {
             world.spawnParticle(Particle.CRIT, f.body.getLocation().add(0, 1.2, 0), 20, 0.3, 0.4, 0.3, 0.2);
             world.playSound(f.body.getLocation(), Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 1.2f);
         }
+        mult *= traitMult(r, f, arrow);
         e.setDamage(e.getDamage() * mult);
         double dealt = e.getFinalDamage();
         LivingEntity b = f.body;
@@ -2514,6 +2635,12 @@ public final class TowerGame implements Listener {
         }
         TowerFoe f = foeSource(damager);
         if (f != null && !special) e.setDamage(e.getDamage() * f.damage);
+        // a vampire heals from its hits
+        if (f != null && !special && f.trait == TowerFoe.Trait.VAMPIRIC && f.alive() && !p.isBlocking()) {
+            double back = e.getDamage() * 0.8;
+            f.body.setHealth(Math.min(f.body.getAttribute(Attribute.MAX_HEALTH).getValue(), f.body.getHealth() + back));
+            world.spawnParticle(Particle.DAMAGE_INDICATOR, f.body.getLocation().add(0, 1.6, 0), 3, 0.2, 0.2, 0.2, 0.05);
+        }
         if (e.getCause() == EntityDamageEvent.DamageCause.FALL) {
             e.setCancelled(true);
             return;
@@ -2521,7 +2648,7 @@ public final class TowerGame implements Listener {
         h.flurry = 0;
         double curse = 1 + 0.25 * h.lv(Up.GREED_CROWN) + 0.3 * h.lv(Up.STORM_EYE);
         if (curse > 1) e.setDamage(e.getDamage() * curse);
-        double reduce = Math.min(0.6, 0.06 * h.lv(Up.HIDE) + (h.klass == TowerData.Klass.KNIGHT ? 0.08 : 0));
+        double reduce = Math.min(0.6, 0.06 * h.lv(Up.HIDE) + (h.klass == TowerData.Klass.KNIGHT ? 0.08 : 0) + 0.03 * perk(p, r, Perk.TEMPER));
         if (reduce > 0) e.setDamage(e.getDamage() * (1 - reduce));
         if (e.getDamage() > 0.01) h.hurtThisFloor = true;
         // thorns: a part of a melee hit goes back
@@ -2867,8 +2994,9 @@ private void ensureShield(Player p) {
             }
         }
         // Bounty Hunter: more out of every hidden chest
-        coins = Math.round(coins * (1 + 0.25 * h.lv(Up.BOUNTY)));
-        shards = (int) Math.round(shards * (1 + 0.5 * h.lv(Up.BOUNTY)));
+        int hunt = perk(p, r, Perk.TREASURE);
+        coins = Math.round(coins * (1 + 0.25 * h.lv(Up.BOUNTY) + 0.25 * hunt));
+        shards = (int) Math.round(shards * (1 + 0.5 * h.lv(Up.BOUNTY) + 0.25 * hunt));
         h.pot += coins;
         h.shards += shards;
         if (arrows > 0) p.getInventory().addItem(new ItemStack(Material.ARROW, arrows));
@@ -3168,7 +3296,7 @@ private void ensureShield(Player p) {
     void perkMenu(Player p) {
         TowerData.Stats st = data.of(p);
         Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, tr(p, "Vylepšení věže", "Tower upgrades"));
-        int[] slots = {10, 11, 12, 13, 14, 15, 16};
+        int[] slots = {10, 11, 12, 13, 14, 15, 16, 20, 21, 22, 23, 24};
         Perk[] perks = Perk.values();
         for (int i = 0; i < perks.length; i++) {
             Perk k = perks[i];

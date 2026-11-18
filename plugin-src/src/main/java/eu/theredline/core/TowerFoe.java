@@ -58,6 +58,32 @@ final class TowerFoe {
 
     enum Rank { NORMAL, ELITE, MINIBOSS, BOSS }
 
+    /**
+     * What makes an elite more than a bigger enemy: each trait asks for a different way to fight it (shown in its name,
+     * explained the first time a run meets it).
+     */
+    enum Trait {
+        ARMOURED("Obrněný", "Armoured", "<gray>", "Meč skoro neprorazí jeho brnění - střílej ho lukem.", "Swords barely dent its armour - shoot it with the bow."),
+        WARDED("Odrážeč", "Warded", "<aqua>", "Šípy se od něj odrážejí - jdi na něj s mečem.", "Arrows bounce off it - go in with the sword."),
+        COMMANDER("Velitel", "Commander", "<gold>", "Dokud žije, ostatní nepřátelé snesou víc. Zabij ho první.", "While it lives the others take less damage. Kill it first."),
+        HEALER("Léčitel", "Healer", "<green>", "Léčí nepřátele kolem sebe. Zabij ho první, nebo ho odtáhni.", "Heals the enemies around it. Kill it first or pull it away."),
+        VOLATILE("Výbušný", "Volatile", "<red>", "Po smrti vybuchne - jakmile padne, uteč z kruhu.", "Explodes when it dies - get out of the circle once it falls."),
+        VAMPIRIC("Upír", "Vampire", "<dark_red>", "Léčí se z každého zásahu do tebe. Nenech ho trefovat, blokuj štítem.", "Heals from every hit on you. Don't let it land hits, block with the shield.");
+
+        final String cs, en, color, tipCs, tipEn;
+
+        Trait(String cs, String en, String color, String tipCs, String tipEn) {
+            this.cs = cs;
+            this.en = en;
+            this.color = color;
+            this.tipCs = tipCs;
+            this.tipEn = tipEn;
+        }
+    }
+
+    /** The elite's trait (null for most). */
+    Trait trait;
+
     final LivingEntity body;
     final DuelBot bot;
     final Rank rank;

@@ -27,19 +27,29 @@ final class TowerData {
     /** Permanent upgrades bought with coins at the spawn. */
     enum Perk {
         VITALITY(Material.GOLDEN_APPLE, "Vitalita", "Vitality", "+1 srdce na startu runu.", "+1 heart at the start of a run.", false,
-                new long[]{12, 30, 60}, new int[]{0, 5, 10}),
+                new long[]{30, 70, 130, 220, 350}, new int[]{0, 5, 10, 15, 20}),
         SMITH(Material.ANVIL, "Kovářství", "Smithing", "+4 % poškození.", "+4% damage.", false,
-                new long[]{15, 35, 70}, new int[]{0, 5, 10}),
+                new long[]{40, 90, 160, 260, 400}, new int[]{0, 5, 10, 15, 22}),
         FORTUNE(Material.RABBIT_FOOT, "Štěstěna", "Fortune", "Lepší šance na vzácná vylepšení.", "Better odds of rare upgrades.", false,
-                new long[]{10, 25, 50, 90}, new int[]{0, 3, 8, 13}),
-        ARSENAL(Material.DIAMOND_SWORD, "Arzenál", "Arsenal", "Úroveň 1: Ostrost I a Síla I. Úroveň 2: Ochrana I.", "Level 1: Sharpness I and Power I. Level 2: Protection I.", false,
-                new long[]{25, 60}, new int[]{3, 10}),
+                new long[]{30, 70, 140, 250}, new int[]{0, 5, 10, 15}),
+        ARSENAL(Material.DIAMOND_SWORD, "Arzenál", "Arsenal", "Úr. 1: Ostrost I a Síla I. Úr. 2: Ochrana I. Úr. 3: Ostrost II a Síla II.", "Lv 1: Sharpness I and Power I. Lv 2: Protection I. Lv 3: Sharpness II and Power II.", false,
+                new long[]{80, 180, 320}, new int[]{5, 12, 20}),
         REROLL(Material.ENDER_EYE, "Přehození", "Reroll", "+1 přehození nabídky vylepšení za run.", "+1 reroll of the upgrade offer per run.", false,
-                new long[]{20, 50}, new int[]{5, 12}),
+                new long[]{60, 140, 260}, new int[]{5, 12, 20}),
         PLUNDER(Material.GOLD_INGOT, "Kořist", "Plunder", "+5 % coinů z věže (platí i v Denní výzvě).", "+5% coins from the tower (also in the Daily Challenge).", true,
-                new long[]{12, 30, 60, 100}, new int[]{0, 5, 10, 15}),
+                new long[]{35, 80, 150, 250, 380}, new int[]{0, 5, 10, 15, 20}),
         LIFT(Material.LADDER, "Výtah", "Lift", "Volný výstup můžeš začít od 2., 3. nebo 4. fáze.", "Start a Free Climb at phase 2, 3 or 4.", false,
-                new long[]{15, 40, 80}, new int[]{5, 10, 15});
+                new long[]{50, 130, 260}, new int[]{5, 10, 15}),
+        BARTER(Material.EMERALD, "Smlouvání", "Haggling", "Kupec věže je o 6 % levnější.", "The tower trader is 6% cheaper.", false,
+                new long[]{60, 140, 260}, new int[]{8, 14, 20}),
+        SUPPLY(Material.POTION, "Zásoby", "Supplies", "+1 lektvar léčení na začátku každé fáze.", "+1 healing potion at the start of every phase.", false,
+                new long[]{50, 120}, new int[]{6, 14}),
+        TREASURE(Material.CHEST, "Hledač pokladů", "Treasure hunter", "+25 % coinů a střepů ze skrytých truhel.", "+25% coins and shards from hidden chests.", true,
+                new long[]{40, 100, 180}, new int[]{3, 10, 16}),
+        HUNTER(Material.WITHER_SKELETON_SKULL, "Lovec elit", "Elite hunter", "+10 % poškození elitám a bossům.", "+10% damage to elites and bosses.", false,
+                new long[]{60, 140, 260}, new int[]{8, 15, 22}),
+        TEMPER(Material.IRON_CHESTPLATE, "Zocelení", "Tempering", "-3 % přijatého poškození.", "-3% damage taken.", false,
+                new long[]{50, 110, 200, 320}, new int[]{5, 10, 15, 20});
 
         final Material icon;
         final String cs, en, dcs, den;

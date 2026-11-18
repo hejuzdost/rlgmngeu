@@ -218,7 +218,7 @@ public final class DecorModels {
         String[][] chests = {
                 {"tw_chest_basic", "block/spruce_planks", "block/stripped_dark_oak_log", "block/iron_block", "block/iron_block"},
                 {"tw_chest_rare", "block/dark_oak_planks", "block/gold_block", "block/gold_block", "block/amethyst_block"},
-                {"tw_chest_legendary", "block/gold_block", "block/quartz_block", "block/red_nether_bricks", "block/redstone_block"}};
+                {"tw_chest_legendary", "block/gold_block", "block/quartz_block_side", "block/red_nether_bricks", "block/redstone_block"}};
         for (String[] c : chests) {
             m.put(c[0], chest(c[1], c[2], c[3], c[4], false, c[0].endsWith("legendary")));
             m.put(c[0] + "_open", chest(c[1], c[2], c[3], c[4], true, c[0].endsWith("legendary")));
