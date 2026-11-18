@@ -163,8 +163,20 @@ final class TowerData {
         return 99_999 - score % 100_000;
     }
 
+    /** Raise to wipe every player's tower progress, stats and the boards once (the old file is kept as a backup). */
+    private static final int RESET = 1;
+
     void load() {
         YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        if (y.getInt("reset", 0) < RESET) {
+            if (file.exists()) {
+                File old = new File(plugin.getDataFolder(), "tower-before-reset-" + RESET + ".yml");
+                if (!old.exists() && !file.renameTo(old)) plugin.getLogger().warning("Roguelike Tower: could not back up tower.yml before the reset");
+                plugin.getLogger().info("Roguelike Tower: all progress and stats were reset (backup: " + old.getName() + ")");
+            }
+            y = new YamlConfiguration();
+            dirty = true;
+        }
         day = y.getString("day", today());
         week = y.getString("week", thisWeek());
         readBoard(y.getConfigurationSection("daily"), daily);
@@ -226,6 +238,7 @@ final class TowerData {
     void save() {
         dirty = false;
         YamlConfiguration y = new YamlConfiguration();
+        y.set("reset", RESET);
         y.set("day", day);
         y.set("week", week);
         daily.forEach((u, v) -> y.set("daily." + u, v));
