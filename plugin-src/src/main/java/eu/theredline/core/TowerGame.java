@@ -113,6 +113,12 @@ public final class TowerGame implements Listener {
         boolean dead, phoenixUsed, secondUsed, chose, hurtThisFloor;
         long invulnUntil, regenAt;
         List<Up> offer;
+        /** Offers waiting behind the one shown: they pile up until picked, the run never waits for them. */
+        final java.util.ArrayDeque<List<Up>> queued = new java.util.ArrayDeque<>();
+
+        int pending() {
+            return (offer != null ? 1 : 0) + queued.size();
+        }
         String offerWhy;
         int[] checkpoint;
         boolean claimed;
@@ -798,7 +804,6 @@ public final class TowerGame implements Listener {
             h.hurtThisFloor = false;
             h.chose = false;
             h.claimed = false;
-            h.offer = null;
             h.checkpoint = null;
             if (newPhase && r.floor != r.startFloor) {
                 // a new phase: every piece of armour one level better than it was (bought pieces too)
@@ -1134,8 +1139,8 @@ public final class TowerGame implements Listener {
         }
         if (h.dead) return;
         if (p.getFoodLevel() != 17) p.setFoodLevel(17);
-        // the shield belongs in the off hand (a teleport or a full inventory must never lose it)
-        if (p.getInventory().getItemInOffHand().getType().isAir()) p.getInventory().setItemInOffHand(Items.unbreakable(new ItemStack(Material.SHIELD)));
+        // the shield is always there (a teleport, a new phase or a full inventory must never lose it)
+        ensureShield(p);
         int regen = h.lv(Up.REGEN);
         if ((regen > 0 || h.klass == TowerData.Klass.ALCHEMIST) && tick >= h.regenAt) {
             h.regenAt = tick + (regen == 0 ? 160 : regen == 1 ? 120 : regen == 2 ? 80 : 60);
@@ -1793,22 +1798,12 @@ public final class TowerGame implements Listener {
         }
         r.state = State.CHOOSE;
         r.chooseUntil = tick + 20 * 45;
-        if (k == Kind.REWARD || k == Kind.EVENT) {
-            // the room itself was the reward (an offer from a chest or the altar still open stays open)
-            for (Player p : r.online()) {
-                Hero h = r.heroes.get(p.getUniqueId());
-                if (h.offer == null) h.chose = true;
-            }
-            allChose(r);
-            return;
-        }
+        boolean rewardRoom = k == Kind.REWARD || k == Kind.EVENT;
         for (Player p : r.online()) {
             Hero h = r.heroes.get(p.getUniqueId());
-            if (h.dead) {
-                h.chose = true;
-                continue;
-            }
-            offer(p, r, h, Rarity.COMMON, null);
+            // nobody has to pick now: the offers pile up and the gate opens at once
+            h.chose = true;
+            if (!h.dead && !rewardRoom) offer(p, r, h, Rarity.COMMON, null);
         }
         allChose(r);
     }
@@ -1822,16 +1817,20 @@ public final class TowerGame implements Listener {
         int idx = r.members.indexOf(p.getUniqueId());
         // a fresh draw every time (two runs never offer the same build)
         Random rnd = new Random();
-        h.offer = TowerUps.offer(rnd, h.ups, luck(r, p), r.afterBoss, min, r.floor);
+        List<Up> o = TowerUps.offer(rnd, h.ups, luck(r, p), r.afterBoss, min, r.floor);
+        if (h.offer == null) h.offer = o;
+        else h.queued.add(o);
         h.offerWhy = why;
-        h.chose = false;
-        if (r.state == State.PLAY) r.chooseUntil = tick + 20 * 45;
-        Bukkit.getScheduler().runTaskLater(plugin, () -> offerMenu(p, r, h), 10L);
+        upsItem(p, h);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!(p.getOpenInventory().getTopInventory().getHolder() instanceof Menu)) offerMenu(p, r, h);
+        }, 10L);
     }
 
     void offerMenu(Player p, Run r, Hero h) {
-        if (!p.isOnline() || h.chose || h.offer == null || byPlayer.get(p.getUniqueId()) != r) return;
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, tr(p, "Vyber vylepšení · patro ", "Pick an upgrade · floor ") + r.floor);
+        if (!p.isOnline() || h.offer == null || byPlayer.get(p.getUniqueId()) != r) return;
+        int waiting = h.pending();
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, tr(p, "Vyber vylepšení", "Pick an upgrade") + (waiting > 1 ? " · " + waiting + tr(p, " k výběru", " waiting") : ""));
         int[] slots = {11, 13, 15};
         for (int i = 0; i < h.offer.size(); i++) {
             Up u = h.offer.get(i);
@@ -1855,7 +1854,6 @@ public final class TowerGame implements Listener {
             m.set(slots[i], it, e -> {
                 p.closeInventory();
                 pick(p, r, h, u);
-                allChose(r);
             });
             m.set(slots[i] - 9, Items.filler(u.rarity.pane));
             m.set(slots[i] + 9, Items.filler(u.rarity.pane));
@@ -1870,9 +1868,11 @@ public final class TowerGame implements Listener {
             });
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         // closed without a pick: it comes back
-        m.onClose = () -> Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!h.chose && p.isOnline() && !(p.getOpenInventory().getTopInventory().getHolder() instanceof Menu)) offerMenu(p, r, h);
-        }, 20L);
+        // closed without a pick: it waits in the hotbar (the enchanted book) until they want it
+        m.onClose = () -> Bukkit.getScheduler().runTask(plugin, () -> {
+            if (p.isOnline() && h.offer != null && !(p.getOpenInventory().getTopInventory().getHolder() instanceof Menu))
+                p.sendActionBar(Text.mm(tr(p, "<yellow>Vylepšení počká - otevři ho knihou v hotbaru.", "<yellow>The upgrade waits - open it with the book in your hotbar.")));
+        });
         p.openInventory(m.getInventory());
         p.playSound(p.getLocation(), Sound.BLOCK_ENCHANTMENT_TABLE_USE, 0.7f, 1.2f);
     }
@@ -1905,9 +1905,11 @@ public final class TowerGame implements Listener {
     }
 
     private void pick(Player p, Run r, Hero h, Up u) {
-        if (h.chose) return;
-        h.chose = true;
-        h.offer = null;
+        if (h.offer == null || !h.offer.contains(u)) return;
+        h.offer = h.queued.poll();
+        upsItem(p, h);
+        // the next one on the pile comes up straight away
+        if (h.offer != null) Bukkit.getScheduler().runTaskLater(plugin, () -> offerMenu(p, r, h), 6L);
         h.ups.merge(u, 1, Integer::sum);
         applyStats(p, r, h);
         switch (u) {
@@ -2015,6 +2017,8 @@ public final class TowerGame implements Listener {
         }
         for (ItemStack it : keep) inv.addItem(it);
         inv.setItem(6, shopItem(p));
+        upsItem(p, h);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> ensureShield(p), 3L);
         inv.setItem(7, Items.tag(PackIcons.model(Items.make(Material.BOOK, tr(p, "<yellow><bold>Tvůj build", "<yellow><bold>Your build")), "tw_build"), "tw_build"));
         inv.setItem(8, Items.tag(PackIcons.model(Items.make(Material.RED_DYE, tr(p, "<red><bold>Opustit run", "<red><bold>Leave the run"),
                 tr(p, "<gray>Po bossovi s plnou odměnou,", "<gray>After a boss with the full reward,"), tr(p, "<gray>jinak 75 % odměn.", "<gray>else 75% of the rewards.")), "tw_flag"), "tw_quit"));
@@ -2022,6 +2026,28 @@ public final class TowerGame implements Listener {
         p.setSaturation(0);
         applyStats(p, r, h);
         if (r.floor == r.startFloor) p.setHealth(maxHealth(p));
+    }
+
+/** Slot 5: the waiting upgrades (as many as wait), or nothing. Whatever was in the slot moves up into the inventory. */
+    private void upsItem(Player p, Hero h) {
+        int n = h.pending();
+        PlayerInventory inv = p.getInventory();
+        for (int i = 0; i < 36; i++) if (i != 5 && "tw_ups".equals(Items.tag(inv.getItem(i)))) inv.setItem(i, null);
+        ItemStack cur = inv.getItem(5);
+        if (n <= 0) {
+            if ("tw_ups".equals(Items.tag(cur))) inv.setItem(5, null);
+            return;
+        }
+        if (cur != null && !cur.getType().isAir() && !"tw_ups".equals(Items.tag(cur))) {
+            int free = -1;
+            for (int i = 9; i < 36 && free < 0; i++) if (inv.getItem(i) == null || inv.getItem(i).getType().isAir()) free = i;
+            if (free >= 0) inv.setItem(free, cur);
+            else p.getWorld().dropItem(p.getLocation(), cur);
+        }
+        ItemStack it = Items.tag(Items.glow(Items.make(Material.ENCHANTED_BOOK, tr(p, "<gold><bold>Vylepšení k výběru: ", "<gold><bold>Upgrades to pick: ") + n,
+                tr(p, "<gray>Klikni a vyber si.", "<gray>Click to pick."), tr(p, "<gray>Nevybrané se sčítají.", "<gray>Unpicked ones pile up."))), "tw_ups");
+        it.setAmount(Math.min(64, n));
+        inv.setItem(5, it);
     }
 
     private ItemStack shopItem(Player p) {
@@ -2541,6 +2567,27 @@ public final class TowerGame implements Listener {
         }, 30L);
     }
 
+private void ensureShield(Player p) {
+        if (!p.isOnline() || !inRun(p)) return;
+        PlayerInventory inv = p.getInventory();
+        if (inv.getItemInOffHand().getType() == Material.SHIELD || inv.contains(Material.SHIELD)) return;
+        ItemStack shield = Items.unbreakable(new ItemStack(Material.SHIELD));
+        if (inv.getItemInOffHand().getType().isAir()) inv.setItemInOffHand(shield);
+        else inv.addItem(shield);
+        p.updateInventory();
+    }
+
+    /** No empty bottles after a drink. */
+    @EventHandler
+    public void onDrink(org.bukkit.event.player.PlayerItemConsumeEvent e) {
+        Player p = e.getPlayer();
+        if (!inRun(p) || e.getItem().getType() != Material.POTION) return;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            p.getInventory().remove(Material.GLASS_BOTTLE);
+            if (p.getInventory().getItemInOffHand().getType() == Material.GLASS_BOTTLE) p.getInventory().setItemInOffHand(Items.unbreakable(new ItemStack(Material.SHIELD)));
+        });
+    }
+
     /** Players killed at the end of their run (their death is quiet, nothing drops). */
     private final Set<UUID> dying = new HashSet<>();
 
@@ -2682,6 +2729,9 @@ public final class TowerGame implements Listener {
                 case "tw_build" -> buildMenu(p);
                 case "tw_quit" -> confirmQuit(p);
                 case "tw_shop" -> shop(p);
+                case "tw_ups" -> {
+                    if (r != null) offerMenu(p, r, r.heroes.get(p.getUniqueId()));
+                }
             }
             return;
         }

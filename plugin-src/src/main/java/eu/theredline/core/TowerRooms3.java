@@ -329,8 +329,8 @@ final class TowerRooms3 {
                 d.b(tx, 1, z, "dark_oak_slab[type=top]");
                 d.b(tx + 1, 1, z, "dark_oak_slab[type=top]");
                 if (z % 2 == 0) {
-                    d.stairs(tx - 1, 1, z, "dark_oak", "east", false);
-                    d.stairs(tx + 2, 1, z, "dark_oak", "west", false);
+                    d.stairs(tx - 1, 1, z, "dark_oak", "west", false);
+                    d.stairs(tx + 2, 1, z, "dark_oak", "east", false);
                 }
                 int k = r.nextInt(9);
                 if (k == 0) d.b(tx, 2, z, "candle[candles=" + (2 + r.nextInt(3)) + ",lit=true]");
@@ -347,7 +347,7 @@ final class TowerRooms3 {
         for (int x = 14; x <= 26; x++) {
             if (Math.abs(x - M) <= 1) continue;
             d.b(x, 2, 5, "dark_oak_slab[type=top]");
-            d.stairs(x, 2, 4, "dark_oak", "south", false);
+            d.stairs(x, 2, 4, "dark_oak", "north", false);
             if (x % 3 == 0) d.b(x, 3, 5, "candle[candles=3,lit=true]");
         }
         // the fireplace in the west wall
@@ -399,7 +399,7 @@ final class TowerRooms3 {
                     d.b(x, 0, z, Material.GOLD_BLOCK);
                     boolean gate = (x == q[0] + 5 && (z == q[1] || z == q[1] + 10)) || (z == q[1] + 5 && (x == q[0] || x == q[0] + 10));
                     if (!gate) d.b(x, 1, z, Material.IRON_BARS);
-                    else d.stairs(x, 0, z, "polished_blackstone_brick", z == q[1] ? "south" : z == q[1] + 10 ? "north" : x == q[0] ? "east" : "west", false);
+                    else d.stairs(x, 0, z, "polished_blackstone_brick", z == q[1] ? "north" : z == q[1] + 10 ? "south" : x == q[0] ? "west" : "east", false);
                     continue;
                 }
                 d.b(x, 0, z, Material.AIR);

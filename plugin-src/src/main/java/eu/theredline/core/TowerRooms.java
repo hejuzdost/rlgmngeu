@@ -141,7 +141,7 @@ final class TowerRooms {
             int rise = Math.min(x - x1, x2 - x);
             int y = spring + Math.min(rise, 3);
             if (x == mid) b(x, y, z, key);
-            else stairs(x, y, z, mat, x < mid ? "east" : "west", true);
+            else stairs(x, y, z, mat, x < mid ? "west" : "east", true);
             for (int yy = y + 1; yy <= spring + 4; yy++) b(x, yy, z, key);
         }
     }
@@ -152,7 +152,7 @@ final class TowerRooms {
             int rise = Math.min(z - z1, z2 - z);
             int y = spring + Math.min(rise, 3);
             if (z == mid) b(x, y, z, key);
-            else stairs(x, y, z, mat, z < mid ? "south" : "north", true);
+            else stairs(x, y, z, mat, z < mid ? "north" : "south", true);
             for (int yy = y + 1; yy <= spring + 4; yy++) b(x, yy, z, key);
         }
     }
@@ -459,8 +459,8 @@ final class TowerRooms {
         for (int x = 26; x <= L - 1; x++) for (int y = 1; y <= 6; y++) for (int z = 25; z <= 26; z++) b(x, y, z, r.nextInt(6) == 0 ? Material.MOSSY_STONE_BRICKS : Material.STONE_BRICKS);
         air(29, 1, 25, 32, 4, 26);
         for (int z = 25; z <= 26; z++) {
-            stairs(29, 4, z, "stone_brick", "east", true);
-            stairs(32, 4, z, "stone_brick", "west", true);
+            stairs(29, 4, z, "stone_brick", "west", true);
+            stairs(32, 4, z, "stone_brick", "east", true);
         }
         b(30, 7, 25, Material.STONE_BRICK_WALL);
         b(34, 7, 25, Material.STONE_BRICK_WALL);
@@ -678,8 +678,8 @@ final class TowerRooms {
         b(8, deck + 1, 20, Material.CARTOGRAPHY_TABLE);
         b(9, deck + 1, 20, Material.CARTOGRAPHY_TABLE);
         b(8, deck + 2, 20, "candle[candles=2,lit=true]");
-        b(10, deck + 1, 20, "spruce_stairs[facing=west,half=bottom]");
-        b(7, deck + 1, 20, "spruce_stairs[facing=east,half=bottom]");
+        b(10, deck + 1, 20, "spruce_stairs[facing=east,half=bottom]");
+        b(7, deck + 1, 20, "spruce_stairs[facing=west,half=bottom]");
         hang(8, deck + 4, 20, false);
         // the yard: training dummies, archery butts, a sand ring
         for (int[] d : new int[][]{{23, 9}, {27, 13}, {31, 9}}) {

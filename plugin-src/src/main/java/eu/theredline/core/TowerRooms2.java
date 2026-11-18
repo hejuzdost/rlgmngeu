@@ -182,14 +182,15 @@ final class TowerRooms2 {
             d.b(x, -3, z, Material.TUFF);
         }
         for (int k = -1; k <= 1; k++) {
-            d.stairs(M + k, 0, 13, "tuff_brick", "south", false);
-            d.stairs(M + k, -1, 14, "tuff_brick", "south", false);
-            d.stairs(M + k, 0, 27, "tuff_brick", "north", false);
-            d.stairs(M + k, -1, 26, "tuff_brick", "north", false);
-            d.stairs(13, 0, M + k, "tuff_brick", "east", false);
-            d.stairs(14, -1, M + k, "tuff_brick", "east", false);
-            d.stairs(27, 0, M + k, "tuff_brick", "west", false);
-            d.stairs(26, -1, M + k, "tuff_brick", "west", false);
+            // (a stair faces the way up: these lead up out of the chamber)
+            d.stairs(M + k, 0, 13, "tuff_brick", "north", false);
+            d.stairs(M + k, -1, 14, "tuff_brick", "north", false);
+            d.stairs(M + k, 0, 27, "tuff_brick", "south", false);
+            d.stairs(M + k, -1, 26, "tuff_brick", "south", false);
+            d.stairs(13, 0, M + k, "tuff_brick", "west", false);
+            d.stairs(14, -1, M + k, "tuff_brick", "west", false);
+            d.stairs(27, 0, M + k, "tuff_brick", "east", false);
+            d.stairs(26, -1, M + k, "tuff_brick", "east", false);
         }
         // the rim: a low balustrade with gaps at the stairs
         for (int i = 12; i <= 28; i++)
