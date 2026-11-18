@@ -214,8 +214,10 @@ final class TowerFoe {
     /** The monsters of a phase. */
     static EntityType[] mobs(TowerBuild.Theme t) {
         return switch (t) {
-            case RUINS -> new EntityType[]{EntityType.ZOMBIE, EntityType.ZOMBIE, EntityType.SKELETON, EntityType.SPIDER};
-            case CRYPT -> new EntityType[]{EntityType.DROWNED, EntityType.STRAY, EntityType.BOGGED, EntityType.ZOMBIE_VILLAGER};
+            // (no drowned and no spiders: in the tower it is always day, and drowned only attack at night or in water,
+            // spiders only in the dark - they just stood there)
+            case RUINS -> new EntityType[]{EntityType.ZOMBIE, EntityType.ZOMBIE, EntityType.SKELETON, EntityType.HUSK};
+            case CRYPT -> new EntityType[]{EntityType.ZOMBIE_VILLAGER, EntityType.STRAY, EntityType.BOGGED, EntityType.ZOMBIE};
             case FORGE -> new EntityType[]{EntityType.WITHER_SKELETON, EntityType.BLAZE, EntityType.MAGMA_CUBE, EntityType.PIGLIN_BRUTE};
             case ASTRAL -> new EntityType[]{EntityType.ENDERMAN, EntityType.ENDERMITE, EntityType.SHULKER, EntityType.STRAY};
             case CROWN -> new EntityType[]{EntityType.VINDICATOR, EntityType.PILLAGER, EntityType.WITHER_SKELETON, EntityType.EVOKER};
@@ -249,7 +251,7 @@ final class TowerFoe {
                 * (0.7 + 0.13 * phase) * (1 + 0.04 * (floor - 1)) * Math.pow(1.3, ascension) * (rank == Rank.ELITE ? 2 : 1));
         setMax(e, hp);
         String nm = switch (type) {
-            case ZOMBIE, ZOMBIE_VILLAGER -> "Nemrtvý";
+            case ZOMBIE, ZOMBIE_VILLAGER, HUSK -> "Nemrtvý";
             case SKELETON, STRAY, BOGGED -> "Kostlivec";
             case SPIDER -> "Pavouk";
             case DROWNED -> "Utopenec";
