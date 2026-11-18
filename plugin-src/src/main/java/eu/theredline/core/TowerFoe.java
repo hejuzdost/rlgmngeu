@@ -94,7 +94,6 @@ final class TowerFoe {
 
     // ================================================================ making them
 
-    private static final String[] SKINS = {"steve", "alex", "ari", "efe", "kai", "makena", "noor", "sunny", "zuri"};
 
     /** The fighters each phase sends, weakest phase first. */
     static Fighter[] fighters(TowerBuild.Theme t) {
@@ -129,9 +128,9 @@ final class TowerFoe {
     }
 
     /** A player-like fighter: a mannequin with the Duels AI. */
-    static TowerFoe fighter(World w, Location at, Fighter f, DuelBot.Level lv, Rank rank, int phase, int floor, int ascension, Random r, String bossName) {
-        String skin = SKINS[r.nextInt(SKINS.length)];
-        boolean slim = !(skin.equals("steve") || skin.equals("efe") || skin.equals("kai"));
+    static TowerFoe fighter(World w, Location at, Fighter f, DuelBot.Level lv, Rank rank, int phase, int floor, int ascension, Random r, String bossName, String skinId) {
+        // every kind of fighter has its own look (drawn in SkinArt, shipped in the resource pack); bosses their own
+        String skin = skinId != null ? skinId : "tw_" + f.name().toLowerCase();
         String color = switch (rank) {
             case NORMAL -> "<gray>";
             case ELITE -> "<gold>";
@@ -140,8 +139,8 @@ final class TowerFoe {
         };
         String title = bossName != null ? bossName : (rank == Rank.ELITE ? "Elitní " : "") + f.cs;
         Mannequin body = w.spawn(at, Mannequin.class, b -> {
-            b.setProfile(io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile().skinPatch(sp -> sp.body(net.kyori.adventure.key.Key.key("minecraft", "entity/player/" + (slim ? "slim/" : "wide/") + skin))
-                    .model(slim ? org.bukkit.profile.PlayerTextures.SkinModel.SLIM : org.bukkit.profile.PlayerTextures.SkinModel.CLASSIC)).build());
+            b.setProfile(io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile().skinPatch(sp -> sp.body(net.kyori.adventure.key.Key.key("rlgmng", "entity/npc/" + skin))
+                    .model(org.bukkit.profile.PlayerTextures.SkinModel.CLASSIC)).build());
             b.setPersistent(false);
             b.setImmovable(false);
             b.setDescription(null);
@@ -330,26 +329,26 @@ final class TowerFoe {
     }
 
     /** The bosses of the five phases and their mini-bosses: name, fighter, abilities. */
-    record BossDef(String cs, String en, Fighter fighter, Ability[] abilities) {
+    record BossDef(String cs, String en, Fighter fighter, Ability[] abilities, String skin) {
     }
 
     static BossDef boss(TowerBuild.Theme t) {
         return switch (t) {
-            case RUINS -> new BossDef("Kapitán Varn", "Captain Varn", Fighter.GUARDIAN, new Ability[]{Ability.CHARGE, Ability.RALLY, Ability.SLAM});
-            case CRYPT -> new BossDef("Utopená kněžna Morra", "Morra the Drowned Priestess", Fighter.ARCHER, new Ability[]{Ability.TIDE, Ability.VOLLEY, Ability.MIST, Ability.RALLY});
-            case FORGE -> new BossDef("Kovář Ignar", "Ignar the Smith", Fighter.BRAWLER, new Ability[]{Ability.SLAM, Ability.FIRE_LANES, Ability.CHARGE, Ability.RALLY});
-            case ASTRAL -> new BossDef("Astronom Kael", "Kael the Astronomer", Fighter.LEAPER, new Ability[]{Ability.METEORS, Ability.GRAVITY, Ability.MIST, Ability.VOLLEY});
-            case CROWN -> new BossDef("Rudý šampion", "The Redline Champion", Fighter.ALCHEMIST, new Ability[]{Ability.SLASH, Ability.MIRROR, Ability.LIGHTNING, Ability.CHARGE, Ability.METEORS});
+            case RUINS -> new BossDef("Kapitán Varn", "Captain Varn", Fighter.GUARDIAN, new Ability[]{Ability.CHARGE, Ability.RALLY, Ability.SLAM}, "tw_varn");
+            case CRYPT -> new BossDef("Utopená kněžna Morra", "Morra the Drowned Priestess", Fighter.ARCHER, new Ability[]{Ability.TIDE, Ability.VOLLEY, Ability.MIST, Ability.RALLY}, "tw_morra");
+            case FORGE -> new BossDef("Kovář Ignar", "Ignar the Smith", Fighter.BRAWLER, new Ability[]{Ability.SLAM, Ability.FIRE_LANES, Ability.CHARGE, Ability.RALLY}, "tw_ignar");
+            case ASTRAL -> new BossDef("Astronom Kael", "Kael the Astronomer", Fighter.LEAPER, new Ability[]{Ability.METEORS, Ability.GRAVITY, Ability.MIST, Ability.VOLLEY}, "tw_kael");
+            case CROWN -> new BossDef("Rudý šampion", "The Redline Champion", Fighter.ALCHEMIST, new Ability[]{Ability.SLASH, Ability.MIRROR, Ability.LIGHTNING, Ability.CHARGE, Ability.METEORS}, "tw_champion");
         };
     }
 
     static BossDef miniboss(TowerBuild.Theme t) {
         return switch (t) {
-            case RUINS -> new BossDef("Strážný Bruno", "Bruno the Watchman", Fighter.BRAWLER, new Ability[]{Ability.CHARGE});
-            case CRYPT -> new BossDef("Hrobník", "The Gravedigger", Fighter.DUELIST, new Ability[]{Ability.RALLY, Ability.TIDE});
-            case FORGE -> new BossDef("Ohnivý tovaryš", "The Fire Journeyman", Fighter.GUARDIAN, new Ability[]{Ability.FIRE_LANES});
-            case ASTRAL -> new BossDef("Zrcadlový poutník", "The Mirror Wanderer", Fighter.ARCHER, new Ability[]{Ability.MIST, Ability.METEORS});
-            case CROWN -> new BossDef("Rudý gardista", "The Red Guard", Fighter.DUELIST, new Ability[]{Ability.SLASH, Ability.LIGHTNING});
+            case RUINS -> new BossDef("Strážný Bruno", "Bruno the Watchman", Fighter.BRAWLER, new Ability[]{Ability.CHARGE}, null);
+            case CRYPT -> new BossDef("Hrobník", "The Gravedigger", Fighter.DUELIST, new Ability[]{Ability.RALLY, Ability.TIDE}, null);
+            case FORGE -> new BossDef("Ohnivý tovaryš", "The Fire Journeyman", Fighter.GUARDIAN, new Ability[]{Ability.FIRE_LANES}, null);
+            case ASTRAL -> new BossDef("Zrcadlový poutník", "The Mirror Wanderer", Fighter.ARCHER, new Ability[]{Ability.MIST, Ability.METEORS}, null);
+            case CROWN -> new BossDef("Rudý gardista", "The Red Guard", Fighter.DUELIST, new Ability[]{Ability.SLASH, Ability.LIGHTNING}, null);
         };
     }
 

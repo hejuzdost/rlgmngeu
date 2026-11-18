@@ -100,6 +100,11 @@ public final class Boards {
         else if (BlockParty.isWorld(w.getName())) {
             for (BlockParty a : pl.blockParty().all()) if (a.isArena(w)) game(p, "Block Party", "<light_purple><bold>♫ BLOCK PARTY", a.board(p));
         }
+        else if (pl.tower() != null && pl.tower().isTower(w)) {
+            String title = "<gradient:#ff3b3b:#ffb03b><bold>⚔ ROGUELIKE TOWER";
+            if (pl.tower().inRun(p)) game(p, "Roguelike Tower", title, pl.tower().runBoard(p));
+            else section(pl, p, "Roguelike Tower", title, pl.tower().spawnBoard(p));
+        }
         else if (pl.lobby().isLobby(w)) {
             if (pl.gameLobby().inside(p.getLocation())) waiting(pl, p);
             else lobby(pl, p);

@@ -27,24 +27,25 @@ final class TowerData {
     /** Permanent upgrades bought with coins at the spawn. */
     enum Perk {
         VITALITY(Material.GOLDEN_APPLE, "Vitalita", "Vitality", "+1 srdce na startu runu.", "+1 heart at the start of a run.", false,
-                new long[]{2000, 5000, 10000}, new int[]{0, 5, 10}),
+                new long[]{25, 60, 120}, new int[]{0, 5, 10}),
         SMITH(Material.ANVIL, "Kovářství", "Smithing", "+4 % poškození.", "+4% damage.", false,
-                new long[]{2500, 6000, 12000}, new int[]{0, 5, 10}),
+                new long[]{30, 70, 140}, new int[]{0, 5, 10}),
         FORTUNE(Material.RABBIT_FOOT, "Štěstěna", "Fortune", "Lepší šance na vzácná vylepšení.", "Better odds of rare upgrades.", false,
-                new long[]{1500, 3500, 7000, 14000}, new int[]{0, 3, 8, 13}),
+                new long[]{20, 45, 90, 160}, new int[]{0, 3, 8, 13}),
         ARSENAL(Material.DIAMOND_SWORD, "Arzenál", "Arsenal", "Úroveň 1: Ostrost I a Síla I. Úroveň 2: Ochrana I.", "Level 1: Sharpness I and Power I. Level 2: Protection I.", false,
-                new long[]{4000, 9000}, new int[]{3, 10}),
+                new long[]{50, 130}, new int[]{3, 10}),
         REROLL(Material.ENDER_EYE, "Přehození", "Reroll", "+1 přehození nabídky vylepšení za run.", "+1 reroll of the upgrade offer per run.", false,
-                new long[]{3000, 8000}, new int[]{5, 12}),
+                new long[]{40, 110}, new int[]{5, 12}),
         PLUNDER(Material.GOLD_INGOT, "Kořist", "Plunder", "+5 % coinů z věže (platí i v Denní výzvě).", "+5% coins from the tower (also in the Daily Challenge).", true,
-                new long[]{2000, 4000, 8000, 16000}, new int[]{0, 5, 10, 15}),
+                new long[]{25, 55, 110, 200}, new int[]{0, 5, 10, 15}),
         LIFT(Material.LADDER, "Výtah", "Lift", "Volný výstup můžeš začít od 2., 3. nebo 4. fáze.", "Start a Free Climb at phase 2, 3 or 4.", false,
-                new long[]{3000, 6000, 12000}, new int[]{5, 10, 15});
+                new long[]{35, 80, 150}, new int[]{5, 10, 15});
 
         final Material icon;
         final String cs, en, dcs, den;
         /** Also in the Daily Challenge (only what doesn't make you stronger). */
         final boolean daily;
+        /** In tower shards. */
         final long[] cost;
         /** Best Free Climb floor needed for each level. */
         final int[] req;
@@ -67,7 +68,8 @@ final class TowerData {
 
     static final class Stats {
         int runs, deaths, kills, bosses, floors, bestFree, bestDaily, puzzles;
-        long timeMs, coins, bestFreeMs;
+        long timeMs, coins, bestFreeMs, shards, shardsEarned;
+        boolean tutorial;
         final Map<Perk, Integer> perks = new HashMap<>();
         /** Newest first: "date|mode|floor|seconds|coins|end". */
         final List<String> history = new ArrayList<>();
@@ -78,6 +80,8 @@ final class TowerData {
     }
 
     static final long[] DAILY_PRIZE = {300, 150, 75}, WEEKLY_PRIZE = {1500, 800, 400};
+    /** Tower shards on top of the coins. */
+    static final long[] DAILY_SHARDS = {25, 15, 8}, WEEKLY_SHARDS = {100, 60, 30};
 
     private final RedlineCore plugin;
     private final File file;
@@ -137,6 +141,9 @@ final class TowerData {
                 st.puzzles = s.getInt("puzzles");
                 st.timeMs = s.getLong("time");
                 st.coins = s.getLong("coins");
+                st.shards = s.getLong("shards");
+                st.shardsEarned = s.getLong("shards-earned");
+                st.tutorial = s.getBoolean("tutorial");
                 ConfigurationSection pk = s.getConfigurationSection("perks");
                 if (pk != null) for (String n : pk.getKeys(false)) {
                     try {
@@ -188,6 +195,9 @@ final class TowerData {
             y.set(b + "puzzles", st.puzzles);
             y.set(b + "time", st.timeMs);
             y.set(b + "coins", st.coins);
+            y.set(b + "shards", st.shards);
+            y.set(b + "shards-earned", st.shardsEarned);
+            y.set(b + "tutorial", st.tutorial);
             st.perks.forEach((k, v) -> y.set(b + "perks." + k.name(), v));
             y.set(b + "history", st.history);
         });
@@ -295,12 +305,14 @@ final class TowerData {
             PlayerData pd = plugin.dataStore().get(u);
             if (pd == null) continue;
             pd.coins += prize[i];
+            long sh = (weeklyBoard ? WEEKLY_SHARDS : DAILY_SHARDS)[i];
+            of(u).shards += sh;
             int floor = floorOf(l.get(i).getValue()), place = i + 1;
             String who = name(u);
             for (Player o : Bukkit.getOnlinePlayers())
                 Text.msg(o, TowerGame.PREFIX + (TowerGame.cs(o)
-                        ? (weeklyBoard ? "Týdenní" : "Denní") + " žebříček skončil: <gold>#" + place + " <white>" + who + " <gray>(patro " + floor + ") získává <gold>" + Text.fmt(prize[i]) + " coinů<gray>!"
-                        : (weeklyBoard ? "The weekly" : "The daily") + " board is over: <gold>#" + place + " <white>" + who + " <gray>(floor " + floor + ") wins <gold>" + Text.fmt(prize[i]) + " coins<gray>!"));
+                        ? (weeklyBoard ? "Týdenní" : "Denní") + " žebříček skončil: <gold>#" + place + " <white>" + who + " <gray>(patro " + floor + ") získává <gold>" + Text.fmt(prize[i]) + " coinů<gray> a <aqua>" + sh + " ⬢ střepů<gray>!"
+                        : (weeklyBoard ? "The weekly" : "The daily") + " board is over: <gold>#" + place + " <white>" + who + " <gray>(floor " + floor + ") wins <gold>" + Text.fmt(prize[i]) + " coins<gray> and <aqua>" + sh + " ⬢ shards<gray>!"));
             Player on = Bukkit.getPlayer(u);
             if (on != null) plugin.lobby().refreshSidebar(on);
             if (plugin.discord() != null) plugin.discord().gameLog("🗼 `[Roguelike Tower]` " + (weeklyBoard ? "týden" : "den") + " #" + place + " **" + who + "** (patro " + floor + ") +" + prize[i] + " coinů");

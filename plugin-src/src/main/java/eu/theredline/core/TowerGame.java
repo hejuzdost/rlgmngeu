@@ -108,7 +108,7 @@ public final class TowerGame implements Listener {
     static final class Hero {
         final UUID id;
         final Map<Up, Integer> ups = TowerUps.empty();
-        double pot;
+        double pot, shards;
         int kills, hits, rerolls, sacrificed;
         boolean dead, phoenixUsed, secondUsed, chose, hurtThisFloor;
         long invulnUntil, regenAt;
@@ -166,7 +166,7 @@ public final class TowerGame implements Listener {
 
         boolean inside(Location l) {
             double x = lx(l), z = lz(l), y = l.getY() - oy;
-            return l.getWorld() == world && x > 0.3 && x < TowerBuild.SIZE - 0.3 && z > -4 && z < TowerBuild.SIZE - 0.3 && y > -7 && y < TowerBuild.H;
+            return l.getWorld() == world && x > 0.3 && x < TowerBuild.SIZE - 0.3 && z > -5.5 && z < TowerBuild.SIZE - 0.3 && y > -7 && y < TowerBuild.H;
         }
     }
 
@@ -230,7 +230,7 @@ public final class TowerGame implements Listener {
         }
 
         int cellZ(int c) {
-            return c == 0 ? 1000 : 1060;
+            return c == 0 ? 1000 : 1080;
         }
     }
 
@@ -239,6 +239,7 @@ public final class TowerGame implements Listener {
     private World world;
     private TowerBuild.Queue queue;
     private TowerSpawn spawn;
+    private TowerTutorial tutorial;
     private final Map<UUID, Run> byPlayer = new HashMap<>();
     private final Map<UUID, Run> byFoe = new HashMap<>();
     private final List<Run> runs = new ArrayList<>();
@@ -276,12 +277,15 @@ public final class TowerGame implements Listener {
         data.load();
         spawn = new TowerSpawn(plugin, this, world);
         spawn.build(queue);
+        tutorial = new TowerTutorial(plugin, this);
+        Bukkit.getPluginManager().registerEvents(tutorial, plugin);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 1L);
         // anything left from a crash
         for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(TowerFoe.TAG)) e.remove();
     }
 
     public void shutdown() {
+        if (tutorial != null) tutorial.stopAll();
         for (Run r : new ArrayList<>(runs)) {
             for (Player p : r.online()) endHero(r, p.getUniqueId(), "shutdown", 0.75);
             cleanup(r);
@@ -328,7 +332,39 @@ public final class TowerGame implements Listener {
         p.showTitle(Title.title(Text.mm("<gradient:#ff3b3b:#ffb03b><bold>" + PackIcons.title("ROGUELIKE TOWER")), Text.mm(tr(p, "<gray>Kolik pater zvládneš?", "<gray>How high can you climb?")),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(600))));
         Sfx.play(p, Sfx.OPEN, 0.8f, 0.8f);
-        say(p, "Vítej u <white>Roguelike Tower<gray>! Projdi bránou věže, nebo použij <white>hvězdu<gray> v hotbaru.", "Welcome to <white>Roguelike Tower<gray>! Walk through the tower gate or use the <white>star<gray> in your hotbar.");
+        say(p, "Vítej u <white>Roguelike Tower<gray>! Run začneš u <gold>Strážce brány<gray> u mostu, nebo <white>věží<gray> v hotbaru.", "Welcome to <white>Roguelike Tower<gray>! Start a run at the <gold>Gatekeeper<gray> by the bridge, or with the <white>tower<gray> in your hotbar.");
+        // the first visit: the flight over the island
+        if (!data.of(p).tutorial) Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline() && isTower(p.getWorld()) && !inRun(p)) tutorial.start(p, spawn, false);
+        }, 30L);
+    }
+
+    /** The Guide: the tutorial again. */
+    void guide(Player p) {
+        if (inRun(p) || tutorial.playing(p)) return;
+        tutorial.start(p, spawn, true);
+    }
+
+    /** The Archivist: everything about records in one menu. */
+    void recordsMenu(Player p) {
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, tr(p, "Archivář · Síň rekordů", "Archivist · Hall of Records"));
+        m.set(11, PackIcons.model(Items.make(Material.WRITABLE_BOOK, tr(p, "<aqua><bold>Moje statistiky", "<aqua><bold>My stats"), tr(p, "<gray>Rekordy, střepy a historie runů", "<gray>Records, shards and run history")), "tw_stats"), e -> statsMenu(p));
+        m.set(15, PackIcons.model(Items.make(Material.GOLDEN_HELMET, tr(p, "<yellow><bold>Žebříčky", "<yellow><bold>Leaderboards"), tr(p, "<gray>Dnes, tento týden a navždy", "<gray>Today, this week and all time")), "tw_top"), e -> topMenu(p));
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    /** One of the spawn's people was clicked (right or left). */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onNpc(org.bukkit.event.player.PlayerInteractEntityEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND || !isTower(e.getPlayer().getWorld()) || inRun(e.getPlayer())) return;
+        if (spawn.npc(e.getPlayer(), e.getRightClicked())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onNpcHit(io.papermc.paper.event.player.PrePlayerAttackEntityEvent e) {
+        if (!isTower(e.getPlayer().getWorld()) || inRun(e.getPlayer())) return;
+        if (spawn.npc(e.getPlayer(), e.getAttacked())) e.setCancelled(true);
     }
 
     /** The player at the spawn: healthy, no run stats, the spawn's hotbar. */
@@ -346,13 +382,14 @@ public final class TowerGame implements Listener {
         p.setAbsorptionAmount(0);
         PlayerInventory inv = p.getInventory();
         inv.clear();
-        inv.setItem(0, Items.tag(Items.glow(Items.make(Material.NETHER_STAR, tr(p, "<gradient:#ff3b3b:#ffb03b><bold>Začít run", "<gradient:#ff3b3b:#ffb03b><bold>Start a run"),
-                tr(p, "<gray>Denní výzva nebo Volný výstup", "<gray>Daily Challenge or Free Climb"))), "tw_start"));
-        inv.setItem(2, Items.tag(Items.make(Material.ANVIL, tr(p, "<gold><bold>Vylepšení věže", "<gold><bold>Tower upgrades"), tr(p, "<gray>Trvalé bonusy za coiny", "<gray>Permanent bonuses for coins")), "tw_perks"));
-        inv.setItem(4, Items.tag(Items.make(Material.WRITABLE_BOOK, tr(p, "<aqua><bold>Moje statistiky", "<aqua><bold>My stats"), tr(p, "<gray>Rekordy a historie runů", "<gray>Records and run history")), "tw_stats"));
-        inv.setItem(5, Items.tag(Items.make(Material.GOLDEN_HELMET, tr(p, "<yellow><bold>Žebříčky", "<yellow><bold>Leaderboards"), tr(p, "<gray>Dnes, tento týden a navždy", "<gray>Today, this week and all time")), "tw_top"));
-        inv.setItem(6, Items.tag(Items.make(Material.KNOWLEDGE_BOOK, tr(p, "<green><bold>Jak hrát", "<green><bold>How to play")), "tw_help"));
-        inv.setItem(8, Items.tag(Items.make(Material.RED_DYE, tr(p, "<red><bold>Zpět do lobby", "<red><bold>Back to the lobby")), "tw_lobby"));
+        inv.setItem(0, Items.tag(PackIcons.model(Items.make(Material.NETHER_STAR, tr(p, "<gradient:#ff3b3b:#ffb03b><bold>Začít run", "<gradient:#ff3b3b:#ffb03b><bold>Start a run"),
+                tr(p, "<gray>Denní výzva nebo Volný výstup", "<gray>Daily Challenge or Free Climb")), "tw_tower"), "tw_start"));
+        inv.setItem(2, Items.tag(PackIcons.model(Items.make(Material.ANVIL, tr(p, "<gold><bold>Vylepšení věže", "<gold><bold>Tower upgrades"),
+                tr(p, "<gray>Trvalé bonusy za <aqua>⬢ střepy", "<gray>Permanent bonuses for <aqua>⬢ shards"), tr(p, "<gray>Máš: <aqua>", "<gray>You have: <aqua>") + data.of(p).shards + " ⬢"), "tw_forge"), "tw_perks"));
+        inv.setItem(4, Items.tag(PackIcons.model(Items.make(Material.WRITABLE_BOOK, tr(p, "<aqua><bold>Moje statistiky", "<aqua><bold>My stats"), tr(p, "<gray>Rekordy a historie runů", "<gray>Records and run history")), "tw_stats"), "tw_stats"));
+        inv.setItem(5, Items.tag(PackIcons.model(Items.make(Material.GOLDEN_HELMET, tr(p, "<yellow><bold>Žebříčky", "<yellow><bold>Leaderboards"), tr(p, "<gray>Dnes, tento týden a navždy", "<gray>Today, this week and all time")), "tw_top"), "tw_top"));
+        inv.setItem(6, Items.tag(PackIcons.model(Items.make(Material.KNOWLEDGE_BOOK, tr(p, "<green><bold>Jak hrát", "<green><bold>How to play"), tr(p, "<gray>Tutoriál a pravidla", "<gray>Tutorial and rules")), "tw_help"), "tw_help"));
+        inv.setItem(8, Items.tag(PackIcons.model(Items.make(Material.RED_DYE, tr(p, "<red><bold>Zpět do lobby", "<red><bold>Back to the lobby")), "duels_lobby"), "tw_lobby"));
         spawn.show(p);
         plugin.lobby().refreshSidebar(p);
     }
@@ -832,7 +869,7 @@ public final class TowerGame implements Listener {
             Location at = room.at(spots.get(i));
             if (i < fighters) {
                 TowerFoe.Fighter f = fs[r.rnd.nextInt(fs.length)];
-                addFoe(r, TowerFoe.fighter(world, at, f, TowerFoe.level(phase, r.pos(), asc, Rank.NORMAL), Rank.NORMAL, phase, r.floor, asc, r.rnd, null));
+                addFoe(r, TowerFoe.fighter(world, at, f, TowerFoe.level(phase, r.pos(), asc, Rank.NORMAL), Rank.NORMAL, phase, r.floor, asc, r.rnd, null, null));
             } else addFoe(r, TowerFoe.mob(world, at, mobs[r.rnd.nextInt(mobs.length)], Rank.NORMAL, phase, r.floor, asc));
         }
         room.wave++;
@@ -849,7 +886,7 @@ public final class TowerGame implements Listener {
         int elites = 1 + (phase >= 3 ? 1 : 0);
         int k = 0;
         for (int i = 0; i < elites; i++)
-            addFoe(r, TowerFoe.fighter(world, room.at(spots.get(k++ % spots.size())), fs[r.rnd.nextInt(fs.length)], TowerFoe.level(phase, r.pos(), asc, Rank.ELITE), Rank.ELITE, phase, r.floor, asc, r.rnd, null));
+            addFoe(r, TowerFoe.fighter(world, room.at(spots.get(k++ % spots.size())), fs[r.rnd.nextInt(fs.length)], TowerFoe.level(phase, r.pos(), asc, Rank.ELITE), Rank.ELITE, phase, r.floor, asc, r.rnd, null, null));
         if (phase >= 1) addFoe(r, TowerFoe.mob(world, room.at(spots.get(k++ % spots.size())), mobs[r.rnd.nextInt(mobs.length)], Rank.ELITE, phase, r.floor, asc));
         for (int i = 0; i < 2; i++) addFoe(r, TowerFoe.mob(world, room.at(spots.get(k++ % spots.size())), mobs[r.rnd.nextInt(mobs.length)], Rank.NORMAL, phase, r.floor, asc));
     }
@@ -859,9 +896,9 @@ public final class TowerGame implements Listener {
         int phase = r.phase(), asc = r.ascension();
         TowerFoe.BossDef def = boss ? TowerFoe.boss(r.theme()) : TowerFoe.miniboss(r.theme());
         Rank rank = boss ? Rank.BOSS : Rank.MINIBOSS;
-        Location at = room.at(TowerBuild.MID + 0.5, boss ? 2 : 1, boss ? 7.5 : 10.5);
+        Location at = room.at(TowerBuild.MID + 0.5, boss ? 3 : 1, boss ? 6.5 : 13.5);
         at.setYaw(0);
-        TowerFoe f = TowerFoe.fighter(world, at, def.fighter(), TowerFoe.level(phase, r.pos(), asc, rank), rank, phase, r.floor, asc, r.rnd, def.cs());
+        TowerFoe f = TowerFoe.fighter(world, at, def.fighter(), TowerFoe.level(phase, r.pos(), asc, rank), rank, phase, r.floor, asc, r.rnd, def.cs(), def.skin());
         Collections.addAll(f.abilities, def.abilities());
         // the first move comes after a few seconds of plain fighting
         for (int i = 0; i < f.cooldown.length; i++) f.cooldown[i] = tick + 80 + i * 40L;
@@ -906,6 +943,16 @@ public final class TowerGame implements Listener {
             case MINIBOSS -> 20 + 4 * phase;
             case BOSS -> 30 + 20 * phase;
         } * (1 + 0.5 * r.ascension());
+        double shards = switch (f.rank) {
+            case NORMAL -> 0;
+            case ELITE -> 1;
+            case MINIBOSS -> 3;
+            case BOSS -> 5 + 2 * phase;
+        } * (1 + r.ascension());
+        if (shards > 0) for (Player p : r.online()) {
+            r.heroes.get(p.getUniqueId()).shards += shards;
+            p.sendActionBar(Text.mm("<aqua>+" + Math.round(shards) + " ⬢ " + tr(p, "střepů věže", "tower shards")));
+        }
         if (f.rank == Rank.BOSS || f.rank == Rank.MINIBOSS) {
             for (Player p : r.online()) r.heroes.get(p.getUniqueId()).pot += coins;
             if (f.rank == Rank.BOSS) {
@@ -960,6 +1007,8 @@ public final class TowerGame implements Listener {
                 allChose(r);
             }
             if (tick % 10 == 0) updateBars(r);
+            if (tick % 20 == 0) for (Player p : r.online()) plugin.lobby().refreshSidebar(p);
+            if (tick % 10 == 0) ambience(r);
         }
     }
 
@@ -1009,9 +1058,9 @@ public final class TowerGame implements Listener {
                     special = false;
                 }
                 h.hurtThisFloor = true;
-            } else if (lz < 4.5 && ly >= 0.5 && p.isOnGround()) clear(r);
+            } else if (lz < 6.5 && ly >= 0.5 && p.isOnGround()) clear(r);
         }
-        if (room.spec.kind() == Kind.TRAP && r.state == State.PLAY && lz < 4.5) clear(r);
+        if (room.spec.kind() == Kind.TRAP && r.state == State.PLAY && lz < 5.5) clear(r);
         boolean inVestibule = lz < -0.5 && Math.abs(room.lx(l) - TowerBuild.MID - 0.5) < 3;
         // treasuries and events: walking on is the end of the room
         if (inVestibule && r.state == State.PLAY && (room.spec.kind() == Kind.REWARD || room.spec.kind() == Kind.EVENT) && !room.ambush) clear(r);
@@ -1076,7 +1125,7 @@ public final class TowerGame implements Listener {
             if (!s.isEmpty()) {
                 if (r.rnd.nextInt(4) == 0) {
                     TowerFoe.Fighter[] fs = TowerFoe.fighters(r.theme());
-                    addFoe(r, TowerFoe.fighter(world, room.at(s.get(0)), fs[r.rnd.nextInt(fs.length)], TowerFoe.level(phase, r.pos(), asc, Rank.NORMAL), Rank.NORMAL, phase, r.floor, asc, r.rnd, null));
+                    addFoe(r, TowerFoe.fighter(world, room.at(s.get(0)), fs[r.rnd.nextInt(fs.length)], TowerFoe.level(phase, r.pos(), asc, Rank.NORMAL), Rank.NORMAL, phase, r.floor, asc, r.rnd, null, null));
                 } else {
                     EntityType[] mobs = TowerFoe.mobs(r.theme());
                     addFoe(r, TowerFoe.mob(world, room.at(s.get(0)), mobs[r.rnd.nextInt(mobs.length)], Rank.NORMAL, phase, r.floor, asc));
@@ -1380,14 +1429,14 @@ public final class TowerGame implements Listener {
             case MIRROR -> {
                 world.playSound(b.getLocation(), Sound.ENTITY_ILLUSIONER_CAST_SPELL, 1f, 1f);
                 for (int[] s : spawnSpots(r, 2)) {
-                    TowerFoe m = TowerFoe.fighter(world, r.room.at(s), TowerFoe.Fighter.DUELIST, DuelBot.Level.HARD, Rank.NORMAL, r.phase(), r.floor, r.ascension(), r.rnd, tr(target, "Zrcadlový odraz", "Mirror image"));
+                    TowerFoe m = TowerFoe.fighter(world, r.room.at(s), TowerFoe.Fighter.DUELIST, DuelBot.Level.HARD, Rank.NORMAL, r.phase(), r.floor, r.ascension(), r.rnd, tr(target, "Zrcadlový odraz", "Mirror image"), "tw_champion");
                     addFoe(r, m);
                 }
             }
             case LIGHTNING -> {
                 List<Integer> rows = new ArrayList<>();
                 for (Player p : alive) rows.add((int) Math.floor(r.room.lz(p.getLocation())));
-                rows.add(3 + r.rnd.nextInt(24));
+                rows.add(3 + r.rnd.nextInt(TowerBuild.SIZE - 8));
                 Room room = r.room;
                 world.playSound(b.getLocation(), Sound.ITEM_TRIDENT_THUNDER, 0.6f, 1.4f);
                 telegraph(r, 30, 4, () -> {
@@ -1532,7 +1581,7 @@ public final class TowerGame implements Listener {
         Room room = r.room;
         for (TowerFoe f : new ArrayList<>(room.foes)) removeFoe(r, f);
         // whatever an evoker or a spider left behind goes too
-        for (Entity e : world.getNearbyEntities(room.at(TowerBuild.MID, 6, TowerBuild.MID), 18, 12, 20))
+        for (Entity e : world.getNearbyEntities(room.at(TowerBuild.MID, 6, TowerBuild.MID), TowerBuild.SIZE / 2.0 + 2, 14, TowerBuild.SIZE / 2.0 + 5))
             if (e instanceof LivingEntity && !(e instanceof Player)) {
                 byFoe.remove(e.getUniqueId());
                 e.remove();
@@ -1557,6 +1606,8 @@ public final class TowerGame implements Listener {
                 bonus.add(tr(p, "rychlost +3", "speed +3"));
             }
             h.pot += c;
+            double sh = 1 + phase / 2 + r.ascension() + (challenge ? 1 : 0) + (!h.hurtThisFloor && !h.dead && k != Kind.REWARD && k != Kind.EVENT ? 1 : 0);
+            h.shards += sh;
             data.of(p).floors++;
             if (!h.dead) {
                 double healAmt = maxHealth(p) * 0.2 + 3 * h.lv(Up.MEND);
@@ -1564,7 +1615,7 @@ public final class TowerGame implements Listener {
                 heal(p, healAmt);
             }
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1.2f);
-            p.sendActionBar(Text.mm(tr(p, "<green>Patro " + r.floor + " zdoláno! <gold>+" + Math.round(c) + " ⛁", "<green>Floor " + r.floor + " cleared! <gold>+" + Math.round(c) + " ⛁")
+            p.sendActionBar(Text.mm(tr(p, "<green>Patro " + r.floor + " zdoláno! <gold>+" + Math.round(c) + " ⛁ <aqua>+" + Math.round(sh) + " ⬢", "<green>Floor " + r.floor + " cleared! <gold>+" + Math.round(c) + " ⛁ <aqua>+" + Math.round(sh) + " ⬢")
                     + (bonus.isEmpty() ? "" : " <gray>(" + String.join(", ", bonus) + ")")));
         }
         data.markDirty();
@@ -1787,9 +1838,9 @@ public final class TowerGame implements Listener {
         if (arsenal >= 1) bow.addEnchantment(Enchantment.POWER, 1);
         inv.setItem(1, bow);
         inv.setItem(2, new ItemStack(Material.ARROW, Math.min(64, 16 + 12 * h.lv(Up.QUIVER))));
-        inv.setItem(7, Items.tag(Items.make(Material.BOOK, tr(p, "<yellow><bold>Tvůj build", "<yellow><bold>Your build")), "tw_build"));
-        inv.setItem(8, Items.tag(Items.make(Material.RED_DYE, tr(p, "<red><bold>Opustit run", "<red><bold>Leave the run"),
-                tr(p, "<gray>Po bossovi s plnou odměnou,", "<gray>After a boss with the full reward,"), tr(p, "<gray>jinak 75 % coinů.", "<gray>else 75% of the coins.")), "tw_quit"));
+        inv.setItem(7, Items.tag(PackIcons.model(Items.make(Material.BOOK, tr(p, "<yellow><bold>Tvůj build", "<yellow><bold>Your build")), "tw_build"), "tw_build"));
+        inv.setItem(8, Items.tag(PackIcons.model(Items.make(Material.RED_DYE, tr(p, "<red><bold>Opustit run", "<red><bold>Leave the run"),
+                tr(p, "<gray>Po bossovi s plnou odměnou,", "<gray>After a boss with the full reward,"), tr(p, "<gray>jinak 75 % odměn.", "<gray>else 75% of the rewards.")), "tw_flag"), "tw_quit"));
         Material[][] sets = {
                 {Material.CHAINMAIL_HELMET, Material.CHAINMAIL_CHESTPLATE, Material.CHAINMAIL_LEGGINGS, Material.CHAINMAIL_BOOTS},
                 {Material.IRON_HELMET, Material.IRON_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS},
@@ -2174,7 +2225,10 @@ public final class TowerGame implements Listener {
                 case "tw_perks" -> perkMenu(p);
                 case "tw_stats" -> statsMenu(p);
                 case "tw_top" -> topMenu(p);
-                case "tw_help" -> help(p);
+                case "tw_help" -> {
+                    help(p);
+                    guide(p);
+                }
                 case "tw_lobby" -> leave(p);
                 case "tw_build" -> buildMenu(p);
                 case "tw_quit" -> confirmQuit(p);
@@ -2184,8 +2238,7 @@ public final class TowerGame implements Listener {
         Block b = e.getClickedBlock();
         if (b == null) return;
         if (r == null) {
-            if (e.getAction() == Action.RIGHT_CLICK_BLOCK && spawn.station(p, b)) e.setCancelled(true);
-            else if (p.getGameMode() != GameMode.CREATIVE && e.getAction() != Action.PHYSICAL) e.setCancelled(true);
+            if (p.getGameMode() != GameMode.CREATIVE && e.getAction() != Action.PHYSICAL) e.setCancelled(true);
             return;
         }
         if (e.getAction() == Action.PHYSICAL) return;
@@ -2244,7 +2297,8 @@ public final class TowerGame implements Listener {
             case 1 -> {
                 double c = 20 + 10 * r.phase();
                 h.pot += c;
-                say(p, "<gold>Truhla s pokladem: +" + Math.round(c) + " coinů.", "<gold>Treasure chest: +" + Math.round(c) + " coins.");
+                h.shards += 2;
+                say(p, "<gold>Truhla s pokladem: +" + Math.round(c) + " coinů a <aqua>+2 ⬢ střepy<gold>.", "<gold>Treasure chest: +" + Math.round(c) + " coins and <aqua>+2 ⬢ shards<gold>.");
             }
             default -> offer(p, r, h, Rarity.RARE, "chest");
         }
@@ -2406,6 +2460,7 @@ public final class TowerGame implements Listener {
                 tr(p, "<gray>Vyřešené hádanky: <white>", "<gray>Puzzles solved: <white>") + st.puzzles,
                 tr(p, "<gray>Smrti: <white>", "<gray>Deaths: <white>") + st.deaths));
         m.set(15, Items.make(Material.GOLD_INGOT, tr(p, "<yellow><bold>Odměny", "<yellow><bold>Rewards"),
+                tr(p, "<gray>Střepy věže: <aqua>", "<gray>Tower shards: <aqua>") + st.shards + " ⬢ <dark_gray>(" + tr(p, "celkem ", "total ") + st.shardsEarned + ")",
                 tr(p, "<gray>Vydělané coiny: <gold>", "<gray>Coins earned: <gold>") + Text.fmt(st.coins),
                 tr(p, "<gray>Čas ve věži: <white>", "<gray>Time in the tower: <white>") + (st.timeMs / 60000) + " min"));
         List<String> hist = new ArrayList<>();
@@ -2464,7 +2519,8 @@ public final class TowerGame implements Listener {
                 "<white>• <gray>Místnosti: vlny nepřátel, elity, pasti, parkour, hádanky, přežití, pokladnice a vzácné události.",
                 "<white>• <gray>Po každém patře si vybereš <white>1 ze 3 vylepšení<gray> (běžné, vzácné, epické, legendární). Některá spolu tvoří <gold>synergie<gray>.",
                 "<white>• <gray>Nepřátelé bojují jako hráči: uhýbají, blokují, střílí, léčí se. Útoky bossů se vždy předem ukážou na zemi.",
-                "<white>• <gray>Smrt = konec runu (dostaneš 75 % coinů). Po bossovi můžeš odejít s <green>plnou odměnou<gray>.",
+                "<white>• <gray>Smrt = konec runu (dostaneš 75 % odměn). Po bossovi můžeš odejít s <green>plnou odměnou<gray>.",
+                "<white>• <gray>Za patra, elity, bossy a hádanky sbíráš <aqua>⬢ střepy věže<gray>. Mistr kovář za ně prodá trvalá vylepšení.",
                 "<white>• <gold>Denní výzva<gray>: stejná věž pro všechny, denní a týdenní žebříček s odměnami. <aqua>Volný výstup<gray>: nová věž a tvoje trvalá vylepšení.",
                 "<white>• <gray>Po 25. patře věž pokračuje znovu a těžší."}
                 : new String[]{
@@ -2473,7 +2529,8 @@ public final class TowerGame implements Listener {
                 "<white>• <gray>Rooms: enemy waves, elites, traps, parkour, puzzles, survival, treasuries and rare events.",
                 "<white>• <gray>After every floor pick <white>1 of 3 upgrades<gray> (common, rare, epic, legendary). Some make <gold>synergies<gray>.",
                 "<white>• <gray>Enemies fight like players: they strafe, block, shoot and heal. Boss attacks always show on the ground first.",
-                "<white>• <gray>Death ends the run (you get 75% of the coins). After a boss you can leave with the <green>full reward<gray>.",
+                "<white>• <gray>Death ends the run (you get 75% of the rewards). After a boss you can leave with the <green>full reward<gray>.",
+                "<white>• <gray>Floors, elites, bosses and puzzles give <aqua>⬢ tower shards<gray>. The Forge Master sells permanent upgrades for them.",
                 "<white>• <gold>Daily Challenge<gray>: the same tower for everyone, daily and weekly boards with prizes. <aqua>Free Climb<gray>: a new tower and your permanent upgrades.",
                 "<white>• <gray>After floor 25 the tower starts again, harder."};
         for (String s : lines) Text.msg(p, s);
@@ -2503,7 +2560,7 @@ public final class TowerGame implements Listener {
             long cost = k.cost[lv];
             int req = k.req[lv];
             lore.add("");
-            lore.add(tr(p, "<gray>Další úroveň: <gold>", "<gray>Next level: <gold>") + Text.fmt(cost) + " ⛁");
+            lore.add(tr(p, "<gray>Další úroveň: <aqua>", "<gray>Next level: <aqua>") + Text.fmt(cost) + " ⬢" + (st.shards < cost ? tr(p, " <red>(chybí " + (cost - st.shards) + ")", " <red>(" + (cost - st.shards) + " short)") : ""));
             boolean ok = st.bestFree >= req;
             if (req > 0) lore.add((ok ? "<green>✔ " : "<red>✘ ") + tr(p, "<gray>Potřeba: patro ", "<gray>Needs: floor ") + req + tr(p, " ve Volném výstupu", " in Free Climb"));
             lore.add("");
@@ -2513,31 +2570,35 @@ public final class TowerGame implements Listener {
                 if (ok) confirmPerk(p, k, lv, cost);
             });
         }
-        m.set(31, Items.make(Material.SUNFLOWER, tr(p, "<gold>Tvoje coiny: ", "<gold>Your coins: ") + Text.fmt(plugin.data(p).coins)));
+        m.set(31, PackIcons.model(Items.make(Material.AMETHYST_SHARD, tr(p, "<aqua><bold>Tvoje střepy: ", "<aqua><bold>Your shards: ") + Text.fmt(st.shards) + " ⬢",
+                tr(p, "<gray>Střepy věže dostáváš za patra, elity,", "<gray>Tower shards come from floors, elites,"), tr(p, "<gray>bossy, hádanky a denní žebříček.", "<gray>bosses, puzzles and the daily board."),
+                tr(p, "<gray>Celkem získáno: <white>", "<gray>Earned in total: <white>") + st.shardsEarned), "tw_shard"));
+        m.set(27, PackIcons.model(Items.make(Material.NETHER_STAR, tr(p, "<gold>Mistr kovář", "<gold>The Forge Master"), tr(p, "<gray>„Ukaž, co máš, a já to přikuju k tobě.“", "<gray>\"Show me what you've got and I'll forge it onto you.\"")), "tw_forge"));
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
 
     private void confirmPerk(Player p, Perk k, int lv, long cost) {
         Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, tr(p, "Potvrdit nákup", "Confirm purchase"));
-        m.set(11, Items.make(Material.LIME_CONCRETE, tr(p, "<green><bold>Koupit ", "<green><bold>Buy ") + (cs(p) ? k.cs : k.en) + " " + roman(lv + 1), tr(p, "<gray>Cena: <gold>", "<gray>Price: <gold>") + Text.fmt(cost) + " ⛁"), e -> {
+        m.set(11, Items.make(Material.LIME_CONCRETE, tr(p, "<green><bold>Koupit ", "<green><bold>Buy ") + (cs(p) ? k.cs : k.en) + " " + roman(lv + 1), tr(p, "<gray>Cena: <aqua>", "<gray>Price: <aqua>") + Text.fmt(cost) + " ⬢"), e -> {
             TowerData.Stats st = data.of(p);
             if (st.perk(k) != lv || inRun(p)) {
                 perkMenu(p);
                 return;
             }
-            if (!plugin.takeCoins(p, cost)) {
-                say(p, "<red>Na to nemáš dost coinů.", "<red>You don't have enough coins.");
+            if (st.shards < cost) {
+                say(p, "<red>Na to nemáš dost střepů věže (⬢). Získáš je ve věži.", "<red>You don't have enough tower shards (⬢). Earn them in the tower.");
                 Sfx.play(p, Sfx.ERROR, 0.8f, 1f);
                 p.closeInventory();
                 return;
             }
+            st.shards -= cost;
             st.perks.put(k, lv + 1);
             data.markDirty();
             data.save();
             Sfx.play(p, Sfx.CONFIRM, 0.8f, 1f);
             say(p, "<green>Koupeno: <white>" + k.cs + " " + roman(lv + 1), "<green>Bought: <white>" + k.en + " " + roman(lv + 1));
-            plugin.discord().gameLog("🗼 **" + p.getName() + "** `[Roguelike Tower]` koupil(a) " + k.cs + " " + (lv + 1) + " za " + cost);
+            plugin.discord().gameLog("🗼 **" + p.getName() + "** `[Roguelike Tower]` koupil(a) " + k.cs + " " + (lv + 1) + " za " + cost + " střepů");
             perkMenu(p);
         });
         m.set(15, Items.make(Material.RED_CONCRETE, tr(p, "<red><bold>Zpět", "<red><bold>Back")), e -> perkMenu(p));
@@ -2615,14 +2676,17 @@ public final class TowerGame implements Listener {
             }
             data.history(st, TowerData.today() + "|" + r.mode + "|" + reached + "|" + ms / 1000 + "|" + paid + "|" + why);
             st.coins += paid;
+            long shardsPaid = Math.round(h.shards * factor);
+            st.shards += shardsPaid;
+            st.shardsEarned += shardsPaid;
             data.markDirty();
             BossBar bar = r.bars.remove(u);
             if (bar != null) p.hideBossBar(bar);
             if (paid > 0) plugin.gameCoins(p, paid, tr(p, "Roguelike Tower", "Roguelike Tower"));
             if (!why.equals("quit") && !why.equals("shutdown") && p.isOnline()) {
-                say(p, "Run skončil na patře <white>" + reached + "<gray> za <white>" + Text.mmss((int) (ms / 1000)) + "<gray>. Odměna: <gold>" + paid + " coinů"
+                say(p, "Run skončil na patře <white>" + reached + "<gray> za <white>" + Text.mmss((int) (ms / 1000)) + "<gray>. Odměna: <gold>" + paid + " coinů <gray>a <aqua>" + shardsPaid + " ⬢ střepů"
                                 + (factor < 1 ? " <dark_gray>(75 %)" : "") + (full < amount ? " <dark_gray>(denní limit)" : "") + (place > 0 ? "<gray>. Dnes jsi <gold>#" + place + "<gray>!" : "."),
-                        "The run ended on floor <white>" + reached + "<gray> in <white>" + Text.mmss((int) (ms / 1000)) + "<gray>. Reward: <gold>" + paid + " coins"
+                        "The run ended on floor <white>" + reached + "<gray> in <white>" + Text.mmss((int) (ms / 1000)) + "<gray>. Reward: <gold>" + paid + " coins <gray>and <aqua>" + shardsPaid + " ⬢ shards"
                                 + (factor < 1 ? " <dark_gray>(75%)" : "") + (full < amount ? " <dark_gray>(daily limit)" : "") + (place > 0 ? "<gray>. You are <gold>#" + place + "<gray> today!" : "."));
                 if (r.mode == Mode.DAILY && !r.ranked && r.heroes.size() == 1)
                     say(p, "<dark_gray>(Tento run nebyl na žebříčku.)", "<dark_gray>(This run was not ranked.)");
@@ -2695,6 +2759,84 @@ public final class TowerGame implements Listener {
         clearStats(p);
         plugin.cosmetics().turnOn(p);
         plugin.lobby().sendToLobby(p, true);
+    }
+
+    // ================================================================ the sidebar and the feel of a room
+
+    /** The sidebar in a run: where you are, what is in the room, your loot, the clock. */
+    public List<String> runBoard(Player p) {
+        List<String> l = new ArrayList<>();
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r == null || r.room == null) return l;
+        Hero h = r.heroes.get(p.getUniqueId());
+        Theme t = r.theme();
+        String a = "<dark_gray>▸ ";
+        l.add(t.color + "<bold>" + t.name(Lang.of(p)));
+        l.add(a + tr(p, "<gray>Patro: <white>", "<gray>Floor: <white>") + r.floor + (r.floor <= TOP ? "<dark_gray>/" + TOP : " <light_purple>✦" + r.ascension()));
+        l.add(a + "<gray>" + kindName(p, r.room.spec));
+        if (r.state == State.PLAY && !r.room.foes.isEmpty()) l.add(a + tr(p, "<gray>Nepřátel: <red>", "<gray>Enemies: <red>") + r.room.foes.size());
+        else if (r.state == State.READY || r.state == State.CHOOSE) l.add(a + tr(p, "<green>Brána otevřena ▲", "<green>Gate open ▲"));
+        l.add("");
+        l.add(a + tr(p, "<gray>Coiny: <gold>", "<gray>Coins: <gold>") + Math.round(h.pot) + " ⛁");
+        l.add(a + tr(p, "<gray>Střepy: <aqua>", "<gray>Shards: <aqua>") + Math.round(h.shards) + " ⬢");
+        l.add(a + tr(p, "<gray>Vylepšení: <white>", "<gray>Upgrades: <white>") + h.ups.values().stream().mapToInt(Integer::intValue).sum());
+        l.add(a + tr(p, "<gray>Čas: <white>", "<gray>Time: <white>") + Text.mmss((int) ((System.currentTimeMillis() - r.startMs) / 1000))
+                + (r.mode == Mode.DAILY ? (r.ranked ? " <yellow>★" : " <dark_gray>✗") : ""));
+        return l;
+    }
+
+    /** The sidebar at the spawn: your shards, your records, today's place. */
+    public List<String> spawnBoard(Player p) {
+        List<String> l = new ArrayList<>();
+        TowerData.Stats st = data.of(p);
+        Long ds = data.dailyScore(p.getUniqueId());
+        l.add(tr(p, "Střepy: <aqua>", "Shards: <aqua>") + Text.fmt(st.shards) + " ⬢");
+        l.add(tr(p, "Rekord: <white>patro ", "Best: <white>floor ") + Math.max(st.bestFree, st.bestDaily));
+        l.add(tr(p, "Dnes: ", "Today: ") + (ds == null ? "<dark_gray>-" : "<white>" + tr(p, "patro ", "floor ") + TowerData.floorOf(ds) + " <gold>#" + data.dailyPlace(p.getUniqueId())));
+        l.add(tr(p, "Ve věži: <green>", "Climbing: <green>") + byPlayer.size());
+        return l;
+    }
+
+    /** Every half second: the room breathes - dust, drips, embers, motes - from the spots its plan marked. */
+    private void ambience(Run r) {
+        Room room = r.room;
+        if (room == null || room.plan.ambience.isEmpty()) return;
+        int[] s = room.plan.ambience.get(r.rnd.nextInt(room.plan.ambience.size()));
+        Location at = room.at(s[0] + 0.5, s[1] + 0.5, s[2] + 0.5);
+        switch (room.spec.theme()) {
+            case RUINS -> {
+                world.spawnParticle(Particle.WHITE_ASH, at, 6, 3, 2, 3, 0);
+                if (r.rnd.nextInt(8) == 0) world.spawnParticle(Particle.FALLING_DUST, room.at(r.rnd.nextInt(TowerBuild.SIZE), TowerBuild.H - 1, r.rnd.nextInt(TowerBuild.SIZE)), 3, 0.3, 0, 0.3, Material.GRAVEL.createBlockData());
+            }
+            case CRYPT -> {
+                world.spawnParticle(Particle.DRIPPING_WATER, room.at(r.rnd.nextInt(TowerBuild.SIZE), TowerBuild.H - 1, r.rnd.nextInt(TowerBuild.SIZE)), 2, 0.4, 0, 0.4, 0);
+                world.spawnParticle(Particle.SCULK_SOUL, at, 1, 2, 1, 2, 0.01);
+            }
+            case FORGE -> {
+                world.spawnParticle(Particle.LAVA, at, 2, 1, 0.5, 1, 0);
+                world.spawnParticle(Particle.SMALL_FLAME, at, 3, 2, 1, 2, 0.01);
+                world.spawnParticle(Particle.ASH, at, 8, 6, 3, 6, 0);
+            }
+            case ASTRAL -> {
+                world.spawnParticle(Particle.END_ROD, at, 2, 4, 2, 4, 0.01);
+                world.spawnParticle(Particle.PORTAL, at, 8, 3, 1, 3, 0.2);
+            }
+            case CROWN -> {
+                world.spawnParticle(Particle.CRIMSON_SPORE, at, 8, 6, 3, 6, 0);
+                world.spawnParticle(Particle.WAX_ON, at, 2, 3, 1, 3, 0.2);
+            }
+        }
+        // now and then a sound of the place
+        if (r.rnd.nextInt(14) == 0) {
+            Sound snd = switch (room.spec.theme()) {
+                case RUINS -> Sound.AMBIENT_CAVE;
+                case CRYPT -> Sound.BLOCK_POINTED_DRIPSTONE_DRIP_WATER;
+                case FORGE -> Sound.BLOCK_LAVA_POP;
+                case ASTRAL -> Sound.BLOCK_AMETHYST_BLOCK_CHIME;
+                case CROWN -> Sound.BLOCK_FIRE_AMBIENT;
+            };
+            for (Player p : r.online()) p.playSound(at, snd, 0.5f, 0.8f + r.rnd.nextFloat() * 0.4f);
+        }
     }
 
     /** The menu line in the compass. */

@@ -396,6 +396,225 @@ public final class SkinArt {
         vp.frontRect(HAT, 1, 5, 2, 1, 0xFF0E0E12);
         vp.frontRect(HAT, 5, 5, 2, 1, 0xFF0E0E12);
         m.put("vip", vp.finish());
+        tower(m);
         return m;
+    }
+
+    // ---------------------------------------------------------------- Roguelike Tower
+
+    /** A hood on the outer layer: top, sides and back, the face left open. */
+    private static void hood(Skin s, int c) {
+        s.fill(HAT, 0);
+        s.top(HAT, c);
+        s.band(HAT, 0, 7, c);
+        for (int y = 2; y < 8; y++) for (int x = 1; x < 7; x++) s.front(HAT, x, y, 0);
+        s.frontRect(HAT, 0, 0, 8, 2, c);
+    }
+
+    /** Plate armour on the body and arms with a trim colour, rivets on the shoulders. */
+    private static void plate(Skin s, int metal, int trim) {
+        s.fill(BODY, metal);
+        s.band(RARM, 0, 9, metal);
+        s.band(LARM, 0, 9, metal);
+        s.band(RARM, 0, 0, trim);
+        s.band(LARM, 0, 0, trim);
+        s.band(BODY, 0, 0, trim);
+        s.frontRect(BODY, 0, 5, 8, 1, dark(metal, 0.75));
+        s.front(BODY, 0, 1, trim);
+        s.front(BODY, 7, 1, trim);
+    }
+
+    /** The fighters, bosses and NPCs of the tower ("tw_..."). */
+    private static void tower(Map<String, BufferedImage> m) {
+        // Duelist: a swordsman in steel with a red RLGMNG tabard
+        Skin s = person(101, SKIN_LIGHT, 0xFF3A2A1A, 0xFF3A5A8A, 0xFFB0B8C4, 0xFF4A4A54, 0xFF2A2A2E, false);
+        plate(s, 0xFFB0B8C4, 0xFF7A828E);
+        s.frontRect(BODY, 2, 1, 4, 11, 0xFFB01822);
+        s.frontRect(BODY, 3, 3, 2, 2, 0xFFF2F2F2);
+        for (int y = 0; y < 12; y++) for (int x = 2; x < 6; x++) s.back(BODY, x, y, s.noise(0xFFB01822));
+        s.fill(HAT, 0);
+        s.top(HAT, 0xFF9AA2AE);
+        s.band(HAT, 0, 1, 0xFF9AA2AE);
+        s.frontRect(HAT, 0, 2, 8, 1, 0xFF6A727E);
+        m.put("tw_duelist", s.finish());
+
+        // Archer: a green hooded ranger with a leather quiver strap
+        s = person(102, SKIN_MID, 0xFFB8783A, 0xFF4A7A2A, 0xFF4E6A2E, 0xFF5A4630, 0xFF3A2A1A, false);
+        hood(s, 0xFF3E5A24);
+        for (int i = 0; i < 8; i++) s.front(BODY, i, Math.min(11, i + 1), 0xFF6A4A2A);
+        for (int i = 0; i < 8; i++) s.back(BODY, 7 - i, Math.min(11, i + 1), 0xFF6A4A2A);
+        s.frontRect(HEAD, 1, 6, 6, 2, 0xFF2E4418);
+        s.band(RARM, 8, 9, 0xFF6A4A2A);
+        s.band(LARM, 8, 9, 0xFF6A4A2A);
+        m.put("tw_archer", s.finish());
+
+        // Guardian: heavy dark plate, a closed helm with a slit, gold trim
+        s = person(103, SKIN_TAN, 0xFF1A1A1A, 0xFFE8A818, 0xFF3A3E46, 0xFF2E3238, 0xFF1E2024, false);
+        plate(s, 0xFF4A4E58, 0xFFC8A030);
+        s.fill(RLEG, 0xFF3E424A);
+        s.fill(LLEG, 0xFF3E424A);
+        s.fill(HAT, 0);
+        s.top(HAT, 0xFF4A4E58);
+        s.band(HAT, 0, 7, 0xFF4A4E58);
+        s.frontRect(HAT, 0, 0, 8, 8, 0xFF4A4E58);
+        s.frontRect(HAT, 1, 4, 6, 1, 0xFF0E0E10);
+        s.frontRect(HAT, 3, 0, 2, 8, 0xFFC8A030);
+        s.frontRect(BODY, 3, 2, 2, 6, 0xFFC8A030);
+        m.put("tw_guardian", s.finish());
+
+        // Leaper: an acrobat of the observatory in a violet wrap with starry pins and a mask
+        s = person(104, SKIN_LIGHT, 0xFFE8E8F0, 0xFFB86AF2, 0xFF5A2A8A, 0xFF2A1A44, 0xFF141024, false);
+        s.frontRect(HEAD, 0, 3, 8, 3, 0xFF3A1A5A);
+        s.front(HEAD, 2, 4, 0xFFE8C8FF);
+        s.front(HEAD, 5, 4, 0xFFE8C8FF);
+        s.frontRect(BODY, 0, 3, 8, 1, 0xFFC890FF);
+        s.frontRect(BODY, 0, 8, 8, 1, 0xFFC890FF);
+        for (int[] st : new int[][]{{1, 1}, {6, 6}, {2, 9}}) s.front(BODY, st[0], st[1], 0xFFFFF2A8);
+        s.band(RLEG, 4, 5, 0xFFC890FF);
+        s.band(LLEG, 4, 5, 0xFFC890FF);
+        m.put("tw_leaper", s.finish());
+
+        // Alchemist: goggles, a stained apron and a belt of potions
+        s = person(105, SKIN_MID, 0xFF8A3A1A, 0xFF3A6A3A, 0xFF6A5A4A, 0xFF3A2E24, 0xFF2A1E14, true);
+        s.frontRect(HEAD, 1, 3, 6, 2, 0xFF5A3A1A);
+        s.frontRect(HEAD, 1, 4, 2, 1, 0xFF7AE8C8);
+        s.frontRect(HEAD, 5, 4, 2, 1, 0xFF7AE8C8);
+        s.frontRect(BODY, 1, 2, 6, 10, 0xFFD8CCB0);
+        s.frontRect(BODY, 2, 5, 2, 2, 0xFF5AB04A);
+        s.frontRect(BODY, 0, 9, 8, 1, 0xFF4A3220);
+        for (int[] pt : new int[][]{{1, 0xFFE0283C}, {3, 0xFF3A8AF2}, {5, 0xFF9A3AE0}, {7, 0xFFF2C230}}) s.front(BODY, pt[0], 10, pt[1]);
+        m.put("tw_alchemist", s.finish());
+
+        // Brawler: bare arms, a red bandana, wrapped fists and a scar
+        s = person(106, SKIN_TAN, 0xFF1A1A1A, 0xFF5A3A1A, 0xFF2A2A2E, 0xFF3A3A44, 0xFF1E1E22, true);
+        s.fill(RARM, SKIN_TAN);
+        s.fill(LARM, SKIN_TAN);
+        s.band(RARM, 9, 11, 0xFFE8E0D0);
+        s.band(LARM, 9, 11, 0xFFE8E0D0);
+        s.frontRect(BODY, 0, 0, 8, 1, SKIN_TAN);
+        s.fill(HAT, 0);
+        s.band(HAT, 1, 2, 0xFFC8202A);
+        s.top(HAT, 0xFFC8202A);
+        s.front(HEAD, 6, 2, 0xFFA05A4A);
+        s.front(HEAD, 6, 3, 0xFFA05A4A);
+        s.frontRect(BODY, 0, 7, 8, 1, 0xFFC8202A);
+        m.put("tw_brawler", s.finish());
+
+        // ---- the bosses
+        // Captain Varn: blue and gold officer's plate, a grey beard, a plumed helm
+        s = person(111, SKIN_LIGHT, 0xFF8A8A8A, 0xFF2A4A8A, 0xFF2A4A8A, 0xFF2A2E3A, 0xFF1A1A1E, true);
+        plate(s, 0xFF9AA4B4, 0xFFE8B830);
+        s.frontRect(BODY, 1, 1, 6, 9, 0xFF2A4A9A);
+        s.frontRect(BODY, 3, 2, 2, 5, 0xFFE8B830);
+        s.fill(HAT, 0);
+        s.top(HAT, 0xFF9AA4B4);
+        s.band(HAT, 0, 1, 0xFF9AA4B4);
+        s.frontRect(HAT, 3, 0, 2, 1, 0xFFD81E2C);
+        for (int y = 0; y < 3; y++) s.back(HAT, 3, y, 0xFFD81E2C);
+        m.put("tw_varn", s.finish());
+
+        // Morra, the drowned priestess: grey-green skin, kelp hair, a teal robe with pearls
+        s = person(112, 0xFF8AA89A, 0xFF2A6A4A, 0xFF7AF2E8, 0xFF1A6A6A, 0xFF124A4A, 0xFF0A2A2A, false);
+        for (int y = 3; y < 8; y++) { s.front(HEAD, 0, y, 0xFF2A6A4A); s.front(HEAD, 7, y, 0xFF2A6A4A); }
+        s.frontRect(BODY, 0, 0, 8, 12, 0xFF1A7A7A);
+        s.frontRect(BODY, 3, 0, 2, 12, 0xFF0E5050);
+        for (int y = 1; y < 11; y += 3) s.front(BODY, 4, y, 0xFFF4F0E8);
+        s.fill(RLEG, 0xFF1A7A7A);
+        s.fill(LLEG, 0xFF1A7A7A);
+        s.fill(HAT, 0);
+        s.band(HAT, 0, 0, 0xFFF4F0E8);
+        s.frontRect(HAT, 3, 0, 2, 1, 0xFF7AF2E8);
+        m.put("tw_morra", s.finish());
+
+        // Ignar the Smith: dark skin, glowing eyes, a leather apron over soot, a braided beard
+        s = person(113, SKIN_DARK, 0xFF2A1A0A, 0xFFFF8A1A, 0xFF3A2A22, 0xFF2A1E18, 0xFF140E0A, true);
+        s.fill(RARM, SKIN_DARK);
+        s.fill(LARM, SKIN_DARK);
+        s.band(RARM, 8, 11, 0xFF5A3A22);
+        s.band(LARM, 8, 11, 0xFF5A3A22);
+        s.frontRect(BODY, 1, 1, 6, 11, 0xFF7A4A28);
+        s.frontRect(BODY, 1, 1, 6, 1, 0xFF5A3A22);
+        s.frontRect(BODY, 2, 6, 4, 1, 0xFFFF7A1A);
+        s.front(HEAD, 2, 4, 0xFFFFB03A);
+        s.front(HEAD, 5, 4, 0xFFFFB03A);
+        m.put("tw_ignar", s.finish());
+
+        // Kael the Astronomer: a midnight robe sewn with stars, a tall pointed hat, a silver beard
+        s = person(114, SKIN_LIGHT, 0xFFD8D8E8, 0xFF8AC8FF, 0xFF141A44, 0xFF141A44, 0xFF0A0A1A, true);
+        s.fill(RLEG, 0xFF141A44);
+        s.fill(LLEG, 0xFF141A44);
+        for (int[] st : new int[][]{{1, 2}, {5, 1}, {3, 6}, {6, 9}, {1, 10}, {4, 4}}) s.front(BODY, st[0], st[1], 0xFFFFF2A8);
+        for (int y = 0; y < 12; y += 4) s.front(RLEG, 1, y, 0xFFFFF2A8);
+        s.fill(HAT, 0);
+        s.top(HAT, 0xFF1E2660);
+        s.band(HAT, 0, 2, 0xFF1E2660);
+        s.frontRect(HAT, 3, 0, 2, 1, 0xFFFFF2A8);
+        s.frontRect(HAT, 0, 2, 8, 1, 0xFFC8A030);
+        m.put("tw_kael", s.finish());
+
+        // The Redline Champion: red and black plate with gold, a crown, glowing red eyes
+        s = person(115, SKIN_LIGHT, 0xFF141414, 0xFFFF2A2A, 0xFF1A1A1E, 0xFF141418, 0xFF0A0A0C, false);
+        plate(s, 0xFF1E1E24, 0xFFE8B830);
+        s.frontRect(BODY, 2, 1, 4, 9, 0xFFC8102E);
+        s.frontRect(BODY, 3, 3, 2, 3, 0xFFF4F4F4);
+        s.band(RLEG, 0, 2, 0xFFC8102E);
+        s.band(LLEG, 0, 2, 0xFFC8102E);
+        s.fill(HAT, 0);
+        s.band(HAT, 0, 1, 0xFFE8B830);
+        s.frontRect(HAT, 1, 0, 1, 1, 0);
+        s.frontRect(HAT, 3, 0, 2, 1, 0);
+        s.frontRect(HAT, 6, 0, 1, 1, 0);
+        s.front(HAT, 3, 1, 0xFFE0262B);
+        s.front(HAT, 4, 1, 0xFFE0262B);
+        for (int y = 0; y < 12; y++) for (int x = 0; x < 8; x++) s.back(BODY, x, y, s.noise(0xFFB01020));
+        m.put("tw_champion", s.finish());
+
+        // ---- the spawn's people
+        // the Gatekeeper: a red and gold guard of the tower with a halberd look
+        s = person(121, SKIN_MID, 0xFF3A2A1A, 0xFF2A2A2A, 0xFFC8102E, 0xFF1A1A1E, 0xFF101012, true);
+        plate(s, 0xFFC8CED8, 0xFFE8B830);
+        s.frontRect(BODY, 1, 1, 6, 10, 0xFFC8102E);
+        s.frontRect(BODY, 3, 3, 2, 3, 0xFFE8B830);
+        s.fill(HAT, 0);
+        s.top(HAT, 0xFFC8CED8);
+        s.band(HAT, 0, 1, 0xFFC8CED8);
+        s.frontRect(HAT, 0, 1, 8, 1, 0xFFE8B830);
+        m.put("tw_keeper", s.finish());
+
+        // the Forge Master: a stout smith with a red beard, a leather cap and a shard on the apron
+        s = person(122, SKIN_LIGHT, 0xFFC85A1A, 0xFF3A5A2A, 0xFF5A4A3A, 0xFF3A2E22, 0xFF2A1E14, true);
+        s.fill(RARM, SKIN_LIGHT);
+        s.fill(LARM, SKIN_LIGHT);
+        s.band(RARM, 9, 11, 0xFF5A3A22);
+        s.band(LARM, 9, 11, 0xFF5A3A22);
+        s.frontRect(BODY, 1, 0, 6, 12, 0xFF8A5A30);
+        s.frontRect(BODY, 3, 4, 2, 3, 0xFF6AF2E8);
+        s.fill(HAT, 0);
+        s.top(HAT, 0xFF5A3A22);
+        s.band(HAT, 0, 1, 0xFF5A3A22);
+        m.put("tw_smith", s.finish());
+
+        // the Archivist: an old scribe in a grey robe with round glasses and a quill
+        s = person(123, SKIN_LIGHT, 0xFFE8E8E8, 0xFF3A5A8A, 0xFF5A5A6A, 0xFF4A4A5A, 0xFF2A2A2E, true);
+        s.frontRect(HEAD, 1, 4, 2, 1, 0xFFE8C860);
+        s.frontRect(HEAD, 5, 4, 2, 1, 0xFFE8C860);
+        s.front(HEAD, 3, 4, 0xFFE8C860);
+        s.front(HEAD, 4, 4, 0xFFE8C860);
+        s.fill(RLEG, 0xFF5A5A6A);
+        s.fill(LLEG, 0xFF5A5A6A);
+        s.frontRect(BODY, 0, 0, 8, 1, 0xFF8A2A2A);
+        s.frontRect(BODY, 5, 2, 1, 4, 0xFFF4F4F4);
+        s.frontRect(BODY, 0, 9, 8, 1, 0xFF8A2A2A);
+        m.put("tw_scribe", s.finish());
+
+        // the Guide: a young adventurer with a scarf, a satchel and a map
+        s = person(124, SKIN_MID, 0xFF6A3A1A, 0xFF3A7AC8, 0xFF4A6A8A, 0xFF5A4A3A, 0xFF3A2A1A, false);
+        s.frontRect(BODY, 0, 0, 8, 2, 0xFFC8102E);
+        s.frontRect(BODY, 5, 2, 1, 5, 0xFFC8102E);
+        for (int i = 0; i < 8; i++) s.front(BODY, i, Math.min(11, 2 + i), 0xFF6A4A2A);
+        s.frontRect(BODY, 5, 8, 3, 3, 0xFF8A5A30);
+        s.fill(HAT, 0);
+        s.band(HAT, 1, 1, 0xFF8A6A3A);
+        m.put("tw_guide", s.finish());
     }
 }

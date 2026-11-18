@@ -124,6 +124,12 @@ public final class Sfx {
             FILES.put("voice.bub." + i, List.of(String.format("bub_tut_%02d", i)));
             FILES.put("voice.bub.en." + i, List.of(String.format("bub_tut_en_%02d", i)));
         }
+        // Roguelike Tower's tutorial: one recording a shot, used as soon as the files are in the jar
+        for (int i = 1; i <= 7; i++) {
+            String cs = String.format("tower_tut_%02d", i), en = String.format("tower_tut_en_%02d", i);
+            if (Sfx.class.getClassLoader().getResource("sounds/" + cs + ".ogg") != null) FILES.put("voice.tower." + i, List.of(cs));
+            if (Sfx.class.getClassLoader().getResource("sounds/" + en + ".ogg") != null) FILES.put("voice.tower.en." + i, List.of(en));
+        }
         // win sounds and music (cosmetics ws_*)
         for (String w : new String[]{"crowd", "airhorn", "8bit", "angelic", "jingle", "chiptune", "funk", "drop", "kazoo", "boing", "hit", "melody"})
             FILES.put("win." + w, List.of("ws_" + w));

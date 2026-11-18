@@ -65,7 +65,171 @@ public final class PackIcons {
         m.put("duels_stats", statsBoard());
         lobbyIcons(m);
         sharedIcons(m);
+        towerIcons(m);
         return m;
+    }
+
+    // ---------------------------------------------------------------- Roguelike Tower
+
+    /** The tower's hotbar and its currency: a tower, a shard, a hammer, a book, a trophy, a sign, a scroll, a flag. */
+    private static void towerIcons(Map<String, BufferedImage> m) {
+        Map<Character, Integer> p = new java.util.HashMap<>();
+        p.put('o', OUT);
+        p.put('r', RED);
+        p.put('R', RED_L);
+        p.put('d', RED_D);
+        p.put('g', GOLD);
+        p.put('G', GOLD_L);
+        p.put('h', GOLD_D);
+        p.put('s', GREY);
+        p.put('S', GREY_L);
+        p.put('x', GREY_D);
+        p.put('w', WHITE);
+        p.put('k', 0xFF2A2630);
+        p.put('c', 0xFF4FE3D8);
+        p.put('C', 0xFFB8FFF6);
+        p.put('t', 0xFF1E9C9A);
+        p.put('b', 0xFF8A5A30);
+        p.put('B', 0xFFB8834A);
+        p.put('p', 0xFFEAD6A6);
+        p.put('P', 0xFFC9B07A);
+        p.put('y', 0xFFFFE066);
+        m.put("tw_tower", grid(p,
+                "......oGo.......",
+                ".....ogggo......",
+                "....oRrrrRo.....",
+                "...orrrrrrro....",
+                "...ohhhhhhho....",
+                "....oSssSxo.....",
+                "....oSykSxo.....",
+                "....oSssSxo.....",
+                "...oggggggggo...",
+                "....oSssSxo.....",
+                "....oSkySxo.....",
+                "....oSssSxo.....",
+                "...oSsskksSo....",
+                "..oSSsskksSSo...",
+                "..oxxxxxxxxxo...",
+                "...ooooooooo...."));
+        m.put("tw_shard", grid(p,
+                "........o.......",
+                ".......oCo......",
+                "......oCco......",
+                ".....oCcco......",
+                ".....oCccto.....",
+                "....oCccctto....",
+                "....oCcccto.....",
+                "...oCcccctto....",
+                "...oCccctto.....",
+                "...oCccctto.....",
+                "....oCcctto.....",
+                "....oCccto......",
+                ".....oCcto......",
+                ".....octo.......",
+                "......oto.......",
+                ".......o........"));
+        m.put("tw_forge", grid(p,
+                "................",
+                "...oooooooo.....",
+                "..oSSSSSSSxo....",
+                "..oSssssssxo....",
+                "..oxxxxxxxxo....",
+                "...ooooBbo......",
+                ".......oBbo.....",
+                "........oBbo....",
+                ".........oBbo...",
+                "..........oBbo..",
+                "...oco.....oBbo.",
+                "..oCcto.....obo.",
+                "..oCcto......o..",
+                "...oto..........",
+                "....o...........",
+                "................"));
+        m.put("tw_stats", grid(p,
+                "................",
+                "..ooooooooooo...",
+                ".obbbbbbbbbbbo..",
+                ".obpppppPpppbo..",
+                ".obpxxpPpxxpbo..",
+                ".obpppppPpppbo..",
+                ".obpxxpPpxxpbo..",
+                ".obpppppPpppbo..",
+                ".obprrpPpxxpbo..",
+                ".obpppppPpppbo..",
+                ".obpxxpPpggpbo..",
+                ".obpppppPpppbo..",
+                ".obbbbbbbbbbbo..",
+                "..ooooooooooo...",
+                "................",
+                "................"));
+        m.put("tw_top", grid(p,
+                "................",
+                "..oooooooooooo..",
+                ".ohGGggggggghho.",
+                ".og.oGgggghoo.go",
+                ".og.oGgggggho.go",
+                "..oooGgggghooo..",
+                "....oGgggggo....",
+                ".....oGgggo.....",
+                "......oGgo......",
+                ".......oho......",
+                ".......oho......",
+                ".....ohhhhho....",
+                "....okkkkkkko...",
+                "....okrrrrrko...",
+                "....okkkkkkko...",
+                ".....ooooooo...."));
+        m.put("tw_help", grid(p,
+                "................",
+                ".....oooooo.....",
+                "....oGggggho....",
+                "...oGggooggho...",
+                "...oggo..oggo...",
+                "....oo...oggo...",
+                ".........oggo...",
+                "........oggo....",
+                ".......oggo.....",
+                "......oggo......",
+                "......oggo......",
+                ".......oo.......",
+                "......oggo......",
+                "......oggo......",
+                ".......oo.......",
+                "................"));
+        m.put("tw_build", grid(p,
+                "................",
+                ".oooooooooooooo.",
+                "obbBBBBBBBBBBbbo",
+                ".oppppppppppPpo.",
+                ".oppcCppprpPPpo.",
+                ".opctcpprRrpPpo.",
+                ".oppcppppdpPPpo.",
+                ".oppppppppppPpo.",
+                ".oppgGpppcCpPpo.",
+                ".opgGgpppctpPPo.",
+                ".oppgppppppPPpo.",
+                ".oppppppppppPpo.",
+                "obbBBBBBBBBBBbbo",
+                ".oooooooooooooo.",
+                "................",
+                "................"));
+        m.put("tw_flag", grid(p,
+                "................",
+                "..o.............",
+                ".oGooooooooo....",
+                ".obwwwwwwwwwo...",
+                ".obwwwwwwwwwwo..",
+                ".obwwwSwwwwwwo..",
+                ".obwwwwwwwwwo...",
+                ".obwwwwwwwwo....",
+                ".obSSSSSSSo.....",
+                ".obooooooo......",
+                ".obo............",
+                ".obo............",
+                ".obo............",
+                ".obo............",
+                ".obo............",
+                "..o............."));
     }
 
     // ---------------------------------------------------------------- the lobby and game lobby items
