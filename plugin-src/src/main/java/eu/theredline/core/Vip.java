@@ -488,6 +488,11 @@ public final class Vip implements Listener {
      * a big title and tells the whole server ({@code bought}: "bought" instead of "received").
      */
     public void addDays(String by, Player t, Rank tier, int days, boolean bought) {
+        addDays(by, t, tier, days, bought, true);
+    }
+
+    /** {@code announce} false: VIP bought before the first join, already announced when it was bought. */
+    private void addDays(String by, Player t, Rank tier, int days, boolean bought, boolean announce) {
         PlayerData d = plugin.data(t);
         long now = System.currentTimeMillis();
         boolean active = Rank.timedVip(d) != Rank.DEFAULT;
@@ -512,10 +517,16 @@ public final class Vip implements Listener {
                 net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(400), java.time.Duration.ofSeconds(5), java.time.Duration.ofSeconds(1))));
         Sfx.play(t, Sfx.ACHIEVEMENT, 1f, 1f);
         joinEffect(t);
-        plugin.discord().vip(Disguise.shown(t), tier, days, bought);
         plugin.discord().sync(d);
+        if (!announce) return;
+        if (bought) {
+            // the shop's purchase line (with whatever else came in the same package)
+            webShop.purchased(t.getName(), List.of(ShopDelivery.vip(tier, days)));
+            return;
+        }
+        plugin.discord().vip(Disguise.shown(t), tier, days, false);
         for (Player o : Bukkit.getOnlinePlayers()) {
-            Lang.msg(o, bought ? "vip.announce.bought" : "vip.announce.gift", Disguise.shown(t), rank, days);
+            Lang.msg(o, "vip.announce.gift", Disguise.shown(t), rank, days);
             if (o != t) Sfx.play(o, Sfx.LEVELUP, 0.5f, 1.4f);
         }
     }
@@ -700,6 +711,7 @@ public final class Vip implements Listener {
             y.set(key + ".name", name);
             savePending(y);
             Lang.msg(by, "cmd.rank.vip.pending", name, label, y.getInt(key + ".days"));
+            if (bought) webShop.purchased(name, List.of(ShopDelivery.vip(tier, days)));
             plugin.getLogger().info(by.getName() + " gave " + label + " for " + days + " days to " + name + " (not joined yet: waits for them)");
             return;
         }
@@ -713,9 +725,12 @@ public final class Vip implements Listener {
         plugin.perms().sync(id, shown == Rank.DEFAULT ? Rank.timedVip(d) : shown);
         String rank = "<" + tier.color + "><bold>" + label + "</bold>";
         plugin.punishments().staff("staff.vip", l -> new Object[]{by.getName(), d.name, rank, "+" + days, until(d.vipUntil)});
-        plugin.discord().vip(d.name, tier, days, bought);
         plugin.discord().sync(d);
-        for (Player o : Bukkit.getOnlinePlayers()) Lang.msg(o, bought ? "vip.announce.bought" : "vip.announce.gift", d.name, rank, days);
+        if (bought) webShop.purchased(d.name, List.of(ShopDelivery.vip(tier, days)));
+        else {
+            plugin.discord().vip(d.name, tier, days, false);
+            for (Player o : Bukkit.getOnlinePlayers()) Lang.msg(o, "vip.announce.gift", d.name, rank, days);
+        }
         Lang.msg(by, "cmd.rank.vip.done", d.name, label, days, until(d.vipUntil));
     }
 
@@ -737,7 +752,7 @@ public final class Vip implements Listener {
         int days = y.getInt(key + ".days");
         y.set(key, null);
         savePending(y);
-        if (days > 0) addDays("shop", p, tier, days, true);
+        if (days > 0) addDays("shop", p, tier, days, true, false);
     }
 
     // ---------------------------------------------------------------- join

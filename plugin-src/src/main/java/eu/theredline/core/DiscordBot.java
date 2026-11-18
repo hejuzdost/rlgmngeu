@@ -1120,6 +1120,20 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         send("chat", "**" + MarkdownSanitizer.escape(player) + "** » " + MarkdownSanitizer.escape(message));
     }
 
+    /** Public: one purchase in the web shop (Tebex) or by SMS, everything that came in it. */
+    public void shop(String player, List<String> items) {
+        TextChannel c = ready ? channel("vipnew") : null;
+        if (c == null || items.isEmpty()) return;
+        StringBuilder sb = new StringBuilder();
+        for (String i : items) sb.append("• ").append(MarkdownSanitizer.escape(plain(i))).append('\n');
+        c.sendMessageEmbeds(new EmbedBuilder().setColor(new Color(0xE0283C))
+                        .setTitle("🛒 " + MarkdownSanitizer.escape(player) + " si koupil v shopu")
+                        .setDescription(sb + "\nDíky za podporu serveru! ❤")
+                        .setThumbnail("https://mc-heads.net/avatar/" + player + "/64").setTimestamp(Instant.now()).build())
+                .addComponents(ActionRow.of(Button.link(Vip.SHOP_URL, "Otevřít shop").withEmoji(Emoji.fromUnicode("🛒"))))
+                .queue(null, err -> {});
+    }
+
     /** Public: someone bought or received VIP. */
     public void vip(String player, Rank tier, int days, boolean bought) {
         String rank = tier == Rank.VIP_PLUS ? "VIP+" : "VIP";

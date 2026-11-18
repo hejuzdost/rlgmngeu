@@ -23,6 +23,10 @@ import java.util.UUID;
  * VIP itself stays {@code rank {username} vip|vip+ 30} (Vip#grant). A player who is online gets it at once with a
  * thank-you; one who is offline gets it on their data and the thank-you after the next login; a nick that has never
  * played waits in shop-pending.yml until it first joins. Only the console (and the founders) may run it.
+ * <p>
+ * Every purchase is announced once: Tebex runs all the commands of a package within a moment, so what one nick gets
+ * within 2 seconds (VIP from Vip#grant, coins, boosts) is merged into one chat line for everyone, a title for the
+ * buyer and one post on Discord.
  */
 final class ShopDelivery {
     private static final String USAGE = "rlshop coins <nick> <amount> | rlshop boost <nick> coins|xp|combo <minutes> [count]";
@@ -41,8 +45,79 @@ final class ShopDelivery {
         });
     }
 
-    /** One thing bought: coins (amount) or boosts of one kind (minutes, count). */
-    private record Item(String what, long amount, Boosts.Kind kind, int minutes) {}
+    /** One thing bought: coins (amount), boosts of one kind (minutes, count) or VIP / VIP+ ("vip" / "vipplus", days). */
+    record Item(String what, long amount, Boosts.Kind kind, int minutes) {}
+
+    /** VIP or VIP+ for some days, as an item of the purchase announcement (Vip#grant). */
+    static Item vip(Rank tier, int days) {
+        return new Item(tier == Rank.VIP_PLUS ? "vipplus" : "vip", days, null, 0);
+    }
+
+    // ---------------------------------------------------------------- the purchase announcement
+
+    private final java.util.Map<String, List<Item>> bought = new java.util.LinkedHashMap<>();
+    private final java.util.Map<String, String> buyerNames = new java.util.HashMap<>();
+    private org.bukkit.scheduler.BukkitTask flushTask;
+
+    /** Something was bought for this nick: announced together with the rest of the purchase 2 s later. */
+    void purchased(String nick, List<Item> items) {
+        String key = nick.toLowerCase(Locale.ROOT);
+        buyerNames.put(key, nick);
+        bought.computeIfAbsent(key, k -> new ArrayList<>()).addAll(items);
+        if (flushTask == null) flushTask = Bukkit.getScheduler().runTaskLater(plugin, this::flush, 40L);
+    }
+
+    private void flush() {
+        flushTask = null;
+        List<java.util.Map.Entry<String, List<Item>>> all = new ArrayList<>(bought.entrySet());
+        bought.clear();
+        for (var e : all) announce(buyerNames.remove(e.getKey()), merge(e.getValue()));
+    }
+
+    /** The same kind of thing added up: 2 + 1 combo boosts of an hour are 3, VIP days add up. */
+    private static List<Item> merge(List<Item> items) {
+        java.util.Map<String, Item> out = new java.util.LinkedHashMap<>();
+        for (Item it : items) {
+            String key = it.what() + "|" + it.kind() + "|" + it.minutes();
+            Item had = out.get(key);
+            out.put(key, had == null ? it : new Item(it.what(), had.amount() + it.amount(), it.kind(), it.minutes()));
+        }
+        // VIP first, then coins, then boosts
+        List<Item> sorted = new ArrayList<>(out.values());
+        sorted.sort(java.util.Comparator.comparingInt(it -> it.what().startsWith("vip") ? 0 : it.kind() == null ? 1 : 2));
+        return sorted;
+    }
+
+    /** "VIP+ na 30 dní, 15 000 coinů a 3× Coin boost (1 h)" in one language. */
+    private static String list(java.util.function.BiFunction<String, Object[], String> t, List<Item> items) {
+        List<String> parts = new ArrayList<>();
+        for (Item it : items) {
+            if (it.what().startsWith("vip")) parts.add(t.apply(it.what().equals("vipplus") ? "webshop.item.vipplus" : "webshop.item.vip", new Object[]{it.amount()}));
+            else if (it.kind() == null) parts.add(t.apply("webshop.item.coins", new Object[]{Text.fmt(it.amount())}));
+            else parts.add(t.apply("webshop.item.boost", new Object[]{it.amount(), t.apply(it.kind() == Boosts.Kind.COINS ? "boost.kind.coins" : "boost.kind.xp", new Object[0]), Boosts.length(it.minutes())}));
+        }
+        if (parts.size() <= 1) return parts.isEmpty() ? "" : parts.get(0);
+        return String.join(t.apply("webshop.sep", new Object[0]), parts.subList(0, parts.size() - 1)) + t.apply("webshop.and", new Object[0]) + parts.get(parts.size() - 1);
+    }
+
+    private void announce(String nick, List<Item> items) {
+        if (nick == null || items.isEmpty()) return;
+        Player buyer = Bukkit.getPlayerExact(nick);
+        String shown = buyer != null ? Disguise.shown(buyer) : nick;
+        for (Player o : Bukkit.getOnlinePlayers()) {
+            Lang.msg(o, "webshop.announce", shown, list((k, a) -> Lang.t(o, k, a), items));
+            if (o != buyer) Sfx.play(o, Sfx.LEVELUP, 0.5f, 1.4f);
+        }
+        if (buyer != null) {
+            buyer.showTitle(net.kyori.adventure.title.Title.title(Text.mm(Lang.t(buyer, "webshop.title")), Text.mm(Lang.t(buyer, "webshop.subtitle")),
+                    net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(400), java.time.Duration.ofSeconds(4), java.time.Duration.ofSeconds(1))));
+            Sfx.play(buyer, Sfx.ACHIEVEMENT, 1f, 1f);
+        }
+        List<String> lines = new ArrayList<>();
+        for (Item it : items) lines.add(list((k, a) -> Lang.t(Lang.Language.CS, k, a), List.of(it)));
+        plugin.discord().shop(shown, lines);
+        plugin.getLogger().info("Web shop purchase announced: " + nick + " -> " + list((k, a) -> Lang.t(Lang.Language.CS, k, a), items).replaceAll("<[^>]+>", ""));
+    }
 
     private void command(CommandSender sender, String[] a) {
         if (sender instanceof Player p && Rank.level(p) < 100) {
@@ -74,6 +149,7 @@ final class ShopDelivery {
             return;
         }
         String result = deliver(nick, items);
+        purchased(nick, items);
         sender.sendMessage("rlshop: " + result);
         plugin.getLogger().info("Web shop: " + String.join(" ", a) + " -> " + result);
     }
