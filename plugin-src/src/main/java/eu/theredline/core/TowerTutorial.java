@@ -57,7 +57,7 @@ final class TowerTutorial implements Listener {
             new Shot(s -> p(off(s.gate(), 9, 5, 16), off(s.gate(), 2, 2, 7), off(s.gate(), 0, 2, 0), off(s.gate(), 0, 1, 0)), 220,
                     "<gold><bold>Strážce brány", "<gray>Tady začíná run: <gold>Denní výzva<gray> nebo <aqua>Volný výstup<gray>.",
                     "<gold><bold>The Gatekeeper", "<gray>Runs start here: the <gold>Daily Challenge<gray> or a <aqua>Free Climb<gray>."),
-            new Shot(s -> p(off(s.centre(), 0, 22, 20), off(s.centre(), 0, 26, -18), s.centre(), off(s.towerBase(), 0, 10, 0)), 200,
+            new Shot(s -> p(off(s.centre(), 0, 22, 20), off(s.centre(), 0, 26, -18), s.centre(), off(s.towerBase(), 0, 10, 0)), 215,
                     "<red><bold>Bojuj a stoupej", "<gray>Nepřátelé bojují jako hráči. Po každém patře si vybereš <white>1 ze 3 vylepšení<gray>.",
                     "<red><bold>Fight and climb", "<gray>Enemies fight like players. After every floor pick <white>1 of 3 upgrades<gray>."),
             new Shot(s -> p(off(s.forge(), 12, 6, -10), off(s.forge(), 8, 3, 4), off(s.forge(), 0, 1, 0), off(s.forge(), 2, 1, 0)), 170,
