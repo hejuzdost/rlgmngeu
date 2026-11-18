@@ -1,0 +1,2705 @@
+package eu.theredline.core;
+
+import eu.theredline.core.TowerBuild.Layout;
+import eu.theredline.core.TowerBuild.Plan;
+import eu.theredline.core.TowerBuild.Theme;
+import eu.theredline.core.TowerData.Perk;
+import eu.theredline.core.TowerFoe.Ability;
+import eu.theredline.core.TowerFoe.Rank;
+import eu.theredline.core.TowerUps.Rarity;
+import eu.theredline.core.TowerUps.Up;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Lightable;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.Arrow;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.EvokerFangs;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityTargetEvent;
+import org.bukkit.event.entity.EntityTeleportEvent;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.event.player.PlayerToggleFlightEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.EquipmentSlotGroup;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.Vector;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * RLGMNG Roguelike Tower, a Redline Original: climb a tower floor by floor - five phases of five floors, each phase
+ * with its own architecture and enemies and a boss at its top - picking one of three upgrades after every floor.
+ * <ul>
+ * <li><b>Daily Challenge</b>: the same tower for everyone today (the day is the seed), on the daily and weekly boards;
+ * the permanent upgrades that make you stronger don't count there, only the coin one.</li>
+ * <li><b>Free Climb</b>: a new tower every run, with all your permanent upgrades; the all-time best floor.</li>
+ * </ul>
+ * Rooms are built in a run's own cells far from the spawn, so every run (alone or with the party, up to four) has
+ * a space of its own. The fighters are the Duels AI; the coins are the server's coins, paid once when the run ends
+ * (also on a disconnect), within a daily allowance.
+ */
+public final class TowerGame implements Listener {
+
+    static final String WORLD = "rl_tower";
+    static final String PREFIX = "<dark_gray>[<gradient:#ff3b3b:#ffb03b>Věž</gradient><dark_gray>] <gray>";
+    /** Floors of a phase; phases of the tower before it starts again harder (ascension). */
+    static final int PHASE_LEN = 5, PHASES = 5, TOP = PHASE_LEN * PHASES;
+    private static final int SLOTS = 40, ROOM_Y = 100, MAX_PARTY = 4;
+    /** Full coins up to this a day, then 30 %. */
+    private static final long DAILY_FULL = 1500;
+
+    enum Mode { DAILY, FREE }
+
+    enum Kind { WAVE, ELITE, MINIBOSS, BOSS, TRAP, PARKOUR, PUZZLE, SURVIVAL, REWARD, EVENT }
+
+    enum Event { ALTAR, MERCHANT, CURSED, FOUNTAIN }
+
+    enum State { BUILDING, PLAY, CHOOSE, READY, ENDED }
+
+    record Spec(Kind kind, Layout layout, Theme theme, long seed, Event event, boolean simon) {
+    }
+
+    static final class Hero {
+        final UUID id;
+        final Map<Up, Integer> ups = TowerUps.empty();
+        double pot;
+        int kills, hits, rerolls, sacrificed;
+        boolean dead, phoenixUsed, secondUsed, chose, hurtThisFloor;
+        long invulnUntil, regenAt;
+        List<Up> offer;
+        String offerWhy;
+        int[] checkpoint;
+        boolean claimed;
+
+        Hero(UUID id) {
+            this.id = id;
+        }
+
+        int lv(Up u) {
+            return ups.getOrDefault(u, 0);
+        }
+    }
+
+    final class Room {
+        final Spec spec;
+        final Plan plan;
+        final int ox, oy, oz;
+        final List<TowerFoe> foes = new ArrayList<>();
+        int wave, waves = 1, spawned;
+        long started, endsAt, nextHazard, nextTrap, nextArrows;
+        boolean ambush;
+        // puzzles
+        boolean[] lights;
+        int[] simon;
+        int simonPos;
+        long simonShowUntil;
+
+        Room(Spec spec, Plan plan, int ox, int oy, int oz) {
+            this.spec = spec;
+            this.plan = plan;
+            this.ox = ox;
+            this.oy = oy;
+            this.oz = oz;
+        }
+
+        Location at(double lx, double ly, double lz) {
+            return new Location(world, ox + lx, oy + ly, oz + lz);
+        }
+
+        Location at(int[] l) {
+            return at(l[0] + 0.5, l[1], l[2] + 0.5);
+        }
+
+        double lx(Location l) {
+            return l.getX() - ox;
+        }
+
+        double lz(Location l) {
+            return l.getZ() - oz;
+        }
+
+        boolean inside(Location l) {
+            double x = lx(l), z = lz(l), y = l.getY() - oy;
+            return l.getWorld() == world && x > 0.3 && x < TowerBuild.SIZE - 0.3 && z > -4 && z < TowerBuild.SIZE - 0.3 && y > -7 && y < TowerBuild.H;
+        }
+    }
+
+    final class Run {
+        final int id, slot;
+        final Mode mode;
+        final long seed;
+        final List<UUID> members = new ArrayList<>();
+        final Map<UUID, Hero> heroes = new LinkedHashMap<>();
+        final Map<UUID, BossBar> bars = new HashMap<>();
+        final Map<Integer, Map<Long, BlockData>> placed = new HashMap<>();
+        final Set<String> used = new HashSet<>();
+        final Random rnd = new Random();
+        int floor, startFloor, cleared, cell, bosses;
+        Kind lastKind;
+        Room room;
+        State state = State.BUILDING;
+        long startMs, floorStart, chooseUntil;
+        boolean ranked, afterBoss;
+
+        Run(int id, int slot, Mode mode, long seed) {
+            this.id = id;
+            this.slot = slot;
+            this.mode = mode;
+            this.seed = seed;
+        }
+
+        int phase() {
+            return (floor - 1) / PHASE_LEN % PHASES;
+        }
+
+        int pos() {
+            return (floor - 1) % PHASE_LEN + 1;
+        }
+
+        int ascension() {
+            return (floor - 1) / TOP;
+        }
+
+        Theme theme() {
+            return Theme.values()[phase()];
+        }
+
+        List<Player> online() {
+            List<Player> l = new ArrayList<>();
+            for (UUID u : members) {
+                Player p = Bukkit.getPlayer(u);
+                if (p != null && p.isOnline()) l.add(p);
+            }
+            return l;
+        }
+
+        List<Player> alive() {
+            List<Player> l = new ArrayList<>();
+            for (Player p : online()) if (!heroes.get(p.getUniqueId()).dead) l.add(p);
+            return l;
+        }
+
+        int cellX() {
+            return 2000 + slot * 100;
+        }
+
+        int cellZ(int c) {
+            return c == 0 ? 1000 : 1060;
+        }
+    }
+
+    private final RedlineCore plugin;
+    final TowerData data;
+    private World world;
+    private TowerBuild.Queue queue;
+    private TowerSpawn spawn;
+    private final Map<UUID, Run> byPlayer = new HashMap<>();
+    private final Map<UUID, Run> byFoe = new HashMap<>();
+    private final List<Run> runs = new ArrayList<>();
+    private final boolean[] slots = new boolean[SLOTS];
+    private final Map<UUID, Long> swings = new HashMap<>();
+    private final Map<UUID, Long> gateCooldown = new HashMap<>();
+    private int nextRun = 1;
+    private long tick;
+    /** Damage from an ability or a splash: not scaled again, no on-hit effects. */
+    private boolean special;
+
+    public TowerGame(RedlineCore plugin) {
+        this.plugin = plugin;
+        this.data = new TowerData(plugin);
+    }
+
+    static boolean cs(Player p) {
+        return Lang.of(p) == Lang.Language.CS;
+    }
+
+    static String tr(Player p, String cs, String en) {
+        return cs(p) ? cs : en;
+    }
+
+    private static void say(Player p, String cs, String en) {
+        Text.msg(p, PREFIX + tr(p, cs, en));
+    }
+
+    public void start() {
+        world = Worlds.arena(WORLD, 6000);
+        world.setDifficulty(org.bukkit.Difficulty.NORMAL);
+        world.setGameRule(org.bukkit.GameRules.SPAWN_MONSTERS, false);
+        world.setGameRule(org.bukkit.GameRules.SPAWN_MOBS, false);
+        queue = new TowerBuild.Queue(plugin, world);
+        data.load();
+        spawn = new TowerSpawn(plugin, this, world);
+        spawn.build(queue);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 1L);
+        // anything left from a crash
+        for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(TowerFoe.TAG)) e.remove();
+    }
+
+    public void shutdown() {
+        for (Run r : new ArrayList<>(runs)) {
+            for (Player p : r.online()) endHero(r, p.getUniqueId(), "shutdown", 0.75);
+            cleanup(r);
+        }
+        data.save();
+    }
+
+    World world() {
+        return world;
+    }
+
+    public boolean isTower(World w) {
+        return w != null && w.getName().equals(WORLD);
+    }
+
+    public boolean inRun(Player p) {
+        return byPlayer.containsKey(p.getUniqueId());
+    }
+
+    public int playingCount() {
+        return byPlayer.size();
+    }
+
+    Location spawnPoint() {
+        return spawn.arrival();
+    }
+
+    // ================================================================ entering and the spawn
+
+    /** From the hub (compass, /vez): to the tower's spawn. */
+    public void enter(Player p) {
+        if (inRun(p)) {
+            say(p, "Už jsi ve věži.", "You are in the tower already.");
+            return;
+        }
+        if (plugin.busy(p)) {
+            say(p, "Nejdřív dokonči, co právě hraješ.", "Finish what you are playing first.");
+            return;
+        }
+        plugin.leaveQueues(p);
+        plugin.cosmetics().turnOff(p);
+        p.teleport(spawn.arrival());
+        toSpawn(p);
+        p.showTitle(Title.title(Text.mm("<gradient:#ff3b3b:#ffb03b><bold>" + PackIcons.title("ROGUELIKE TOWER")), Text.mm(tr(p, "<gray>Kolik pater zvládneš?", "<gray>How high can you climb?")),
+                Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(600))));
+        Sfx.play(p, Sfx.OPEN, 0.8f, 0.8f);
+        say(p, "Vítej u <white>Roguelike Tower<gray>! Projdi bránou věže, nebo použij <white>hvězdu<gray> v hotbaru.", "Welcome to <white>Roguelike Tower<gray>! Walk through the tower gate or use the <white>star<gray> in your hotbar.");
+    }
+
+    /** The player at the spawn: healthy, no run stats, the spawn's hotbar. */
+    void toSpawn(Player p) {
+        clearStats(p);
+        p.setGameMode(GameMode.ADVENTURE);
+        p.setInvulnerable(false);
+        p.setAllowFlight(false);
+        p.setFlying(false);
+        for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
+        p.setHealth(20);
+        p.setFoodLevel(20);
+        p.setFireTicks(0);
+        p.setFallDistance(0);
+        p.setAbsorptionAmount(0);
+        PlayerInventory inv = p.getInventory();
+        inv.clear();
+        inv.setItem(0, Items.tag(Items.glow(Items.make(Material.NETHER_STAR, tr(p, "<gradient:#ff3b3b:#ffb03b><bold>Začít run", "<gradient:#ff3b3b:#ffb03b><bold>Start a run"),
+                tr(p, "<gray>Denní výzva nebo Volný výstup", "<gray>Daily Challenge or Free Climb"))), "tw_start"));
+        inv.setItem(2, Items.tag(Items.make(Material.ANVIL, tr(p, "<gold><bold>Vylepšení věže", "<gold><bold>Tower upgrades"), tr(p, "<gray>Trvalé bonusy za coiny", "<gray>Permanent bonuses for coins")), "tw_perks"));
+        inv.setItem(4, Items.tag(Items.make(Material.WRITABLE_BOOK, tr(p, "<aqua><bold>Moje statistiky", "<aqua><bold>My stats"), tr(p, "<gray>Rekordy a historie runů", "<gray>Records and run history")), "tw_stats"));
+        inv.setItem(5, Items.tag(Items.make(Material.GOLDEN_HELMET, tr(p, "<yellow><bold>Žebříčky", "<yellow><bold>Leaderboards"), tr(p, "<gray>Dnes, tento týden a navždy", "<gray>Today, this week and all time")), "tw_top"));
+        inv.setItem(6, Items.tag(Items.make(Material.KNOWLEDGE_BOOK, tr(p, "<green><bold>Jak hrát", "<green><bold>How to play")), "tw_help"));
+        inv.setItem(8, Items.tag(Items.make(Material.RED_DYE, tr(p, "<red><bold>Zpět do lobby", "<red><bold>Back to the lobby")), "tw_lobby"));
+        spawn.show(p);
+        plugin.lobby().refreshSidebar(p);
+    }
+
+    /** /lobby from the tower. */
+    public void leave(Player p) {
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r != null) {
+            leaveRun(p);
+            return;
+        }
+        plugin.cosmetics().turnOn(p);
+        plugin.lobby().sendToLobby(p, true);
+    }
+
+    public void command(Player p, String[] a) {
+        String sub = a.length == 0 ? "" : a[0].toLowerCase();
+        switch (sub) {
+            case "leave", "odejit" -> {
+                if (inRun(p)) leaveRun(p);
+                else if (isTower(p.getWorld())) leave(p);
+            }
+            case "stats", "statistiky" -> statsMenu(p);
+            case "top", "zebricek" -> topMenu(p);
+            case "upgrady", "perks", "shop" -> {
+                if (isTower(p.getWorld()) && !inRun(p)) perkMenu(p);
+                else say(p, "Vylepšení věže kupuješ na spawnu věže.", "Tower upgrades are bought at the tower's spawn.");
+            }
+            case "admin" -> admin(p, a);
+            default -> {
+                if (inRun(p)) buildMenu(p);
+                else if (isTower(p.getWorld())) startMenu(p);
+                else enter(p);
+            }
+        }
+    }
+
+    private void admin(Player p, String[] a) {
+        if (eu.theredline.core.Rank.level(p) < eu.theredline.core.Rank.ADMINISTRATOR) {
+            say(p, "<red>Na to nemáš oprávnění.", "<red>You may not do that.");
+            return;
+        }
+        String s = a.length > 1 ? a[1].toLowerCase() : "";
+        Run r = byPlayer.get(p.getUniqueId());
+        switch (s) {
+            case "skip" -> {
+                if (r == null || r.state != State.PLAY) return;
+                r.ranked = false;
+                for (TowerFoe f : new ArrayList<>(r.room.foes)) removeFoe(r, f);
+                r.room.waves = 0;
+                clear(r);
+                Text.msg(p, PREFIX + "Room skipped (run is no longer ranked).");
+            }
+            case "floor" -> {
+                if (r == null || a.length < 3) return;
+                r.ranked = false;
+                r.floor = Math.max(1, Integer.parseInt(a[2])) - 1;
+                for (TowerFoe f : new ArrayList<>(r.room.foes)) removeFoe(r, f);
+                r.state = State.READY;
+                advance(r);
+                Text.msg(p, PREFIX + "Going to floor " + a[2] + " (unranked).");
+            }
+            case "rebuild" -> {
+                spawn.rebuild(queue);
+                Text.msg(p, PREFIX + "Rebuilding the tower spawn.");
+            }
+            case "stats" -> Text.msg(p, PREFIX + "runs " + runs.size() + ", players " + byPlayer.size() + ", foes " + byFoe.size()
+                    + ", queue " + (queue.busy() ? "busy" : "idle") + ", TPS " + String.format("%.1f", Bukkit.getTPS()[0]));
+            default -> Text.msg(p, PREFIX + "/vez admin <skip|floor <n>|rebuild|stats>");
+        }
+    }
+
+    // ================================================================ starting a run
+
+    void startMenu(Player p) {
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, tr(p, "Roguelike Tower", "Roguelike Tower"));
+        TowerData.Stats st = data.of(p);
+        Long ds = data.dailyScore(p.getUniqueId());
+        List<String> dl = new ArrayList<>();
+        dl.add(tr(p, "<gray>Stejná věž pro všechny: dnešní seed", "<gray>The same tower for everyone: today's seed"));
+        dl.add("<dark_gray>" + TowerData.today());
+        dl.add("");
+        dl.add(tr(p, "<gray>Tvůj dnešní rekord: ", "<gray>Your best today: ") + (ds == null ? "<dark_gray>-" : "<white>" + tr(p, "patro ", "floor ") + TowerData.floorOf(ds) + " <dark_gray>(" + Text.mmss((int) TowerData.secondsOf(ds)) + ")"));
+        if (ds != null) dl.add(tr(p, "<gray>Pořadí dnes: <gold>#", "<gray>Today's place: <gold>#") + data.dailyPlace(p.getUniqueId()));
+        dl.add("");
+        dl.add(tr(p, "<yellow>Férově: <gray>trvalé bonusy neplatí,", "<yellow>Fair: <gray>permanent bonuses don't count,"));
+        dl.add(tr(p, "<gray>jen Kořist (víc coinů).", "<gray>only Plunder (more coins)."));
+        dl.add(tr(p, "<gray>Hraješ sám: na žebříček.", "<gray>Play alone to be on the board."));
+        dl.add("");
+        dl.add(tr(p, "<green>▶ Klikni pro start", "<green>▶ Click to start"));
+        m.set(11, Items.glow(Items.make(Material.CLOCK, tr(p, "<gradient:#ff3b3b:#ffb03b><bold>Denní výzva", "<gradient:#ff3b3b:#ffb03b><bold>Daily Challenge"), dl)), e -> {
+            p.closeInventory();
+            begin(p, Mode.DAILY, 1);
+        });
+        List<String> fl = new ArrayList<>();
+        fl.add(tr(p, "<gray>Pokaždé nová věž, se všemi", "<gray>A new tower every time, with all"));
+        fl.add(tr(p, "<gray>tvými trvalými vylepšeními.", "<gray>your permanent upgrades."));
+        fl.add("");
+        fl.add(tr(p, "<gray>Nejvyšší patro: <white>", "<gray>Highest floor: <white>") + st.bestFree);
+        fl.add("");
+        fl.add(tr(p, "<green>▶ Klikni pro start (patro 1)", "<green>▶ Click to start (floor 1)"));
+        m.set(15, Items.make(Material.IRON_SWORD, tr(p, "<aqua><bold>Volný výstup", "<aqua><bold>Free Climb"), fl), e -> {
+            p.closeInventory();
+            begin(p, Mode.FREE, 1);
+        });
+        int lift = st.perk(Perk.LIFT);
+        for (int i = 1; i <= 3; i++) {
+            int startPhase = i + 1, f = i * PHASE_LEN + 1;
+            boolean ok = lift >= i;
+            m.set(22 + (i - 2) * 1 + (i == 1 ? -1 : i == 3 ? 1 : 0), Items.make(ok ? Material.LADDER : Material.GRAY_DYE,
+                    (ok ? "<aqua>" : "<dark_gray>") + tr(p, "Výtah: fáze ", "Lift: phase ") + startPhase,
+                    ok ? List.of(tr(p, "<gray>Volný výstup od patra ", "<gray>Free Climb from floor ") + f, tr(p, "<gray>(přeskočená patra nedávají coiny)", "<gray>(skipped floors give no coins)"), "", tr(p, "<green>▶ Klikni", "<green>▶ Click"))
+                            : List.of(tr(p, "<gray>Odemkni vylepšením <white>Výtah<gray> (úroveň ", "<gray>Unlock with the <white>Lift<gray> upgrade (level ") + i + ")")), e -> {
+                if (!ok) return;
+                p.closeInventory();
+                begin(p, Mode.FREE, f);
+            });
+        }
+        Set<UUID> party = plugin.parties().partyOf(p);
+        m.set(4, Items.make(Material.CAKE, tr(p, "<light_purple><bold>Party", "<light_purple><bold>Party"),
+                party.size() > 1 ? List.of(tr(p, "<gray>Spolu s tebou půjdou členové party,", "<gray>Party members at the tower spawn"), tr(p, "<gray>kteří stojí na spawnu věže (max 4).", "<gray>go with you (up to 4)."), tr(p, "<gray>Run s party není na žebříčku.", "<gray>Party runs are not on the board."))
+                        : List.of(tr(p, "<gray>Se svou party můžete jít spolu (max 4).", "<gray>You can climb with your party (up to 4)."), tr(p, "<gray>Založ ji u NPC v lobby nebo /party.", "<gray>Make one at the lobby NPC or /party."))));
+        m.set(31, Items.make(Material.KNOWLEDGE_BOOK, tr(p, "<green><bold>Jak hrát", "<green><bold>How to play")), e -> help(p));
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    private static long dailySeed() {
+        return ("rlgmng-tower-" + TowerData.today()).hashCode() * 0x9E3779B97F4A7C15L;
+    }
+
+    void begin(Player leader, Mode mode, int startFloor) {
+        if (inRun(leader) || !isTower(leader.getWorld())) return;
+        if (plugin.parties().inParty(leader) && !plugin.parties().isLeader(leader)) {
+            say(leader, "Run zakládá vůdce party.", "The party leader starts the run.");
+            return;
+        }
+        int slot = -1;
+        for (int i = 0; i < SLOTS; i++) if (!slots[i]) { slot = i; break; }
+        if (slot < 0) {
+            say(leader, "Věž je teď plná, zkus to za chvíli.", "The tower is full right now, try again in a moment.");
+            return;
+        }
+        List<Player> team = new ArrayList<>();
+        team.add(leader);
+        for (UUID u : plugin.parties().partyOf(leader)) {
+            Player o = Bukkit.getPlayer(u);
+            if (o == null || o.equals(leader) || team.size() >= MAX_PARTY || inRun(o) || !isTower(o.getWorld())) continue;
+            team.add(o);
+        }
+        slots[slot] = true;
+        Run r = new Run(nextRun++, slot, mode, mode == Mode.DAILY ? dailySeed() : new Random().nextLong());
+        r.ranked = mode == Mode.DAILY && team.size() == 1;
+        r.startFloor = startFloor;
+        r.floor = startFloor;
+        r.startMs = System.currentTimeMillis();
+        runs.add(r);
+        for (Player p : team) {
+            r.members.add(p.getUniqueId());
+            Hero h = new Hero(p.getUniqueId());
+            r.heroes.put(p.getUniqueId(), h);
+            byPlayer.put(p.getUniqueId(), r);
+            if (mode == Mode.FREE) h.rerolls = data.of(p).perk(Perk.REROLL);
+            BossBar bar = BossBar.bossBar(Text.mm(""), 1f, BossBar.Color.RED, BossBar.Overlay.PROGRESS);
+            r.bars.put(p.getUniqueId(), bar);
+            p.showBossBar(bar);
+            p.closeInventory();
+            p.getInventory().clear();
+            p.showTitle(Title.title(Text.mm("<gradient:#ff3b3b:#ffb03b><bold>" + PackIcons.title(mode == Mode.DAILY ? tr(p, "DENNÍ VÝZVA", "DAILY CHALLENGE") : tr(p, "VOLNÝ VÝSTUP", "FREE CLIMB"))),
+                    Text.mm(tr(p, "<gray>Věž se staví...", "<gray>The tower rises...")), Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(400))));
+            Sfx.play(p, Sfx.GAME_START, 0.8f, 1f);
+            data.of(p).runs++;
+        }
+        data.markDirty();
+        for (int c = 0; c < 2; c++) ticket(r, c, true);
+        plugin.discord().gameLog("🗼 **" + leader.getName() + "** `[Roguelike Tower]` " + (mode == Mode.DAILY ? "Denní výzva" : "Volný výstup")
+                + (team.size() > 1 ? " s party (" + team.size() + ")" : "") + (startFloor > 1 ? ", od patra " + startFloor : ""));
+        buildFloor(r, true);
+    }
+
+    private void ticket(Run r, int cell, boolean on) {
+        int x0 = r.cellX() - 2 >> 4, x1 = r.cellX() + TowerBuild.SIZE + 2 >> 4, z0 = r.cellZ(cell) - 6 >> 4, z1 = r.cellZ(cell) + TowerBuild.SIZE + 2 >> 4;
+        for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++) {
+                if (on) world.addPluginChunkTicket(x, z, plugin);
+                else world.removePluginChunkTicket(x, z, plugin);
+            }
+    }
+
+    // ================================================================ the floors
+
+    /** The room of a floor: the same for the same seed, never the same kind twice in a row, layouts not repeated. */
+    Spec specFor(Run r, int floor) {
+        Random rnd = new Random(r.seed * 1_000_003L + floor * 7919L);
+        int pos = (floor - 1) % PHASE_LEN + 1;
+        Theme theme = Theme.values()[(floor - 1) / PHASE_LEN % PHASES];
+        Kind kind;
+        if (pos == 5) kind = Kind.BOSS;
+        else if (pos == 3) kind = Kind.MINIBOSS;
+        else if (pos == 1) kind = rnd.nextInt(100) < 65 ? Kind.WAVE : Kind.ELITE;
+        else {
+            Map<Kind, Integer> w = new LinkedHashMap<>();
+            w.put(Kind.WAVE, 22);
+            w.put(Kind.ELITE, 14);
+            w.put(Kind.TRAP, 12);
+            w.put(Kind.PARKOUR, 12);
+            w.put(Kind.PUZZLE, 12);
+            w.put(Kind.SURVIVAL, 14);
+            w.put(Kind.REWARD, pos == 4 ? 12 : 5);
+            w.put(Kind.EVENT, 6);
+            if (r.lastKind != null) w.remove(r.lastKind);
+            int sum = w.values().stream().mapToInt(Integer::intValue).sum(), x = rnd.nextInt(sum);
+            kind = Kind.WAVE;
+            for (Map.Entry<Kind, Integer> e : w.entrySet()) {
+                x -= e.getValue();
+                if (x < 0) {
+                    kind = e.getKey();
+                    break;
+                }
+            }
+        }
+        Layout layout = switch (kind) {
+            case BOSS -> Layout.ARENA;
+            case TRAP -> Layout.GAUNTLET;
+            case PARKOUR -> Layout.PARKOUR;
+            case PUZZLE -> Layout.PUZZLE;
+            case REWARD, EVENT -> Layout.SHRINE;
+            default -> {
+                List<Layout> opts = new ArrayList<>(List.of(Layout.HALL, Layout.TERRACE, Layout.RING, Layout.COURT, Layout.CROSS, Layout.BRIDGES));
+                Collections.shuffle(opts, rnd);
+                Layout pick = opts.get(0);
+                for (Layout l : opts) if (!r.used.contains(theme + ":" + l)) { pick = l; break; }
+                yield pick;
+            }
+        };
+        r.used.add(theme + ":" + layout);
+        r.lastKind = kind;
+        Event ev = Event.values()[rnd.nextInt(Event.values().length)];
+        boolean simon = rnd.nextBoolean();
+        return new Spec(kind, layout, theme, rnd.nextLong(), ev, simon);
+    }
+
+    /** Plans and places the next floor's room in the run's free cell; when it stands, the party goes in. */
+    private void buildFloor(Run r, boolean first) {
+        r.state = State.BUILDING;
+        // the floors before a Lift start were not played but shape the tower the same way
+        if (first) for (int f = 1; f < r.floor; f++) specFor(r, f);
+        Spec spec = specFor(r, r.floor);
+        Plan plan = TowerBuild.plan(spec.theme(), spec.layout(), spec.seed());
+        if (spec.kind() == Kind.PUZZLE) {
+            // only the board of today's puzzle stays
+            if (spec.simon()) for (int[] t : plan.tiles) plan.set(t[0], t[1], t[2], Material.AIR);
+            else for (int[] c : plan.chests) {
+                plan.set(c[0], c[1], c[2], Material.AIR);
+                plan.set(c[0], c[1] + 1, c[2], Material.AIR);
+            }
+        }
+        int cell = first ? 0 : 1 - r.cell;
+        int ox = r.cellX(), oy = ROOM_Y, oz = r.cellZ(cell);
+        Map<Long, BlockData> old = r.placed.remove(cell);
+        if (old != null) queue.add(TowerBuild.clear(old), null);
+        else {
+            // first use in this run: whatever a run before a restart left there goes
+            Map<Long, BlockData> stale = new LinkedHashMap<>();
+            BlockData air = Material.AIR.createBlockData();
+            for (int x = -1; x <= TowerBuild.SIZE; x++)
+                for (int z = -6; z <= TowerBuild.SIZE; z++)
+                    for (int y = -8; y <= TowerBuild.H + 1; y++)
+                        if (!world.getBlockAt(ox + x, oy + y, oz + z).getType().isAir()) stale.put(TowerBuild.key(ox + x, oy + y, oz + z), air);
+            if (!stale.isEmpty()) queue.add(stale, null);
+        }
+        Map<Long, BlockData> blocks = TowerBuild.world(plan, ox, oy, oz);
+        r.placed.put(cell, blocks);
+        Room room = new Room(spec, plan, ox, oy, oz);
+        queue.add(blocks, () -> {
+            if (r.state == State.ENDED) return;
+            Room prev = r.room;
+            int prevCell = r.cell;
+            r.room = room;
+            r.cell = cell;
+            enterRoom(r);
+            // the room below goes once everyone is out of it
+            if (prev != null) {
+                Map<Long, BlockData> pb = r.placed.remove(prevCell);
+                if (pb != null) Bukkit.getScheduler().runTaskLater(plugin, () -> queue.add(TowerBuild.clear(pb), null), 40L);
+            }
+        });
+    }
+
+    private Location entrance(Room room, int i) {
+        Location l = room.at(TowerBuild.MID + 0.5 + (i % 2 == 0 ? -i / 2.0 : (i + 1) / 2.0) * 1.2, 1, TowerBuild.SIZE - 3.5);
+        l.setYaw(180);
+        return l;
+    }
+
+    private void enterRoom(Run r) {
+        Room room = r.room;
+        Spec s = room.spec;
+        r.floorStart = System.currentTimeMillis();
+        room.started = tick;
+        r.afterBoss = false;
+        int i = 0;
+        boolean newPhase = r.pos() == 1 || r.floor == r.startFloor;
+        for (Player p : r.online()) {
+            Hero h = r.heroes.get(p.getUniqueId());
+            if (h.dead) {
+                // a fallen party member comes back for the next floor, with half health
+                h.dead = false;
+                p.setGameMode(GameMode.ADVENTURE);
+                applyStats(p, r, h);
+                p.setHealth(Math.max(1, maxHealth(p) / 2));
+            }
+            p.teleport(entrance(room, i++));
+            p.setFallDistance(0);
+            h.secondUsed = false;
+            h.hurtThisFloor = false;
+            h.chose = false;
+            h.claimed = false;
+            h.offer = null;
+            h.checkpoint = null;
+            if (newPhase) kit(p, r, h);
+            else refill(p, h);
+            if (h.lv(Up.SHIELD) > 0) p.setAbsorptionAmount(Math.max(p.getAbsorptionAmount(), 6 + 4 * (h.lv(Up.SHIELD) - 1)));
+            if (h.lv(Up.AEGIS) > 0) h.invulnUntil = tick + 80;
+            String sub = kindName(p, s);
+            p.showTitle(Title.title(Text.mm(s.theme().color + "<bold>" + tr(p, "PATRO ", "FLOOR ") + r.floor), Text.mm((newPhase ? s.theme().color + s.theme().name(Lang.of(p)) + " <dark_gray>· " : "") + "<gray>" + sub),
+                    Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2200), Duration.ofMillis(500))));
+            p.playSound(p.getLocation(), s.kind() == Kind.BOSS ? Sound.EVENT_RAID_HORN : Sound.BLOCK_IRON_DOOR_OPEN, s.kind() == Kind.BOSS ? 0.6f : 0.8f, 0.8f);
+            say(p, roomHint(p, s), roomHintEn(s));
+        }
+        r.state = State.PLAY;
+        switch (s.kind()) {
+            case WAVE -> {
+                room.waves = 2 + (r.phase() >= 2 ? 1 : 0) + (r.pos() >= 4 ? 1 : 0);
+                later(r, 30, () -> spawnWave(r));
+            }
+            case ELITE -> later(r, 30, () -> spawnElites(r));
+            case MINIBOSS -> later(r, 40, () -> spawnBoss(r, false));
+            case BOSS -> later(r, 60, () -> spawnBoss(r, true));
+            case SURVIVAL -> {
+                room.endsAt = tick + 20L * (40 + 5 * r.phase());
+                room.nextHazard = tick + 100;
+            }
+            case TRAP -> {
+                room.nextTrap = tick + 60;
+                room.nextArrows = tick + 40;
+            }
+            case PUZZLE -> {
+                if (s.simon()) {
+                    Random pr = new Random(s.seed());
+                    room.simon = new int[Math.min(8, 3 + r.phase() + r.ascension())];
+                    for (int k = 0; k < room.simon.length; k++) room.simon[k] = pr.nextInt(4);
+                    later(r, 60, () -> showSimon(r));
+                } else {
+                    room.lights = new boolean[16];
+                    java.util.Arrays.fill(room.lights, true);
+                    Random pr = new Random(s.seed());
+                    int presses = 4 + r.phase();
+                    for (int k = 0; k < presses; k++) toggle(room.lights, pr.nextInt(16));
+                    if (allOn(room.lights)) toggle(room.lights, 5);
+                    drawLights(r);
+                }
+            }
+            case PARKOUR -> {
+            }
+            case REWARD, EVENT -> openGate(r);
+        }
+        updateBars(r);
+    }
+
+    private String kindName(Player p, Spec s) {
+        boolean c = cs(p);
+        return switch (s.kind()) {
+            case WAVE -> c ? "Vlny nepřátel" : "Enemy waves";
+            case ELITE -> c ? "Elitní nepřátelé" : "Elite enemies";
+            case MINIBOSS -> (c ? "Miniboss: " : "Mini-boss: ") + (c ? TowerFoe.miniboss(s.theme()).cs() : TowerFoe.miniboss(s.theme()).en());
+            case BOSS -> (c ? "Boss: " : "Boss: ") + (c ? TowerFoe.boss(s.theme()).cs() : TowerFoe.boss(s.theme()).en());
+            case TRAP -> c ? "Chodba pastí" : "Trap corridor";
+            case PARKOUR -> c ? "Propast" : "The chasm";
+            case PUZZLE -> c ? "Hádanka" : "Puzzle";
+            case SURVIVAL -> c ? "Přežij!" : "Survive!";
+            case REWARD -> c ? "Pokladnice" : "Treasury";
+            case EVENT -> switch (s.event()) {
+                case ALTAR -> c ? "Oltář krve" : "Blood altar";
+                case MERCHANT -> c ? "Potulný obchodník" : "Wandering merchant";
+                case CURSED -> c ? "Prokletá truhla" : "Cursed chest";
+                case FOUNTAIN -> c ? "Pramen života" : "Spring of life";
+            };
+        };
+    }
+
+    private String roomHint(Player p, Spec s) {
+        return switch (s.kind()) {
+            case WAVE, ELITE -> "Poraz všechny nepřátele, pak se otevře severní brána.";
+            case MINIBOSS, BOSS -> "Sleduj zemi: každý útok bosse se předem ukáže.";
+            case TRAP -> "Proběhni chodbou k tlakové desce. Plameny a šípy se ohlásí předem.";
+            case PARKOUR -> "Přeskákej propast k severnímu břehu. Zlatý blok je checkpoint.";
+            case PUZZLE -> s.simon() ? "Zapamatuj si pořadí barev a pak na ně klikej ve stejném pořadí." : "Klikáním na dlaždice rozsviť všech 16 (každá přepne i sousední).";
+            case SURVIVAL -> "Vydrž, dokud nedoběhne čas.";
+            case REWARD -> "Vyber si jednu truhlu.";
+            case EVENT -> "Klikni na oltář uprostřed, nebo pokračuj severní branou.";
+        };
+    }
+
+    private String roomHintEn(Spec s) {
+        return switch (s.kind()) {
+            case WAVE, ELITE -> "Defeat every enemy, then the north gate opens.";
+            case MINIBOSS, BOSS -> "Watch the ground: every boss attack shows itself first.";
+            case TRAP -> "Run down the corridor to the pressure plate. Flames and arrows warn you first.";
+            case PARKOUR -> "Jump across the chasm to the north ledge. The gold block is a checkpoint.";
+            case PUZZLE -> s.simon() ? "Remember the order of the colours, then click them in the same order." : "Click the tiles to light all 16 (each one flips its neighbours too).";
+            case SURVIVAL -> "Hold out until the time runs out.";
+            case REWARD -> "Pick one chest.";
+            case EVENT -> "Click the altar in the middle, or go on through the north gate.";
+        };
+    }
+
+    private void later(Run r, long ticks, Runnable job) {
+        Room room = r.room;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (r.state != State.ENDED && r.room == room) job.run();
+        }, ticks);
+    }
+
+    // ================================================================ enemies
+
+    private int partyExtra(Run r) {
+        return Math.max(0, r.alive().size() - 1);
+    }
+
+    private List<int[]> spawnSpots(Run r, int n) {
+        List<int[]> all = new ArrayList<>(r.room.plan.spawns);
+        Collections.shuffle(all, r.rnd);
+        List<int[]> out = new ArrayList<>();
+        List<Player> ps = r.alive();
+        for (int[] s : all) {
+            if (out.size() >= n) break;
+            Location l = r.room.at(s);
+            boolean near = false;
+            for (Player p : ps) if (p.getLocation().distanceSquared(l) < 36) near = true;
+            if (!near) out.add(s);
+        }
+        for (int[] s : all) if (out.size() < n) out.add(s);
+        return out;
+    }
+
+    private void addFoe(Run r, TowerFoe f) {
+        // more players: tougher enemies
+        int extra = partyExtra(r);
+        if (extra > 0) {
+            AttributeInstance a = f.body.getAttribute(Attribute.MAX_HEALTH);
+            if (a != null) {
+                double hp = Math.min(1024, a.getBaseValue() * (1 + 0.45 * extra));
+                a.setBaseValue(hp);
+                f.body.setHealth(hp);
+                f.maxHealth = hp;
+            }
+        }
+        r.room.foes.add(f);
+        r.room.spawned++;
+        byFoe.put(f.body.getUniqueId(), r);
+        Location l = f.body.getLocation();
+        world.spawnParticle(Particle.LARGE_SMOKE, l.clone().add(0, 1, 0), 20, 0.3, 0.6, 0.3, 0.02);
+        world.spawnParticle(Particle.SOUL_FIRE_FLAME, l, 15, 0.4, 0.1, 0.4, 0.02);
+        world.playSound(l, Sound.ENTITY_EVOKER_PREPARE_SUMMON, 0.6f, 1.2f);
+    }
+
+    private void spawnWave(Run r) {
+        Room room = r.room;
+        int phase = r.phase(), asc = r.ascension();
+        int count = 2 + phase / 2 + room.wave + partyExtra(r) + (r.pos() >= 4 ? 1 : 0);
+        int fighters = Math.min(count, 1 + (phase >= 2 ? 1 : 0) + (room.wave == room.waves - 1 ? 1 : 0));
+        List<int[]> spots = spawnSpots(r, count);
+        TowerFoe.Fighter[] fs = TowerFoe.fighters(r.theme());
+        EntityType[] mobs = TowerFoe.mobs(r.theme());
+        for (int i = 0; i < spots.size(); i++) {
+            Location at = room.at(spots.get(i));
+            if (i < fighters) {
+                TowerFoe.Fighter f = fs[r.rnd.nextInt(fs.length)];
+                addFoe(r, TowerFoe.fighter(world, at, f, TowerFoe.level(phase, r.pos(), asc, Rank.NORMAL), Rank.NORMAL, phase, r.floor, asc, r.rnd, null));
+            } else addFoe(r, TowerFoe.mob(world, at, mobs[r.rnd.nextInt(mobs.length)], Rank.NORMAL, phase, r.floor, asc));
+        }
+        room.wave++;
+        for (Player p : r.online())
+            p.sendActionBar(Text.mm(tr(p, "<red>Vlna " + room.wave + "/" + room.waves, "<red>Wave " + room.wave + "/" + room.waves)));
+    }
+
+    private void spawnElites(Run r) {
+        Room room = r.room;
+        int phase = r.phase(), asc = r.ascension();
+        TowerFoe.Fighter[] fs = TowerFoe.fighters(r.theme());
+        EntityType[] mobs = TowerFoe.mobs(r.theme());
+        List<int[]> spots = spawnSpots(r, 5);
+        int elites = 1 + (phase >= 3 ? 1 : 0);
+        int k = 0;
+        for (int i = 0; i < elites; i++)
+            addFoe(r, TowerFoe.fighter(world, room.at(spots.get(k++ % spots.size())), fs[r.rnd.nextInt(fs.length)], TowerFoe.level(phase, r.pos(), asc, Rank.ELITE), Rank.ELITE, phase, r.floor, asc, r.rnd, null));
+        if (phase >= 1) addFoe(r, TowerFoe.mob(world, room.at(spots.get(k++ % spots.size())), mobs[r.rnd.nextInt(mobs.length)], Rank.ELITE, phase, r.floor, asc));
+        for (int i = 0; i < 2; i++) addFoe(r, TowerFoe.mob(world, room.at(spots.get(k++ % spots.size())), mobs[r.rnd.nextInt(mobs.length)], Rank.NORMAL, phase, r.floor, asc));
+    }
+
+    private void spawnBoss(Run r, boolean boss) {
+        Room room = r.room;
+        int phase = r.phase(), asc = r.ascension();
+        TowerFoe.BossDef def = boss ? TowerFoe.boss(r.theme()) : TowerFoe.miniboss(r.theme());
+        Rank rank = boss ? Rank.BOSS : Rank.MINIBOSS;
+        Location at = room.at(TowerBuild.MID + 0.5, boss ? 2 : 1, boss ? 7.5 : 10.5);
+        at.setYaw(0);
+        TowerFoe f = TowerFoe.fighter(world, at, def.fighter(), TowerFoe.level(phase, r.pos(), asc, rank), rank, phase, r.floor, asc, r.rnd, def.cs());
+        Collections.addAll(f.abilities, def.abilities());
+        // the first move comes after a few seconds of plain fighting
+        for (int i = 0; i < f.cooldown.length; i++) f.cooldown[i] = tick + 80 + i * 40L;
+        addFoe(r, f);
+        world.strikeLightningEffect(at);
+        world.spawnParticle(Particle.EXPLOSION_EMITTER, at, 1);
+        for (Player p : r.online()) {
+            p.showTitle(Title.title(Text.mm(r.theme().color + "<bold>" + PackIcons.title(cs(p) ? def.cs().toUpperCase() : def.en().toUpperCase())),
+                    Text.mm(tr(p, boss ? "<gray>Strážce této fáze" : "<gray>Silný protivník", boss ? "<gray>Keeper of this phase" : "<gray>A strong opponent")),
+                    Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(500))));
+            p.playSound(p.getLocation(), boss ? Sound.ENTITY_WITHER_SPAWN : Sound.ENTITY_RAVAGER_ROAR, 0.6f, 1f);
+        }
+        if (!boss || phase < 1) return;
+        // bosses come with guards from the second phase on
+        EntityType[] mobs = TowerFoe.mobs(r.theme());
+        for (int[] s : spawnSpots(r, 1 + phase / 2)) addFoe(r, TowerFoe.mob(world, room.at(s), mobs[r.rnd.nextInt(mobs.length)], Rank.NORMAL, phase, r.floor, asc));
+    }
+
+    private void removeFoe(Run r, TowerFoe f) {
+        r.room.foes.remove(f);
+        byFoe.remove(f.body.getUniqueId());
+        f.remove();
+    }
+
+    private TowerFoe foeOf(Entity e) {
+        Run r = byFoe.get(e.getUniqueId());
+        if (r == null || r.room == null) return null;
+        for (TowerFoe f : r.room.foes) if (f.body.getUniqueId().equals(e.getUniqueId())) return f;
+        return null;
+    }
+
+    /** A foe is down: its coins to the one who killed it (a boss's to everyone). */
+    private void killed(Run r, TowerFoe f, Player killer) {
+        Location l = f.body.getLocation();
+        removeFoe(r, f);
+        world.spawnParticle(Particle.POOF, l.clone().add(0, 1, 0), 25, 0.3, 0.6, 0.3, 0.04);
+        world.playSound(l, f.bot != null ? Sound.ENTITY_PLAYER_DEATH : Sound.ENTITY_GENERIC_DEATH, 0.7f, 1f);
+        int phase = r.phase();
+        double coins = switch (f.rank) {
+            case NORMAL -> f.bot != null ? 2 : 1;
+            case ELITE -> 6;
+            case MINIBOSS -> 20 + 4 * phase;
+            case BOSS -> 30 + 20 * phase;
+        } * (1 + 0.5 * r.ascension());
+        if (f.rank == Rank.BOSS || f.rank == Rank.MINIBOSS) {
+            for (Player p : r.online()) r.heroes.get(p.getUniqueId()).pot += coins;
+            if (f.rank == Rank.BOSS) {
+                r.bosses++;
+                for (Player p : r.online()) {
+                    data.of(p).bosses++;
+                    p.showTitle(Title.title(Text.mm("<gold><bold>" + PackIcons.title(tr(p, "BOSS PORAŽEN", "BOSS DEFEATED"))), Text.mm("<gray>" + f.name),
+                            Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(600))));
+                    Sfx.play(p, Sfx.VICTORY, 0.8f, 1f);
+                }
+                world.spawnParticle(Particle.TOTEM_OF_UNDYING, l.clone().add(0, 1, 0), 120, 0.6, 1, 0.6, 0.5);
+                plugin.discord().gameLog("🗼 `[Roguelike Tower]` " + String.join(", ", r.online().stream().map(Player::getName).toList()) + " porazil(a) bosse **" + f.name + "** (patro " + r.floor + ")");
+            }
+        } else if (killer != null) {
+            Hero h = r.heroes.get(killer.getUniqueId());
+            if (h != null) h.pot += coins;
+        }
+        if (killer != null) {
+            Hero h = r.heroes.get(killer.getUniqueId());
+            if (h != null) {
+                h.kills++;
+                data.of(killer).kills++;
+                if (h.lv(Up.MIDAS) > 0) heal(killer, 2);
+            }
+        }
+        data.markDirty();
+    }
+
+    // ================================================================ every tick
+
+    private void tick() {
+        tick++;
+        for (Run r : new ArrayList<>(runs)) {
+            if (r.state == State.ENDED || r.room == null) continue;
+            Room room = r.room;
+            List<Player> alive = r.alive();
+            // the fighters' bodies: every tick, like Duels
+            for (TowerFoe f : new ArrayList<>(room.foes)) {
+                if (f.bot == null) continue;
+                if (!f.alive()) continue;
+                Player t = f.nearest(alive);
+                f.bot.tick(t, t == null ? -1000 : swings.getOrDefault(t.getUniqueId(), -1000L));
+            }
+            if (tick % 5 != 0) continue;
+            for (Player p : r.online()) heroTick(r, p);
+            if (r.state == State.PLAY) roomTick(r, alive);
+            if (r.state == State.CHOOSE && tick >= r.chooseUntil) {
+                for (Player p : r.online()) {
+                    Hero h = r.heroes.get(p.getUniqueId());
+                    if (!h.chose && h.offer != null && !h.offer.isEmpty()) pick(p, r, h, h.offer.get(0));
+                }
+                allChose(r);
+            }
+            if (tick % 10 == 0) updateBars(r);
+        }
+    }
+
+    private void heroTick(Run r, Player p) {
+        Hero h = r.heroes.get(p.getUniqueId());
+        if (h == null) return;
+        // a ranked run stays fair: no creative, no flying given by the team
+        if (r.ranked && !h.dead && (p.getGameMode() != GameMode.ADVENTURE || p.isFlying() && h.lv(Up.JUMP) == 0)) {
+            r.ranked = false;
+            say(p, "<red>Run už není na žebříčku (změněný herní režim).", "<red>This run is no longer ranked (game mode changed).");
+        }
+        if (h.dead) return;
+        if (p.getFoodLevel() != 17) p.setFoodLevel(17);
+        int regen = h.lv(Up.REGEN);
+        if (regen > 0 && tick >= h.regenAt) {
+            h.regenAt = tick + (regen == 1 ? 120 : regen == 2 ? 80 : 60);
+            heal(p, 1);
+        }
+        if (h.lv(Up.JUMP) > 0 && p.isOnGround() && !p.getAllowFlight()) p.setAllowFlight(true);
+        if (h.lv(Up.AEGIS) > 0 && !p.hasPotionEffect(PotionEffectType.RESISTANCE))
+            p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, PotionEffect.INFINITE_DURATION, 0, false, false, true));
+        Room room = r.room;
+        Location l = p.getLocation();
+        // out of the room somehow (a glitch, a pearl): back to the entrance
+        if (r.state != State.BUILDING && !room.inside(l) && p.getGameMode() != GameMode.SPECTATOR) {
+            p.teleport(entrance(room, 0));
+            return;
+        }
+        double lz = room.lz(l), ly = l.getY() - room.oy;
+        if (room.spec.kind() == Kind.PARKOUR && r.state == State.PLAY) {
+            int[] cp = room.plan.checkpoint;
+            if (cp != null && h.checkpoint == null && Math.abs(room.lx(l) - cp[0] - 0.5) < 1.8 && Math.abs(lz - cp[2] - 0.5) < 1.2 && Math.abs(ly - cp[1]) < 0.6) {
+                h.checkpoint = cp;
+                p.playSound(l, Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 1.6f);
+                p.sendActionBar(Text.mm(tr(p, "<gold>Checkpoint!", "<gold>Checkpoint!")));
+            }
+            if (ly < -1.5) {
+                Location back = h.checkpoint != null ? room.at(h.checkpoint) : entrance(room, 0);
+                back.setYaw(180);
+                p.teleport(back);
+                p.setFallDistance(0);
+                p.setFireTicks(0);
+                special = true;
+                try {
+                    p.damage(3);
+                } finally {
+                    special = false;
+                }
+                h.hurtThisFloor = true;
+            } else if (lz < 4.5 && ly >= 0.5 && p.isOnGround()) clear(r);
+        }
+        if (room.spec.kind() == Kind.TRAP && r.state == State.PLAY && lz < 4.5) clear(r);
+        boolean inVestibule = lz < -0.5 && Math.abs(room.lx(l) - TowerBuild.MID - 0.5) < 3;
+        // treasuries and events: walking on is the end of the room
+        if (inVestibule && r.state == State.PLAY && (room.spec.kind() == Kind.REWARD || room.spec.kind() == Kind.EVENT) && !room.ambush) clear(r);
+        if (r.state == State.READY && inVestibule) advance(r);
+    }
+
+    private void roomTick(Run r, List<Player> alive) {
+        Room room = r.room;
+        // foes that left the room (an enderman's jump, a knock into a pit): back in
+        for (TowerFoe f : new ArrayList<>(room.foes)) {
+            if (!f.alive()) {
+                removeFoe(r, f);
+                continue;
+            }
+            Location fl = f.body.getLocation();
+            if (!room.inside(fl) || fl.getY() < room.oy - 3) {
+                List<int[]> s = spawnSpots(r, 1);
+                if (!s.isEmpty()) f.body.teleport(room.at(s.get(0)));
+            }
+            f.aim(alive);
+            if (!f.abilities.isEmpty()) bossTick(r, f, alive);
+        }
+        Kind k = room.spec.kind();
+        switch (k) {
+            case WAVE -> {
+                if (room.spawned > 0 && room.foes.isEmpty()) {
+                    if (room.wave < room.waves) spawnWave(r);
+                    else clear(r);
+                }
+            }
+            case ELITE, MINIBOSS, BOSS -> {
+                if (room.spawned > 0 && room.foes.isEmpty()) clear(r);
+            }
+            case EVENT -> {
+                if (room.ambush && room.foes.isEmpty()) {
+                    room.ambush = false;
+                    openGate(r);
+                    for (Player p : r.online()) offer(p, r, r.heroes.get(p.getUniqueId()), Rarity.RARE, tr(p, "Přepadení odraženo", "Ambush beaten"));
+                }
+            }
+            case SURVIVAL -> survivalTick(r, alive);
+            case TRAP -> trapTick(r, alive);
+            default -> {
+            }
+        }
+    }
+
+    private void survivalTick(Run r, List<Player> alive) {
+        Room room = r.room;
+        if (tick >= room.endsAt) {
+            for (TowerFoe f : new ArrayList<>(room.foes)) {
+                world.spawnParticle(Particle.POOF, f.body.getLocation().add(0, 1, 0), 15, 0.3, 0.5, 0.3, 0.03);
+                removeFoe(r, f);
+            }
+            clear(r);
+            return;
+        }
+        int cap = 4 + r.phase() + partyExtra(r) * 2;
+        if (tick % 60 == 0 && room.foes.size() < cap) {
+            int phase = r.phase(), asc = r.ascension();
+            List<int[]> s = spawnSpots(r, 1);
+            if (!s.isEmpty()) {
+                if (r.rnd.nextInt(4) == 0) {
+                    TowerFoe.Fighter[] fs = TowerFoe.fighters(r.theme());
+                    addFoe(r, TowerFoe.fighter(world, room.at(s.get(0)), fs[r.rnd.nextInt(fs.length)], TowerFoe.level(phase, r.pos(), asc, Rank.NORMAL), Rank.NORMAL, phase, r.floor, asc, r.rnd, null));
+                } else {
+                    EntityType[] mobs = TowerFoe.mobs(r.theme());
+                    addFoe(r, TowerFoe.mob(world, room.at(s.get(0)), mobs[r.rnd.nextInt(mobs.length)], Rank.NORMAL, phase, r.floor, asc));
+                }
+            }
+        }
+        // lightning from the ceiling: the circle first, then the strike
+        if (tick >= room.nextHazard && !alive.isEmpty()) {
+            room.nextHazard = tick + Math.max(50, 100 - r.phase() * 10);
+            Player t = alive.get(r.rnd.nextInt(alive.size()));
+            Location c = t.getLocation().clone();
+            c.setY(Math.floor(c.getY()));
+            double str = TowerFoe.strength(r.phase(), r.ascension());
+            telegraph(r, 30, 4, () -> TowerFoe.ring(world, c, 1.6, TowerFoe.WHITE), () -> {
+                world.strikeLightningEffect(c);
+                for (Player p : r.alive()) if (p.getLocation().distanceSquared(c) < 2.6 * 2.6) hit(r, null, p, 5 * str);
+            });
+        }
+    }
+
+    private void trapTick(Run r, List<Player> alive) {
+        Room room = r.room;
+        double str = TowerFoe.strength(r.phase(), r.ascension());
+        if (tick >= room.nextTrap) {
+            room.nextTrap = tick + Math.max(40, 70 - r.phase() * 6);
+            // every other row of vents, alternating; the smoke shows them a second before
+            int parity = (int) (tick / 70 % 2);
+            List<int[]> rows = new ArrayList<>();
+            Set<Integer> zs = new java.util.TreeSet<>();
+            for (int[] v : room.plan.vents) zs.add(v[2]);
+            int i = 0;
+            for (int z : zs) if (i++ % 2 == parity) for (int[] v : room.plan.vents) if (v[2] == z) rows.add(v);
+            telegraph(r, 24, 4, () -> {
+                for (int[] v : rows) world.spawnParticle(Particle.SMOKE, room.at(v[0] + 0.5, v[1] + 0.1, v[2] + 0.5), 1, 0.2, 0, 0.2, 0.01);
+            }, () -> {
+                for (int[] v : rows) world.spawnParticle(Particle.FLAME, room.at(v[0] + 0.5, v[1] + 0.2, v[2] + 0.5), 6, 0.2, 0.9, 0.2, 0.02);
+                if (!rows.isEmpty()) world.playSound(room.at(rows.get(0)), Sound.ITEM_FIRECHARGE_USE, 0.7f, 0.8f);
+                Set<Integer> hot = new HashSet<>();
+                for (int[] v : rows) hot.add(v[2]);
+                for (Player p : r.alive()) {
+                    double lz = room.lz(p.getLocation()), ly = p.getLocation().getY() - room.oy;
+                    for (int z : hot)
+                        if (Math.abs(lz - z - 0.5) < 0.9 && ly < 3) {
+                            hit(r, null, p, 4 * str);
+                            p.setFireTicks(40);
+                            break;
+                        }
+                }
+            });
+        }
+        if (tick >= room.nextArrows) {
+            room.nextArrows = tick + Math.max(18, 30 - r.phase() * 2);
+            for (int[] s : room.plan.arrowSlits) {
+                if (r.rnd.nextInt(3) == 0) continue;
+                Location from = room.at(s[0] + 0.5, s[1] + 0.5, s[2] + 0.5);
+                Arrow a = world.spawnArrow(from, new Vector(s[3], 0.02, 0), 1.4f, 2f);
+                a.setDamage(1.5 * str + 0.5);
+                a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
+                a.addScoreboardTag("tower_trap");
+                world.playSound(from, Sound.BLOCK_DISPENSER_LAUNCH, 0.5f, 1.2f);
+            }
+        }
+    }
+
+    /** Draws {@code show} every {@code every} ticks for {@code ticks}, then runs {@code then} (if the room is still on). */
+    private void telegraph(Run r, int ticks, int every, Runnable show, Runnable then) {
+        Room room = r.room;
+        for (int t = 0; t < ticks; t += every) Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (r.room == room && r.state == State.PLAY) show.run();
+        }, t);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (r.room == room && r.state == State.PLAY) then.run();
+        }, ticks);
+    }
+
+    // ================================================================ bosses
+
+    private void bossTick(Run r, TowerFoe f, List<Player> alive) {
+        double hp = f.body.getHealth() / Math.max(1, f.maxHealth);
+        int stage = hp < 0.33 ? 2 : hp < 0.66 ? 1 : 0;
+        if (stage > f.stage) {
+            f.stage = stage;
+            world.playSound(f.body.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 1f, 0.7f + 0.15f * stage);
+            world.spawnParticle(Particle.ANGRY_VILLAGER, f.body.getLocation().add(0, 2.2, 0), 8, 0.4, 0.3, 0.4);
+            for (Player p : r.online())
+                p.sendActionBar(Text.mm(tr(p, "<red><bold>" + f.name + " zuří! <gray>(fáze " + (stage + 1) + ")", "<red><bold>" + f.name + " is enraged! <gray>(phase " + (stage + 1) + ")")));
+            if (stage == 2) {
+                f.body.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, PotionEffect.INFINITE_DURATION, 0, false, true));
+                if (f.rank == Rank.BOSS && r.theme() == Theme.CROWN) f.body.setAbsorptionAmount(16);
+            }
+            if (f.abilities.contains(Ability.RALLY)) f.cooldown[f.abilities.indexOf(Ability.RALLY)] = 0;
+            if (f.abilities.contains(Ability.MIRROR)) f.cooldown[f.abilities.indexOf(Ability.MIRROR)] = 0;
+        }
+        if (tick < f.busyUntil || alive.isEmpty() || tick % 20 != 0) return;
+        if (r.rnd.nextDouble() > 0.45 + 0.15 * f.stage) return;
+        List<Integer> ready = new ArrayList<>();
+        for (int i = 0; i < f.abilities.size(); i++) {
+            Ability a = f.abilities.get(i);
+            if (tick < f.cooldown[i]) continue;
+            if (a == Ability.MIRROR && f.stage == 0) continue;
+            if (a == Ability.RALLY && f.stage == 0 && f.rank == Rank.BOSS) continue;
+            ready.add(i);
+        }
+        if (ready.isEmpty()) return;
+        int i = ready.get(r.rnd.nextInt(ready.size()));
+        Ability a = f.abilities.get(i);
+        f.cooldown[i] = tick + (long) (a.cooldown * (1 - 0.15 * f.stage));
+        f.busyUntil = tick + 40;
+        ability(r, f, a, alive);
+    }
+
+    private void hit(Run r, TowerFoe f, Player p, double dmg) {
+        special = true;
+        try {
+            if (f != null) p.damage(dmg, f.body);
+            else p.damage(dmg);
+        } finally {
+            special = false;
+        }
+    }
+
+    private void ability(Run r, TowerFoe f, Ability a, List<Player> alive) {
+        LivingEntity b = f.body;
+        double str = f.damage;
+        Player target = f.nearest(alive);
+        if (target == null) return;
+        switch (a) {
+            case CHARGE -> {
+                Location to = target.getLocation().clone();
+                world.playSound(b.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 1f, 1.3f);
+                telegraph(r, 20, 3, () -> TowerFoe.line(world, b.getLocation(), to, TowerFoe.RED), () -> {
+                    if (!f.alive()) return;
+                    Vector v = to.toVector().subtract(b.getLocation().toVector()).setY(0);
+                    if (v.lengthSquared() < 0.1) return;
+                    b.setVelocity(v.normalize().multiply(1.6).setY(0.25));
+                    world.playSound(b.getLocation(), Sound.ENTITY_HORSE_GALLOP, 1f, 0.8f);
+                    Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                        if (!f.alive()) return;
+                        for (Player p : r.alive())
+                            if (p.getLocation().distanceSquared(b.getLocation()) < 2.4 * 2.4) {
+                                hit(r, f, p, 6 * str);
+                                p.setVelocity(p.getLocation().toVector().subtract(b.getLocation().toVector()).setY(0).normalize().multiply(1.1).setY(0.5));
+                            }
+                    }, 8L);
+                });
+            }
+            case RALLY -> {
+                int phase = r.phase(), asc = r.ascension();
+                EntityType[] mobs = TowerFoe.mobs(r.theme());
+                world.playSound(b.getLocation(), Sound.EVENT_RAID_HORN, 0.6f, 1.2f);
+                for (int[] s : spawnSpots(r, 2 + (f.rank == Rank.BOSS ? 1 : 0)))
+                    addFoe(r, TowerFoe.mob(world, r.room.at(s), mobs[r.rnd.nextInt(mobs.length)], Rank.NORMAL, phase, r.floor, asc));
+            }
+            case TIDE -> {
+                world.playSound(b.getLocation(), Sound.AMBIENT_UNDERWATER_ENTER, 1f, 0.8f);
+                telegraph(r, 26, 3, () -> TowerFoe.ring(world, b.getLocation(), 4.5, TowerFoe.BLUE), () -> {
+                    if (!f.alive()) return;
+                    world.spawnParticle(Particle.SPLASH, b.getLocation().add(0, 0.5, 0), 120, 2.5, 0.3, 2.5, 0.2);
+                    world.playSound(b.getLocation(), Sound.ENTITY_PLAYER_SPLASH_HIGH_SPEED, 1f, 0.7f);
+                    for (Player p : r.alive())
+                        if (p.getLocation().distanceSquared(b.getLocation()) < 4.5 * 4.5) {
+                            hit(r, f, p, 5 * str);
+                            p.setVelocity(p.getLocation().toVector().subtract(b.getLocation().toVector()).setY(0).normalize().multiply(1.2).setY(0.45));
+                            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 1));
+                        }
+                });
+            }
+            case VOLLEY -> {
+                world.playSound(b.getLocation(), Sound.ITEM_CROSSBOW_LOADING_MIDDLE, 1f, 0.8f);
+                Location to = target.getEyeLocation().clone();
+                telegraph(r, 14, 4, () -> world.spawnParticle(Particle.CRIT, b.getEyeLocation(), 6, 0.3, 0.3, 0.3, 0.05), () -> {
+                    if (!f.alive()) return;
+                    Vector base = to.toVector().subtract(b.getEyeLocation().toVector());
+                    for (int k = -2; k <= 2; k++) TowerFoe.slowArrow(b, base.clone().rotateAroundY(Math.toRadians(k * 12)));
+                });
+            }
+            case MIST -> {
+                List<int[]> far = new ArrayList<>(r.room.plan.spawns);
+                Collections.shuffle(far, r.rnd);
+                int[] spot = null;
+                for (int[] s : far) {
+                    Location l = r.room.at(s);
+                    boolean ok = true;
+                    for (Player p : alive) if (p.getLocation().distanceSquared(l) < 64) ok = false;
+                    if (ok) { spot = s; break; }
+                }
+                if (spot == null) return;
+                Location to = r.room.at(spot);
+                world.playSound(b.getLocation(), Sound.ENTITY_ILLUSIONER_PREPARE_MIRROR, 1f, 1f);
+                telegraph(r, 20, 2, () -> {
+                    world.spawnParticle(Particle.CLOUD, b.getLocation().add(0, 1, 0), 6, 0.3, 0.6, 0.3, 0.01);
+                    world.spawnParticle(Particle.REVERSE_PORTAL, to.clone().add(0, 1, 0), 10, 0.3, 0.6, 0.3, 0.02);
+                }, () -> {
+                    if (!f.alive()) return;
+                    world.spawnParticle(Particle.LARGE_SMOKE, b.getLocation().add(0, 1, 0), 30, 0.3, 0.6, 0.3, 0.02);
+                    b.teleport(to);
+                    world.playSound(to, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 1f, 1f);
+                });
+            }
+            case SLAM -> {
+                if (!b.isOnGround()) return;
+                b.setVelocity(new Vector(0, 1.05, 0));
+                world.playSound(b.getLocation(), Sound.ENTITY_WARDEN_ATTACK_IMPACT, 0.8f, 0.6f);
+                Location ground = b.getLocation().clone();
+                long until = tick + 60;
+                Bukkit.getScheduler().runTaskTimer(plugin, task -> {
+                    if (!f.alive() || r.state != State.PLAY || tick > until) {
+                        task.cancel();
+                        return;
+                    }
+                    Location c = b.getLocation().clone();
+                    c.setY(ground.getY());
+                    TowerFoe.ring(world, c, 5, TowerFoe.ORANGE);
+                    if (tick > until - 52 && b.isOnGround()) {
+                        task.cancel();
+                        world.spawnParticle(Particle.EXPLOSION, b.getLocation(), 4, 1.5, 0.2, 1.5);
+                        world.spawnParticle(Particle.BLOCK, b.getLocation(), 60, 2.5, 0.1, 2.5, b.getLocation().subtract(0, 1, 0).getBlock().getBlockData());
+                        world.playSound(b.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 0.7f);
+                        for (Player p : r.alive())
+                            if (p.getLocation().distanceSquared(b.getLocation()) < 25 && p.isOnGround()) {
+                                hit(r, f, p, 7 * str);
+                                p.setVelocity(new Vector(0, 0.8, 0));
+                            }
+                    }
+                }, 6L, 2L);
+            }
+            case FIRE_LANES -> {
+                world.playSound(b.getLocation(), Sound.ENTITY_BLAZE_SHOOT, 1f, 0.6f);
+                List<Location[]> lanes = new ArrayList<>();
+                for (Player p : alive) {
+                    Location from = b.getLocation().clone();
+                    Vector d = p.getLocation().toVector().subtract(from.toVector()).setY(0);
+                    if (d.lengthSquared() < 0.1) continue;
+                    Location to = from.clone().add(d.normalize().multiply(13));
+                    lanes.add(new Location[]{from, to});
+                }
+                telegraph(r, 26, 3, () -> {
+                    for (Location[] l : lanes) TowerFoe.line(world, l[0], l[1], TowerFoe.ORANGE);
+                }, () -> {
+                    for (Location[] l : lanes) {
+                        Vector d = l[1].toVector().subtract(l[0].toVector());
+                        double len = d.length();
+                        d.multiply(1 / len);
+                        for (double t = 0; t < len; t += 0.7) world.spawnParticle(Particle.FLAME, l[0].clone().add(d.clone().multiply(t)).add(0, 0.3, 0), 3, 0.1, 0.5, 0.1, 0.02);
+                        for (Player p : r.alive()) if (distToSegment(p.getLocation(), l[0], l[1]) < 1.3) {
+                            hit(r, f, p, 6 * str);
+                            p.setFireTicks(60);
+                        }
+                    }
+                    world.playSound(b.getLocation(), Sound.ITEM_FIRECHARGE_USE, 1f, 0.6f);
+                });
+            }
+            case METEORS -> {
+                List<Location> spots = new ArrayList<>();
+                for (Player p : alive) spots.add(p.getLocation().clone());
+                List<int[]> extra = spawnSpots(r, 2);
+                for (int[] s : extra) spots.add(r.room.at(s));
+                world.playSound(b.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1f, 1.6f);
+                telegraph(r, 32, 3, () -> {
+                    for (Location s : spots) TowerFoe.ring(world, s, 2, TowerFoe.PURPLE);
+                }, () -> {
+                    for (Location s : spots) {
+                        for (int y = 0; y < 8; y++) world.spawnParticle(Particle.END_ROD, s.clone().add(0, y, 0), 2, 0.1, 0.1, 0.1, 0.01);
+                        world.spawnParticle(Particle.EXPLOSION, s, 1);
+                        world.playSound(s, Sound.ENTITY_GENERIC_EXPLODE, 0.6f, 1.4f);
+                        for (Player p : r.alive()) if (p.getLocation().distanceSquared(s) < 2.3 * 2.3) hit(r, f, p, 7 * str);
+                    }
+                });
+            }
+            case GRAVITY -> {
+                world.playSound(b.getLocation(), Sound.BLOCK_PORTAL_TRIGGER, 0.6f, 1.6f);
+                telegraph(r, 20, 2, () -> world.spawnParticle(Particle.PORTAL, b.getLocation().add(0, 1, 0), 40, 4, 1, 4, 0.5), () -> {
+                    for (int t = 0; t < 30; t += 2) Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                        if (!f.alive()) return;
+                        for (Player p : r.alive()) {
+                            Vector d = b.getLocation().toVector().subtract(p.getLocation().toVector());
+                            if (d.lengthSquared() < 100 && d.lengthSquared() > 4) p.setVelocity(p.getVelocity().add(d.normalize().multiply(0.22)));
+                        }
+                    }, t);
+                    Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                        if (!f.alive()) return;
+                        world.spawnParticle(Particle.REVERSE_PORTAL, b.getLocation().add(0, 1, 0), 100, 2, 1, 2, 0.3);
+                        world.playSound(b.getLocation(), Sound.ENTITY_ENDERMAN_SCREAM, 0.8f, 0.6f);
+                        for (Player p : r.alive()) if (p.getLocation().distanceSquared(b.getLocation()) < 3.5 * 3.5) hit(r, f, p, 5 * str);
+                    }, 32L);
+                });
+            }
+            case SLASH -> {
+                Location from = b.getLocation().clone();
+                Vector d = target.getLocation().toVector().subtract(from.toVector()).setY(0);
+                if (d.lengthSquared() < 0.1) return;
+                Location to = from.clone().add(d.normalize().multiply(11));
+                world.playSound(from, Sound.ITEM_TRIDENT_RETURN, 1f, 0.6f);
+                telegraph(r, 18, 2, () -> TowerFoe.line(world, from, to, TowerFoe.RED), () -> {
+                    Vector dd = to.toVector().subtract(from.toVector()).multiply(1 / 11.0);
+                    for (double t = 0; t < 11; t += 1) world.spawnParticle(Particle.SWEEP_ATTACK, from.clone().add(dd.clone().multiply(t)).add(0, 1, 0), 1);
+                    world.playSound(from, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1f, 0.6f);
+                    for (Player p : r.alive()) if (distToSegment(p.getLocation(), from, to) < 1.4) hit(r, f, p, 8 * str);
+                });
+            }
+            case MIRROR -> {
+                world.playSound(b.getLocation(), Sound.ENTITY_ILLUSIONER_CAST_SPELL, 1f, 1f);
+                for (int[] s : spawnSpots(r, 2)) {
+                    TowerFoe m = TowerFoe.fighter(world, r.room.at(s), TowerFoe.Fighter.DUELIST, DuelBot.Level.HARD, Rank.NORMAL, r.phase(), r.floor, r.ascension(), r.rnd, tr(target, "Zrcadlový odraz", "Mirror image"));
+                    addFoe(r, m);
+                }
+            }
+            case LIGHTNING -> {
+                List<Integer> rows = new ArrayList<>();
+                for (Player p : alive) rows.add((int) Math.floor(r.room.lz(p.getLocation())));
+                rows.add(3 + r.rnd.nextInt(24));
+                Room room = r.room;
+                world.playSound(b.getLocation(), Sound.ITEM_TRIDENT_THUNDER, 0.6f, 1.4f);
+                telegraph(r, 30, 4, () -> {
+                    for (int z : rows) TowerFoe.line(world, room.at(2, 1, z + 0.5), room.at(TowerBuild.SIZE - 2, 1, z + 0.5), TowerFoe.WHITE);
+                }, () -> {
+                    for (int z : rows) {
+                        for (int x = 3; x < TowerBuild.SIZE - 2; x += 4) world.strikeLightningEffect(room.at(x + 0.5, 1, z + 0.5));
+                        for (Player p : r.alive()) if (Math.abs(room.lz(p.getLocation()) - z - 0.5) < 1.5) hit(r, f, p, 6 * str);
+                    }
+                });
+            }
+        }
+    }
+
+    private static double distToSegment(Location p, Location a, Location b) {
+        double ax = a.getX(), az = a.getZ(), bx = b.getX(), bz = b.getZ(), px = p.getX(), pz = p.getZ();
+        double dx = bx - ax, dz = bz - az, len = dx * dx + dz * dz;
+        double t = len == 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len));
+        return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+    }
+
+    // ================================================================ puzzles
+
+    private static void toggle(boolean[] l, int i) {
+        int x = i % 4, z = i / 4;
+        l[i] = !l[i];
+        if (x > 0) l[i - 1] = !l[i - 1];
+        if (x < 3) l[i + 1] = !l[i + 1];
+        if (z > 0) l[i - 4] = !l[i - 4];
+        if (z < 3) l[i + 4] = !l[i + 4];
+    }
+
+    private static boolean allOn(boolean[] l) {
+        for (boolean b : l) if (!b) return false;
+        return true;
+    }
+
+    private void drawLights(Run r) {
+        Room room = r.room;
+        TowerBuild.Palette pal = room.spec.theme().palette();
+        // the plan lists the tiles column by column: i = x * 4 + z
+        for (int i = 0; i < 16; i++) {
+            int[] t = room.plan.tiles.get(i);
+            world.getBlockAt(room.ox + t[0], room.oy + t[1], room.oz + t[2]).setType(room.lights[tileIndex(i)] ? pal.puzzleOn : pal.puzzleOff, false);
+        }
+    }
+
+    /** Plan order (x outer, z inner) to the grid index (z * 4 + x). */
+    private static int tileIndex(int planIndex) {
+        int x = planIndex / 4, z = planIndex % 4;
+        return z * 4 + x;
+    }
+
+    private void showSimon(Run r) {
+        Room room = r.room;
+        room.simonPos = 0;
+        room.simonShowUntil = tick + room.simon.length * 16L + 10;
+        for (Player p : r.online()) p.sendActionBar(Text.mm(tr(p, "<yellow>Dívej se...", "<yellow>Watch...")));
+        for (int k = 0; k < room.simon.length; k++) {
+            int c = room.simon[k];
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (r.room != room) return;
+                flash(room, c);
+            }, 10L + k * 16L);
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (r.room == room) for (Player p : r.online()) p.sendActionBar(Text.mm(tr(p, "<green>Teď ty! Klikej na barvy.", "<green>Your turn! Click the colours.")));
+        }, room.simonShowUntil - tick);
+    }
+
+    private static final float[] SIMON_PITCH = {0.7f, 0.95f, 1.2f, 1.5f};
+
+    private void flash(Room room, int c) {
+        int[] s = null;
+        for (int[] x : room.plan.chests) if (x[3] == c) s = x;
+        if (s == null) return;
+        Block lamp = world.getBlockAt(room.ox + s[0], room.oy + s[1] + 1, room.oz + s[2]);
+        BlockData on = Material.REDSTONE_LAMP.createBlockData();
+        ((Lightable) on).setLit(true);
+        lamp.setBlockData(on, false);
+        world.playSound(lamp.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, SIMON_PITCH[c]);
+        world.spawnParticle(Particle.END_ROD, lamp.getLocation().add(0.5, 0.5, 1.2), 8, 0.2, 0.2, 0.1, 0.01);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> lamp.setBlockData(Material.REDSTONE_LAMP.createBlockData(), false), 10L);
+    }
+
+    private void puzzleClick(Player p, Run r, Block b) {
+        Room room = r.room;
+        int lx = b.getX() - room.ox, ly = b.getY() - room.oy, lz = b.getZ() - room.oz;
+        if (room.spec.simon()) {
+            if (room.simon == null || tick < room.simonShowUntil) return;
+            for (int[] s : room.plan.chests) {
+                if (s[0] != lx || s[2] != lz || (ly != s[1] && ly != s[1] + 1)) continue;
+                flash(room, s[3]);
+                if (room.simon[room.simonPos] == s[3]) {
+                    room.simonPos++;
+                    if (room.simonPos >= room.simon.length) {
+                        data.of(p).puzzles++;
+                        clear(r);
+                    }
+                } else {
+                    // a mistake: guards come and the sequence plays again
+                    for (Player o : r.online()) say(o, "<red>Špatně! Hádanka přivolala stráže.", "<red>Wrong! The puzzle called the guards.");
+                    world.playSound(b.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
+                    EntityType[] mobs = TowerFoe.mobs(r.theme());
+                    for (int[] sp : spawnSpots(r, 2)) addFoe(r, TowerFoe.mob(world, room.at(sp), mobs[r.rnd.nextInt(mobs.length)], Rank.NORMAL, r.phase(), r.floor, r.ascension()));
+                    room.simonShowUntil = tick + 1000;
+                    later(r, 40, () -> showSimon(r));
+                }
+                return;
+            }
+        } else if (room.lights != null) {
+            for (int i = 0; i < room.plan.tiles.size(); i++) {
+                int[] t = room.plan.tiles.get(i);
+                if (t[0] != lx || t[1] != ly || t[2] != lz) continue;
+                toggle(room.lights, tileIndex(i));
+                drawLights(r);
+                world.playSound(b.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
+                if (allOn(room.lights)) {
+                    data.of(p).puzzles++;
+                    clear(r);
+                }
+                return;
+            }
+        }
+    }
+
+    // ================================================================ a cleared floor
+
+    private void openGate(Run r) {
+        Room room = r.room;
+        for (int x = TowerBuild.MID - 1; x <= TowerBuild.MID + 1; x++)
+            for (int y = 1; y <= 4; y++) world.getBlockAt(room.ox + x, room.oy + y, room.oz).setType(Material.AIR, false);
+        Location g = room.at(TowerBuild.MID + 0.5, 2, 0.5);
+        world.spawnParticle(Particle.END_ROD, g, 40, 1, 1.2, 0.2, 0.03);
+        world.playSound(g, Sound.BLOCK_IRON_DOOR_OPEN, 1f, 0.6f);
+        world.playSound(g, Sound.BLOCK_BEACON_POWER_SELECT, 0.6f, 1.4f);
+    }
+
+    /** The room is done: the gate opens, the coins of the floor, healing, then everyone picks an upgrade. */
+    private void clear(Run r) {
+        if (r.state != State.PLAY) return;
+        Room room = r.room;
+        for (TowerFoe f : new ArrayList<>(room.foes)) removeFoe(r, f);
+        // whatever an evoker or a spider left behind goes too
+        for (Entity e : world.getNearbyEntities(room.at(TowerBuild.MID, 6, TowerBuild.MID), 18, 12, 20))
+            if (e instanceof LivingEntity && !(e instanceof Player)) {
+                byFoe.remove(e.getUniqueId());
+                e.remove();
+            }
+        room.foes.clear();
+        openGate(r);
+        r.cleared = Math.max(r.cleared, r.floor);
+        long secs = (System.currentTimeMillis() - r.floorStart) / 1000;
+        int phase = r.phase();
+        Kind k = room.spec.kind();
+        boolean challenge = k == Kind.TRAP || k == Kind.PARKOUR || k == Kind.PUZZLE || k == Kind.SURVIVAL;
+        for (Player p : r.online()) {
+            Hero h = r.heroes.get(p.getUniqueId());
+            double c = (6 + 2 * phase) * (1 + 0.5 * r.ascension()) + (challenge ? 6 : 0);
+            List<String> bonus = new ArrayList<>();
+            if (!h.hurtThisFloor && !h.dead && k != Kind.REWARD && k != Kind.EVENT) {
+                c += 5;
+                bonus.add(tr(p, "bez zranění +5", "flawless +5"));
+            }
+            if (secs < 75 && k != Kind.REWARD && k != Kind.EVENT && k != Kind.SURVIVAL) {
+                c += 3;
+                bonus.add(tr(p, "rychlost +3", "speed +3"));
+            }
+            h.pot += c;
+            data.of(p).floors++;
+            if (!h.dead) {
+                double healAmt = maxHealth(p) * 0.2 + 3 * h.lv(Up.MEND);
+                if (TowerUps.synergy(h.ups, Up.REGEN, Up.MEND)) healAmt *= 2;
+                heal(p, healAmt);
+            }
+            p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1.2f);
+            p.sendActionBar(Text.mm(tr(p, "<green>Patro " + r.floor + " zdoláno! <gold>+" + Math.round(c) + " ⛁", "<green>Floor " + r.floor + " cleared! <gold>+" + Math.round(c) + " ⛁")
+                    + (bonus.isEmpty() ? "" : " <gray>(" + String.join(", ", bonus) + ")")));
+        }
+        data.markDirty();
+        boolean boss = k == Kind.BOSS;
+        r.afterBoss = boss;
+        if (boss) {
+            for (Player p : r.online()) {
+                Hero h = r.heroes.get(p.getUniqueId());
+                if (!h.dead) p.setHealth(maxHealth(p));
+                say(p, "<gold>Odpočívadlo!<gray> Jsi vyléčen(a). Teď můžeš odejít s <white>plnou odměnou<gray> (červené barvivo), nebo jít výš.",
+                        "<gold>Resting point!<gray> You are healed. You can leave with the <white>full reward<gray> now (red dye), or climb on.");
+            }
+        }
+        r.state = State.CHOOSE;
+        r.chooseUntil = tick + 20 * 45;
+        if (k == Kind.REWARD || k == Kind.EVENT) {
+            // the room itself was the reward (an offer from a chest or the altar still open stays open)
+            for (Player p : r.online()) {
+                Hero h = r.heroes.get(p.getUniqueId());
+                if (h.offer == null) h.chose = true;
+            }
+            allChose(r);
+            return;
+        }
+        for (Player p : r.online()) {
+            Hero h = r.heroes.get(p.getUniqueId());
+            if (h.dead) {
+                h.chose = true;
+                continue;
+            }
+            offer(p, r, h, Rarity.COMMON, null);
+        }
+        allChose(r);
+    }
+
+    private int luck(Run r, Player p) {
+        return r.mode == Mode.FREE ? data.of(p).perk(Perk.FORTUNE) : 0;
+    }
+
+    /** Three upgrades to pick from (the same for everyone on the same floor of the Daily Challenge). */
+    private void offer(Player p, Run r, Hero h, Rarity min, String why) {
+        int idx = r.members.indexOf(p.getUniqueId());
+        Random rnd = new Random(r.seed * 31 + r.floor * 104_729L + idx * 7 + (why == null ? 0 : why.hashCode()));
+        h.offer = TowerUps.offer(rnd, h.ups, luck(r, p), r.afterBoss, min, r.floor);
+        h.offerWhy = why;
+        h.chose = false;
+        if (r.state == State.PLAY) r.chooseUntil = tick + 20 * 45;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> offerMenu(p, r, h), 10L);
+    }
+
+    void offerMenu(Player p, Run r, Hero h) {
+        if (!p.isOnline() || h.chose || h.offer == null || byPlayer.get(p.getUniqueId()) != r) return;
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, tr(p, "Vyber vylepšení · patro ", "Pick an upgrade · floor ") + r.floor);
+        int[] slots = {11, 13, 15};
+        for (int i = 0; i < h.offer.size(); i++) {
+            Up u = h.offer.get(i);
+            int lv = h.lv(u);
+            List<String> lore = new ArrayList<>();
+            lore.add(u.rarity.label(p));
+            lore.add("");
+            lore.add("<white>" + u.desc(p));
+            lore.add("");
+            lore.add(tr(p, "<gray>Úroveň: <white>", "<gray>Level: <white>") + lv + " <dark_gray>→ <green>" + (lv + 1) + " <dark_gray>/ " + u.max);
+            for (TowerUps.Synergy s : TowerUps.SYNERGIES)
+                if ((s.a() == u || s.b() == u) && !s.has(h.ups) && h.lv(s.a() == u ? s.b() : s.a()) > 0) {
+                    lore.add("");
+                    lore.add(tr(p, "<gold>✦ Synergie: ", "<gold>✦ Synergy: ") + "<yellow>" + s.name(p));
+                    lore.add("<gray>" + s.desc(p));
+                }
+            lore.add("");
+            lore.add(tr(p, "<green>▶ Klikni pro výběr", "<green>▶ Click to pick"));
+            ItemStack it = Items.make(u.icon, u.rarity.color + "<bold>" + u.name(p), lore);
+            if (u.rarity.ordinal() >= Rarity.EPIC.ordinal()) Items.glow(it);
+            m.set(slots[i], it, e -> {
+                p.closeInventory();
+                pick(p, r, h, u);
+                allChose(r);
+            });
+            m.set(slots[i] - 9, Items.filler(u.rarity.pane));
+            m.set(slots[i] + 9, Items.filler(u.rarity.pane));
+        }
+        m.set(27, buildItem(p, h));
+        if (h.rerolls > 0)
+            m.set(35, Items.make(Material.ENDER_EYE, tr(p, "<light_purple><bold>Přehodit nabídku", "<light_purple><bold>Reroll the offer"), tr(p, "<gray>Zbývá: <white>", "<gray>Left: <white>") + h.rerolls), e -> {
+                h.rerolls--;
+                h.offer = TowerUps.offer(new Random(), h.ups, luck(r, p), r.afterBoss, Rarity.COMMON, r.floor);
+                if (r.mode == Mode.DAILY) r.ranked = false;
+                offerMenu(p, r, h);
+            });
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        // closed without a pick: it comes back
+        m.onClose = () -> Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!h.chose && p.isOnline() && !(p.getOpenInventory().getTopInventory().getHolder() instanceof Menu)) offerMenu(p, r, h);
+        }, 20L);
+        p.openInventory(m.getInventory());
+        p.playSound(p.getLocation(), Sound.BLOCK_ENCHANTMENT_TABLE_USE, 0.7f, 1.2f);
+    }
+
+    private ItemStack buildItem(Player p, Hero h) {
+        List<String> lore = new ArrayList<>();
+        if (h.ups.isEmpty()) lore.add(tr(p, "<gray>Zatím nic.", "<gray>Nothing yet."));
+        for (Map.Entry<Up, Integer> e : h.ups.entrySet()) lore.add(e.getKey().rarity.color + e.getKey().name(p) + " <gray>" + roman(e.getValue()));
+        boolean any = false;
+        for (TowerUps.Synergy s : TowerUps.SYNERGIES)
+            if (s.has(h.ups)) {
+                if (!any) lore.add("");
+                any = true;
+                lore.add("<gold>✦ " + s.name(p) + " <dark_gray>- <gray>" + s.desc(p));
+            }
+        lore.add("");
+        lore.add(tr(p, "<gray>Coiny v tomto runu: <gold>", "<gray>Coins this run: <gold>") + Math.round(h.pot));
+        return Items.make(Material.BOOK, tr(p, "<yellow><bold>Tvůj build", "<yellow><bold>Your build"), lore);
+    }
+
+    private static String roman(int n) {
+        return switch (n) {
+            case 1 -> "I";
+            case 2 -> "II";
+            case 3 -> "III";
+            case 4 -> "IV";
+            case 5 -> "V";
+            default -> String.valueOf(n);
+        };
+    }
+
+    private void pick(Player p, Run r, Hero h, Up u) {
+        if (h.chose) return;
+        h.chose = true;
+        h.offer = null;
+        h.ups.merge(u, 1, Integer::sum);
+        applyStats(p, r, h);
+        switch (u) {
+            case HEART -> heal(p, 4);
+            case QUIVER -> p.getInventory().addItem(new ItemStack(Material.ARROW, 12));
+            case SHIELD -> p.setAbsorptionAmount(Math.max(p.getAbsorptionAmount(), 6));
+            default -> {
+            }
+        }
+        p.playSound(p.getLocation(), u.rarity == Rarity.LEGENDARY ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.2f);
+        world.spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), u.rarity == Rarity.LEGENDARY ? 60 : 15, 0.4, 0.6, 0.4, 0.3);
+        say(p, "Nové vylepšení: " + u.rarity.color + u.cs + " " + roman(h.lv(u)), "New upgrade: " + u.rarity.color + u.en + " " + roman(h.lv(u)));
+        for (TowerUps.Synergy s : TowerUps.SYNERGIES)
+            if ((s.a() == u || s.b() == u) && s.has(h.ups) && h.lv(u) == 1)
+                say(p, "<gold>✦ Synergie odemčena: <yellow>" + s.cs() + "<gray> - " + s.dcs(), "<gold>✦ Synergy unlocked: <yellow>" + s.en() + "<gray> - " + s.den());
+    }
+
+    /** Everyone picked (or was out): the gate is open, walk through it. */
+    private void allChose(Run r) {
+        if (r.state != State.CHOOSE) return;
+        for (Player p : r.online()) if (!r.heroes.get(p.getUniqueId()).chose) return;
+        r.state = State.READY;
+        for (Player p : r.online())
+            p.sendActionBar(Text.mm(tr(p, "<green>Brána na severu je otevřená ▲", "<green>The north gate is open ▲")));
+    }
+
+    /** Someone walked into the vestibule: the whole party goes up a floor. */
+    private void advance(Run r) {
+        if (r.state != State.READY) return;
+        r.state = State.BUILDING;
+        for (Player p : r.online()) {
+            p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.6f, 1.4f);
+            p.showTitle(Title.title(Text.mm(""), Text.mm(tr(p, "<gray>Stoupáš výš...", "<gray>Climbing higher...")), Title.Times.times(Duration.ZERO, Duration.ofSeconds(1), Duration.ofMillis(300))));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 30, 0, false, false));
+        }
+        r.floor++;
+        buildFloor(r, false);
+    }
+
+    // ================================================================ the hero: stats, kit, healing
+
+    private static final String KEY = "tower_";
+
+    private void clearStats(Player p) {
+        for (Attribute a : new Attribute[]{Attribute.MAX_HEALTH, Attribute.MOVEMENT_SPEED, Attribute.ATTACK_SPEED}) {
+            AttributeInstance in = p.getAttribute(a);
+            if (in == null) continue;
+            for (AttributeModifier m : new ArrayList<>(in.getModifiers()))
+                if (m.getKey().getNamespace().equals(plugin.getName().toLowerCase()) && m.getKey().getKey().startsWith(KEY)) in.removeModifier(m);
+        }
+        if (p.getHealth() > maxHealth(p)) p.setHealth(maxHealth(p));
+    }
+
+    private void applyStats(Player p, Run r, Hero h) {
+        clearStats(p);
+        double hearts = 4 * h.lv(Up.HEART) - h.sacrificed + (r.mode == Mode.FREE ? 2 * data.of(p).perk(Perk.VITALITY) : 0);
+        mod(p, Attribute.MAX_HEALTH, "hp", hearts, AttributeModifier.Operation.ADD_NUMBER);
+        mod(p, Attribute.MOVEMENT_SPEED, "speed", 0.06 * h.lv(Up.SWIFT), AttributeModifier.Operation.ADD_SCALAR);
+        mod(p, Attribute.ATTACK_SPEED, "fury", 0.10 * h.lv(Up.FURY), AttributeModifier.Operation.ADD_SCALAR);
+    }
+
+    private void mod(Player p, Attribute a, String name, double v, AttributeModifier.Operation op) {
+        if (v == 0) return;
+        AttributeInstance in = p.getAttribute(a);
+        if (in == null) return;
+        in.addModifier(new AttributeModifier(new NamespacedKey(plugin, KEY + name), v, op, EquipmentSlotGroup.ANY));
+    }
+
+    static double maxHealth(Player p) {
+        AttributeInstance a = p.getAttribute(Attribute.MAX_HEALTH);
+        return a == null ? 20 : a.getValue();
+    }
+
+    private void heal(Player p, double amount) {
+        if (p.isDead()) return;
+        p.setHealth(Math.min(maxHealth(p), p.getHealth() + amount));
+        p.getWorld().spawnParticle(Particle.HEART, p.getLocation().add(0, 2, 0), 1);
+    }
+
+    /** The phase's kit: better with every phase, enchanted with the Arsenal upgrade (Free Climb). */
+    private void kit(Player p, Run r, Hero h) {
+        int ph = r.phase() + r.ascension();
+        int arsenal = r.mode == Mode.FREE ? data.of(p).perk(Perk.ARSENAL) : 0;
+        PlayerInventory inv = p.getInventory();
+        inv.clear();
+        Material sword = ph >= 2 ? Material.DIAMOND_SWORD : Material.IRON_SWORD;
+        ItemStack sw = named(p, new ItemStack(sword));
+        if (ph >= 4 || arsenal >= 1) sw.addEnchantment(Enchantment.SHARPNESS, Math.min(5, (ph >= 4 ? 1 : 0) + (arsenal >= 1 ? 1 : 0)));
+        inv.setItem(0, sw);
+        ItemStack bow = Items.unbreakable(new ItemStack(Material.BOW));
+        if (arsenal >= 1) bow.addEnchantment(Enchantment.POWER, 1);
+        inv.setItem(1, bow);
+        inv.setItem(2, new ItemStack(Material.ARROW, Math.min(64, 16 + 12 * h.lv(Up.QUIVER))));
+        inv.setItem(7, Items.tag(Items.make(Material.BOOK, tr(p, "<yellow><bold>Tvůj build", "<yellow><bold>Your build")), "tw_build"));
+        inv.setItem(8, Items.tag(Items.make(Material.RED_DYE, tr(p, "<red><bold>Opustit run", "<red><bold>Leave the run"),
+                tr(p, "<gray>Po bossovi s plnou odměnou,", "<gray>After a boss with the full reward,"), tr(p, "<gray>jinak 75 % coinů.", "<gray>else 75% of the coins.")), "tw_quit"));
+        Material[][] sets = {
+                {Material.CHAINMAIL_HELMET, Material.CHAINMAIL_CHESTPLATE, Material.CHAINMAIL_LEGGINGS, Material.CHAINMAIL_BOOTS},
+                {Material.IRON_HELMET, Material.IRON_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS},
+                {Material.IRON_HELMET, Material.IRON_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS},
+                {Material.DIAMOND_HELMET, Material.IRON_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS},
+                {Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS}};
+        Material[] s = sets[Math.min(4, ph)];
+        ItemStack[] armour = new ItemStack[4];
+        for (int i = 0; i < 4; i++) {
+            armour[i] = Items.unbreakable(new ItemStack(s[i]));
+            int prot = (ph >= 4 ? 1 : 0) + (arsenal >= 2 ? 1 : 0);
+            if (prot > 0) armour[i].addEnchantment(Enchantment.PROTECTION, prot);
+        }
+        inv.setHelmet(armour[0]);
+        inv.setChestplate(armour[1]);
+        inv.setLeggings(armour[2]);
+        inv.setBoots(armour[3]);
+        inv.setItemInOffHand(Items.unbreakable(new ItemStack(Material.SHIELD)));
+        p.setFoodLevel(17);
+        p.setSaturation(0);
+        applyStats(p, r, h);
+        if (r.floor == r.startFloor) p.setHealth(maxHealth(p));
+    }
+
+    private ItemStack named(Player p, ItemStack it) {
+        return Items.unbreakable(it);
+    }
+
+    /** A new floor in the same phase: arrows topped up. */
+    private void refill(Player p, Hero h) {
+        p.getInventory().addItem(new ItemStack(Material.ARROW, 4 + 3 * h.lv(Up.QUIVER)));
+    }
+
+    // ================================================================ damage
+
+    @EventHandler
+    public void onSwing(io.papermc.paper.event.player.PlayerArmSwingEvent e) {
+        if (inRun(e.getPlayer())) swings.put(e.getPlayer().getUniqueId(), (long) Bukkit.getCurrentTick());
+    }
+
+    /** The source of damage, when it is a foe (its body, its arrow, an evoker's fangs). */
+    private TowerFoe foeSource(Entity damager) {
+        if (damager == null) return null;
+        TowerFoe f = foeOf(damager);
+        if (f != null) return f;
+        if (damager instanceof Projectile pr && pr.getShooter() instanceof Entity s) return foeOf(s);
+        if (damager instanceof EvokerFangs fg && fg.getOwner() != null) return foeOf(fg.getOwner());
+        return null;
+    }
+
+    private Player heroSource(Entity damager) {
+        if (damager instanceof Player p && inRun(p)) return p;
+        if (damager instanceof Projectile pr && pr.getShooter() instanceof Player p && inRun(p)) return p;
+        return null;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDamage(EntityDamageEvent e) {
+        if (!isTower(e.getEntity().getWorld())) return;
+        Entity victim = e.getEntity();
+        Entity damager = e instanceof EntityDamageByEntityEvent by ? by.getDamager() : null;
+        if (victim instanceof Player p) {
+            Run r = byPlayer.get(p.getUniqueId());
+            if (r == null) {
+                // at the spawn nobody gets hurt
+                e.setCancelled(true);
+                return;
+            }
+            playerHurt(e, p, r, damager);
+            return;
+        }
+        TowerFoe f = foeOf(victim);
+        if (f == null) {
+            if (victim.getScoreboardTags().contains(TowerFoe.TAG)) e.setCancelled(true);
+            return;
+        }
+        Run r = byFoe.get(victim.getUniqueId());
+        // foes don't hurt each other, nor do traps hurt them
+        if (damager != null && (foeSource(damager) != null || damager.getScoreboardTags().contains("tower_trap"))) {
+            e.setCancelled(true);
+            return;
+        }
+        if (e.getCause() == EntityDamageEvent.DamageCause.FALL || e.getCause() == EntityDamageEvent.DamageCause.SUFFOCATION) {
+            e.setCancelled(true);
+            return;
+        }
+        e.setCancelled(false);
+        Player hero = heroSource(damager);
+        if (hero != null && !special) heroHits(e, hero, r, f, damager instanceof Projectile);
+        if (f.bot != null) f.bot.hurt(e.getFinalDamage());
+        if (f.body.getHealth() + f.body.getAbsorptionAmount() - e.getFinalDamage() <= 0) {
+            e.setCancelled(true);
+            Player killer = hero;
+            if (killer == null && victim instanceof LivingEntity le && le.getKiller() != null) killer = le.getKiller();
+            Player k2 = killer;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (f.alive() && r.room != null && r.room.foes.contains(f)) killed(r, f, k2);
+            });
+        }
+    }
+
+    /** A hero's hit on a foe, with everything the upgrades add. */
+    private void heroHits(EntityDamageEvent e, Player p, Run r, TowerFoe f, boolean arrow) {
+        Hero h = r.heroes.get(p.getUniqueId());
+        if (h == null || h.dead) {
+            e.setCancelled(true);
+            return;
+        }
+        double mult = 1;
+        if (r.mode == Mode.FREE) mult += 0.04 * data.of(p).perk(Perk.SMITH);
+        mult += arrow ? 0.12 * h.lv(Up.FOCUS) : 0.10 * h.lv(Up.EDGE);
+        if (f.tough()) mult += 0.25 * h.lv(Up.SLAYER);
+        if (h.lv(Up.BERSERK) > 0 && p.getHealth() < maxHealth(p) / 2) mult += 0.3;
+        if (h.lv(Up.EXECUTE) > 0 && f.body.getHealth() < f.maxHealth * 0.2) mult += 0.5;
+        if (TowerUps.synergy(h.ups, Up.FIRE, Up.VENOM) && f.body.getFireTicks() > 0 && f.body.hasPotionEffect(PotionEffectType.POISON)) mult += 0.25;
+        boolean crit = h.lv(Up.CRIT) > 0 && r.rnd.nextDouble() < 0.10 * h.lv(Up.CRIT);
+        if (crit) {
+            mult *= 1.6;
+            world.spawnParticle(Particle.CRIT, f.body.getLocation().add(0, 1.2, 0), 20, 0.3, 0.4, 0.3, 0.2);
+            world.playSound(f.body.getLocation(), Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 1.2f);
+        }
+        e.setDamage(e.getDamage() * mult);
+        double dealt = e.getFinalDamage();
+        LivingEntity b = f.body;
+        if (!arrow) {
+            if (h.lv(Up.FIRE) > 0) b.setFireTicks(Math.max(b.getFireTicks(), 60 + 40 * (h.lv(Up.FIRE) - 1)));
+            if (h.lv(Up.FROST) > 0 && r.rnd.nextDouble() < 0.25 + 0.15 * (h.lv(Up.FROST) - 1)) {
+                b.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 1));
+                world.spawnParticle(Particle.SNOWFLAKE, b.getLocation().add(0, 1, 0), 15, 0.3, 0.5, 0.3, 0.02);
+            }
+            if (h.lv(Up.VENOM) > 0 && r.rnd.nextDouble() < 0.3) b.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 60, h.lv(Up.VENOM) - 1));
+            double vamp = 0.06 * h.lv(Up.VAMP) + (h.lv(Up.LORD) > 0 ? 0.12 : 0);
+            if (crit && TowerUps.synergy(h.ups, Up.CRIT, Up.VAMP)) vamp *= 2;
+            if (vamp > 0) {
+                double amt = dealt * vamp, room = maxHealth(p) - p.getHealth();
+                heal(p, amt);
+                if (h.lv(Up.LORD) > 0 && amt > room) p.setAbsorptionAmount(Math.min(8, p.getAbsorptionAmount() + amt - room));
+            }
+            h.hits++;
+            if (h.lv(Up.CHAIN) > 0 && h.hits % 4 == 0) {
+                int n = 2 + (h.lv(Up.CHAIN) - 1) + (TowerUps.synergy(h.ups, Up.CHAIN, Up.STORM) ? 2 : 0);
+                double dmg = 4 + 2 * (h.lv(Up.CHAIN) - 1);
+                Bukkit.getScheduler().runTask(plugin, () -> chain(r, p, b, n, dmg));
+            }
+            if (crit && h.lv(Up.STORM) > 0) Bukkit.getScheduler().runTask(plugin, () -> {
+                world.strikeLightningEffect(b.getLocation());
+                splash(r, p, b.getLocation(), 2.5, 6, false);
+            });
+        }
+    }
+
+    private void chain(Run r, Player p, LivingEntity from, int n, double dmg) {
+        if (r.room == null) return;
+        Location at = from.getLocation().add(0, 1, 0);
+        int done = 0;
+        for (TowerFoe o : new ArrayList<>(r.room.foes)) {
+            if (done >= n || o.body.equals(from) || !o.alive() || o.body.getLocation().distanceSquared(at) > 36) continue;
+            Location to = o.body.getLocation().add(0, 1, 0);
+            Vector d = to.toVector().subtract(at.toVector());
+            for (double t = 0; t < 1; t += 0.1) world.spawnParticle(Particle.ELECTRIC_SPARK, at.clone().add(d.clone().multiply(t)), 1, 0, 0, 0, 0);
+            special = true;
+            try {
+                o.body.damage(dmg, p);
+            } finally {
+                special = false;
+            }
+            done++;
+        }
+        if (done > 0) world.playSound(at, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 0.4f, 1.6f);
+    }
+
+    /** Area damage of a hero (explosive arrows, lightning): no on-hit effects, so nothing chains forever. */
+    private void splash(Run r, Player p, Location c, double radius, double dmg, boolean frost) {
+        if (r.room == null) return;
+        Hero h = r.heroes.get(p.getUniqueId());
+        for (TowerFoe o : new ArrayList<>(r.room.foes)) {
+            if (!o.alive() || o.body.getLocation().distanceSquared(c) > radius * radius) continue;
+            double d = dmg;
+            if (frost && h != null && TowerUps.synergy(h.ups, Up.FROST, Up.BOOM) && o.body.hasPotionEffect(PotionEffectType.SLOWNESS)) d *= 1.5;
+            special = true;
+            try {
+                o.body.damage(d, p);
+            } finally {
+                special = false;
+            }
+        }
+    }
+
+    private void playerHurt(EntityDamageEvent e, Player p, Run r, Entity damager) {
+        Hero h = r.heroes.get(p.getUniqueId());
+        if (h == null || h.dead || r.state == State.BUILDING) {
+            e.setCancelled(true);
+            return;
+        }
+        if (damager instanceof Player) {
+            e.setCancelled(true);
+            return;
+        }
+        // their own arrow, a heroes' explosion
+        if (damager instanceof Projectile pr && pr.getShooter() instanceof Player) {
+            e.setCancelled(true);
+            return;
+        }
+        if (tick < h.invulnUntil) {
+            e.setCancelled(true);
+            return;
+        }
+        TowerFoe f = foeSource(damager);
+        if (f != null && !special) e.setDamage(e.getDamage() * f.damage);
+        if (e.getCause() == EntityDamageEvent.DamageCause.FALL) {
+            e.setCancelled(true);
+            return;
+        }
+        double reduce = Math.min(0.6, 0.06 * h.lv(Up.HIDE));
+        if (reduce > 0) e.setDamage(e.getDamage() * (1 - reduce));
+        if (e.getDamage() > 0.01) h.hurtThisFloor = true;
+        // thorns: a part of a melee hit goes back
+        if (f != null && h.lv(Up.THORNS) > 0 && damager instanceof LivingEntity && !special) {
+            double back = e.getDamage() * 0.2 * h.lv(Up.THORNS) * (TowerUps.synergy(h.ups, Up.THORNS, Up.HIDE) ? 2 : 1);
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!f.alive()) return;
+                special = true;
+                try {
+                    f.body.damage(back, p);
+                } finally {
+                    special = false;
+                }
+                world.spawnParticle(Particle.DAMAGE_INDICATOR, f.body.getLocation().add(0, 1.4, 0), 3, 0.2, 0.2, 0.2, 0.1);
+            });
+        }
+        if (p.getHealth() + p.getAbsorptionAmount() - e.getFinalDamage() > 0) return;
+        // a deadly blow
+        e.setCancelled(true);
+        if (h.lv(Up.SECOND) > 0 && !h.secondUsed) {
+            h.secondUsed = true;
+            p.setHealth(Math.min(maxHealth(p), 4));
+            h.invulnUntil = tick + 40;
+            p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.6f, 1.4f);
+            say(p, "<yellow>Druhý dech!", "<yellow>Second wind!");
+            return;
+        }
+        if (h.lv(Up.PHOENIX) > 0 && !h.phoenixUsed) {
+            h.phoenixUsed = true;
+            p.setHealth(maxHealth(p));
+            h.invulnUntil = tick + 60;
+            world.spawnParticle(Particle.FLAME, p.getLocation().add(0, 1, 0), 120, 2, 0.6, 2, 0.15);
+            world.spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 80, 0.5, 1, 0.5, 0.5);
+            world.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 1f, 0.8f);
+            Bukkit.getScheduler().runTask(plugin, () -> splash(r, p, p.getLocation(), 5, 10, false));
+            for (Player o : r.online()) say(o, "<gold>" + p.getName() + " vstal(a) z popela jako Fénix!", "<gold>" + p.getName() + " rose from the ashes like a Phoenix!");
+            return;
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> died(r, p));
+    }
+
+    private void died(Run r, Player p) {
+        Hero h = r.heroes.get(p.getUniqueId());
+        if (h == null || h.dead || r.state == State.ENDED) return;
+        h.dead = true;
+        world.spawnParticle(Particle.LARGE_SMOKE, p.getLocation().add(0, 1, 0), 30, 0.3, 0.6, 0.3, 0.03);
+        world.playSound(p.getLocation(), Sound.ENTITY_PLAYER_DEATH, 1f, 0.9f);
+        data.of(p).deaths++;
+        if (!r.alive().isEmpty()) {
+            // the party fights on: the fallen one watches and comes back on the next floor
+            p.setGameMode(GameMode.SPECTATOR);
+            p.setHealth(maxHealth(p));
+            for (Player o : r.online()) say(o, "<red>" + p.getName() + " padl(a)! <gray>Vrátí se na dalším patře.", "<red>" + p.getName() + " fell! <gray>They come back on the next floor.");
+            if (r.state == State.CHOOSE) {
+                h.chose = true;
+                allChose(r);
+            }
+            return;
+        }
+        // the whole party is down: the run is over
+        for (Player o : r.online()) {
+            o.showTitle(Title.title(Text.mm("<red><bold>" + PackIcons.title(tr(o, "KONEC RUNU", "RUN OVER"))), Text.mm(tr(o, "<gray>Dosažené patro: <white>", "<gray>Floor reached: <white>") + r.floor),
+                    Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(800))));
+            Sfx.play(o, Sfx.OUT, 0.8f, 0.8f);
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            for (UUID u : new ArrayList<>(r.members)) endHero(r, u, "death", 0.75);
+        }, 40L);
+    }
+
+    @EventHandler
+    public void onToggleFlight(PlayerToggleFlightEvent e) {
+        Player p = e.getPlayer();
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r == null || !e.isFlying() || p.getGameMode() == GameMode.SPECTATOR) return;
+        Hero h = r.heroes.get(p.getUniqueId());
+        if (h == null || h.lv(Up.JUMP) == 0) return;
+        e.setCancelled(true);
+        p.setFlying(false);
+        p.setAllowFlight(false);
+        Vector v = p.getLocation().getDirection().setY(0);
+        if (v.lengthSquared() > 0) v.normalize();
+        p.setVelocity(v.multiply(0.6).setY(0.75));
+        world.spawnParticle(Particle.CLOUD, p.getLocation(), 10, 0.3, 0.05, 0.3, 0.02);
+        world.playSound(p.getLocation(), Sound.ENTITY_BREEZE_JUMP, 0.6f, 1.4f);
+    }
+
+    @EventHandler
+    public void onProjectileHit(ProjectileHitEvent e) {
+        if (!isTower(e.getEntity().getWorld())) return;
+        Projectile pr = e.getEntity();
+        if (pr instanceof Arrow && pr.getShooter() instanceof Player p) {
+            Run r = byPlayer.get(p.getUniqueId());
+            Hero h = r == null ? null : r.heroes.get(p.getUniqueId());
+            if (h != null && h.lv(Up.BOOM) > 0) {
+                Location at = pr.getLocation();
+                world.spawnParticle(Particle.EXPLOSION, at, 1);
+                world.playSound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.5f, 1.4f);
+                Bukkit.getScheduler().runTask(plugin, () -> splash(r, p, at, 2.5, 5 + 2 * (h.lv(Up.BOOM) - 1), true));
+            }
+        }
+        // no arrows lying about
+        if (pr instanceof AbstractArrow) Bukkit.getScheduler().runTaskLater(plugin, pr::remove, 20L);
+    }
+
+    /** Foes stay in their room. */
+    @EventHandler(ignoreCancelled = true)
+    public void onFoeTeleport(EntityTeleportEvent e) {
+        Run r = byFoe.get(e.getEntity().getUniqueId());
+        if (r == null || r.room == null || e.getTo() == null) return;
+        if (!r.room.inside(e.getTo())) e.setCancelled(true);
+    }
+
+    /** Foes never turn on each other. */
+    @EventHandler(ignoreCancelled = true)
+    public void onTarget(EntityTargetEvent e) {
+        if (e.getTarget() == null || !isTower(e.getEntity().getWorld())) return;
+        if (e.getTarget().getScoreboardTags().contains(TowerFoe.TAG) || e.getTarget() instanceof Player t && !inRun(t)) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onDeath(EntityDeathEvent e) {
+        if (!isTower(e.getEntity().getWorld()) || e.getEntity() instanceof Player) return;
+        e.getDrops().clear();
+        e.setDroppedExp(0);
+        DuelBot.LIVE.remove(e.getEntity().getUniqueId());
+        Run r = byFoe.remove(e.getEntity().getUniqueId());
+        if (r != null && r.room != null) r.room.foes.removeIf(f -> f.body.equals(e.getEntity()));
+    }
+
+    @EventHandler
+    public void onFood(FoodLevelChangeEvent e) {
+        if (isTower(e.getEntity().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onDrop(PlayerDropItemEvent e) {
+        if (isTower(e.getPlayer().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onSwap(PlayerSwapHandItemsEvent e) {
+        if (isTower(e.getPlayer().getWorld()) && !inRun(e.getPlayer())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onInvClick(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player p) || !isTower(p.getWorld())) return;
+        if (e.getView().getTopInventory().getHolder() instanceof Menu) return;
+        if (!inRun(p) && p.getGameMode() != GameMode.CREATIVE) e.setCancelled(true);
+        // the tower's own items stay where they are
+        if (Items.tag(e.getCurrentItem()) != null && Items.tag(e.getCurrentItem()).startsWith("tw_")) e.setCancelled(true);
+    }
+
+    // ================================================================ clicking
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInteract(PlayerInteractEvent e) {
+        Player p = e.getPlayer();
+        if (!isTower(p.getWorld())) return;
+        if (e.getHand() == EquipmentSlot.OFF_HAND) return;
+        String tag = Items.tag(e.getItem());
+        Run r = byPlayer.get(p.getUniqueId());
+        if (tag != null && tag.startsWith("tw_") && (e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK)) {
+            e.setCancelled(true);
+            switch (tag) {
+                case "tw_start" -> startMenu(p);
+                case "tw_perks" -> perkMenu(p);
+                case "tw_stats" -> statsMenu(p);
+                case "tw_top" -> topMenu(p);
+                case "tw_help" -> help(p);
+                case "tw_lobby" -> leave(p);
+                case "tw_build" -> buildMenu(p);
+                case "tw_quit" -> confirmQuit(p);
+            }
+            return;
+        }
+        Block b = e.getClickedBlock();
+        if (b == null) return;
+        if (r == null) {
+            if (e.getAction() == Action.RIGHT_CLICK_BLOCK && spawn.station(p, b)) e.setCancelled(true);
+            else if (p.getGameMode() != GameMode.CREATIVE && e.getAction() != Action.PHYSICAL) e.setCancelled(true);
+            return;
+        }
+        if (e.getAction() == Action.PHYSICAL) return;
+        // nothing in the rooms opens or changes (chests, doors, buttons) except through the game
+        boolean click = e.getAction() == Action.RIGHT_CLICK_BLOCK || e.getAction() == Action.LEFT_CLICK_BLOCK;
+        if (!click || r.room == null) return;
+        Room room = r.room;
+        Material m = b.getType();
+        if (m == Material.CHEST || m.isInteractable() && m != Material.ANVIL) e.setCancelled(true);
+        if (r.state == State.PLAY && room.spec.kind() == Kind.PUZZLE) {
+            puzzleClick(p, r, b);
+            return;
+        }
+        int lx = b.getX() - room.ox, ly = b.getY() - room.oy, lz = b.getZ() - room.oz;
+        Hero h = r.heroes.get(p.getUniqueId());
+        if (h == null || h.dead) return;
+        if (room.spec.kind() == Kind.REWARD && r.state != State.ENDED) {
+            for (int i = 0; i < room.plan.chests.size(); i++) {
+                int[] c = room.plan.chests.get(i);
+                if (c[0] == lx && c[1] == ly && c[2] == lz) {
+                    e.setCancelled(true);
+                    rewardChest(p, r, h, i);
+                    return;
+                }
+            }
+        }
+        if (room.spec.kind() == Kind.EVENT && room.plan.altar != null && Math.abs(lx - TowerBuild.MID) <= 1 && Math.abs(lz - TowerBuild.MID) <= 1 && ly >= 1 && ly <= 2) {
+            e.setCancelled(true);
+            eventMenu(p, r, h);
+        }
+        if (room.spec.kind() == Kind.EVENT && room.spec.event() == Event.CURSED) {
+            for (int[] c : room.plan.chests)
+                if (c[0] == lx && c[1] == ly && c[2] == lz) {
+                    e.setCancelled(true);
+                    eventMenu(p, r, h);
+                    return;
+                }
+        }
+    }
+
+    private void rewardChest(Player p, Run r, Hero h, int i) {
+        if (h.claimed) {
+            say(p, "Svou truhlu už sis vybral(a).", "You already picked your chest.");
+            return;
+        }
+        h.claimed = true;
+        Location at = r.room.at(r.room.plan.chests.get(i));
+        world.playSound(at, Sound.BLOCK_CHEST_OPEN, 1f, 1f);
+        world.spawnParticle(Particle.WAX_ON, at.clone().add(0, 1, 0), 20, 0.3, 0.3, 0.3, 0.5);
+        switch (i) {
+            case 0 -> {
+                p.setHealth(maxHealth(p));
+                p.setAbsorptionAmount(Math.max(p.getAbsorptionAmount(), 4));
+                say(p, "<green>Léčivá truhla: plné zdraví a štít.", "<green>Healing chest: full health and a shield.");
+            }
+            case 1 -> {
+                double c = 20 + 10 * r.phase();
+                h.pot += c;
+                say(p, "<gold>Truhla s pokladem: +" + Math.round(c) + " coinů.", "<gold>Treasure chest: +" + Math.round(c) + " coins.");
+            }
+            default -> offer(p, r, h, Rarity.RARE, "chest");
+        }
+    }
+
+    private void eventMenu(Player p, Run r, Hero h) {
+        Room room = r.room;
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, kindName(p, room.spec));
+        switch (room.spec.event()) {
+            case ALTAR -> {
+                m.set(11, Items.make(Material.REDSTONE, tr(p, "<red><bold>Obětovat 2 srdce", "<red><bold>Sacrifice 2 hearts"),
+                        tr(p, "<gray>Přijdeš natrvalo (v tomto runu) o 2 srdce", "<gray>You lose 2 hearts for this run"), tr(p, "<gray>a dostaneš nabídku <light_purple>epických<gray> vylepšení.", "<gray>and get an offer of <light_purple>epic<gray> upgrades.")), e -> {
+                    p.closeInventory();
+                    if (h.claimed) return;
+                    if (maxHealth(p) <= 8) {
+                        say(p, "Na to už nemáš dost srdcí.", "You don't have enough hearts for that.");
+                        return;
+                    }
+                    h.claimed = true;
+                    h.sacrificed += 4;
+                    applyStats(p, r, h);
+                    world.playSound(p.getLocation(), Sound.ENTITY_WITHER_HURT, 0.7f, 0.6f);
+                    world.spawnParticle(Particle.DAMAGE_INDICATOR, p.getLocation().add(0, 1, 0), 15, 0.3, 0.4, 0.3, 0.1);
+                    offer(p, r, h, Rarity.EPIC, "altar");
+                });
+                m.set(15, Items.make(Material.BARRIER, tr(p, "<gray>Odejít", "<gray>Walk away")), e -> p.closeInventory());
+            }
+            case MERCHANT -> {
+                m.set(11, Items.make(Material.GLISTERING_MELON_SLICE, tr(p, "<green><bold>Plné zdraví", "<green><bold>Full health"), tr(p, "<gray>Cena: <gold>25 ⛁ <gray>(z coinů runu)", "<gray>Price: <gold>25 ⛁ <gray>(run coins)")), e -> {
+                    if (h.pot < 25) {
+                        say(p, "Nemáš dost coinů z runu.", "Not enough run coins.");
+                        return;
+                    }
+                    h.pot -= 25;
+                    p.setHealth(maxHealth(p));
+                    p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_YES, 1f, 1f);
+                    p.closeInventory();
+                });
+                m.set(13, Items.make(Material.ENCHANTED_BOOK, tr(p, "<aqua><bold>Vzácné vylepšení", "<aqua><bold>Rare upgrade"), tr(p, "<gray>Cena: <gold>50 ⛁ <gray>(jednou)", "<gray>Price: <gold>50 ⛁ <gray>(once)")), e -> {
+                    if (h.claimed || h.pot < 50) {
+                        say(p, h.claimed ? "To už sis koupil(a)." : "Nemáš dost coinů z runu.", h.claimed ? "You bought that already." : "Not enough run coins.");
+                        return;
+                    }
+                    h.pot -= 50;
+                    h.claimed = true;
+                    p.closeInventory();
+                    p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_YES, 1f, 1f);
+                    offer(p, r, h, Rarity.RARE, "merchant");
+                });
+                m.set(15, Items.make(Material.ARROW, tr(p, "<white><bold>16 šípů", "<white><bold>16 arrows"), tr(p, "<gray>Cena: <gold>10 ⛁", "<gray>Price: <gold>10 ⛁")), e -> {
+                    if (h.pot < 10) {
+                        say(p, "Nemáš dost coinů z runu.", "Not enough run coins.");
+                        return;
+                    }
+                    h.pot -= 10;
+                    p.getInventory().addItem(new ItemStack(Material.ARROW, 16));
+                    p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_YES, 1f, 1f);
+                });
+            }
+            case CURSED -> m.set(13, Items.make(Material.ENDER_CHEST, tr(p, "<dark_purple><bold>Otevřít prokletou truhlu", "<dark_purple><bold>Open the cursed chest"),
+                    tr(p, "<gray>Buď <gold>legendární<gray> vylepšení,", "<gray>Either a <gold>legendary<gray> upgrade,"), tr(p, "<gray>nebo přepadení elitami...", "<gray>or an ambush of elites..."), tr(p, "<gray>(jednou za místnost)", "<gray>(once per room)")), e -> {
+                p.closeInventory();
+                if (room.ambush || h.claimed) return;
+                for (Hero o : r.heroes.values()) o.claimed = true;
+                boolean lucky = new Random(room.spec.seed() ^ 0x5DEECE66DL).nextBoolean();
+                if (lucky) {
+                    world.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+                    offer(p, r, h, Rarity.LEGENDARY, "cursed");
+                } else {
+                    room.ambush = true;
+                    for (int x = TowerBuild.MID - 1; x <= TowerBuild.MID + 1; x++)
+                        for (int y = 1; y <= 4; y++) world.getBlockAt(room.ox + x, room.oy + y, room.oz).setType(room.spec.theme().palette().gate, false);
+                    for (Player o : r.online()) say(o, "<dark_red>Past! Brána se zavřela.", "<dark_red>A trap! The gate slammed shut.");
+                    world.playSound(p.getLocation(), Sound.ENTITY_EVOKER_PREPARE_SUMMON, 1f, 0.6f);
+                    spawnElites(r);
+                }
+            });
+            case FOUNTAIN -> m.set(13, Items.make(Material.WATER_BUCKET, tr(p, "<aqua><bold>Napít se z pramene", "<aqua><bold>Drink from the spring"),
+                    tr(p, "<gray>Plné zdraví, 4 srdce štítu", "<gray>Full health, 4 hearts of shield"), tr(p, "<gray>a nabídka vylepšení.", "<gray>and an upgrade offer.")), e -> {
+                p.closeInventory();
+                if (h.claimed) return;
+                h.claimed = true;
+                p.setHealth(maxHealth(p));
+                p.setAbsorptionAmount(8);
+                world.playSound(p.getLocation(), Sound.ENTITY_GENERIC_DRINK, 1f, 1f);
+                offer(p, r, h, Rarity.COMMON, "fountain");
+            });
+        }
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent e) {
+        Player p = e.getPlayer();
+        if (!isTower(p.getWorld()) || !e.hasChangedBlock() || inRun(p)) return;
+        if (e.getTo().getY() < 80) {
+            p.teleport(spawn.arrival());
+            return;
+        }
+        if (spawn.inGate(e.getTo())) {
+            long now = System.currentTimeMillis();
+            if (now - gateCooldown.getOrDefault(p.getUniqueId(), 0L) < 3000) return;
+            gateCooldown.put(p.getUniqueId(), now);
+            p.playSound(p.getLocation(), Sound.BLOCK_END_PORTAL_FRAME_FILL, 0.8f, 1.2f);
+            startMenu(p);
+        }
+    }
+
+    // ================================================================ menus
+
+    void buildMenu(Player p) {
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r == null) return;
+        Hero h = r.heroes.get(p.getUniqueId());
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, tr(p, "Tvůj build · patro ", "Your build · floor ") + r.floor);
+        int slot = 0;
+        for (Map.Entry<Up, Integer> e : h.ups.entrySet()) {
+            if (slot >= 18) break;
+            Up u = e.getKey();
+            m.set(slot++, Items.make(u.icon, u.rarity.color + "<bold>" + u.name(p) + " " + roman(e.getValue()), u.rarity.label(p), "", "<white>" + u.desc(p)));
+        }
+        m.set(22, buildItem(p, h));
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    private void confirmQuit(Player p) {
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r == null) return;
+        Hero h = r.heroes.get(p.getUniqueId());
+        boolean full = r.afterBoss && r.state == State.READY;
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, tr(p, "Opustit run?", "Leave the run?"));
+        long est = Math.round(h.pot * (full ? 1 : 0.75));
+        m.set(11, Items.make(Material.LIME_CONCRETE, tr(p, "<green><bold>Ano, odejít", "<green><bold>Yes, leave"),
+                tr(p, "<gray>Odměna: <gold>~", "<gray>Reward: <gold>~") + est + " ⛁ " + (full ? tr(p, "<green>(plná)", "<green>(full)") : tr(p, "<yellow>(75 %)", "<yellow>(75%)"))), e -> {
+            p.closeInventory();
+            leaveRun(p);
+        });
+        m.set(15, Items.make(Material.RED_CONCRETE, tr(p, "<red><bold>Ne, pokračovat", "<red><bold>No, keep climbing")), e -> p.closeInventory());
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    void statsMenu(Player p) {
+        TowerData.Stats st = data.of(p);
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, tr(p, "Statistiky věže", "Tower stats"));
+        Long ds = data.dailyScore(p.getUniqueId()), ws = data.weeklyScore(p.getUniqueId());
+        m.set(11, Items.make(Material.NETHER_STAR, tr(p, "<gold><bold>Rekordy", "<gold><bold>Records"),
+                tr(p, "<gray>Nejvyšší patro (Volný výstup): <white>", "<gray>Highest floor (Free Climb): <white>") + st.bestFree,
+                tr(p, "<gray>Nejvyšší patro (Denní výzva): <white>", "<gray>Highest floor (Daily Challenge): <white>") + st.bestDaily,
+                tr(p, "<gray>Dnes: <white>", "<gray>Today: <white>") + (ds == null ? "-" : TowerData.floorOf(ds) + " (#" + data.dailyPlace(p.getUniqueId()) + ")"),
+                tr(p, "<gray>Tento týden: <white>", "<gray>This week: <white>") + (ws == null ? "-" : TowerData.floorOf(ws) + " (#" + data.weeklyPlace(p.getUniqueId()) + ")")));
+        m.set(13, Items.make(Material.IRON_SWORD, tr(p, "<red><bold>Souboje", "<red><bold>Combat"),
+                tr(p, "<gray>Runy: <white>", "<gray>Runs: <white>") + st.runs,
+                tr(p, "<gray>Zdolaná patra: <white>", "<gray>Floors cleared: <white>") + st.floors,
+                tr(p, "<gray>Zabití: <white>", "<gray>Kills: <white>") + st.kills,
+                tr(p, "<gray>Poražení bossové: <white>", "<gray>Bosses defeated: <white>") + st.bosses,
+                tr(p, "<gray>Vyřešené hádanky: <white>", "<gray>Puzzles solved: <white>") + st.puzzles,
+                tr(p, "<gray>Smrti: <white>", "<gray>Deaths: <white>") + st.deaths));
+        m.set(15, Items.make(Material.GOLD_INGOT, tr(p, "<yellow><bold>Odměny", "<yellow><bold>Rewards"),
+                tr(p, "<gray>Vydělané coiny: <gold>", "<gray>Coins earned: <gold>") + Text.fmt(st.coins),
+                tr(p, "<gray>Čas ve věži: <white>", "<gray>Time in the tower: <white>") + (st.timeMs / 60000) + " min"));
+        List<String> hist = new ArrayList<>();
+        if (st.history.isEmpty()) hist.add(tr(p, "<gray>Zatím žádný run.", "<gray>No run yet."));
+        for (String line : st.history) {
+            String[] s = line.split("\\|");
+            if (s.length < 6) continue;
+            String mode = s[1].equals("DAILY") ? tr(p, "Denní", "Daily") : tr(p, "Volný", "Free");
+            String end = switch (s[5]) {
+                case "death" -> tr(p, "<red>smrt", "<red>death");
+                case "cashout" -> tr(p, "<green>odchod po bossovi", "<green>left after a boss");
+                case "quit" -> tr(p, "<red>odpojení", "<red>disconnect");
+                default -> tr(p, "<yellow>odchod", "<yellow>left");
+            };
+            hist.add("<dark_gray>" + s[0] + " <gray>" + mode + " <white>" + tr(p, "patro ", "floor ") + s[2] + " <dark_gray>" + Text.mmss(Integer.parseInt(s[3])) + " <gold>+" + s[4] + " " + end);
+        }
+        m.set(22, Items.make(Material.WRITABLE_BOOK, tr(p, "<aqua><bold>Historie runů", "<aqua><bold>Run history"), hist));
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    void topMenu(Player p) {
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, tr(p, "Žebříčky věže", "Tower leaderboards"));
+        m.set(11, Items.make(Material.CLOCK, tr(p, "<gold><bold>Dnes · Denní výzva", "<gold><bold>Today · Daily Challenge"), board(p, data.top(false, 10), TowerData.DAILY_PRIZE)));
+        m.set(13, Items.make(Material.GOLDEN_HELMET, tr(p, "<yellow><bold>Tento týden", "<yellow><bold>This week"), board(p, data.top(true, 10), TowerData.WEEKLY_PRIZE)));
+        m.set(15, Items.make(Material.NETHER_STAR, tr(p, "<aqua><bold>Navždy · Volný výstup", "<aqua><bold>All time · Free Climb"), board(p, data.topFree(10), null)));
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    List<String> board(Player p, List<Map.Entry<UUID, Long>> top, long[] prize) {
+        List<String> l = new ArrayList<>();
+        String[] medal = {"<gold>", "<#c0c0c0>", "<#cd7f32>"};
+        for (int i = 0; i < 10; i++) {
+            StringBuilder sb = new StringBuilder(i < 3 ? medal[i] : "<gray>").append("#").append(i + 1).append(" ");
+            if (i < top.size()) {
+                long s = top.get(i).getValue();
+                sb.append("<white>").append(data.name(top.get(i).getKey())).append(" <dark_gray>· <yellow>").append(tr(p, "patro ", "floor ")).append(TowerData.floorOf(s))
+                        .append(" <dark_gray>").append(Text.mmss((int) TowerData.secondsOf(s)));
+            } else sb.append("<dark_gray>???");
+            l.add(sb.toString());
+        }
+        if (prize != null) {
+            l.add("");
+            l.add(tr(p, "<gray>Odměny: <gold>", "<gray>Prizes: <gold>") + prize[0] + " / " + prize[1] + " / " + prize[2] + " ⛁");
+        }
+        return l;
+    }
+
+    void help(Player p) {
+        p.closeInventory();
+        boolean c = cs(p);
+        String[] lines = c ? new String[]{
+                "<gradient:#ff3b3b:#ffb03b><bold>ROGUELIKE TOWER</bold></gradient> <gray>- jak hrát",
+                "<white>• <gray>Věž má <white>5 fází po 5 patrech<gray>: citadela, krypty, kovárna, observatoř a Rudá koruna. Na vrcholu každé fáze čeká <red>boss<gray>, uprostřed miniboss.",
+                "<white>• <gray>Místnosti: vlny nepřátel, elity, pasti, parkour, hádanky, přežití, pokladnice a vzácné události.",
+                "<white>• <gray>Po každém patře si vybereš <white>1 ze 3 vylepšení<gray> (běžné, vzácné, epické, legendární). Některá spolu tvoří <gold>synergie<gray>.",
+                "<white>• <gray>Nepřátelé bojují jako hráči: uhýbají, blokují, střílí, léčí se. Útoky bossů se vždy předem ukážou na zemi.",
+                "<white>• <gray>Smrt = konec runu (dostaneš 75 % coinů). Po bossovi můžeš odejít s <green>plnou odměnou<gray>.",
+                "<white>• <gold>Denní výzva<gray>: stejná věž pro všechny, denní a týdenní žebříček s odměnami. <aqua>Volný výstup<gray>: nová věž a tvoje trvalá vylepšení.",
+                "<white>• <gray>Po 25. patře věž pokračuje znovu a těžší."}
+                : new String[]{
+                "<gradient:#ff3b3b:#ffb03b><bold>ROGUELIKE TOWER</bold></gradient> <gray>- how to play",
+                "<white>• <gray>The tower has <white>5 phases of 5 floors<gray>: citadel, crypts, forge, observatory and the Redline Crown. A <red>boss<gray> waits at the top of each, a mini-boss halfway.",
+                "<white>• <gray>Rooms: enemy waves, elites, traps, parkour, puzzles, survival, treasuries and rare events.",
+                "<white>• <gray>After every floor pick <white>1 of 3 upgrades<gray> (common, rare, epic, legendary). Some make <gold>synergies<gray>.",
+                "<white>• <gray>Enemies fight like players: they strafe, block, shoot and heal. Boss attacks always show on the ground first.",
+                "<white>• <gray>Death ends the run (you get 75% of the coins). After a boss you can leave with the <green>full reward<gray>.",
+                "<white>• <gold>Daily Challenge<gray>: the same tower for everyone, daily and weekly boards with prizes. <aqua>Free Climb<gray>: a new tower and your permanent upgrades.",
+                "<white>• <gray>After floor 25 the tower starts again, harder."};
+        for (String s : lines) Text.msg(p, s);
+    }
+
+    void perkMenu(Player p) {
+        TowerData.Stats st = data.of(p);
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, tr(p, "Vylepšení věže", "Tower upgrades"));
+        int[] slots = {10, 11, 12, 13, 14, 15, 16};
+        Perk[] perks = Perk.values();
+        for (int i = 0; i < perks.length; i++) {
+            Perk k = perks[i];
+            int lv = st.perk(k);
+            List<String> lore = new ArrayList<>();
+            lore.add("<white>" + (cs(p) ? k.dcs : k.den));
+            lore.add("");
+            lore.add(tr(p, "<gray>Úroveň: <white>", "<gray>Level: <white>") + lv + "<dark_gray>/" + k.max());
+            lore.add(k.daily ? tr(p, "<green>Platí i v Denní výzvě", "<green>Also in the Daily Challenge") : tr(p, "<yellow>Jen Volný výstup <dark_gray>(férový žebříček)", "<yellow>Free Climb only <dark_gray>(a fair board)"));
+            ItemStack it;
+            if (lv >= k.max()) {
+                lore.add("");
+                lore.add(tr(p, "<gold>✔ Na maximu", "<gold>✔ Maxed"));
+                it = Items.glow(Items.make(k.icon, "<gold><bold>" + (cs(p) ? k.cs : k.en), lore));
+                m.set(slots[i], it);
+                continue;
+            }
+            long cost = k.cost[lv];
+            int req = k.req[lv];
+            lore.add("");
+            lore.add(tr(p, "<gray>Další úroveň: <gold>", "<gray>Next level: <gold>") + Text.fmt(cost) + " ⛁");
+            boolean ok = st.bestFree >= req;
+            if (req > 0) lore.add((ok ? "<green>✔ " : "<red>✘ ") + tr(p, "<gray>Potřeba: patro ", "<gray>Needs: floor ") + req + tr(p, " ve Volném výstupu", " in Free Climb"));
+            lore.add("");
+            lore.add(ok ? tr(p, "<green>▶ Klikni pro koupi", "<green>▶ Click to buy") : tr(p, "<red>Zatím zamčeno", "<red>Locked for now"));
+            it = Items.make(ok ? k.icon : Material.GRAY_DYE, (ok ? "<aqua><bold>" : "<dark_gray><bold>") + (cs(p) ? k.cs : k.en), lore);
+            m.set(slots[i], it, e -> {
+                if (ok) confirmPerk(p, k, lv, cost);
+            });
+        }
+        m.set(31, Items.make(Material.SUNFLOWER, tr(p, "<gold>Tvoje coiny: ", "<gold>Your coins: ") + Text.fmt(plugin.data(p).coins)));
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    private void confirmPerk(Player p, Perk k, int lv, long cost) {
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, tr(p, "Potvrdit nákup", "Confirm purchase"));
+        m.set(11, Items.make(Material.LIME_CONCRETE, tr(p, "<green><bold>Koupit ", "<green><bold>Buy ") + (cs(p) ? k.cs : k.en) + " " + roman(lv + 1), tr(p, "<gray>Cena: <gold>", "<gray>Price: <gold>") + Text.fmt(cost) + " ⛁"), e -> {
+            TowerData.Stats st = data.of(p);
+            if (st.perk(k) != lv || inRun(p)) {
+                perkMenu(p);
+                return;
+            }
+            if (!plugin.takeCoins(p, cost)) {
+                say(p, "<red>Na to nemáš dost coinů.", "<red>You don't have enough coins.");
+                Sfx.play(p, Sfx.ERROR, 0.8f, 1f);
+                p.closeInventory();
+                return;
+            }
+            st.perks.put(k, lv + 1);
+            data.markDirty();
+            data.save();
+            Sfx.play(p, Sfx.CONFIRM, 0.8f, 1f);
+            say(p, "<green>Koupeno: <white>" + k.cs + " " + roman(lv + 1), "<green>Bought: <white>" + k.en + " " + roman(lv + 1));
+            plugin.discord().gameLog("🗼 **" + p.getName() + "** `[Roguelike Tower]` koupil(a) " + k.cs + " " + (lv + 1) + " za " + cost);
+            perkMenu(p);
+        });
+        m.set(15, Items.make(Material.RED_CONCRETE, tr(p, "<red><bold>Zpět", "<red><bold>Back")), e -> perkMenu(p));
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    // ================================================================ the HUD
+
+    private void updateBars(Run r) {
+        Room room = r.room;
+        if (room == null) return;
+        TowerFoe boss = null;
+        for (TowerFoe f : room.foes) if (f.rank == Rank.BOSS || f.rank == Rank.MINIBOSS) boss = f;
+        for (Player p : r.online()) {
+            BossBar bar = r.bars.get(p.getUniqueId());
+            if (bar == null) continue;
+            Hero h = r.heroes.get(p.getUniqueId());
+            if (boss != null && boss.alive()) {
+                bar.name(Text.mm((boss.rank == Rank.BOSS ? "<red><bold>" : "<light_purple><bold>") + boss.name + " <gray>" + (int) Math.ceil(boss.body.getHealth()) + " ❤"));
+                bar.progress((float) Math.max(0, Math.min(1, boss.body.getHealth() / boss.maxHealth)));
+                bar.color(boss.rank == Rank.BOSS ? BossBar.Color.RED : BossBar.Color.PURPLE);
+                continue;
+            }
+            String extra;
+            float progress = 1f;
+            if (r.state == State.PLAY && room.spec.kind() == Kind.SURVIVAL) {
+                long left = Math.max(0, room.endsAt - tick) / 20;
+                extra = tr(p, "Přežij: ", "Survive: ") + "<white>" + left + " s";
+                progress = (float) Math.max(0, Math.min(1, (room.endsAt - tick) / (20.0 * (40 + 5 * r.phase()))));
+            } else if (r.state == State.PLAY && !room.foes.isEmpty()) extra = tr(p, "Nepřátel: ", "Enemies: ") + "<white>" + room.foes.size();
+            else if (r.state == State.READY || r.state == State.CHOOSE) extra = tr(p, "<green>Brána otevřena", "<green>Gate open");
+            else extra = kindName(p, room.spec);
+            bar.name(Text.mm(room.spec.theme().color + "<bold>" + tr(p, "Patro ", "Floor ") + r.floor + "</bold> <dark_gray>· <gray>" + extra
+                    + " <dark_gray>· <gold>" + Math.round(h.pot) + " ⛁" + (r.ranked ? " <dark_gray>· <yellow>★" : "")));
+            bar.progress(progress);
+            bar.color(room.spec.theme().bar);
+        }
+    }
+
+    // ================================================================ the end of a run
+
+    /** The red dye or /lobby: out of the run, with the coins (all of them right after a boss). */
+    void leaveRun(Player p) {
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r == null) return;
+        boolean full = r.afterBoss && r.state == State.READY;
+        endHero(r, p.getUniqueId(), full ? "cashout" : "leave", full ? 1 : 0.75);
+    }
+
+    /** One hero's run is over: coins paid (once), stats, history, the board; back to the spawn. */
+    private void endHero(Run r, UUID u, String why, double factor) {
+        Hero h = r.heroes.get(u);
+        if (h == null || !r.members.contains(u)) return;
+        r.members.remove(u);
+        byPlayer.remove(u);
+        Player p = Bukkit.getPlayer(u);
+        long ms = System.currentTimeMillis() - r.startMs;
+        int reached = r.cleared;
+        if (p != null) {
+            TowerData.Stats st = data.of(p);
+            double mult = 1 + 0.1 * h.lv(Up.GREED) + (h.lv(Up.MIDAS) > 0 ? 0.4 : 0) + 0.05 * st.perk(Perk.PLUNDER);
+            long amount = Math.round(h.pot * mult * factor);
+            long full = plugin.dailyAllowance(p, "tower", DAILY_FULL, amount);
+            long paid = full + Math.round((amount - full) * 0.3);
+            st.timeMs += ms;
+            if (r.mode == Mode.FREE && reached > st.bestFree || r.mode == Mode.FREE && reached == st.bestFree && ms < st.bestFreeMs) {
+                st.bestFree = reached;
+                st.bestFreeMs = ms;
+            }
+            int place = 0;
+            if (r.mode == Mode.DAILY) {
+                st.bestDaily = Math.max(st.bestDaily, reached);
+                if (r.ranked && reached > 0) place = data.recordDaily(p, reached, ms);
+            }
+            data.history(st, TowerData.today() + "|" + r.mode + "|" + reached + "|" + ms / 1000 + "|" + paid + "|" + why);
+            st.coins += paid;
+            data.markDirty();
+            BossBar bar = r.bars.remove(u);
+            if (bar != null) p.hideBossBar(bar);
+            if (paid > 0) plugin.gameCoins(p, paid, tr(p, "Roguelike Tower", "Roguelike Tower"));
+            if (!why.equals("quit") && !why.equals("shutdown") && p.isOnline()) {
+                say(p, "Run skončil na patře <white>" + reached + "<gray> za <white>" + Text.mmss((int) (ms / 1000)) + "<gray>. Odměna: <gold>" + paid + " coinů"
+                                + (factor < 1 ? " <dark_gray>(75 %)" : "") + (full < amount ? " <dark_gray>(denní limit)" : "") + (place > 0 ? "<gray>. Dnes jsi <gold>#" + place + "<gray>!" : "."),
+                        "The run ended on floor <white>" + reached + "<gray> in <white>" + Text.mmss((int) (ms / 1000)) + "<gray>. Reward: <gold>" + paid + " coins"
+                                + (factor < 1 ? " <dark_gray>(75%)" : "") + (full < amount ? " <dark_gray>(daily limit)" : "") + (place > 0 ? "<gray>. You are <gold>#" + place + "<gray> today!" : "."));
+                if (r.mode == Mode.DAILY && !r.ranked && r.heroes.size() == 1)
+                    say(p, "<dark_gray>(Tento run nebyl na žebříčku.)", "<dark_gray>(This run was not ranked.)");
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (!p.isOnline() || !isTower(p.getWorld()) || inRun(p)) return;
+                    p.teleport(spawn.arrival());
+                    toSpawn(p);
+                });
+            } else clearStats(p);
+            plugin.discord().gameLog("🗼 **" + p.getName() + "** `[Roguelike Tower]` " + (r.mode == Mode.DAILY ? "denní" : "volný") + " run: patro " + reached + ", " + Text.mmss((int) (ms / 1000))
+                    + ", +" + paid + " coinů (" + why + ")" + (place > 0 ? ", dnes #" + place : ""));
+        }
+        if (r.members.isEmpty()) cleanup(r);
+        else if (r.alive().isEmpty() && r.state != State.ENDED) {
+            // the ones still in the run are all down: it ends for them too
+            for (UUID o : new ArrayList<>(r.members)) endHero(r, o, "death", 0.75);
+        } else if (r.state == State.CHOOSE) allChose(r);
+    }
+
+    private void cleanup(Run r) {
+        if (r.state == State.ENDED) return;
+        r.state = State.ENDED;
+        if (r.room != null) for (TowerFoe f : new ArrayList<>(r.room.foes)) removeFoe(r, f);
+        for (Map.Entry<UUID, BossBar> e : r.bars.entrySet()) {
+            Player p = Bukkit.getPlayer(e.getKey());
+            if (p != null) p.hideBossBar(e.getValue());
+        }
+        for (Map<Long, BlockData> b : r.placed.values()) queue.add(TowerBuild.clear(b), null);
+        r.placed.clear();
+        int slot = r.slot;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            for (int c = 0; c < 2; c++) ticket(r, c, false);
+            slots[slot] = false;
+        }, 100L);
+        runs.remove(r);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        Player p = e.getPlayer();
+        swings.remove(p.getUniqueId());
+        gateCooldown.remove(p.getUniqueId());
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r != null) {
+            endHero(r, p.getUniqueId(), "quit", 0.75);
+            clearStats(p);
+        }
+    }
+
+    @EventHandler
+    public void onWorld(PlayerChangedWorldEvent e) {
+        Player p = e.getPlayer();
+        if (isTower(e.getFrom())) {
+            Run r = byPlayer.get(p.getUniqueId());
+            if (r != null) endHero(r, p.getUniqueId(), "leave", 0.75);
+            clearStats(p);
+            spawn.hide(p);
+            plugin.cosmetics().turnOn(p);
+        }
+        if (isTower(p.getWorld())) spawn.show(p);
+    }
+
+    /** /lobby: the hero leaves the run and goes to the hub. */
+    public void toHub(Player p) {
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r != null) {
+            boolean full = r.afterBoss && r.state == State.READY;
+            endHero(r, p.getUniqueId(), full ? "cashout" : "leave", full ? 1 : 0.75);
+        }
+        clearStats(p);
+        plugin.cosmetics().turnOn(p);
+        plugin.lobby().sendToLobby(p, true);
+    }
+
+    /** The menu line in the compass. */
+    public String statusLine(Player p) {
+        Long ds = data.dailyScore(p.getUniqueId());
+        return tr(p, "<gray>Ve věži: <white>", "<gray>In the tower: <white>") + byPlayer.size() + (ds == null ? "" : tr(p, " <dark_gray>· <gray>dnes patro <white>", " <dark_gray>· <gray>today floor <white>") + TowerData.floorOf(ds));
+    }
+}

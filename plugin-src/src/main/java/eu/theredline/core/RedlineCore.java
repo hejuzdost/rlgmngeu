@@ -51,6 +51,7 @@ public final class RedlineCore extends JavaPlugin {
     private Parkour parkour;
     private GameLobby gameLobby;
     private JumpRun jumpRun;
+    private TowerGame tower;
     private Victory victory;
     private AfterGame afterGame;
     private Shop shop;
@@ -166,6 +167,7 @@ public final class RedlineCore extends JavaPlugin {
         parkour = new Parkour(this);
         gameLobby = new GameLobby(this);
         jumpRun = new JumpRun(this);
+        tower = new TowerGame(this);
         victory = new Victory(this);
         afterGame = new AfterGame(this);
         shop = new Shop(this);
@@ -225,7 +227,7 @@ public final class RedlineCore extends JavaPlugin {
         removeSkyWarsLeftovers();
         PluginManager pm = getServer().getPluginManager();
         Protection protection = new Protection(this);
-        for (org.bukkit.event.Listener l : new org.bukkit.event.Listener[]{afk, weekly, watch, accounts, new CommandGate(this), victory, afterGame, new Cages.NoFall(), jumpRun, discord, lobby, new Menu.Listen(), new Fishing(this), crates,
+        for (org.bukkit.event.Listener l : new org.bukkit.event.Listener[]{afk, weekly, watch, accounts, new CommandGate(this), victory, afterGame, new Cages.NoFall(), jumpRun, tower, discord, lobby, new Menu.Listen(), new Fishing(this), crates,
                 survival, protection, pack, names, chat, punishments, npcs, new Motd(this), new VanillaCommands(this), cosmetics, jobs, claims, duels, parkour, gameLobby, shop, antiCheat, reports, disguise, duty, help, extras, skyblock, pads, sspawn, bspawn, packRoom, bubble, tycoon, devMode, buildMode, mapEdits, staffTools, parties, tips, new TeamChat(this), worldVotes, lobbyTutorial, new ChatFilter(this), new GameEnderChests(this), new Seats(this), new PrivateMessages(this), new StaffChat(this), new DoubleJump(this), blockLog, perms, lobbyDecor, vip, oldPvp, staffRewards, leaderboards}) {
             pm.registerEvents(l, this);
         }
@@ -305,6 +307,7 @@ public final class RedlineCore extends JavaPlugin {
         parkour.start();
         gameLobby.start();
         jumpRun.start();
+        tower.start();
         victory.start();
         Cages.start(this);
         Spectate.start(this);
@@ -368,6 +371,7 @@ public final class RedlineCore extends JavaPlugin {
         if (claims != null) claims.save();
         if (discord != null) discord.shutdown();
         if (jumpRun != null) jumpRun.shutdown();
+        if (tower != null) tower.shutdown();
         if (ttt != null) ttt.shutdown();
         if (bedwars != null) bedwars.shutdown();
         if (buildBattle != null) buildBattle.shutdown();
@@ -423,6 +427,7 @@ public final class RedlineCore extends JavaPlugin {
     public Lobby lobby() { return lobby; }
     public GameLobby gameLobby() { return gameLobby; }
     public JumpRun jumpRun() { return jumpRun; }
+    public TowerGame tower() { return tower; }
     public Victory victory() { return victory; }
     public AfterGame afterGame() { return afterGame; }
     public Shop shop() { return shop; }
@@ -539,6 +544,7 @@ public final class RedlineCore extends JavaPlugin {
         else if (partyGames.isPlaying(p)) partyGames.leaveGame(p);
         else if (spy.isPlaying(p)) spy.leaveGame(p);
         else if (parkour.inRun(p)) parkour.leave(p);
+        else if (tower.isTower(p.getWorld())) tower.toHub(p);
         else {
             if (gameLobby.inside(p.getLocation())) leaveQueues(p);
             lobby.sendToLobby(p, true);
@@ -546,7 +552,7 @@ public final class RedlineCore extends JavaPlugin {
     }
 
     public boolean busy(Player p) {
-        return disasters.isPlaying(p) || ttt.isPlaying(p) || bedwars.isPlaying(p) || buildBattle.isPlaying(p) || pillars.isPlaying(p) || speedBuilders.isPlaying(p) || duels.fighting(p) || blockParty.isPlaying(p) || partyGames.isPlaying(p) || spy.isPlaying(p) || parkour.inRun(p) || crates.inSession(p);
+        return disasters.isPlaying(p) || ttt.isPlaying(p) || bedwars.isPlaying(p) || buildBattle.isPlaying(p) || pillars.isPlaying(p) || speedBuilders.isPlaying(p) || duels.fighting(p) || blockParty.isPlaying(p) || partyGames.isPlaying(p) || spy.isPlaying(p) || parkour.inRun(p) || tower.inRun(p) || crates.inSession(p);
     }
 
     public boolean inAnyQueue(Player p) {
@@ -989,6 +995,10 @@ public final class RedlineCore extends JavaPlugin {
             }
             case "duel" -> {
                 if (sender instanceof Player p) duels.command(p, args);
+                return true;
+            }
+            case "vez" -> {
+                if (sender instanceof Player p) tower.command(p, args);
                 return true;
             }
             case "parkour" -> {

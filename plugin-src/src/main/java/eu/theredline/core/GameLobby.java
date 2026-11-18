@@ -519,6 +519,7 @@ public final class GameLobby implements Listener {
             case "survival" -> "Survival";
             case "bubble" -> Lang.t(p, "bub.surv.plain");
             case "parkour" -> "Parkour";
+            case TowerGame.WORLD -> "Roguelike Tower";
             default -> zone.startsWith("duels") ? "Duels"
                     : plugin.skyblock().isSkyblock(w) ? "Skyblock"
                     : plugin.tycoon().isTycoon(w) ? "Redline Factory"

@@ -1287,6 +1287,8 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                 new Faq(new String[]{"survival", "residenc", "claim", "pozemek"}, "🌲 Survival",
                         "Survival má ochranu pozemků, joby, trh a domovy. Pozemek zabereš přes `/res`. VIP má větší rezidence a víc domovů."),
                 new Faq(new String[]{"skyblock", "ostrov"}, "☁ Skyblock", "Skyblock najdeš v kompasu. Ostrov se ti uloží, můžeš se kdykoli vrátit."),
+                new Faq(new String[]{"vez", "veze", "tower", "roguelike"}, "🧗 Roguelike Tower",
+                        "Naše nová Redline Original minihra: věž o 25 patrech (5 fází, na vrcholu každé boss). Po každém patře si vybereš 1 ze 3 vylepšení. **Denní výzva** = stejná věž pro všechny, denní a týdenní žebříček s odměnami. Ve hře `/vez` nebo hvězda v kompasu."),
                 new Faq(new String[]{"parkour", "skakani"}, "⛰ Parkour", "V lobby je parkour i týdenní výzva. V herní čekárně zlatá deska = nekonečný parkour (1 coin za skok, max 150 denně)."),
                 new Faq(new String[]{"helper", "nabor", "stat se", "admin", "moderator", "tym", "staff"}, "🛡 Tým serveru",
                         "Tým poznáš podle role: Helper, Moderátor, Admin. Nábor vždy oznamujeme v " + mention("news") + "."),

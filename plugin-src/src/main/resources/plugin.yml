@@ -62,6 +62,10 @@ commands:
     description: Duels - 1v1 in eight modes, ranked and unranked; /duel <player> challenges
     aliases: [pvp, duels]
     usage: /duel [player|accept|deny|leave]
+  vez:
+    description: Roguelike Tower
+    aliases: [tower, veze, roguelike]
+    usage: /vez [leave|stats|top|upgrady]
   parkour:
     description: Parkour courses
     aliases: [pk]

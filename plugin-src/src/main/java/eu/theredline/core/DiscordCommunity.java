@@ -52,7 +52,7 @@ final class DiscordCommunity {
     static final String[][] SELF_ROLES = {
             {"news", "📢", "Oznámení"}, {"events", "🎉", "Eventy"}, {"giveaway", "🎁", "Giveaways"},
             // every game on the server: the three of our own first, then the minigames, then the worlds (5 to a row, 4 rows)
-            {"bublina", "🫧", "Bublina"}, {"katastrofy", "🌪", "Katastrofy"}, {"factory", "🏭", "Redline Factory"}, {"bw", "🛏", "BedWars"},
+            {"bublina", "🫧", "Bublina"}, {"katastrofy", "🌪", "Katastrofy"}, {"factory", "🏭", "Redline Factory"}, {"tower", "🧗", "Roguelike Tower"}, {"bw", "🛏", "BedWars"},
             {"murder", "🔪", "Murder Mystery"}, {"duels", "⚔", "Duels"}, {"pillars", "🗼", "Pillars"},
             {"speedbuilders", "🧱", "Speed Builders"}, {"buildbattle", "🏗", "Build Battle"}, {"blockparty", "🎶", "Block Party"}, {"partygames", "🎊", "Party Games"},
             {"spy", "🕵", "Find the Spy"},

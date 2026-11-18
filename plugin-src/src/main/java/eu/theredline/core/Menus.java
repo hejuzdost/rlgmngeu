@@ -156,6 +156,9 @@ public final class Menus {
                 e -> { click(p); Spectate.choose(p, "bb"); });
         m.set(22, Items.make(Material.LEATHER_BOOTS, "<green><bold>Parkour", Lang.lines(p, "menu.parkour.lore")), e -> { click(p); pl.parkour().menu(p); });
         m.set(23, Items.make(Material.FISHING_ROD, Lang.t(p, "menu.fishing.name"), Lang.lines(p, "menu.fishing.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().pondSpot()); });
+        m.set(24, Items.glow(Items.make(Material.NETHER_STAR, "<gradient:#ff3b3b:#ffb03b><bold>Roguelike Tower", TowerGame.tr(p, "<gray>Redline Original: věž o 25 patrech,", "<gray>Redline Original: a tower of 25 floors,"),
+                TowerGame.tr(p, "<gray>5 bossů a 1 ze 3 vylepšení po patře.", "<gray>5 bosses and 1 of 3 upgrades a floor."), TowerGame.tr(p, "<gray>Denní výzva se žebříčkem.", "<gray>A Daily Challenge with a leaderboard."), "",
+                pl.tower().statusLine(p), "", Lang.t(p, "menu.choose"))), e -> { click(p); p.closeInventory(); pl.tower().enter(p); });
 
         // row 5: the worlds of their own
         m.set(38, Items.make(Material.GRASS_BLOCK, Lang.t(p, "menu.survival.name"), Lang.lines(p, "menu.survival.lore")), e -> { click(p); p.closeInventory(); pl.survival().enter(p); });

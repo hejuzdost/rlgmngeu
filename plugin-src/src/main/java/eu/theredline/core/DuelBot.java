@@ -263,6 +263,12 @@ final class DuelBot {
         return lastSwing;
     }
 
+    /** Fights at once, without the Duels drinking time and its potions (Roguelike Tower enemies). */
+    void skipPreparation() {
+        prepared = true;
+        buffed = true;
+    }
+
     // ---------------------------------------------------------------- every tick
 
     /**
