@@ -247,7 +247,8 @@ public final class LobbyTutorial implements Listener {
         World w = p.getWorld();
         Location spawn = Hub.on() ? Hub.spawn(w) : plugin.lobby().spawn();
         Vector crash = crashPoint(spawn), b = back(spawn), side = v(-b.getZ(), 0, b.getX());
-        Vector heading = b.clone().multiply(-1);
+        // the plane comes in from the far side of the hub, over the plaza (not over the gate and the castle behind it)
+        Vector heading = b.clone();
         int total = INTRO;
         for (Shot s : shots) total += s.ticks();
         final int length = total;
@@ -288,11 +289,12 @@ public final class LobbyTutorial implements Listener {
 
     /** The flight in, the engine giving up, the dive and the crash. */
     private void intro(Player p, Run run, World w, Vector crash, Vector b, Vector side, Vector heading, int t, float[] spin) {
-        Vector at = planeAt(crash, b, side, t);
+        Vector from = b.clone().multiply(-1);
+        Vector at = planeAt(crash, from, side, t);
         Location atL = at.toLocation(w);
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        Vector tail = at.clone().add(b.clone().multiply(2.8));
-        Vector nose = at.clone().subtract(b.clone().multiply(3.2));
+        Vector tail = at.clone().add(from.clone().multiply(2.8));
+        Vector nose = at.clone().subtract(from.clone().multiply(3.2));
 
         // the propeller slows down and stops when the engine dies
         float rate = t < 85 ? 0.9f : t < 105 ? 0.9f * (105 - t) / 20f : 0f;
@@ -315,15 +317,16 @@ public final class LobbyTutorial implements Listener {
         Location cam;
         boolean cut = t == 0 || t == DIVE;
         if (t < DIVE) {
-            Vector c = at.clone().add(b.clone().multiply(9)).add(v(0, 2.6, 0)).add(side.clone().multiply(3.2));
-            cam = loc(w, c, at.clone().subtract(b.clone().multiply(5)));
+            Vector c = at.clone().add(from.clone().multiply(9)).add(v(0, 2.6, 0)).add(side.clone().multiply(3.2));
+            cam = loc(w, c, at.clone().subtract(from.clone().multiply(5)));
         } else {
-            Vector ground = crash.clone().subtract(b.clone().multiply(11)).add(side.clone().multiply(7)).add(v(0, 3, 0));
+            // high over the open plaza between the golden pillar and the spawn, clear of every NPC and platform
+            Vector ground = crash.clone().subtract(b.clone().multiply(7)).add(side.clone().multiply(3)).add(v(0, 6, 0));
             if (t < CRASH) cam = loc(w, ground, at);
             else {
                 double f = Math.min(1, (t - CRASH) / (double) (INTRO - CRASH));
                 f = f * f * (3 - 2 * f);
-                Vector near = crash.clone().subtract(b.clone().multiply(6.5)).add(side.clone().multiply(4)).add(v(0, 2.2, 0));
+                Vector near = crash.clone().subtract(b.clone().multiply(5)).add(side.clone().multiply(2.5)).add(v(0, 3, 0));
                 Vector c = ground.clone().add(near.subtract(ground).multiply(f));
                 // the crash shakes the camera
                 if (t < CRASH + 18) {
