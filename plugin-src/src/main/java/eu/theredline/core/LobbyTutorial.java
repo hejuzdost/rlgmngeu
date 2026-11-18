@@ -50,6 +50,8 @@ public final class LobbyTutorial implements Listener {
 
     /** The plane's part: cruise, the engine gives up, the dive, the crash and a moment to look at the wreck. */
     private static final int SPUTTER = 62, DIVE = 110, CRASH = 150, INTRO = 200;
+    /** How high above the plaza the plane flies in: well above the castle, its towers and the logo on the gate; it only drops almost straight down onto the plaza. */
+    private static final double CRUISE = 60;
 
     /**
      * A camera move after the plane: from, to, the point looked at (world coordinates), how long, the text it shows,
@@ -106,7 +108,8 @@ public final class LobbyTutorial implements Listener {
             if (dis != null) l.add(around(dis, new double[]{5.5, 2.5, -5}, new double[]{5, 2, 5}, 75, "dis", false));
             if (bub != null) l.add(around(bub, new double[]{7, 2.5, -3}, new double[]{6, 1.8, 4}, 70, "bub", false));
             if (fac != null) l.add(around(fac, new double[]{-4, 2.5, 6}, new double[]{4, 1.8, 5.5}, 70, "factory", false));
-            if (tow != null) l.add(around(tow, new double[]{5, 7, -10}, new double[]{1.5, 1.6, -4}, 95, "tower", true));
+            // (from the plaza side: east of it are the gate and the logo on it)
+            if (tow != null) l.add(around(tow, new double[]{-6, 5, -9}, new double[]{-1.5, 1.8, -4.5}, 95, "tower", true));
             // the minigame platforms in one sweep, the worlds of their own, the other minigames
             l.add(new Shot(v(x + 57, y + 6, z + 5), v(x + 57, y + 6, z + 35), v(x + 47, y + 3, z + 20), 90, "2", false));
             l.add(new Shot(v(x + 54, y + 5, z + 19), v(x + 63, y + 4, z + 16), v(x + 58.5, y + 3, z + 9.5), 70, "3", false));
@@ -219,13 +222,13 @@ public final class LobbyTutorial implements Listener {
         Vector up = v(0, 1, 0);
         if (t < DIVE) {
             double f = t / (double) DIVE;
-            return crash.clone().add(b.clone().multiply(80 - 62 * f)).add(up.clone().multiply(36 + Math.sin(t / 7.0) * 0.6))
+            return crash.clone().add(b.clone().multiply(70 - 64 * f)).add(up.clone().multiply(CRUISE + Math.sin(t / 7.0) * 0.6))
                     .add(side.clone().multiply(Math.sin(t / 19.0) * 1.2));
         }
         if (t < CRASH) {
             double u = (t - DIVE) / (double) (CRASH - DIVE);
             u = u * u;
-            Vector top = crash.clone().add(b.clone().multiply(18)).add(up.clone().multiply(36));
+            Vector top = crash.clone().add(b.clone().multiply(6)).add(up.clone().multiply(CRUISE));
             Vector bottom = crash.clone().add(up.clone().multiply(1.8));
             return top.add(bottom.subtract(top).multiply(u)).add(side.clone().multiply(Math.sin(u * Math.PI) * 3));
         }
