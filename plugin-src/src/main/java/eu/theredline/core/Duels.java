@@ -661,7 +661,7 @@ public final class Duels implements Listener {
         inv.setItem(2, Items.tag(PackIcons.model(Items.make(Material.ZOMBIE_HEAD, Lang.t(p, "duels.item.bot"), Lang.lines(p, "duels.item.bot.lore")), "duels_bot"), "duels_bot"));
         inv.setItem(4, Items.tag(PackIcons.model(Items.make(Material.BOOK, Lang.t(p, "duels.item.stats")), "duels_stats"), "duels_stats"));
         if (!plugin.cosmetics().isOff(p)) {
-            inv.setItem(6, Items.tag(Items.make(Material.ARMOR_STAND, Lang.t(p, "item.wardrobe.name"), Lang.lines(p, "item.wardrobe.lore")), "wardrobe"));
+            inv.setItem(6, Items.tag(PackIcons.model(Items.make(Material.ARMOR_STAND, Lang.t(p, "item.wardrobe.name"), Lang.lines(p, "item.wardrobe.lore")), "lobby_wardrobe"), "wardrobe"));
             // the chosen gadget, to play with while waiting (slot 5: slot 4 is the stats book here)
             eu.theredline.core.Cosmetics.Cosmetic g = eu.theredline.core.Cosmetics.byId(plugin.data(p).gadget);
             if (g != null) inv.setItem(5, plugin.cosmetics().gadgetItem(p, g));

@@ -200,12 +200,12 @@ public final class Menus {
         Heads.owner(sm, p);
         head.setItemMeta(sm);
         inv.setItem(10, Items.tag(head, "inv_profile"));
-        inv.setItem(12, Items.tag(Items.make(Material.COMPARATOR, Lang.t(p, "menu.settings.name"), Lang.lines(p, "menu.settings.lore")), "inv_settings"));
-        inv.setItem(14, Items.tag(Items.make(Material.CAKE, Lang.t(p, "menu.party.name"), Lang.lines(p, "menu.party.lore",
-                pl.parties().inParty(p) ? Lang.t(p, "word.yes") : Lang.t(p, "word.no"))), "inv_party"));
-        inv.setItem(16, Items.tag(Items.make(Material.KNOWLEDGE_BOOK, Lang.t(p, "menu.help.name"), Lang.lines(p, "menu.help.lore")), "inv_help"));
+        inv.setItem(12, Items.tag(PackIcons.model(Items.make(Material.COMPARATOR, Lang.t(p, "menu.settings.name"), Lang.lines(p, "menu.settings.lore")), "inv_settings"), "inv_settings"));
+        inv.setItem(14, Items.tag(PackIcons.model(Items.make(Material.CAKE, Lang.t(p, "menu.party.name"), Lang.lines(p, "menu.party.lore",
+                pl.parties().inParty(p) ? Lang.t(p, "word.yes") : Lang.t(p, "word.no"))), "inv_party"), "inv_party"));
+        inv.setItem(16, Items.tag(PackIcons.model(Items.make(Material.KNOWLEDGE_BOOK, Lang.t(p, "menu.help.name"), Lang.lines(p, "menu.help.lore")), "inv_help"), "inv_help"));
         // VIP: another player's skin, from a menu
-        if (Vip.tier(p) > 0) inv.setItem(22, Items.tag(Items.glow(Items.make(Material.PAINTING, Lang.t(p, "skin.menu.item"), Lang.lines(p, "skin.menu.item.lore"))), "inv_skin"));
+        if (Vip.tier(p) > 0) inv.setItem(22, Items.tag(PackIcons.model(Items.glow(Items.make(Material.PAINTING, Lang.t(p, "skin.menu.item"), Lang.lines(p, "skin.menu.item.lore"))), "inv_skin"), "inv_skin"));
     }
 
     /** Famous skins to try with one click (the head shows each, the game fetches the picture by name). */

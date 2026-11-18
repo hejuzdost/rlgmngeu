@@ -362,46 +362,46 @@ public final class Lobby implements Listener {
         if (plugin.gameLobby().inside(p.getLocation())) {
             inv.setItem(6, boostItem(p));
             // the game lobby: no compass, just the way back and the game's own extras
-            if (plugin.ttt().inQueue(p)) inv.setItem(0, Items.tag(Items.make(Material.NAME_TAG, Lang.t(p, "item.rolepass.name"), Lang.lines(p, "item.rolepass.lore")), "role_pass"));
-            if (plugin.spy().inQueue(p)) inv.setItem(0, Items.tag(Items.make(Material.SPYGLASS, Lang.t(p, "item.spyrole.name"), Lang.lines(p, "item.spyrole.lore")), "spy_role"));
+            if (plugin.ttt().inQueue(p)) inv.setItem(0, Items.tag(PackIcons.model(Items.make(Material.NAME_TAG, Lang.t(p, "item.rolepass.name"), Lang.lines(p, "item.rolepass.lore")), "gl_rolepass"), "role_pass"));
+            if (plugin.spy().inQueue(p)) inv.setItem(0, Items.tag(PackIcons.model(Items.make(Material.SPYGLASS, Lang.t(p, "item.spyrole.name"), Lang.lines(p, "item.spyrole.lore")), "gl_spy"), "spy_role"));
             if (plugin.bedwars().inQueue(p)) {
                 var bw = plugin.bedwars().of(p);
                 eu.theredline.core.bw.BwTeam team = bw == null ? null : bw.pref(p);
                 inv.setItem(0, Items.tag(Items.make(team == null ? Material.WHITE_WOOL : team.wool(),
                         team == null ? Lang.t(p, "item.teampick.name") : Lang.t(p, "item.teampick.chosen", team.tag + Lang.t(p, team.key())),
                         Lang.lines(p, "item.teampick.lore")), "team_pick"));
-                inv.setItem(2, Items.tag(Items.make(Material.VILLAGER_SPAWN_EGG, Lang.t(p, "item.bwnpc.name"), Lang.lines(p, "item.bwnpc.lore")), "bw_npc"));
+                inv.setItem(2, Items.tag(PackIcons.model(Items.make(Material.VILLAGER_SPAWN_EGG, Lang.t(p, "item.bwnpc.name"), Lang.lines(p, "item.bwnpc.lore")), "gl_bwshop"), "bw_npc"));
             }
             if (plugin.speedBuilders().inQueue(p)) inv.setItem(0, Items.tag(plugin.speedBuilders().first().styleItem(p, false), "spb_style"));
             if (plugin.buildBattle().inQueue(p)) inv.setItem(0, Items.tag(plugin.speedBuilders().first().styleItem(p, true), "bb_style"));
             if (plugin.pillars().inQueue(p) && plugin.pillars().of(p) != null) inv.setItem(0, Items.tag(plugin.pillars().of(p).modifierItem(p), "pl_mod"));
             Arena queued = plugin.queuedArena(p);
             if (queued != null && queued.mapNames().length > 1)
-                inv.setItem(1, Items.tag(Items.make(Material.FILLED_MAP, Lang.t(p, "item.vote.name"), Lang.lines(p, "item.vote.lore")), "map_vote"));
-            inv.setItem(8, Items.tag(Items.make(Material.RED_DYE, Lang.t(p, "item.tolobby.name")), "to_lobby"));
+                inv.setItem(1, Items.tag(PackIcons.model(Items.make(Material.FILLED_MAP, Lang.t(p, "item.vote.name"), Lang.lines(p, "item.vote.lore")), "gl_vote"), "map_vote"));
+            inv.setItem(8, Items.tag(PackIcons.model(Items.make(Material.RED_DYE, Lang.t(p, "item.tolobby.name")), "duels_lobby"), "to_lobby"));
             // something to play with while waiting
             Cosmetic waitGadget = Cosmetics.byId(plugin.data(p).gadget);
             if (waitGadget != null && !plugin.cosmetics().isOff(p)) inv.setItem(4, plugin.cosmetics().gadgetItem(p, waitGadget));
             if (!plugin.cosmetics().isOff(p))
-                inv.setItem(7, Items.tag(Items.make(Material.ARMOR_STAND, Lang.t(p, "item.wardrobe.name"), Lang.lines(p, "item.wardrobe.lore")), "wardrobe"));
+                inv.setItem(7, Items.tag(PackIcons.model(Items.make(Material.ARMOR_STAND, Lang.t(p, "item.wardrobe.name"), Lang.lines(p, "item.wardrobe.lore")), "lobby_wardrobe"), "wardrobe"));
             plugin.cosmetics().applyAll(p);
             return;
         }
         // back in the hub: everything chosen goes back on
         plugin.cosmetics().turnOn(p);
-        inv.setItem(0, Items.tag(Items.make(Material.COMPASS, Lang.t(p, "item.menu.name"), Lang.lines(p, "item.menu.lore")), "menu"));
+        inv.setItem(0, Items.tag(PackIcons.model(Items.make(Material.COMPASS, Lang.t(p, "item.menu.name"), Lang.lines(p, "item.menu.lore")), "lobby_menu"), "menu"));
         if (nearPond(p)) inv.setItem(ROD_SLOT, rod(p));
         Cosmetic g = Cosmetics.byId(plugin.data(p).gadget);
         if (g != null) inv.setItem(4, plugin.cosmetics().gadgetItem(p, g));
         inv.setItem(6, boostItem(p));
         inv.setItem(3, dailyItem(p));
-        inv.setItem(1, Items.tag(Items.make(Material.BOOK, Lang.t(p, "item.quests.name", plugin.quests().doneToday(p), plugin.quests().perDay(p)), Lang.lines(p, "item.quests.lore")), "quests"));
-        inv.setItem(7, Items.tag(Items.make(Material.ARMOR_STAND, Lang.t(p, "item.wardrobe.name"), Lang.lines(p, "item.wardrobe.lore")), "wardrobe"));
-        inv.setItem(5, Items.tag(Items.glow(Items.make(Material.GOLD_INGOT, Lang.t(p, "item.vip.name"), Lang.lines(p, "item.vip.lore"))), "vip_info"));
+        inv.setItem(1, Items.tag(PackIcons.model(Items.make(Material.BOOK, Lang.t(p, "item.quests.name", plugin.quests().doneToday(p), plugin.quests().perDay(p)), Lang.lines(p, "item.quests.lore")), "lobby_quests"), "quests"));
+        inv.setItem(7, Items.tag(PackIcons.model(Items.make(Material.ARMOR_STAND, Lang.t(p, "item.wardrobe.name"), Lang.lines(p, "item.wardrobe.lore")), "lobby_wardrobe"), "wardrobe"));
+        inv.setItem(5, Items.tag(PackIcons.model(Items.glow(Items.make(Material.GOLD_INGOT, Lang.t(p, "item.vip.name"), Lang.lines(p, "item.vip.lore"))), "lobby_vip"), "vip_info"));
         // profile, settings, party and the guide: in the inventory (E), a click opens them
         Menus.inventoryItems(p);
         if (plugin.inAnyQueue(p)) {
-            inv.setItem(8, Items.tag(Items.make(Material.RED_DYE, Lang.t(p, "item.leave.name")), "leave"));
+            inv.setItem(8, Items.tag(PackIcons.model(Items.make(Material.RED_DYE, Lang.t(p, "item.leave.name")), "lobby_leave"), "leave"));
         }
         plugin.cosmetics().applyAll(p);
     }
@@ -413,7 +413,7 @@ public final class Lobby implements Listener {
         ItemStack it = Items.make(ready ? Material.SUNFLOWER : Material.CLOCK, Lang.t(p, ready ? "item.daily.ready" : "item.daily.name"),
                 Lang.lines(p, ready ? "item.daily.lore.ready" : "item.daily.lore", d.loginStreak));
         if (ready) Items.glow(it);
-        return Items.tag(it, "daily");
+        return Items.tag(PackIcons.model(it, ready ? "lobby_daily_ready" : "lobby_daily_wait"), "daily");
     }
 
     /** The boosts (coins and XP apart): how many the player has and the running ones; opens /boost. */
@@ -422,7 +422,7 @@ public final class Lobby implements Listener {
         ItemStack it = Items.make(Material.EXPERIENCE_BOTTLE, Lang.t(p, "item.boost.name"), Lang.lines(p, "item.boost.lore", b.ownedCount(p),
                 state(p, Boosts.Kind.COINS), state(p, Boosts.Kind.XP)));
         if (b.minutesLeft(p, Boosts.Kind.COINS) > 0 || b.minutesLeft(p, Boosts.Kind.XP) > 0) Items.glow(it);
-        return Items.tag(it, "boost_menu");
+        return Items.tag(PackIcons.model(it, "lobby_boost"), "boost_menu");
     }
 
     private String state(Player p, Boosts.Kind k) {

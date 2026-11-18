@@ -63,7 +63,267 @@ public final class PackIcons {
         m.put("duels_ranked", crossedSwords(new int[]{0xFFFFF2A8, 0xFFFFC628, 0xFFC08A00}, 0xFFE0283C, 0xFF5A1A6E, 0xFFFF3A4C, true));
         m.put("duels_bot", robotHead());
         m.put("duels_stats", statsBoard());
+        lobbyIcons(m);
         return m;
+    }
+
+    // ---------------------------------------------------------------- the lobby and game lobby items
+
+    private static void disc(BufferedImage i, double cx, double cy, double r, int c) {
+        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) px(i, x, y, c);
+    }
+
+    private static void line(BufferedImage i, int x0, int y0, int x1, int y1, int c) {
+        int dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy;
+        while (true) {
+            px(i, x0, y0, c);
+            if (x0 == x1 && y0 == y1) return;
+            int e2 = 2 * err;
+            if (e2 >= dy) { err += dy; x0 += sx; }
+            if (e2 <= dx) { err += dx; y0 += sy; }
+        }
+    }
+
+    private static final int OUT = 0xFF14101A, GOLD = 0xFFFFC21A, GOLD_D = 0xFFC08A00, GOLD_L = 0xFFFFE99A, RED = 0xFFD81E2C, RED_L = 0xFFFF5A64,
+            RED_D = 0xFF8E0A18, WHITE = 0xFFF4F4F4, GREY = 0xFF9AA4B2, GREY_L = 0xFFCDD5DF, GREY_D = 0xFF5E6878;
+
+    /** Every hotbar and inventory item of the hub and the game lobby, drawn in the same style. */
+    private static void lobbyIcons(Map<String, BufferedImage> m) {
+        // the game menu: a compass with a red needle
+        BufferedImage i = img();
+        disc(i, 8, 8, 7.4, GOLD_D);
+        disc(i, 7.6, 7.6, 6.8, GOLD);
+        disc(i, 8, 8, 5.6, 0xFFF2EEE4);
+        for (int[] t : new int[][]{{7, 3}, {8, 3}, {12, 7}, {12, 8}, {7, 12}, {8, 12}, {3, 7}, {3, 8}}) px(i, t[0], t[1], 0xFF6A6A6A);
+        line(i, 8, 7, 11, 4, RED);
+        line(i, 8, 8, 11, 5, RED_D);
+        line(i, 7, 8, 4, 11, GREY);
+        line(i, 7, 9, 4, 12, GREY_D);
+        px(i, 7, 7, OUT);
+        px(i, 8, 8, OUT);
+        outline(i, OUT);
+        m.put("lobby_menu", i);
+
+        // the quests: a parchment scroll with ticked lines
+        i = img();
+        rect(i, 3, 2, 10, 12, 0xFFEAD6A6);
+        rect(i, 11, 2, 2, 12, 0xFFC9B07A);
+        rect(i, 2, 1, 12, 2, 0xFFB88A4A);
+        rect(i, 2, 13, 12, 2, 0xFFB88A4A);
+        rect(i, 2, 1, 12, 1, 0xFFD8A866);
+        for (int y : new int[]{5, 8, 11}) {
+            rect(i, 7, y, 4, 1, 0xFF8A7A5A);
+            px(i, 4, y, 0xFF3CCB5A);
+            px(i, 5, y + 1, 0xFF3CCB5A);
+            px(i, 6, y, 0xFF3CCB5A);
+            px(i, 6, y - 1, 0xFF3CCB5A);
+        }
+        outline(i, OUT);
+        m.put("lobby_quests", i);
+
+        // the daily reward: a gift (sparkling when it waits; with a little clock once taken today)
+        m.put("lobby_daily_ready", gift(true));
+        m.put("lobby_daily_wait", gift(false));
+
+        // VIP: a golden crown with gems
+        i = img();
+        rect(i, 2, 9, 12, 4, GOLD);
+        rect(i, 2, 12, 12, 1, GOLD_D);
+        for (int[] s : new int[][]{{2, 4}, {7, 3}, {12, 4}}) {
+            int x = s[0], top = s[1];
+            for (int y = top; y < 9; y++) {
+                int half = (y - top) / 2;
+                rect(i, x - half + (x == 7 ? 0 : 0), y, 2 + half * 2 - (x == 2 || x == 12 ? 0 : 0), 1, GOLD);
+            }
+            px(i, x, top - 1, WHITE);
+            px(i, x + 1, top - 1, WHITE);
+        }
+        rect(i, 7, 10, 2, 2, RED);
+        px(i, 4, 10, 0xFF3FA0FF);
+        px(i, 4, 11, 0xFF1A5CB0);
+        px(i, 11, 10, 0xFF3CCB5A);
+        px(i, 11, 11, 0xFF187A30);
+        rect(i, 2, 9, 12, 1, GOLD_L);
+        outline(i, OUT);
+        m.put("lobby_vip", i);
+
+        // the boosts: a flask of green brew with a golden lightning bolt
+        i = img();
+        rect(i, 6, 0, 4, 2, 0xFF8A5A2A);
+        rect(i, 6, 2, 4, 3, 0xFFCFE8F0);
+        disc(i, 8, 10, 5.4, 0xFFCFE8F0);
+        for (int y = 8; y < 16; y++) for (int x = 0; x < 16; x++) if (Math.hypot(x + 0.5 - 8, y + 0.5 - 10) <= 4.6) px(i, x, y, y < 10 ? 0xFF6BE07E : 0xFF3CCB5A);
+        int[][] bolt = {{9, 6}, {8, 7}, {8, 8}, {7, 9}, {8, 9}, {9, 9}, {8, 10}, {7, 11}, {7, 12}};
+        for (int[] b : bolt) px(i, b[0], b[1], GOLD);
+        px(i, 5, 9, WHITE);
+        px(i, 5, 10, WHITE);
+        outline(i, OUT);
+        m.put("lobby_boost", i);
+
+        // the wardrobe: a red shirt on a hanger
+        i = img();
+        px(i, 8, 0, GREY_D);
+        px(i, 8, 1, GREY);
+        line(i, 2, 4, 8, 2, GREY);
+        line(i, 8, 2, 14, 4, GREY);
+        rect(i, 3, 5, 10, 2, RED);
+        rect(i, 1, 6, 3, 4, RED);
+        rect(i, 12, 6, 3, 4, RED);
+        rect(i, 4, 6, 8, 9, RED);
+        rect(i, 4, 6, 1, 9, RED_L);
+        rect(i, 11, 7, 1, 8, RED_D);
+        px(i, 7, 5, WHITE);
+        px(i, 8, 5, WHITE);
+        px(i, 7, 6, 0xFFE0E0E0);
+        px(i, 8, 6, 0xFFE0E0E0);
+        outline(i, OUT);
+        m.put("lobby_wardrobe", i);
+
+        // leaving the queue: a red disc with a white cross
+        i = img();
+        disc(i, 8, 8, 7.4, RED_D);
+        disc(i, 7.6, 7.6, 6.6, RED);
+        for (int k = 0; k < 7; k++) {
+            px(i, 4 + k, 4 + k, WHITE);
+            px(i, 5 + k, 4 + k, WHITE);
+            px(i, 11 - k, 4 + k, WHITE);
+            px(i, 10 - k, 4 + k, WHITE);
+        }
+        outline(i, OUT);
+        m.put("lobby_leave", i);
+
+        // settings: a grey gear
+        i = img();
+        for (int a = 0; a < 8; a++) {
+            double ang = a * Math.PI / 4;
+            int x = (int) Math.round(8 + Math.cos(ang) * 6) - 1, y = (int) Math.round(8 + Math.sin(ang) * 6) - 1;
+            rect(i, x, y, 2, 2, GREY);
+        }
+        disc(i, 8, 8, 5.2, GREY);
+        disc(i, 7.4, 7.4, 4, GREY_L);
+        disc(i, 8, 8, 2.2, GREY_D);
+        disc(i, 8, 8, 1.2, 0x00000000);
+        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) if (Math.hypot(x + 0.5 - 8, y + 0.5 - 8) <= 1.2) i.setRGB(x, y, 0);
+        outline(i, OUT);
+        m.put("inv_settings", i);
+
+        // the party: three friends together
+        i = img();
+        person(i, 3.2, 5.6, 0xFF3FA0FF, 0xFF1A5CB0);
+        person(i, 12.8, 5.6, 0xFF3CCB5A, 0xFF187A30);
+        person(i, 8, 3.2, RED, RED_D);
+        outline(i, OUT);
+        m.put("inv_party", i);
+
+        // the guide: a book with a question mark
+        i = img();
+        rect(i, 3, 1, 10, 14, 0xFF9A2A30);
+        rect(i, 3, 1, 2, 14, 0xFF5A1018);
+        rect(i, 12, 2, 1, 12, WHITE);
+        String[] q = {".###.", "#...#", "....#", "...#.", "..#..", ".....", "..#.."};
+        for (int y = 0; y < q.length; y++) for (int x = 0; x < 5; x++) if (q[y].charAt(x) == '#') px(i, 6 + x, 4 + y, GOLD);
+        outline(i, OUT);
+        m.put("inv_help", i);
+
+        // a skin (VIP): a head with a swap sparkle
+        i = img();
+        rect(i, 3, 3, 10, 10, 0xFFE8B98A);
+        rect(i, 3, 3, 10, 3, 0xFF5A3A1E);
+        rect(i, 3, 6, 1, 2, 0xFF5A3A1E);
+        rect(i, 12, 6, 1, 2, 0xFF5A3A1E);
+        rect(i, 5, 8, 2, 1, WHITE);
+        rect(i, 9, 8, 2, 1, WHITE);
+        px(i, 6, 8, 0xFF3A6BD8);
+        px(i, 9, 8, 0xFF3A6BD8);
+        rect(i, 6, 11, 4, 1, 0xFFB07A5A);
+        rect(i, 12, 12, 1, 1, 0xFFC8946A);
+        for (int[] s : new int[][]{{13, 0}, {13, 2}, {12, 1}, {14, 1}}) px(i, s[0], s[1], GOLD);
+        outline(i, OUT);
+        m.put("inv_skin", i);
+
+        // the role pass (Murder Mystery): a golden ticket with a red star
+        i = img();
+        rect(i, 1, 4, 14, 8, GOLD);
+        rect(i, 1, 4, 14, 1, GOLD_L);
+        rect(i, 1, 11, 14, 1, GOLD_D);
+        for (int y = 7; y <= 8; y++) { i.setRGB(1, y, 0); i.setRGB(14, y, 0); }
+        for (int y = 5; y < 11; y += 2) px(i, 4, y, GOLD_D);
+        for (int[] s : new int[][]{{9, 5}, {8, 6}, {9, 6}, {10, 6}, {7, 7}, {8, 7}, {9, 7}, {10, 7}, {11, 7}, {8, 8}, {9, 8}, {10, 8}, {8, 9}, {10, 9}}) px(i, s[0], s[1], RED);
+        outline(i, OUT);
+        m.put("gl_rolepass", i);
+
+        // Find the Spy: a detective's hat over a dark mask
+        i = img();
+        rect(i, 4, 2, 8, 3, 0xFF3A3A44);
+        rect(i, 4, 4, 8, 1, RED);
+        rect(i, 1, 5, 14, 1, 0xFF2A2A32);
+        rect(i, 2, 8, 12, 3, 0xFF1A1A20);
+        rect(i, 4, 9, 2, 1, WHITE);
+        rect(i, 10, 9, 2, 1, WHITE);
+        px(i, 7, 11, 0xFF1A1A20);
+        px(i, 8, 11, 0xFF1A1A20);
+        rect(i, 5, 2, 6, 1, 0xFF54545E);
+        outline(i, OUT);
+        m.put("gl_spy", i);
+
+        // the BedWars shopkeeper: a money bag with an emerald
+        i = img();
+        disc(i, 8, 10.5, 5.2, 0xFF8A5A2A);
+        disc(i, 7.4, 10, 4, 0xFFA8743A);
+        rect(i, 6, 3, 4, 3, 0xFF8A5A2A);
+        rect(i, 5, 2, 2, 1, 0xFFA8743A);
+        rect(i, 9, 2, 2, 1, 0xFFA8743A);
+        rect(i, 6, 5, 4, 1, GOLD);
+        for (int[] e : new int[][]{{8, 8}, {7, 9}, {8, 9}, {9, 9}, {7, 10}, {8, 10}, {9, 10}, {8, 11}}) px(i, e[0], e[1], 0xFF3CCB5A);
+        px(i, 7, 9, 0xFFAEF5BE);
+        outline(i, OUT);
+        m.put("gl_bwshop", i);
+
+        // the map vote: a ballot box with a ticked paper going in
+        i = img();
+        rect(i, 6, 1, 5, 8, WHITE);
+        rect(i, 10, 1, 1, 8, 0xFFD0D0D0);
+        px(i, 7, 5, 0xFF3CCB5A);
+        px(i, 8, 6, 0xFF3CCB5A);
+        px(i, 9, 4, 0xFF3CCB5A);
+        px(i, 9, 3, 0xFF3CCB5A);
+        rect(i, 2, 8, 12, 7, 0xFF3A6BD8);
+        rect(i, 2, 8, 12, 1, 0xFF7AA2FF);
+        rect(i, 2, 14, 12, 1, 0xFF22408A);
+        rect(i, 5, 8, 6, 1, 0xFF14204A);
+        rect(i, 6, 11, 4, 1, 0xFF22408A);
+        outline(i, OUT);
+        m.put("gl_vote", i);
+    }
+
+    /** A wrapped gift: red with a gold ribbon and bow; {@code ready} sparkles, otherwise a small clock sits on it. */
+    private static BufferedImage gift(boolean ready) {
+        BufferedImage i = img();
+        int box = ready ? RED : 0xFFB0242E, lid = ready ? RED_L : RED;
+        rect(i, 2, 7, 12, 8, box);
+        rect(i, 1, 5, 14, 3, lid);
+        rect(i, 2, 14, 12, 1, RED_D);
+        rect(i, 7, 5, 2, 10, GOLD);
+        rect(i, 1, 6, 14, 1, GOLD);
+        for (int[] b : new int[][]{{5, 3}, {6, 4}, {5, 4}, {10, 3}, {9, 4}, {10, 4}, {7, 4}, {8, 4}}) px(i, b[0], b[1], GOLD_L);
+        if (ready) for (int[] s : new int[][]{{1, 1}, {2, 2}, {13, 1}, {14, 2}, {13, 3}, {0, 3}}) px(i, s[0], s[1], WHITE);
+        else {
+            disc(i, 12, 12, 3.4, WHITE);
+            px(i, 12, 10, OUT);
+            px(i, 12, 11, OUT);
+            px(i, 13, 12, OUT);
+        }
+        outline(i, OUT);
+        return i;
+    }
+
+    /** A little person: a round head and shoulders. */
+    private static void person(BufferedImage i, double cx, double top, int body, int shade) {
+        disc(i, cx, top + 2.2, 2.4, 0xFFE8B98A);
+        for (int y = (int) (top + 5); y < 15; y++) for (int x = 0; x < 16; x++) {
+            double dx = Math.abs(x + 0.5 - cx);
+            if (dx <= 2.4 + (y - top - 5) * 0.3) px(i, x, y, x + 0.5 > cx + 1 ? shade : body);
+        }
     }
 
     // ---------------------------------------------------------------- the Duels lobby hotbar
