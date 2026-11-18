@@ -265,6 +265,8 @@ final class TowerBuild {
         final List<int[]> path = new ArrayList<>();
         final List<int[]> tiles = new ArrayList<>();
         final List<int[]> chests = new ArrayList<>();
+        /** Hidden chests to loot once the room is clear: x, y, z, kind (0 chest, 1 barrel, 2 a rare vault). */
+        final List<int[]> stashes = new ArrayList<>();
         /** Spots where the room's ambience (drips, embers, motes) comes from. */
         final List<int[]> ambience = new ArrayList<>();
         int[] checkpoint, altar, finish;
@@ -387,6 +389,7 @@ final class TowerBuild {
         }
         if (layout != Layout.GAUNTLET && layout != Layout.PARKOUR) clutter(pl, p, r);
         life(pl, p, r);
+        stash(pl, r);
         if (layout != Layout.PARKOUR && layout != Layout.GAUNTLET) spawnPoints(pl);
         return pl;
     }
@@ -1160,6 +1163,35 @@ final class TowerBuild {
             else pl.set(x, 1, z, m);
         }
         for (int i = 0; i < 6; i++) pl.ambience.add(new int[]{3 + r.nextInt(SIZE - 6), 2 + r.nextInt(H - 5), 3 + r.nextInt(SIZE - 6)});
+    }
+
+    /**
+     * One to three hidden chests, tucked into corners, behind pillars and by the walls (never on the walkway): a chest,
+     * a barrel, or now and then a rare vault. The game lets them be opened once the room is clear.
+     */
+    private static void stash(Plan pl, Random r) {
+        List<int[]> spots = new ArrayList<>();
+        boolean corridor = pl.layout == Layout.GAUNTLET;
+        for (int x = 2; x <= SIZE - 3; x++)
+            for (int z = 2; z <= SIZE - 3; z++) {
+                if (pl.kept(x, z) || !pl.solid(x, 0, z) || !pl.empty(x, 1, z) || !pl.empty(x, 2, z)) continue;
+                if (corridor && Math.abs(x - MID) > 6) continue;
+                // tucked away: next to a wall or something standing
+                int near = 0;
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (pl.solid(x + d[0], 1, z + d[1])) near++;
+                if (near >= 1 && near <= 3) spots.add(new int[]{x, z});
+            }
+        if (spots.isEmpty()) return;
+        int n = 1 + (r.nextInt(3) == 0 ? 1 : 0) + (r.nextInt(8) == 0 ? 1 : 0);
+        for (int i = 0; i < n && !spots.isEmpty(); i++) {
+            int[] s = spots.remove(r.nextInt(spots.size()));
+            int roll = r.nextInt(100), kind = roll < 10 ? 2 : roll < 45 ? 1 : 0;
+            String face = new String[]{"north", "south", "east", "west"}[r.nextInt(4)];
+            pl.set(s[0], 1, s[1], bd(kind == 0 ? "chest[facing=" + face + "]" : kind == 1 ? "barrel[facing=up]" : "vault[facing=" + face + "]"));
+            pl.stashes.add(new int[]{s[0], 1, s[1], kind});
+            // keep the neighbours of the stash free of new stashes
+            spots.removeIf(o -> Math.abs(o[0] - s[0]) < 6 && Math.abs(o[1] - s[1]) < 6);
+        }
     }
 
     /** Places to put enemies: floor with three free blocks above, not by the entrance, not in a pit. */

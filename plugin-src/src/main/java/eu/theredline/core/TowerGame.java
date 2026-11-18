@@ -116,6 +116,10 @@ public final class TowerGame implements Listener {
         String offerWhy;
         int[] checkpoint;
         boolean claimed;
+        /** Bought at the trader: sword tier (0 iron, 1 diamond, 2 netherite), armour tier per piece (0 chain .. 3 netherite), enchantments. */
+        int swordTier = -1, sharp, prot, power, fireAspect;
+        boolean flame;
+        final int[] armour = {-1, -1, -1, -1};
 
         Hero(UUID id) {
             this.id = id;
@@ -139,6 +143,8 @@ public final class TowerGame implements Listener {
         int[] simon;
         int simonPos;
         long simonShowUntil;
+        /** Hidden chests already looted, as "x,y,z:player". */
+        final Set<String> looted = new HashSet<>();
 
         Room(Spec spec, Plan plan, int ox, int oy, int oz) {
             this.spec = spec;
@@ -273,6 +279,7 @@ public final class TowerGame implements Listener {
         world.setDifficulty(org.bukkit.Difficulty.NORMAL);
         world.setGameRule(org.bukkit.GameRules.SPAWN_MONSTERS, false);
         world.setGameRule(org.bukkit.GameRules.SPAWN_MOBS, false);
+        world.setGameRule(org.bukkit.GameRules.SHOW_DEATH_MESSAGES, false);
         queue = new TowerBuild.Queue(plugin, world);
         data.load();
         spawn = new TowerSpawn(plugin, this, world);
@@ -836,7 +843,17 @@ public final class TowerGame implements Listener {
         return out;
     }
 
-    private void addFoe(Run r, TowerFoe f) {
+    /** A foe's health made smaller or bigger (the waves). */
+    private void scale(TowerFoe f, double k) {
+        AttributeInstance a = f.body.getAttribute(Attribute.MAX_HEALTH);
+        if (a == null || Math.abs(k - 1) < 0.01) return;
+        double hp = Math.max(4, Math.min(1024, a.getBaseValue() * k));
+        a.setBaseValue(hp);
+        f.body.setHealth(hp);
+        f.maxHealth = hp;
+    }
+
+    private TowerFoe addFoe(Run r, TowerFoe f) {
         // more players: tougher enemies
         int extra = partyExtra(r);
         if (extra > 0) {
@@ -855,13 +872,21 @@ public final class TowerGame implements Listener {
         world.spawnParticle(Particle.LARGE_SMOKE, l.clone().add(0, 1, 0), 20, 0.3, 0.6, 0.3, 0.02);
         world.spawnParticle(Particle.SOUL_FIRE_FLAME, l, 15, 0.4, 0.1, 0.4, 0.02);
         world.playSound(l, Sound.ENTITY_EVOKER_PREPARE_SUMMON, 0.6f, 1.2f);
+        return f;
     }
 
     private void spawnWave(Run r) {
         Room room = r.room;
         int phase = r.phase(), asc = r.ascension();
-        int count = 2 + phase / 2 + room.wave + partyExtra(r) + (r.pos() >= 4 ? 1 : 0);
-        int fighters = Math.min(count, 1 + (phase >= 2 ? 1 : 0) + (room.wave == room.waves - 1 ? 1 : 0));
+        // the first wave is small and gentle, every next one bigger and tougher, the last one the hardest
+        boolean last = room.wave == room.waves - 1;
+        double stage = room.waves <= 1 ? 1 : room.wave / (double) (room.waves - 1);
+        int count = 2 + phase / 2 + room.wave * 2 + partyExtra(r) + (r.pos() >= 4 ? 1 : 0);
+        int fighters = Math.min(count, room.wave == 0 ? (phase >= 3 ? 1 : 0) : 1 + (phase >= 2 ? 1 : 0) + (last ? 1 : 0));
+        DuelBot.Level lvl = TowerFoe.level(phase, r.pos(), asc, Rank.NORMAL);
+        if (room.wave == 0 && lvl.ordinal() > 0) lvl = DuelBot.Level.values()[lvl.ordinal() - 1];
+        if (last && lvl.ordinal() < 4) lvl = DuelBot.Level.values()[lvl.ordinal() + 1];
+        double hpScale = 0.75 + 0.4 * stage;
         List<int[]> spots = spawnSpots(r, count);
         TowerFoe.Fighter[] fs = TowerFoe.fighters(r.theme());
         EntityType[] mobs = TowerFoe.mobs(r.theme());
@@ -869,12 +894,17 @@ public final class TowerGame implements Listener {
             Location at = room.at(spots.get(i));
             if (i < fighters) {
                 TowerFoe.Fighter f = fs[r.rnd.nextInt(fs.length)];
-                addFoe(r, TowerFoe.fighter(world, at, f, TowerFoe.level(phase, r.pos(), asc, Rank.NORMAL), Rank.NORMAL, phase, r.floor, asc, r.rnd, null, null));
-            } else addFoe(r, TowerFoe.mob(world, at, mobs[r.rnd.nextInt(mobs.length)], Rank.NORMAL, phase, r.floor, asc));
+                scale(addFoe(r, TowerFoe.fighter(world, at, f, lvl, Rank.NORMAL, phase, r.floor, asc, r.rnd, null, null)), hpScale);
+            } else {
+                // the last wave brings an elite monster along
+                Rank rank = last && i == spots.size() - 1 && phase >= 1 ? Rank.ELITE : Rank.NORMAL;
+                scale(addFoe(r, TowerFoe.mob(world, at, mobs[r.rnd.nextInt(mobs.length)], rank, phase, r.floor, asc)), hpScale);
+            }
         }
         room.wave++;
         for (Player p : r.online())
-            p.sendActionBar(Text.mm(tr(p, "<red>Vlna " + room.wave + "/" + room.waves, "<red>Wave " + room.wave + "/" + room.waves)));
+            p.sendActionBar(Text.mm(tr(p, (last ? "<dark_red><bold>Poslední vlna! " : "<red>Vlna ") + room.wave + "/" + room.waves + " <gray>(" + count + " nepřátel)",
+                    (last ? "<dark_red><bold>Final wave! " : "<red>Wave ") + room.wave + "/" + room.waves + " <gray>(" + count + " enemies)")));
     }
 
     private void spawnElites(Run r) {
@@ -1825,44 +1855,227 @@ public final class TowerGame implements Listener {
     }
 
     /** The phase's kit: better with every phase, enchanted with the Arsenal upgrade (Free Climb). */
+    /** The start of a phase: the gear (the phase's own or better, if bought) and the potions, apples and arrows kept. */
     private void kit(Player p, Run r, Hero h) {
-        int ph = r.phase() + r.ascension();
-        int arsenal = r.mode == Mode.FREE ? data.of(p).perk(Perk.ARSENAL) : 0;
         PlayerInventory inv = p.getInventory();
+        List<ItemStack> keep = new ArrayList<>();
+        int arrows = 0;
+        for (ItemStack it : inv.getStorageContents()) {
+            if (it == null) continue;
+            if (it.getType() == Material.ARROW) arrows += it.getAmount();
+            else if (it.getType() == Material.POTION || it.getType() == Material.SPLASH_POTION || it.getType() == Material.GOLDEN_APPLE || it.getType() == Material.ENCHANTED_GOLDEN_APPLE) keep.add(it);
+        }
         inv.clear();
-        Material sword = ph >= 2 ? Material.DIAMOND_SWORD : Material.IRON_SWORD;
-        ItemStack sw = named(p, new ItemStack(sword));
-        if (ph >= 4 || arsenal >= 1) sw.addEnchantment(Enchantment.SHARPNESS, Math.min(5, (ph >= 4 ? 1 : 0) + (arsenal >= 1 ? 1 : 0)));
-        inv.setItem(0, sw);
-        ItemStack bow = Items.unbreakable(new ItemStack(Material.BOW));
-        if (arsenal >= 1) bow.addEnchantment(Enchantment.POWER, 1);
-        inv.setItem(1, bow);
-        inv.setItem(2, new ItemStack(Material.ARROW, Math.min(64, 16 + 12 * h.lv(Up.QUIVER))));
+        equip(p, r, h);
+        inv.setItem(2, new ItemStack(Material.ARROW, Math.min(64, Math.max(arrows, 16 + 12 * h.lv(Up.QUIVER)))));
+        for (ItemStack it : keep) inv.addItem(it);
+        inv.setItem(6, shopItem(p));
         inv.setItem(7, Items.tag(PackIcons.model(Items.make(Material.BOOK, tr(p, "<yellow><bold>Tvůj build", "<yellow><bold>Your build")), "tw_build"), "tw_build"));
         inv.setItem(8, Items.tag(PackIcons.model(Items.make(Material.RED_DYE, tr(p, "<red><bold>Opustit run", "<red><bold>Leave the run"),
                 tr(p, "<gray>Po bossovi s plnou odměnou,", "<gray>After a boss with the full reward,"), tr(p, "<gray>jinak 75 % odměn.", "<gray>else 75% of the rewards.")), "tw_flag"), "tw_quit"));
-        Material[][] sets = {
-                {Material.CHAINMAIL_HELMET, Material.CHAINMAIL_CHESTPLATE, Material.CHAINMAIL_LEGGINGS, Material.CHAINMAIL_BOOTS},
-                {Material.IRON_HELMET, Material.IRON_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS},
-                {Material.IRON_HELMET, Material.IRON_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS},
-                {Material.DIAMOND_HELMET, Material.IRON_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS},
-                {Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS}};
-        Material[] s = sets[Math.min(4, ph)];
-        ItemStack[] armour = new ItemStack[4];
-        for (int i = 0; i < 4; i++) {
-            armour[i] = Items.unbreakable(new ItemStack(s[i]));
-            int prot = (ph >= 4 ? 1 : 0) + (arsenal >= 2 ? 1 : 0);
-            if (prot > 0) armour[i].addEnchantment(Enchantment.PROTECTION, prot);
-        }
-        inv.setHelmet(armour[0]);
-        inv.setChestplate(armour[1]);
-        inv.setLeggings(armour[2]);
-        inv.setBoots(armour[3]);
-        inv.setItemInOffHand(Items.unbreakable(new ItemStack(Material.SHIELD)));
         p.setFoodLevel(17);
         p.setSaturation(0);
         applyStats(p, r, h);
         if (r.floor == r.startFloor) p.setHealth(maxHealth(p));
+    }
+
+    private ItemStack shopItem(Player p) {
+        return Items.tag(PackIcons.model(Items.make(Material.EMERALD, tr(p, "<green><bold>Kupec věže", "<green><bold>The tower trader"),
+                tr(p, "<gray>Výbava, léčení, šípy, brnění a enchanty", "<gray>Gear, healing, arrows, armour and enchantments"), tr(p, "<gray>za coiny z runu, mezi souboji", "<gray>for run coins, between fights")), "tw_shop"), "tw_shop");
+    }
+
+    private static final Material[][] ARMOUR = {
+            {Material.CHAINMAIL_HELMET, Material.IRON_HELMET, Material.DIAMOND_HELMET, Material.NETHERITE_HELMET},
+            {Material.CHAINMAIL_CHESTPLATE, Material.IRON_CHESTPLATE, Material.DIAMOND_CHESTPLATE, Material.NETHERITE_CHESTPLATE},
+            {Material.CHAINMAIL_LEGGINGS, Material.IRON_LEGGINGS, Material.DIAMOND_LEGGINGS, Material.NETHERITE_LEGGINGS},
+            {Material.CHAINMAIL_BOOTS, Material.IRON_BOOTS, Material.DIAMOND_BOOTS, Material.NETHERITE_BOOTS}};
+    private static final Material[] SWORDS = {Material.IRON_SWORD, Material.DIAMOND_SWORD, Material.NETHERITE_SWORD};
+
+    /** The armour tier a phase gives for one piece (0 chain .. 2 diamond). */
+    private static int baseArmour(int ph, int piece) {
+        return ph <= 0 ? 0 : ph <= 2 ? 1 : ph == 3 ? (piece == 1 ? 1 : 2) : 2;
+    }
+
+    int swordTier(Run r, Hero h) {
+        return Math.max(r.phase() + r.ascension() >= 2 ? 1 : 0, h.swordTier);
+    }
+
+    int armourTier(Run r, Hero h, int piece) {
+        return Math.max(baseArmour(r.phase() + r.ascension(), piece), h.armour[piece]);
+    }
+
+    /** Sword, bow, armour and shield as the phase, the Arsenal upgrade and the trader make them (consumables untouched). */
+    private void equip(Player p, Run r, Hero h) {
+        int ph = r.phase() + r.ascension();
+        int arsenal = r.mode == Mode.FREE ? data.of(p).perk(Perk.ARSENAL) : 0;
+        PlayerInventory inv = p.getInventory();
+        ItemStack sw = Items.unbreakable(new ItemStack(SWORDS[swordTier(r, h)]));
+        int sharp = Math.min(5, (ph >= 4 ? 1 : 0) + (arsenal >= 1 ? 1 : 0) + h.sharp);
+        if (sharp > 0) sw.addUnsafeEnchantment(Enchantment.SHARPNESS, sharp);
+        if (h.fireAspect > 0) sw.addUnsafeEnchantment(Enchantment.FIRE_ASPECT, h.fireAspect);
+        inv.setItem(0, sw);
+        ItemStack bow = Items.unbreakable(new ItemStack(Material.BOW));
+        int power = Math.min(5, (arsenal >= 1 ? 1 : 0) + h.power);
+        if (power > 0) bow.addUnsafeEnchantment(Enchantment.POWER, power);
+        if (h.flame) bow.addUnsafeEnchantment(Enchantment.FLAME, 1);
+        inv.setItem(1, bow);
+        int prot = Math.min(4, (ph >= 4 ? 1 : 0) + (arsenal >= 2 ? 1 : 0) + h.prot);
+        ItemStack[] a = new ItemStack[4];
+        for (int i = 0; i < 4; i++) {
+            a[i] = Items.unbreakable(new ItemStack(ARMOUR[i][armourTier(r, h, i)]));
+            if (prot > 0) a[i].addUnsafeEnchantment(Enchantment.PROTECTION, prot);
+        }
+        inv.setHelmet(a[0]);
+        inv.setChestplate(a[1]);
+        inv.setLeggings(a[2]);
+        inv.setBoots(a[3]);
+        inv.setItemInOffHand(Items.unbreakable(new ItemStack(Material.SHIELD)));
+    }
+
+    // ================================================================ the trader
+
+    /** Prices rise a little with every floor. */
+    private static long price(Run r, int base) {
+        return Math.round(base * (1 + 0.04 * (r.floor - 1)));
+    }
+
+    /** The trader: only between fights (no enemy left in the room). */
+    void shop(Player p) {
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r == null || r.room == null) return;
+        Hero h = r.heroes.get(p.getUniqueId());
+        if (h == null || h.dead) return;
+        if (r.state == State.BUILDING || !r.room.foes.isEmpty() || r.state == State.PLAY && isFight(r.room.spec.kind())) {
+            say(p, "<red>Kupec neobchoduje uprostřed boje. Nejdřív vyčisti místnost.", "<red>The trader doesn't sell in the middle of a fight. Clear the room first.");
+            Sfx.play(p, Sfx.ERROR, 0.7f, 1f);
+            return;
+        }
+        Menu m = Menu.themed(PackArt.Theme.SHOP, 6, tr(p, "Kupec věže · ", "Tower trader · ") + Math.round(h.pot) + " ⛁");
+        // row 1: healing and arrows
+        buy(m, p, r, h, 10, Material.POTION, tr(p, "<red><bold>Lektvar léčení", "<red><bold>Healing potion"), tr(p, "<gray>Okamžité léčení II (vypij).", "<gray>Instant Health II (drink)."), price(r, 12), () -> {
+            ItemStack it = new ItemStack(Material.POTION);
+            org.bukkit.inventory.meta.PotionMeta pm = (org.bukkit.inventory.meta.PotionMeta) it.getItemMeta();
+            pm.setBasePotionType(org.bukkit.potion.PotionType.STRONG_HEALING);
+            it.setItemMeta(pm);
+            p.getInventory().addItem(it);
+            return true;
+        });
+        buy(m, p, r, h, 11, Material.SPLASH_POTION, tr(p, "<light_purple><bold>Lektvar regenerace", "<light_purple><bold>Regeneration potion"), tr(p, "<gray>Regenerace II na 10 s (hoď pod sebe).", "<gray>Regeneration II for 10 s (throw at your feet)."), price(r, 14), () -> {
+            ItemStack it = new ItemStack(Material.SPLASH_POTION);
+            org.bukkit.inventory.meta.PotionMeta pm = (org.bukkit.inventory.meta.PotionMeta) it.getItemMeta();
+            pm.setBasePotionType(org.bukkit.potion.PotionType.STRONG_REGENERATION);
+            it.setItemMeta(pm);
+            p.getInventory().addItem(it);
+            return true;
+        });
+        buy(m, p, r, h, 12, Material.GOLDEN_APPLE, tr(p, "<gold><bold>Zlaté jablko", "<gold><bold>Golden apple"), tr(p, "<gray>Regenerace a 2 srdce štítu.", "<gray>Regeneration and 2 hearts of shield."), price(r, 18), () -> {
+            p.getInventory().addItem(new ItemStack(Material.GOLDEN_APPLE));
+            return true;
+        });
+        buy(m, p, r, h, 13, Material.GLISTERING_MELON_SLICE, tr(p, "<green><bold>Plné vyléčení", "<green><bold>Full heal"), tr(p, "<gray>Hned celé zdraví.", "<gray>All your health, right now."), price(r, 25), () -> {
+            if (p.getHealth() >= maxHealth(p)) return false;
+            p.setHealth(maxHealth(p));
+            return true;
+        });
+        buy(m, p, r, h, 15, Material.ARROW, tr(p, "<white><bold>16 šípů", "<white><bold>16 arrows"), "", price(r, 6), () -> {
+            p.getInventory().addItem(new ItemStack(Material.ARROW, 16));
+            return true;
+        });
+        buy(m, p, r, h, 16, Material.SPECTRAL_ARROW, tr(p, "<white><bold>48 šípů", "<white><bold>48 arrows"), tr(p, "<gray>Výhodné balení.", "<gray>The bulk pack."), price(r, 15), () -> {
+            p.getInventory().addItem(new ItemStack(Material.ARROW, 48));
+            return true;
+        });
+        // row 2: the weapon
+        int st = swordTier(r, h);
+        if (st < 2) {
+            int base = st == 0 ? 40 : 90;
+            buy(m, p, r, h, 19, SWORDS[st + 1], tr(p, "<aqua><bold>", "<aqua><bold>") + (st == 0 ? tr(p, "Diamantový meč", "Diamond sword") : tr(p, "Netheritový meč", "Netherite sword")),
+                    tr(p, "<gray>Lepší meč na zbytek runu.", "<gray>A better sword for the rest of the run."), price(r, base), () -> {
+                h.swordTier = st + 1;
+                equip(p, r, h);
+                return true;
+            });
+        } else m.set(19, Items.glow(Items.make(Material.NETHERITE_SWORD, tr(p, "<gold>Nejlepší meč", "<gold>The best sword"), tr(p, "<gray>Už máš netheritový.", "<gray>You have netherite already."))));
+        // row 3: armour, piece by piece
+        String[][] names = {{"Helma", "Helmet"}, {"Hrudní plát", "Chestplate"}, {"Kalhoty", "Leggings"}, {"Boty", "Boots"}};
+        String[][] tiers = {{"kroužkové", "chain"}, {"železné", "iron"}, {"diamantové", "diamond"}, {"netheritové", "netherite"}};
+        int[] tierCost = {0, 15, 30, 60};
+        for (int i = 0; i < 4; i++) {
+            int piece = i, cur = armourTier(r, h, i), slot = 28 + i;
+            if (cur >= 3) {
+                m.set(slot, Items.glow(Items.make(ARMOUR[i][3], "<gold>" + names[i][cs(p) ? 0 : 1], tr(p, "<gray>Už máš netheritové.", "<gray>Netherite already."))));
+                continue;
+            }
+            int next = cur + 1;
+            buy(m, p, r, h, slot, ARMOUR[i][next], "<aqua><bold>" + names[i][cs(p) ? 0 : 1] + " <gray>(" + tiers[next][cs(p) ? 0 : 1] + ")",
+                    tr(p, "<gray>Teď máš: ", "<gray>Now: ") + tiers[cur][cs(p) ? 0 : 1], price(r, tierCost[next]), () -> {
+                h.armour[piece] = next;
+                equip(p, r, h);
+                return true;
+            });
+        }
+        // the enchantments
+        buy(m, p, r, h, 21, Material.ENCHANTED_BOOK, tr(p, "<light_purple><bold>Ostrost +1", "<light_purple><bold>Sharpness +1"), tr(p, "<gray>Na meč. Teď: <white>", "<gray>On the sword. Now: <white>") + h.sharp + "<dark_gray>/4", price(r, 25 * (h.sharp + 1)), () -> {
+            if (h.sharp >= 4) return false;
+            h.sharp++;
+            equip(p, r, h);
+            return true;
+        });
+        buy(m, p, r, h, 22, Material.ENCHANTED_BOOK, tr(p, "<light_purple><bold>Ochrana +1", "<light_purple><bold>Protection +1"), tr(p, "<gray>Na celé brnění. Teď: <white>", "<gray>On all armour. Now: <white>") + h.prot + "<dark_gray>/3", price(r, 30 * (h.prot + 1)), () -> {
+            if (h.prot >= 3) return false;
+            h.prot++;
+            equip(p, r, h);
+            return true;
+        });
+        buy(m, p, r, h, 23, Material.ENCHANTED_BOOK, tr(p, "<light_purple><bold>Síla luku +1", "<light_purple><bold>Power +1"), tr(p, "<gray>Na luk. Teď: <white>", "<gray>On the bow. Now: <white>") + h.power + "<dark_gray>/4", price(r, 20 * (h.power + 1)), () -> {
+            if (h.power >= 4) return false;
+            h.power++;
+            equip(p, r, h);
+            return true;
+        });
+        buy(m, p, r, h, 24, Material.ENCHANTED_BOOK, tr(p, "<light_purple><bold>Žár +1", "<light_purple><bold>Fire Aspect +1"), tr(p, "<gray>Meč zapaluje. Teď: <white>", "<gray>The sword sets fires. Now: <white>") + h.fireAspect + "<dark_gray>/2", price(r, 35 * (h.fireAspect + 1)), () -> {
+            if (h.fireAspect >= 2) return false;
+            h.fireAspect++;
+            equip(p, r, h);
+            return true;
+        });
+        buy(m, p, r, h, 25, Material.ENCHANTED_BOOK, tr(p, "<light_purple><bold>Plamen", "<light_purple><bold>Flame"), tr(p, "<gray>Hořící šípy.", "<gray>Burning arrows.") + (h.flame ? tr(p, " <green>✔ máš", " <green>✔ owned") : ""), price(r, 40), () -> {
+            if (h.flame) return false;
+            h.flame = true;
+            equip(p, r, h);
+            return true;
+        });
+        m.set(49, PackIcons.model(Items.make(Material.GOLD_NUGGET, tr(p, "<gold><bold>Coiny z runu: ", "<gold><bold>Run coins: ") + Math.round(h.pot) + " ⛁",
+                tr(p, "<gray>Co tu utratíš, to ti na konci", "<gray>What you spend here you won't"), tr(p, "<gray>runu nevyplatíme.", "<gray>get paid at the end of the run.")), "tw_shop"));
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    private static boolean isFight(Kind k) {
+        return k == Kind.WAVE || k == Kind.ELITE || k == Kind.MINIBOSS || k == Kind.BOSS || k == Kind.SURVIVAL;
+    }
+
+    /** A shop slot: shows the price (red when it is too much), takes the run coins and gives the thing. */
+    private void buy(Menu m, Player p, Run r, Hero h, int slot, Material icon, String name, String desc, long cost, java.util.function.BooleanSupplier give) {
+        boolean can = h.pot >= cost;
+        List<String> lore = new ArrayList<>();
+        if (desc != null && !desc.isEmpty()) lore.add(desc);
+        lore.add("");
+        lore.add(tr(p, "<gray>Cena: ", "<gray>Price: ") + (can ? "<gold>" : "<red>") + cost + " ⛁");
+        lore.add(can ? tr(p, "<green>▶ Klikni pro koupi", "<green>▶ Click to buy") : tr(p, "<red>Nemáš dost coinů z runu", "<red>Not enough run coins"));
+        m.set(slot, Items.make(icon, name, lore), e -> {
+            if (byPlayer.get(p.getUniqueId()) != r || h.pot < cost) {
+                Sfx.play(p, Sfx.ERROR, 0.7f, 1f);
+                return;
+            }
+            if (!give.getAsBoolean()) {
+                Sfx.play(p, Sfx.ERROR, 0.7f, 1f);
+                return;
+            }
+            h.pot -= cost;
+            Sfx.play(p, Sfx.CONFIRM, 0.7f, 1.2f);
+            shop(p);
+        });
     }
 
     private ItemStack named(Player p, ItemStack it) {
@@ -2121,8 +2334,50 @@ public final class TowerGame implements Listener {
             Sfx.play(o, Sfx.OUT, 0.8f, 0.8f);
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            for (UUID u : new ArrayList<>(r.members)) endHero(r, u, "death", 0.75);
-        }, 40L);
+            List<UUID> all = new ArrayList<>(r.members);
+            for (UUID u : all) endHero(r, u, "death", 0.75);
+            // and then they really die: the death screen's moment, and back to the spawn when they respawn
+            for (UUID u : all) {
+                Player x = Bukkit.getPlayer(u);
+                if (x == null || !x.isOnline() || !isTower(x.getWorld()) || x.isDead()) continue;
+                if (x.getGameMode() == GameMode.SPECTATOR) x.setGameMode(GameMode.ADVENTURE);
+                dying.add(u);
+                x.setHealth(0);
+            }
+        }, 30L);
+    }
+
+    /** Players killed at the end of their run (their death is quiet, nothing drops). */
+    private final Set<UUID> dying = new HashSet<>();
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPlayerDeath(org.bukkit.event.entity.PlayerDeathEvent e) {
+        Player p = e.getPlayer();
+        if (!isTower(p.getWorld())) return;
+        e.deathMessage(null);
+        e.getDrops().clear();
+        e.setDroppedExp(0);
+        e.setKeepInventory(true);
+        e.setKeepLevel(true);
+        if (inRun(p)) {
+            // a death we didn't cause (shouldn't happen): it ends their run properly
+            Run r = byPlayer.get(p.getUniqueId());
+            endHero(r, p.getUniqueId(), "death", 0.75);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onRespawn(org.bukkit.event.player.PlayerRespawnEvent e) {
+        Player p = e.getPlayer();
+        boolean ours = dying.remove(p.getUniqueId()) || isTower(p.getWorld());
+        if (!ours) return;
+        e.setRespawnLocation(spawn.arrival());
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline() || !isTower(p.getWorld()) || inRun(p)) return;
+            toSpawn(p);
+            p.showTitle(Title.title(Text.mm("<red><bold>" + PackIcons.title(tr(p, "PADL JSI", "YOU FELL"))), Text.mm(tr(p, "<gray>Věž počká. Zkus to znovu!", "<gray>The tower will wait. Try again!")),
+                    Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(600))));
+        }, 2L);
     }
 
     @EventHandler
@@ -2232,6 +2487,7 @@ public final class TowerGame implements Listener {
                 case "tw_lobby" -> leave(p);
                 case "tw_build" -> buildMenu(p);
                 case "tw_quit" -> confirmQuit(p);
+                case "tw_shop" -> shop(p);
             }
             return;
         }
@@ -2255,6 +2511,12 @@ public final class TowerGame implements Listener {
         int lx = b.getX() - room.ox, ly = b.getY() - room.oy, lz = b.getZ() - room.oz;
         Hero h = r.heroes.get(p.getUniqueId());
         if (h == null || h.dead) return;
+        for (int[] st : room.plan.stashes)
+            if (st[0] == lx && st[1] == ly && st[2] == lz) {
+                e.setCancelled(true);
+                stash(p, r, h, b, st);
+                return;
+            }
         if (room.spec.kind() == Kind.REWARD && r.state != State.ENDED) {
             for (int i = 0; i < room.plan.chests.size(); i++) {
                 int[] c = room.plan.chests.get(i);
@@ -2277,6 +2539,57 @@ public final class TowerGame implements Listener {
                     return;
                 }
         }
+    }
+
+/** A hidden chest: only once every enemy of the room is down; every hero can loot it once. */
+    private void stash(Player p, Run r, Hero h, Block b, int[] st) {
+        Room room = r.room;
+        boolean clear = r.cleared >= r.floor || (room.spec.kind() == Kind.REWARD || room.spec.kind() == Kind.EVENT) && !room.ambush && room.foes.isEmpty();
+        if (!clear || !room.foes.isEmpty()) {
+            p.sendActionBar(Text.mm(tr(p, "<red>Zamčeno. Nejdřív poraz všechny nepřátele!", "<red>Locked. Defeat every enemy first!")));
+            p.playSound(b.getLocation(), Sound.BLOCK_CHEST_LOCKED, 0.8f, 1f);
+            return;
+        }
+        String key = st[0] + "," + st[1] + "," + st[2] + ":" + p.getUniqueId();
+        if (!room.looted.add(key)) {
+            p.sendActionBar(Text.mm(tr(p, "<gray>Tuhle bednu už jsi vybral(a).", "<gray>You have looted this one already.")));
+            return;
+        }
+        int phase = r.phase();
+        double mult = 1 + 0.5 * r.ascension();
+        long coins;
+        int shards = 0, arrows = 0;
+        String what;
+        switch (st[3]) {
+            case 1 -> {
+                coins = Math.round((4 + r.rnd.nextInt(6) + phase) * mult);
+                arrows = r.rnd.nextBoolean() ? 8 : 0;
+                what = tr(p, "Starý sud", "An old barrel");
+            }
+            case 2 -> {
+                coins = Math.round((15 + r.rnd.nextInt(16) + 4 * phase) * mult);
+                shards = 1 + r.rnd.nextInt(2);
+                what = tr(p, "<light_purple>Vzácný trezor", "<light_purple>A rare vault");
+            }
+            default -> {
+                coins = Math.round((6 + r.rnd.nextInt(7) + 2 * phase) * mult);
+                what = tr(p, "Skrytá truhla", "A hidden chest");
+            }
+        }
+        h.pot += coins;
+        h.shards += shards;
+        if (arrows > 0) p.getInventory().addItem(new ItemStack(Material.ARROW, arrows));
+        if (b.getState() instanceof org.bukkit.block.Lidded lid) {
+            lid.open();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (b.getState() instanceof org.bukkit.block.Lidded l2) l2.close();
+            }, 30L);
+        }
+        Location at = b.getLocation().add(0.5, 1, 0.5);
+        world.spawnParticle(st[3] == 2 ? Particle.TOTEM_OF_UNDYING : Particle.WAX_ON, at, st[3] == 2 ? 40 : 18, 0.3, 0.3, 0.3, 0.3);
+        p.playSound(at, st[3] == 2 ? Sound.BLOCK_VAULT_OPEN_SHUTTER : st[3] == 1 ? Sound.BLOCK_BARREL_OPEN : Sound.BLOCK_CHEST_OPEN, 1f, 1f);
+        p.playSound(at, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.4f);
+        p.sendActionBar(Text.mm("<gold>" + what + "<gold>! +" + coins + " ⛁" + (shards > 0 ? " <aqua>+" + shards + " ⬢" : "") + (arrows > 0 ? tr(p, " <white>+" + arrows + " šípů", " <white>+" + arrows + " arrows") : "")));
     }
 
     private void rewardChest(Player p, Run r, Hero h, int i) {
@@ -2690,7 +3003,8 @@ public final class TowerGame implements Listener {
                                 + (factor < 1 ? " <dark_gray>(75%)" : "") + (full < amount ? " <dark_gray>(daily limit)" : "") + (place > 0 ? "<gray>. You are <gold>#" + place + "<gray> today!" : "."));
                 if (r.mode == Mode.DAILY && !r.ranked && r.heroes.size() == 1)
                     say(p, "<dark_gray>(Tento run nebyl na žebříčku.)", "<dark_gray>(This run was not ranked.)");
-                Bukkit.getScheduler().runTask(plugin, () -> {
+                // after a death the respawn takes them to the spawn (onRespawn)
+                if (!why.equals("death")) Bukkit.getScheduler().runTask(plugin, () -> {
                     if (!p.isOnline() || !isTower(p.getWorld()) || inRun(p)) return;
                     p.teleport(spawn.arrival());
                     toSpawn(p);
@@ -2800,7 +3114,10 @@ public final class TowerGame implements Listener {
     /** Every half second: the room breathes - dust, drips, embers, motes - from the spots its plan marked. */
     private void ambience(Run r) {
         Room room = r.room;
-        if (room == null || room.plan.ambience.isEmpty()) return;
+        if (room == null) return;
+        if (r.cleared >= r.floor && tick % 40 == 0)
+            for (int[] st : room.plan.stashes) world.spawnParticle(Particle.WAX_ON, room.at(st[0] + 0.5, st[1] + 0.9, st[2] + 0.5), 2, 0.25, 0.2, 0.25, 0.1);
+        if (room.plan.ambience.isEmpty()) return;
         int[] s = room.plan.ambience.get(r.rnd.nextInt(room.plan.ambience.size()));
         Location at = room.at(s[0] + 0.5, s[1] + 0.5, s[2] + 0.5);
         switch (room.spec.theme()) {
