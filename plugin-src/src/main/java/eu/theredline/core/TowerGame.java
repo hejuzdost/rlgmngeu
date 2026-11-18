@@ -550,6 +550,7 @@ public final class TowerGame implements Listener {
         slots[slot] = true;
         Run r = new Run(nextRun++, slot, mode, mode == Mode.DAILY ? dailySeed() : new Random().nextLong());
         r.ranked = mode == Mode.DAILY && team.size() == 1;
+        if (team.size() == 1) say(leader, "<green>Jdeš sám: <aqua>+50 % ⬢ střepů<green> a <gold>+25 % coinů<green> na konci runu.", "<green>Climbing alone: <aqua>+50% ⬢ shards<green> and <gold>+25% coins<green> at the end of the run.");
         r.startFloor = startFloor;
         r.floor = startFloor;
         r.startMs = System.currentTimeMillis();
@@ -882,7 +883,7 @@ public final class TowerGame implements Listener {
         boolean last = room.wave == room.waves - 1;
         double stage = room.waves <= 1 ? 1 : room.wave / (double) (room.waves - 1);
         int count = 2 + phase / 2 + room.wave * 2 + partyExtra(r) + (r.pos() >= 4 ? 1 : 0);
-        int fighters = Math.min(count, room.wave == 0 ? (phase >= 3 ? 1 : 0) : 1 + (phase >= 2 ? 1 : 0) + (last ? 1 : 0));
+        int fighters = Math.min(count, room.wave == 0 ? (phase >= 3 ? 1 : 0) : phase == 0 ? 1 : 1 + (phase >= 2 ? 1 : 0) + (last ? 1 : 0));
         DuelBot.Level lvl = TowerFoe.level(phase, r.pos(), asc, Rank.NORMAL);
         if (room.wave == 0 && lvl.ordinal() > 0) lvl = DuelBot.Level.values()[lvl.ordinal() - 1];
         if (last && lvl.ordinal() < 4) lvl = DuelBot.Level.values()[lvl.ordinal() + 1];
@@ -2974,6 +2975,9 @@ public final class TowerGame implements Listener {
         if (p != null) {
             TowerData.Stats st = data.of(p);
             double mult = 1 + 0.1 * h.lv(Up.GREED) + (h.lv(Up.MIDAS) > 0 ? 0.4 : 0) + 0.05 * st.perk(Perk.PLUNDER);
+            // alone it is harder: a solo climber gets a quarter more coins and half as many shards again
+            boolean solo = r.heroes.size() == 1;
+            if (solo) mult += 0.25;
             long amount = Math.round(h.pot * mult * factor);
             long full = plugin.dailyAllowance(p, "tower", DAILY_FULL, amount);
             long paid = full + Math.round((amount - full) * 0.3);
@@ -2989,7 +2993,7 @@ public final class TowerGame implements Listener {
             }
             data.history(st, TowerData.today() + "|" + r.mode + "|" + reached + "|" + ms / 1000 + "|" + paid + "|" + why);
             st.coins += paid;
-            long shardsPaid = Math.round(h.shards * factor);
+            long shardsPaid = Math.round(h.shards * factor * (solo ? 1.5 : 1));
             st.shards += shardsPaid;
             st.shardsEarned += shardsPaid;
             data.markDirty();
@@ -2997,9 +3001,9 @@ public final class TowerGame implements Listener {
             if (bar != null) p.hideBossBar(bar);
             if (paid > 0) plugin.gameCoins(p, paid, tr(p, "Roguelike Tower", "Roguelike Tower"));
             if (!why.equals("quit") && !why.equals("shutdown") && p.isOnline()) {
-                say(p, "Run skončil na patře <white>" + reached + "<gray> za <white>" + Text.mmss((int) (ms / 1000)) + "<gray>. Odměna: <gold>" + paid + " coinů <gray>a <aqua>" + shardsPaid + " ⬢ střepů"
+                say(p, "Run skončil na patře <white>" + reached + "<gray> za <white>" + Text.mmss((int) (ms / 1000)) + "<gray>. Odměna: <gold>" + paid + " coinů <gray>a <aqua>" + shardsPaid + " ⬢ střepů" + (solo ? " <dark_gray>(sólo bonus)" : "")
                                 + (factor < 1 ? " <dark_gray>(75 %)" : "") + (full < amount ? " <dark_gray>(denní limit)" : "") + (place > 0 ? "<gray>. Dnes jsi <gold>#" + place + "<gray>!" : "."),
-                        "The run ended on floor <white>" + reached + "<gray> in <white>" + Text.mmss((int) (ms / 1000)) + "<gray>. Reward: <gold>" + paid + " coins <gray>and <aqua>" + shardsPaid + " ⬢ shards"
+                        "The run ended on floor <white>" + reached + "<gray> in <white>" + Text.mmss((int) (ms / 1000)) + "<gray>. Reward: <gold>" + paid + " coins <gray>and <aqua>" + shardsPaid + " ⬢ shards" + (solo ? " <dark_gray>(solo bonus)" : "")
                                 + (factor < 1 ? " <dark_gray>(75%)" : "") + (full < amount ? " <dark_gray>(daily limit)" : "") + (place > 0 ? "<gray>. You are <gold>#" + place + "<gray> today!" : "."));
                 if (r.mode == Mode.DAILY && !r.ranked && r.heroes.size() == 1)
                     say(p, "<dark_gray>(Tento run nebyl na žebříčku.)", "<dark_gray>(This run was not ranked.)");

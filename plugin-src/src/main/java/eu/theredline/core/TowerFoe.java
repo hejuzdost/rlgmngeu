@@ -108,22 +108,24 @@ final class TowerFoe {
 
     /** Skill of a fighter: rises with the phase and within it; elites one step up. */
     static DuelBot.Level level(int phase, int pos, int ascension, Rank rank) {
+        // gentle at the bottom of the tower: the citadel fights at the easiest level, elites there no better;
+        // from the crypts on the skill climbs, and elites, mini-bosses and bosses each a step above
         int l = switch (phase) {
-            case 0 -> pos >= 4 ? 1 : 0;
-            case 1 -> 1;
-            case 2 -> pos >= 4 ? 2 : 1;
-            case 3 -> 2;
+            case 0 -> 0;
+            case 1 -> pos >= 4 ? 1 : 0;
+            case 2 -> 1;
+            case 3 -> pos >= 4 ? 2 : 1;
             default -> pos >= 3 ? 3 : 2;
         };
-        if (rank != Rank.NORMAL) l++;
-        if (rank == Rank.BOSS) l++;
+        if (rank == Rank.ELITE && phase >= 1 || rank == Rank.MINIBOSS || rank == Rank.BOSS) l++;
+        if (rank == Rank.BOSS && phase >= 2) l++;
         l += ascension;
         return DuelBot.Level.values()[Math.min(4, l)];
     }
 
     /** How hard their hits land (the kits are the Duels ones; this is what the phase makes of them). */
     static double strength(int phase, int ascension) {
-        double[] s = {0.42, 0.55, 0.68, 0.82, 0.95};
+        double[] s = {0.3, 0.42, 0.58, 0.75, 0.92};
         return s[Math.min(4, phase)] * Math.pow(1.2, ascension);
     }
 
@@ -170,10 +172,10 @@ final class TowerFoe {
 
     static double health(Rank rank, int phase, int floor, int ascension) {
         double base = switch (rank) {
-            case NORMAL -> 20;
-            case ELITE -> 34;
-            case MINIBOSS -> 60 + phase * 15;
-            case BOSS -> 120 + phase * 40;
+            case NORMAL -> phase == 0 ? 14 : phase == 1 ? 17 : 20;
+            case ELITE -> 26 + phase * 4;
+            case MINIBOSS -> 50 + phase * 15;
+            case BOSS -> 100 + phase * 40;
         };
         // (they wear the phase's armour on top, so the numbers stay modest)
         return Math.round(base * (1 + 0.03 * (floor - 1)) * Math.pow(1.3, ascension));
@@ -236,7 +238,7 @@ final class TowerFoe {
             if (x instanceof org.bukkit.entity.Ageable a) a.setAdult();
         });
         double hp = Math.max(8, (e.getAttribute(Attribute.MAX_HEALTH) == null ? 20 : e.getAttribute(Attribute.MAX_HEALTH).getBaseValue())
-                * (0.8 + 0.12 * phase) * (1 + 0.04 * (floor - 1)) * Math.pow(1.3, ascension) * (rank == Rank.ELITE ? 2 : 1));
+                * (0.7 + 0.13 * phase) * (1 + 0.04 * (floor - 1)) * Math.pow(1.3, ascension) * (rank == Rank.ELITE ? 2 : 1));
         setMax(e, hp);
         String nm = switch (type) {
             case ZOMBIE, ZOMBIE_VILLAGER -> "Nemrtvý";
@@ -260,7 +262,7 @@ final class TowerFoe {
             e.setCustomNameVisible(true);
             e.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, PotionEffect.INFINITE_DURATION, 0, false, false));
         }
-        TowerFoe foe = new TowerFoe(e, null, rank, nm, 0.8 + 0.1 * phase + 0.2 * ascension);
+        TowerFoe foe = new TowerFoe(e, null, rank, nm, 0.62 + 0.12 * phase + 0.2 * ascension);
         foe.maxHealth = hp;
         return foe;
     }
