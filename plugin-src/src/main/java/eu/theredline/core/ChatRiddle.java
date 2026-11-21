@@ -66,13 +66,16 @@ public final class ChatRiddle implements Listener {
         return Math.max(1, plugin.getConfig().getInt("riddle.every-minutes", 8));
     }
 
-    private boolean counts(World w) {
-        return plugin.lobby().isLobby(w) || plugin.survival().isSurvival(w) || plugin.skyblock().isSkyblock(w);
+    /** The hub, Survival and Skyblock: not the game lobby (players there wait for a game, the riddles only got in the way). */
+    private boolean counts(Player p) {
+        World w = p.getWorld();
+        if (plugin.lobby().isLobby(w)) return !plugin.gameLobby().inside(p.getLocation());
+        return plugin.survival().isSurvival(w) || plugin.skyblock().isSkyblock(w);
     }
 
     private List<Player> audience() {
         List<Player> l = new ArrayList<>();
-        for (Player p : Bukkit.getOnlinePlayers()) if (counts(p.getWorld())) l.add(p);
+        for (Player p : Bukkit.getOnlinePlayers()) if (counts(p)) l.add(p);
         return l;
     }
 
@@ -139,7 +142,7 @@ public final class ChatRiddle implements Listener {
         Player p = e.getPlayer();
         String said = plain(PlainTextComponentSerializer.plainText().serialize(e.message()));
         if (!said.equals(cs) && !said.equals(en)) return;
-        if (!counts(p.getWorld())) return;
+        if (!counts(p)) return;
         // the answer doesn't give itself away in the chat
         e.setCancelled(true);
         Bukkit.getScheduler().runTask(plugin, () -> win(p, cs));
@@ -148,7 +151,7 @@ public final class ChatRiddle implements Listener {
     /** On the main thread, so that of two answers in one moment only the first wins. */
     private void win(Player p, String expected) {
         String[] word = current;
-        if (word == null || !expected.equals(answerCs) || !p.isOnline() || !counts(p.getWorld())) return;
+        if (word == null || !expected.equals(answerCs) || !p.isOnline() || !counts(p)) return;
         String seconds = String.format(Locale.ROOT, "%.1f", (System.currentTimeMillis() - askedAt) / 1000.0);
         clear();
         String where = plugin.lobby().isLobby(p.getWorld()) ? "Lobby" : plugin.survival().isBubble(p.getWorld()) ? null : plugin.survival().isSurvival(p.getWorld()) ? "Survival" : "Skyblock";
