@@ -106,7 +106,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     }
 
     /** One per round, shown on the sidebar. Only a vote brings one in: without it the round is NONE, the classic game. */
-    public enum Modifier { NONE, RAPID_ITEMS, BETTER_LOOT, ENCHANTED, HIGH_JUMP, DOUBLE_JUMP, FAST_BREAK, SPEED, KNOCKBACK, MOON_GRAVITY, BUILDERS }
+    public enum Modifier { NONE, RAPID_ITEMS, BETTER_LOOT, HIGH_JUMP, DOUBLE_JUMP, SPEED, MOON_GRAVITY, LUCKY_BLOCKS }
 
     /** Every 45 seconds of a round with a modifier one of these happens to everyone still alive. The classic game has none. */
     private enum Event { PUNCH_BOW, LUCKY_DROP, TNT_RAIN, SWAP, SNOWBALL_STORM, LEVITATION, PEARL_PARTY, GOLDEN_HOUR }
@@ -144,6 +144,9 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     private final eu.theredline.core.MapVote votes = new eu.theredline.core.MapVote();
     /** What each player got lately: it doesn't come again so soon. */
     private final Map<UUID, java.util.ArrayDeque<Material>> recent = new HashMap<>();
+    /** Lucky blocks standing in the arena now (their keys): breaking one rolls what happens. */
+    private final Set<Long> lucky = new HashSet<>();
+    private static final Material LUCKY = Material.YELLOW_GLAZED_TERRACOTTA;
 
     public Pillars(RedlineCore plugin, int id) {
         this.plugin = plugin;
@@ -403,6 +406,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         if (elapsed % every == 0) for (Player p : online()) if (alive.contains(p.getUniqueId())) giveItem(p, rnd.nextBoolean());
         if (modifier != Modifier.NONE && elapsed % EVENT_EVERY == 0 && elapsed < END_AT - 10) event(Event.values()[rnd.nextInt(Event.values().length)]);
         for (Player p : online()) if (alive.contains(p.getUniqueId())) modifierEffects(p);
+        luckySparkle();
         // "new item in" bar on the action bar
         int left = every - elapsed % every;
         for (Player p : online()) {
@@ -459,9 +463,8 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
             Player o = Bukkit.getPlayer(u);
             if (o != null) tally.merge(mod, Math.max(1, eu.theredline.core.Vip.tier(o)), Integer::sum);
         });
-        Material[] icons = {Material.BARRIER, Material.CLOCK, Material.DIAMOND, Material.ENCHANTED_BOOK, Material.RABBIT_FOOT, Material.FEATHER,
-                Material.GOLDEN_PICKAXE, Material.SUGAR, Material.STICK, Material.END_STONE, Material.BRICKS};
-        int[] slots = {9, 10, 11, 12, 13, 14, 15, 16, 17, 21, 23};
+        Material[] icons = {Material.BARRIER, Material.CLOCK, Material.DIAMOND, Material.RABBIT_FOOT, Material.FEATHER, Material.SUGAR, Material.END_STONE, LUCKY};
+        int[] slots = {10, 11, 12, 13, 14, 15, 16, 22};
         Modifier mine = modVotes.get(p.getUniqueId());
         for (int i = 0; i < Modifier.values().length && i < slots.length; i++) {
             Modifier mod = Modifier.values()[i];
@@ -507,7 +510,9 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
                 "DRAGON_EGG", "ELYTRA", "END_CRYSTAL", "RESPAWN_ANCHOR", "REINFORCED_DEEPSLATE", "WITHER_SKELETON_SKULL", "FROGSPAWN", "TURTLE_EGG",
                 "SNIFFER_EGG", "PETRIFIED_OAK_SLAB", "CREAKING_HEART", "VAULT", "BUDDING_AMETHYST", "FARMLAND", "DIRT_PATH", "BUNDLE", "OMINOUS_BOTTLE",
                 // a second life or a notch apple decides a round on its own
-                "TOTEM_OF_UNDYING", "ENCHANTED_GOLDEN_APPLE");
+                "TOTEM_OF_UNDYING", "ENCHANTED_GOLDEN_APPLE",
+                // the lucky block's look: a plain one would look lucky and do nothing
+                "YELLOW_GLAZED_TERRACOTTA");
         java.util.Set<String> okBuckets = java.util.Set.of("BUCKET", "WATER_BUCKET", "LAVA_BUCKET", "POWDER_SNOW_BUCKET", "MILK_BUCKET");
         List<Material> out = new ArrayList<>();
         for (Material m : Material.values()) {
@@ -565,12 +570,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         for (int i = 0; i < 8 && seen.contains(it.getType()); i++) it = baseItem();
         seen.addLast(it.getType());
         while (seen.size() > 15) seen.pollFirst();
-        if (modifier == Modifier.ENCHANTED || modifier == Modifier.BETTER_LOOT && rnd.nextInt(3) == 0) enchant(it);
-        if (modifier == Modifier.KNOCKBACK && (it.getType().name().endsWith("_SWORD") || it.getType().name().endsWith("_AXE") || it.getType() == Material.STICK)) {
-            var meta = it.getItemMeta();
-            meta.addEnchant(Enchantment.KNOCKBACK, 3, true);
-            it.setItemMeta(meta);
-        }
+        if (modifier == Modifier.BETTER_LOOT && rnd.nextInt(3) == 0) enchant(it);
         return it;
     }
 
@@ -592,14 +592,8 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     }
 
     private ItemStack baseItem() {
-        // builders get a handful of blocks; everyone else one thing at a time
-        if (modifier == Modifier.BUILDERS && rnd.nextInt(3) > 0) {
-            Material[] blocks = {Material.OAK_PLANKS, Material.COBBLESTONE, Material.WHITE_WOOL, Material.SANDSTONE, Material.STONE_BRICKS, Material.END_STONE};
-            return new ItemStack(blocks[rnd.nextInt(blocks.length)], 8);
-        }
-        // the two loot modifiers are about weapons, everything else gets the normal loot
-        if (modifier == Modifier.BETTER_LOOT || modifier == Modifier.ENCHANTED) return fightingItem();
-        if (modifier == Modifier.KNOCKBACK && rnd.nextInt(5) == 0) return knockbackStick();
+        // the loot modifier is about weapons, everything else gets the normal loot
+        if (modifier == Modifier.BETTER_LOOT) return fightingItem();
         return buildingItem();
     }
 
@@ -719,6 +713,15 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
             p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6f, 1.4f);
             return;
         }
+        // a lucky block now and then (every other time with the Lucky Blocks modifier)
+        if (rnd.nextInt(modifier == Modifier.LUCKY_BLOCKS ? 2 : 12) == 0) {
+            if (!p.getInventory().addItem(luckyBlock(p)).isEmpty()) {
+                p.sendActionBar(Text.mm(Lang.t(p, "pl.full")));
+                return;
+            }
+            p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1.6f);
+            return;
+        }
         // the point is chance: mostly anything at all from the game (useless things too), now and then the game's own
         // loot (weapons, tools, potions, the modifiers' specials)
         ItemStack it = rnd.nextInt(10) < 8 ? new ItemStack(EVERYTHING.get(rnd.nextInt(EVERYTHING.size()))) : randomItem(p);
@@ -734,17 +737,139 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6f, 1.4f);
     }
 
+    // ---------------------------------------------------------------- lucky blocks
+
+    /** The lucky block to place: yellow, glowing in the hand; breaking it (one hit) rolls a surprise, good or bad. */
+    private ItemStack luckyBlock(Player p) {
+        ItemStack it = Items.make(LUCKY, Lang.t(p, "pl.lucky.item"), Lang.lines(p, "pl.lucky.item.lore"));
+        Items.glow(it);
+        return Items.tag(it, "pl_lucky");
+    }
+
+    /** Lucky blocks shimmer, so they stand out among the other blocks. */
+    private void luckySparkle() {
+        if (lucky.isEmpty() || world == null) return;
+        for (long k : List.copyOf(lucky)) {
+            Block b = world.getBlockAt((int) (k >>> 38) - 30000, (int) ((k >>> 26) & 0xFFF) - 2048, (int) (k & 0x3FFFFFF) - 30000);
+            if (b.getType() != LUCKY) {
+                lucky.remove(k);
+                continue;
+            }
+            world.spawnParticle(org.bukkit.Particle.WAX_ON, b.getLocation().add(0.5, 0.5, 0.5), 6, 0.4, 0.4, 0.4, 0.5);
+        }
+    }
+
+    /** What a broken lucky block does: about two in three good, the rest a (mostly funny) trap. */
+    private void openLucky(Player p, Location at) {
+        int roll = rnd.nextInt(100);
+        String what;
+        boolean good = true;
+        if (roll < 12) {
+            Material[] gear = {Material.DIAMOND_SWORD, Material.IRON_SWORD, Material.DIAMOND_CHESTPLATE, Material.IRON_CHESTPLATE, Material.DIAMOND_HELMET, Material.IRON_LEGGINGS, Material.DIAMOND_BOOTS, Material.IRON_AXE};
+            ItemStack it = new ItemStack(gear[rnd.nextInt(gear.length)]);
+            enchant(it);
+            give(p, it);
+            what = "gear";
+        } else if (roll < 20) {
+            ItemStack bow = new ItemStack(Material.BOW);
+            enchant(bow);
+            give(p, bow, new ItemStack(Material.ARROW, 8));
+            what = "bow";
+        } else if (roll < 28) {
+            give(p, new ItemStack(Material.GOLDEN_APPLE, 2));
+            what = "apples";
+        } else if (roll < 35) {
+            give(p, new ItemStack(Material.ENDER_PEARL, 2));
+            what = "pearls";
+        } else if (roll < 41) {
+            give(p, knockbackStick());
+            what = "stick";
+        } else if (roll < 48) {
+            give(p, new ItemStack(BLOCKS.get(rnd.nextInt(BLOCKS.size())), 24), new ItemStack(Material.LADDER, 6));
+            what = "blocks";
+        } else if (roll < 54) {
+            give(p, potion(), potion());
+            what = "potions";
+        } else if (roll < 60) {
+            give(p, new ItemStack(Material.WIND_CHARGE, 4));
+            what = "wind";
+        } else if (roll < 65) {
+            give(p, new ItemStack(Material.TNT, 3), new ItemStack(Material.FLINT_AND_STEEL));
+            what = "tnt_gift";
+        } else if (roll < 70) {
+            // three random things from the whole game: maybe treasure, maybe a flower pot
+            for (int i = 0; i < 3; i++) give(p, new ItemStack(EVERYTHING.get(rnd.nextInt(EVERYTHING.size()))));
+            what = "junk";
+        } else {
+            good = false;
+            int bad = rnd.nextInt(6);
+            switch (bad) {
+                case 0 -> {
+                    world.spawn(at, TNTPrimed.class, t -> t.setFuseTicks(40));
+                    what = "tnt";
+                }
+                case 1 -> {
+                    world.strikeLightningEffect(p.getLocation());
+                    p.damage(4);
+                    what = "lightning";
+                }
+                case 2 -> {
+                    p.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, 50, 1, true, true));
+                    what = "levitation";
+                }
+                case 3 -> {
+                    Block feet = p.getLocation().getBlock();
+                    if (feet.getType().isAir()) {
+                        change(feet);
+                        feet.setType(Material.COBWEB, false);
+                    }
+                    what = "web";
+                }
+                case 4 -> {
+                    Location top = p.getLocation().add(0, 6, 0);
+                    if (top.getBlock().getType().isAir()) world.spawn(top, org.bukkit.entity.FallingBlock.class, fb -> {
+                        fb.setBlockData(Material.ANVIL.createBlockData());
+                        fb.setHurtEntities(true);
+                        fb.setDamagePerBlock(1f);
+                        fb.setMaxDamage(6);
+                        fb.setDropItem(false);
+                    });
+                    what = "anvil";
+                }
+                default -> {
+                    p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 60, 0, true, true));
+                    p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 120, 0, true, true));
+                    what = "dizzy";
+                }
+            }
+        }
+        p.showTitle(Title.title(Text.mm(Lang.t(p, good ? "pl.lucky.good" : "pl.lucky.bad")), Text.mm(Lang.t(p, "pl.lucky." + what)),
+                Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1500), Duration.ofMillis(300))));
+        if (good) {
+            world.spawnParticle(org.bukkit.Particle.TOTEM_OF_UNDYING, at, 40, 0.4, 0.5, 0.4, 0.3);
+            world.playSound(at, Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.4f);
+        } else {
+            world.spawnParticle(org.bukkit.Particle.ANGRY_VILLAGER, at, 8, 0.4, 0.4, 0.4, 0);
+            world.spawnParticle(org.bukkit.Particle.LARGE_SMOKE, at, 15, 0.3, 0.3, 0.3, 0.02);
+            world.playSound(at, Sound.ENTITY_VILLAGER_NO, 1f, 0.8f);
+        }
+    }
+
+    /** Into the inventory; what doesn't fit drops at the player's feet (they just broke the block next to them). */
+    private void give(Player p, ItemStack... items) {
+        for (ItemStack left : p.getInventory().addItem(items).values()) p.getWorld().dropItem(p.getLocation(), left);
+    }
+
     // ---------------------------------------------------------------- modifiers and events
 
     /** Refreshed every second, so they last the whole round. */
     private void modifierEffects(Player p) {
         PotionEffectType type = switch (modifier) {
             case HIGH_JUMP, MOON_GRAVITY -> PotionEffectType.JUMP_BOOST;
-            case FAST_BREAK -> PotionEffectType.HASTE;
             case SPEED -> PotionEffectType.SPEED;
             default -> null;
         };
-        if (type != null) p.addPotionEffect(new PotionEffect(type, 60, modifier == Modifier.FAST_BREAK ? 3 : modifier == Modifier.SPEED ? 1 : 2, true, false));
+        if (type != null) p.addPotionEffect(new PotionEffect(type, 60, modifier == Modifier.SPEED ? 1 : 2, true, false));
         if (modifier == Modifier.MOON_GRAVITY) p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 60, 0, true, false));
         if (modifier == Modifier.DOUBLE_JUMP && p.getGameMode() == GameMode.SURVIVAL && ((org.bukkit.entity.Entity) p).isOnGround()) p.setAllowFlight(true);
     }
@@ -1052,6 +1177,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     }
 
     private void resetMap() {
+        lucky.clear();
         for (World w : worlds.values()) for (Entity e : w.getEntities())
             if (e instanceof Item || e instanceof TNTPrimed || e instanceof Projectile || e instanceof org.bukkit.entity.FallingBlock || e instanceof org.bukkit.entity.ExperienceOrb) e.remove();
         for (var e : original.entrySet()) {
@@ -1138,6 +1264,11 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         e.setCancelled(false);
         if (e instanceof BlockMultiPlaceEvent m) m.getReplacedBlockStates().forEach(this::remember);
         else remember(e.getBlockReplacedState());
+        if ("pl_lucky".equals(Items.tag(e.getItemInHand()))) {
+            Block b = e.getBlock();
+            lucky.add(key(b.getX(), b.getY(), b.getZ()));
+            b.getWorld().playSound(b.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 0.8f, 1.4f);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -1151,7 +1282,20 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
             return;
         }
         e.setCancelled(false);
-        change(e.getBlock());
+        Block b = e.getBlock();
+        change(b);
+        if (lucky.remove(key(b.getX(), b.getY(), b.getZ()))) {
+            e.setDropItems(false);
+            Location at = b.getLocation().add(0.5, 0.5, 0.5);
+            Bukkit.getScheduler().runTask(plugin, () -> { if (fighting(p)) openLucky(p, at); });
+        }
+    }
+
+    /** A lucky block breaks with one hit (everyone gets to it fast, also without a tool). */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onLuckyHit(org.bukkit.event.block.BlockDamageEvent e) {
+        Block b = e.getBlock();
+        if (b.getWorld().equals(world) && fighting(e.getPlayer()) && lucky.contains(key(b.getX(), b.getY(), b.getZ()))) e.setInstaBreak(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -1231,7 +1375,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         org.bukkit.util.Vector dir = e.getEntity().getVelocity().setY(0);
         if (dir.lengthSquared() < 1.0E-4) dir = p.getLocation().toVector().subtract(s.getLocation().toVector()).setY(0);
         if (dir.lengthSquared() < 1.0E-4) return;
-        double strength = modifier == Modifier.KNOCKBACK ? 0.75 : 0.5;
+        double strength = 0.5;
         p.setVelocity(p.getVelocity().add(dir.normalize().multiply(strength)).setY(0.36));
         p.playHurtAnimation(0);
         lastHit.put(p.getUniqueId(), s.getUniqueId());
