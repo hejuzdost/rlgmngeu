@@ -205,6 +205,14 @@ public final class Victory implements Listener {
         }
         plugin.gameLobby().refreshVisibility();
         pd.hurry.run();
+        // what the game paid: a table in chat, a moment in (the game hands out its last rewards as it closes)
+        List<UUID> watching = new ArrayList<>(s.viewers);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            for (UUID u : watching) {
+                Player v = Bukkit.getPlayer(u);
+                if (v != null) plugin.ledger().summary(v);
+            }
+        }, 40L);
         playWinSound(s, sound);
         s.task = Bukkit.getScheduler().runTaskTimer(plugin, () -> tick(s), 1L, 1L);
     }
@@ -1103,6 +1111,12 @@ public final class Victory implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent e) {
         if (holds(e.getPlayer()) && !e.getTo().getWorld().equals(world)) e.setCancelled(true);
+    }
+
+    /** Off from the lobby to a game, or back in it: the coin table starts over. */
+    @EventHandler
+    public void onWorldChange(org.bukkit.event.player.PlayerChangedWorldEvent e) {
+        if (plugin.lobby().isLobby(e.getFrom()) || plugin.lobby().isLobby(e.getPlayer().getWorld())) plugin.ledger().clear(e.getPlayer());
     }
 
     @EventHandler

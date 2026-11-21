@@ -438,6 +438,9 @@ public final class RedlineCore extends JavaPlugin {
     public Music music() { return music; }
     public CraftlistVotes votes() { return votes; }
     public Boosts boosts() { return boosts; }
+    private final CoinLedger ledger = new CoinLedger(this);
+    /** What each player earned in the game they are in (the table at the victory show). */
+    public CoinLedger ledger() { return ledger; }
     public HubGifts hubGifts() { return hubGifts; }
     public DiscordBot discord() { return discord; }
 
@@ -578,11 +581,19 @@ public final class RedlineCore extends JavaPlugin {
         return d;
     }
 
+    /** Set by gameCoins for the addCoins it calls: the reason without the boost tags and the amount before the boosts. */
+    private String ledgerReason;
+    private long ledgerBase = -1;
+
     /** {@code reason} is already in the player's language. */
     public void addCoins(Player p, long amount, String reason) {
         PlayerData d = data(p);
         d.coins += amount;
         economy.gain(p.getName(), amount, reason);
+        // every coin gained goes on the table of the game the player is in (quests and levels too)
+        if (amount > 0) ledger.record(p, ledgerReason != null ? ledgerReason : reason, ledgerBase >= 0 ? ledgerBase : amount, amount);
+        ledgerReason = null;
+        ledgerBase = -1;
         data.markDirty();
         p.sendActionBar(Text.mm(Lang.t(p, "coins.gain", amount, reason)));
         Sfx.play(p, Sfx.COIN, 0.5f, 1.5f);
@@ -673,6 +684,8 @@ public final class RedlineCore extends JavaPlugin {
         String tag = (ev == 1 ? "" : " <gold>(⚡x" + times(ev) + ")") + (vip == 1 ? "" : " <green>(VIP x" + times(vip) + ")")
                 + (own == 1 ? "" : " <aqua>(boost x" + times(own) + ")")
                 + (all < ev + vip + own - 2 ? " <gray>(max x" + times(all) + ")" : "");
+        ledgerReason = reason;
+        ledgerBase = amount;
         addCoins(p, total, reason + tag);
         if (total > 0) crates.maybeDrop(p);
     }
