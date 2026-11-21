@@ -93,7 +93,8 @@ final class PartyMicros {
     private ItemDisplay shown;
 
     private record FireLine(boolean alongX, int dir, int gap, int width, int every, int[] pos) {}
-    private record Car(BlockDisplay body, BlockDisplay roof, double x, double speed, double[] z) {}
+    /** {@code jump[0]}: went round the end since it was last drawn, {@code jump[1]}: drawn without the slide, slide again next tick. */
+    private record Car(BlockDisplay body, BlockDisplay roof, double x, double speed, double[] z, boolean[] jump) {}
 
     PartyMicros(PartyGames g, Random rnd) {
         this.g = g;
@@ -413,7 +414,7 @@ final class PartyMicros {
                 BlockDisplay roof = carPart(centres[lane], z[0], Material.LIGHT_BLUE_STAINED_GLASS, new Vector3f(1.5f, 0.55f, 1.7f), 0.85f);
                 displays.add(body);
                 displays.add(roof);
-                cars.add(new Car(body, roof, centres[lane], speed, z));
+                cars.add(new Car(body, roof, centres[lane], speed, z, new boolean[2]));
             }
         }
     }
@@ -618,13 +619,27 @@ final class PartyMicros {
         boolean draw = ticks() % 2 == 0;
         for (Car c : cars) {
             c.z[0] += c.speed * boost;
-            if (c.z[0] > 17.5) c.z[0] -= 35;
-            if (c.z[0] < -17.5) c.z[0] += 35;
-            if (draw) {
-                Location at = new Location(w(), c.x, Y + 1, c.z[0]);
-                c.body.teleport(at);
-                c.roof.teleport(at);
+            if (c.z[0] > 17.5) { c.z[0] -= 35; c.jump[0] = true; }
+            if (c.z[0] < -17.5) { c.z[0] += 35; c.jump[0] = true; }
+            if (!draw) {
+                // after a jump the smooth movement comes back (in a tick without a move, so the jump itself stays sharp)
+                if (c.jump[1]) {
+                    c.jump[1] = false;
+                    c.body.setTeleportDuration(2);
+                    c.roof.setTeleportDuration(2);
+                }
+                continue;
             }
+            // round the end of the road: straight into the other tunnel, not sliding back across the whole road
+            if (c.jump[0]) {
+                c.jump[0] = false;
+                c.jump[1] = true;
+                c.body.setTeleportDuration(0);
+                c.roof.setTeleportDuration(0);
+            }
+            Location at = new Location(w(), c.x, Y + 1, c.z[0]);
+            c.body.teleport(at);
+            c.roof.teleport(at);
         }
         for (Player p : in()) {
             UUID u = p.getUniqueId();

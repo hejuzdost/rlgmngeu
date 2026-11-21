@@ -120,6 +120,9 @@ public final class PartyGames implements Arena {
     private final List<UUID> outOrder = new ArrayList<>(), finished = new ArrayList<>();
     private final Set<UUID> tnt = new LinkedHashSet<>();
     private final Map<Lang.Language, BossBar> bars = new EnumMap<>(Lang.Language.class);
+    /** The waiting room's bar: how many wait, the countdown, or that a game is on. */
+    private final Map<Lang.Language, BossBar> queueBars = new EnumMap<>(Lang.Language.class);
+    private int clock;
     private final List<Micro> plan = new ArrayList<>();
     private Phase phase = Phase.IDLE;
     int ticks;
@@ -145,7 +148,23 @@ public final class PartyGames implements Arena {
         this.id = id;
         this.dropKey = new NamespacedKey(plugin, "pg_drop");
         this.extras = new PartyMicros(this, rnd);
-        for (Lang.Language l : Lang.Language.values()) bars.put(l, BossBar.bossBar(Component.empty(), 1f, BossBar.Color.PURPLE, BossBar.Overlay.PROGRESS));
+        for (Lang.Language l : Lang.Language.values()) {
+            bars.put(l, BossBar.bossBar(Component.empty(), 1f, BossBar.Color.PURPLE, BossBar.Overlay.PROGRESS));
+            queueBars.put(l, BossBar.bossBar(Component.empty(), 0f, BossBar.Color.PINK, BossBar.Overlay.PROGRESS));
+        }
+    }
+
+    private void updateQueueBar() {
+        queueBars.forEach((l, bar) -> {
+            String text = switch (phase) {
+                case IDLE -> Lang.t(l, "pg.qbar.waiting", queue.size(), MIN);
+                case COUNTDOWN -> Lang.t(l, "pg.qbar.countdown", Math.max(1, (ticks + 19) / 20), queue.size(), MAX);
+                default -> Lang.t(l, "pg.qbar.inprogress", queue.size());
+            };
+            bar.name(Text.mm(text));
+            bar.progress(phase == Phase.COUNTDOWN ? Math.max(0f, Math.min(1f, ticks / (60f * 20)))
+                    : phase == Phase.IDLE ? Math.min(1f, queue.size() / (float) MIN) : 1f);
+        });
     }
 
     public void start() {
@@ -216,6 +235,8 @@ public final class PartyGames implements Arena {
             return;
         }
         queue.add(p.getUniqueId());
+        updateQueueBar();
+        p.showBossBar(queueBars.get(Lang.of(p)));
         Lang.msg(p, "pg.joined", queue.size(), MAX);
         if (!open()) Lang.msg(p, "ttt.next");
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);
@@ -224,6 +245,8 @@ public final class PartyGames implements Arena {
 
     public void leaveQueue(Player p) {
         if (!queue.remove(p.getUniqueId())) return;
+        queueBars.values().forEach(p::hideBossBar);
+        updateQueueBar();
         Lang.msg(p, "pg.left");
         plugin.lobby().giveLobbyItems(p);
         plugin.gameLobby().exitIfIdle(p);
@@ -262,6 +285,7 @@ public final class PartyGames implements Arena {
 
     public void shutdown() {
         clearArena();
+        for (Player p : online(queue)) queueBars.values().forEach(p::hideBossBar);
         for (Player p : online(playing)) {
             bars.values().forEach(p::hideBossBar);
             p.teleport(plugin.lobby().spawn());
@@ -664,6 +688,7 @@ public final class PartyGames implements Arena {
 
     private void tick() {
         queue.removeIf(u -> Bukkit.getPlayer(u) == null);
+        if (++clock % 10 == 0 && !queue.isEmpty()) updateQueueBar();
         switch (phase) {
             case IDLE -> {
                 if (queue.size() >= MIN) {
@@ -712,6 +737,8 @@ public final class PartyGames implements Arena {
             points.put(p.getUniqueId(), 0);
         }
         queue.removeAll(playing);
+        for (Player p : online(playing)) queueBars.values().forEach(p::hideBossBar);
+        updateQueueBar();
         startedWith = playing.size();
         plan.clear();
         List<Micro> all = new ArrayList<>(List.of(Micro.values()));
