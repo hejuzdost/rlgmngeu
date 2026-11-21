@@ -66,6 +66,7 @@ public final class PackIcons {
         lobbyIcons(m);
         sharedIcons(m);
         towerIcons(m);
+        PackMenuIcons.add(m);
         return m;
     }
 

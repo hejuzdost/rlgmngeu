@@ -59,7 +59,7 @@ public final class DailyShop {
         Lang.Language l = Lang.of(p);
         Menu m = Menu.themed(PackArt.Theme.SHOP, 4, Lang.t(p, "dshop.title"));
         long left = ChronoUnit.MINUTES.between(LocalDateTime.now(), LocalDate.now().plusDays(1).atStartOfDay());
-        m.set(4, Items.make(Material.CLOCK, Lang.t(p, "dshop.info.name"), Lang.lines(p, "dshop.info.lore", left / 60, left % 60)));
+        m.set(4, PackMenuIcons.with(Items.make(Material.CLOCK, Lang.t(p, "dshop.info.name"), Lang.lines(p, "dshop.info.lore", left / 60, left % 60)), "m_clock"));
         int[] slots = {10, 11, 12, 14, 15, 16};
         List<Cosmetics.Cosmetic> offer = today();
         for (int i = 0; i < offer.size() && i < slots.length; i++) {
@@ -75,8 +75,8 @@ public final class DailyShop {
             if (owned) Items.glow(it);
             m.set(slots[i], it, e -> buy(p, c));
         }
-        m.set(31, Items.make(Material.GOLD_INGOT, Lang.t(p, "shop.balance", Text.fmt(d.coins))));
-        m.set(27, Items.make(Material.ARMOR_STAND, Lang.t(p, "menu.wardrobe.name"), Lang.lines(p, "menu.wardrobe.lore")), e -> Menus.wardrobe(p));
+        m.set(31, PackMenuIcons.with(Items.make(Material.GOLD_INGOT, Lang.t(p, "shop.balance", Text.fmt(d.coins))), "m_coins"));
+        m.set(27, PackMenuIcons.with(Items.make(Material.ARMOR_STAND, Lang.t(p, "menu.wardrobe.name"), Lang.lines(p, "menu.wardrobe.lore")), "lobby_wardrobe"), e -> Menus.wardrobe(p));
         m.set(35, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> Menus.game(p));
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());

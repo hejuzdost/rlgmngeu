@@ -295,7 +295,7 @@ public final class Parties implements Listener {
     }
 
     private void warpMenu(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.DEFAULT, 4, Lang.t(p, "party.warp.title"));
+        Menu m = Menu.themed(PackArt.Theme.DEFAULT, 4, Lang.t(p, "party.warp.title")).icons();
         int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 31};
         for (int i = 0; i < WARPS.length && i < slots.length; i++) {
             String id = (String) WARPS[i][0];
@@ -513,7 +513,7 @@ public final class Parties implements Listener {
     /** /party: the members, invite, leave or disband. */
     public void menu(Player p) {
         Party pt = byPlayer.get(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.DEFAULT, 4, Lang.t(p, "party.title"));
+        Menu m = Menu.themed(PackArt.Theme.DEFAULT, 4, Lang.t(p, "party.title")).icons();
         if (pt == null) {
             m.set(13, Items.make(Material.CAKE, Lang.t(p, "party.empty.name"), Lang.lines(p, "party.empty.lore", Vip.tier(p) == 2 ? VIP_PLUS_MAX : MAX)));
         } else {
@@ -535,10 +535,10 @@ public final class Parties implements Listener {
             }
         }
         if (pt == null || isLeader(p))
-            m.set(30, Items.glow(Items.make(Material.LIME_DYE, Lang.t(p, "party.btn.invite"), Lang.lines(p, "party.btn.invite.lore"))),
+            m.set(30, PackMenuIcons.with(Items.glow(Items.make(Material.LIME_DYE, Lang.t(p, "party.btn.invite"), Lang.lines(p, "party.btn.invite.lore"))), "inv_party"),
                     e -> plugin.chat().ask(p, "party.ask.name", n -> invite(p, n.trim())));
         if (pt != null) {
-            if (isLeader(p)) m.set(32, Items.make(Material.TNT, Lang.t(p, "party.btn.disband")), e -> { p.closeInventory(); disband(p); });
+            if (isLeader(p)) m.set(32, PackMenuIcons.with(Items.make(Material.TNT, Lang.t(p, "party.btn.disband")), "m_no"), e -> { p.closeInventory(); disband(p); });
             else m.set(32, Items.make(Material.OAK_DOOR, Lang.t(p, "party.btn.leave")), e -> { p.closeInventory(); leave(p); });
         }
         m.set(31, Items.make(Material.BOOK, Lang.t(p, "party.btn.help"), Lang.lines(p, "party.btn.help.lore")));

@@ -20,6 +20,8 @@ public final class Menu implements InventoryHolder {
     private final Inventory inv;
     private final Map<Integer, Consumer<InventoryClickEvent>> actions = new HashMap<>();
     public Runnable onClose;
+    /** Buttons get the pack's icons by what they are made of (see PackMenuIcons): only for menus of buttons. */
+    private boolean auto;
 
     public Menu(int rows, String title) {
         this(rows, title, PackArt.Theme.DEFAULT);
@@ -34,6 +36,18 @@ public final class Menu implements InventoryHolder {
     /** A menu drawn in one of the themed panels (felt, shop wood, crates, tycoon, admin). */
     public static Menu themed(PackArt.Theme theme, int rows, String title) {
         return new Menu(rows, title, theme);
+    }
+
+    /** This menu's buttons get the pack's icons (a bed is BedWars, a clock the time...). Not for menus showing cosmetics or blocks as they are. */
+    public Menu icons() {
+        auto = true;
+        return this;
+    }
+
+    private ItemStack auto(ItemStack item) {
+        if (!auto || item == null) return item;
+        String id = PackMenuIcons.ui(item.getType());
+        return id == null ? item : PackMenuIcons.with(item, id);
     }
 
     /** Menus show the drawn RLGMNG panel (resource-pack.menu-backgrounds, on by default). */
@@ -64,13 +78,13 @@ public final class Menu implements InventoryHolder {
     }
 
     public Menu set(int slot, ItemStack item) {
-        inv.setItem(slot, icon(item));
+        inv.setItem(slot, auto(icon(item)));
         actions.remove(slot);
         return this;
     }
 
     public Menu set(int slot, ItemStack item, Consumer<InventoryClickEvent> action) {
-        inv.setItem(slot, icon(item));
+        inv.setItem(slot, auto(icon(item)));
         actions.put(slot, action);
         return this;
     }

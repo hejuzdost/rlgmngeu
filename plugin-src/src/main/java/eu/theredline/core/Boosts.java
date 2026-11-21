@@ -183,7 +183,7 @@ public final class Boosts {
     /** Coin boosts in the second row, XP boosts in the third, what multiplies the rewards now at the top. */
     public void menu(Player p) {
         PlayerData d = plugin.data(p);
-        Menu m = Menu.themed(PackArt.Theme.SHOP, 5, Lang.t(p, "boost.title"));
+        Menu m = Menu.themed(PackArt.Theme.SHOP, 5, Lang.t(p, "boost.title")).icons();
         double vip = Vip.multiplier(p), event = plugin.boost();
         List<String> info = new java.util.ArrayList<>(Lang.lines(p, "boost.info.lore", times(vip), running(p, Kind.COINS), running(p, Kind.XP),
                 event > 1 ? "<gold>x" + times(event) : "<dark_gray>-",
@@ -205,7 +205,7 @@ public final class Boosts {
                         Lang.lines(p, have > 0 ? (k == Kind.COINS ? "boost.item.lore.coins" : "boost.item.lore.xp") : "boost.item.none", have, length(minutes)));
                 if (have > 0) it.setAmount(Math.min(64, have));
                 Kind kind = k;
-                m.set(row * 9 + 3 + i, have > 0 ? Items.glow(it) : it, e -> activate(p, kind, minutes));
+                m.set(row * 9 + 3 + i, have > 0 ? PackMenuIcons.with(Items.glow(it), kind == Kind.COINS ? "m_coin_boost" : "m_xp_boost") : it, e -> activate(p, kind, minutes));
             }
         }
         m.set(40, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());

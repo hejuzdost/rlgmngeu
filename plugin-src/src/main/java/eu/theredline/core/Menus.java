@@ -122,7 +122,7 @@ public final class Menus {
     /** The compass: everything on the server in three rows - minigames, worlds and the lobby. */
     public static void game(Player p) {
         RedlineCore pl = RedlineCore.get();
-        Menu m = new Menu(6, Lang.t(p, "menu.game.title"));
+        Menu m = new Menu(6, Lang.t(p, "menu.game.title")).icons();
         // the wardrobe, boosts and the daily reward are in the hotbar, the profile, settings, party and guide in the
         // inventory: the compass is only for going somewhere. Rows: the three main games, the minigames (two rows),
         // a divider, the worlds, and a bar with the spawn, quests, the daily offer, the crate and the hall of fame.
@@ -156,9 +156,9 @@ public final class Menus {
                 e -> { click(p); Spectate.choose(p, "bb"); });
         m.set(22, Items.make(Material.LEATHER_BOOTS, "<green><bold>Parkour", Lang.lines(p, "menu.parkour.lore")), e -> { click(p); pl.parkour().menu(p); });
         m.set(23, Items.make(Material.FISHING_ROD, Lang.t(p, "menu.fishing.name"), Lang.lines(p, "menu.fishing.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().pondSpot()); });
-        m.set(24, Items.glow(Items.make(Material.NETHER_STAR, "<gradient:#ff3b3b:#ffb03b><bold>Roguelike Tower", TowerGame.tr(p, "<gray>Redline Original: věž o 25 patrech,", "<gray>Redline Original: a tower of 25 floors,"),
+        m.set(24, PackMenuIcons.with(Items.glow(Items.make(Material.NETHER_STAR, "<gradient:#ff3b3b:#ffb03b><bold>Roguelike Tower", TowerGame.tr(p, "<gray>Redline Original: věž o 25 patrech,", "<gray>Redline Original: a tower of 25 floors,"),
                 TowerGame.tr(p, "<gray>5 bossů a 1 ze 3 vylepšení po patře.", "<gray>5 bosses and 1 of 3 upgrades a floor."), TowerGame.tr(p, "<gray>Denní výzva se žebříčkem.", "<gray>A Daily Challenge with a leaderboard."), "",
-                pl.tower().statusLine(p), "", Lang.t(p, "menu.choose"))), e -> { click(p); p.closeInventory(); pl.tower().enter(p); });
+                pl.tower().statusLine(p), "", Lang.t(p, "menu.choose"))), "tw_tower"), e -> { click(p); p.closeInventory(); pl.tower().enter(p); });
 
         // row 5: the worlds of their own
         m.set(38, Items.make(Material.GRASS_BLOCK, Lang.t(p, "menu.survival.name"), Lang.lines(p, "menu.survival.lore")), e -> { click(p); p.closeInventory(); pl.survival().enter(p); });
@@ -166,11 +166,11 @@ public final class Menus {
 
         // row 6: places in the hub and what to spend coins on
         m.set(45, Items.make(Material.LODESTONE, Lang.t(p, "menu.spawn.name"), Lang.lines(p, "menu.spawn.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().spawn()); });
-        m.set(48, Items.make(Material.BOOK, Lang.t(p, "menu.quests.name"), Lang.lines(p, "menu.quests.lore", pl.quests().doneToday(p), pl.quests().perDay(p))),
+        m.set(48, PackMenuIcons.with(Items.make(Material.BOOK, Lang.t(p, "menu.quests.name"), Lang.lines(p, "menu.quests.lore", pl.quests().doneToday(p), pl.quests().perDay(p))), "lobby_quests"),
                 e -> { click(p); pl.quests().menu(p); });
         m.set(49, Items.glow(Items.make(Material.EMERALD, Lang.t(p, "menu.dshop.name"), Lang.lines(p, "menu.dshop.lore"))), e -> { click(p); pl.dailyShop().menu(p); });
         m.set(50, Items.make(Material.CHEST, Lang.t(p, "menu.crate.name"), Lang.lines(p, "menu.crate.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().crateSpot()); });
-        m.set(51, Items.glow(Items.make(Material.PAPER, Lang.t(p, "menu.vote.name"), Lang.lines(p, "menu.vote.lore"))),
+        m.set(51, PackMenuIcons.with(Items.glow(Items.make(Material.PAPER, Lang.t(p, "menu.vote.name"), Lang.lines(p, "menu.vote.lore"))), "gl_vote"),
                 e -> { click(p); p.closeInventory(); pl.votes().command(p, new String[0]); });
         m.set(53, Items.make(Material.GOLDEN_HELMET, Lang.t(p, "menu.fame.name"), Lang.lines(p, "menu.fame.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().fameSpot()); });
 
@@ -257,8 +257,8 @@ public final class Menus {
     }
 
     public static void settings(Player p) {
-        Menu m = new Menu(3, Lang.t(p, "menu.settings.name"));
-        m.set(11, Items.make(Material.BOOK, Lang.t(p, "menu.language.name"), Lang.lines(p, "menu.language.lore")), e -> { click(p); language(p, false); });
+        Menu m = new Menu(3, Lang.t(p, "menu.settings.name")).icons();
+        m.set(11, PackMenuIcons.with(Items.make(Material.BOOK, Lang.t(p, "menu.language.name"), Lang.lines(p, "menu.language.lore")), "m_globe"), e -> { click(p); language(p, false); });
         m.set(15, Items.make(Material.RED_BANNER, Lang.t(p, "menu.region.name"), Lang.lines(p, "menu.region.lore")), e -> { click(p); region(p, false); });
         // back to your own skin (for everyone; changing it is a VIP perk, in the skin menu)
         m.set(13, Items.make(Material.PLAYER_HEAD, Lang.t(p, "skin.menu.reset"), Lang.lines(p, "skin.settings.reset.lore")), e -> {
@@ -295,7 +295,7 @@ public final class Menus {
     /** BedWars: Solos (8 x 1), Duos (4 x 2) or Quads (4 x 4). */
     public static void bwMaps(Player p) {
         RedlineCore pl = RedlineCore.get();
-        Menu m = new Menu(3, Lang.t(p, "bw.modes.title"));
+        Menu m = new Menu(3, Lang.t(p, "bw.modes.title")).icons();
         var mine = pl.bedwars().of(p);
         int[] sizes = {1, 2, 4};
         Material[] icons = {Material.RED_BED, Material.LIME_BED, Material.LIGHT_BLUE_BED};
@@ -323,7 +323,7 @@ public final class Menus {
     /** Survival: choose a server. */
     public static void survivalServers(Player p) {
         RedlineCore pl = RedlineCore.get();
-        Menu m = new Menu(3, Lang.t(p, "servers.title"));
+        Menu m = new Menu(3, Lang.t(p, "servers.title")).icons();
         m.set(11, Items.make(Material.GRASS_BLOCK, Lang.t(p, "server.survival1.name"),
                 Lang.lines(p, "server.survival1.lore", pl.survival().classicCount())), e -> {
             click(p);
@@ -345,6 +345,8 @@ public final class Menus {
     static final Kind[] KINDS = {Kind.HAT, Kind.TRAIL, Kind.BOOTS, Kind.CAPE, Kind.MORPH, Kind.GADGET, Kind.CAGE, Kind.WIN_SOUND, Kind.WIN_ANIM, Kind.MUSIC};
     static final Material[] KIND_ICONS = {Material.GOLDEN_HELMET, Material.BLAZE_POWDER, Material.LEATHER_BOOTS, Material.ELYTRA, Material.CREEPER_HEAD, Material.FIREWORK_STAR,
             Material.GLASS, Material.JUKEBOX, Material.FIREWORK_ROCKET, Material.MUSIC_DISC_CAT};
+    /** The pack's icons of the categories, in the same order. */
+    static final String[] KIND_MODELS = {"w_hat", "w_trail", "w_boots", "w_cape", "w_morph", "w_gadget", "w_cage", "w_winsound", "w_winanim", "w_music"};
 
     /** Wardrobe home: one button per category plus what you are wearing. */
     public static void wardrobe(Player p) {
@@ -355,7 +357,7 @@ public final class Menus {
         }
         PlayerData d = pl.data(p);
         Language l = Lang.of(p);
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 5, Lang.t(p, "wardrobe.title"));
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 5, Lang.t(p, "wardrobe.title")).icons();
         int[] slots = {10, 11, 12, 13, 14, 15, 16, 21, 22, 23};
         for (int i = 0; i < KINDS.length; i++) {
             Kind k = KINDS[i];
@@ -365,11 +367,11 @@ public final class Menus {
             ItemStack it = Items.make(KIND_ICONS[i], Lang.t(p, "wardrobe." + k.name().toLowerCase()),
                     Lang.lines(p, "wardrobe.category.lore", owned, all.size(), on == null ? Lang.t(p, "wardrobe.none") : on.coloredName(l)));
             if (on != null) Items.glow(it);
-            m.set(slots[i], it, e -> { click(p); category(p, k); });
+            m.set(slots[i], PackMenuIcons.with(it, KIND_MODELS[i]), e -> { click(p); category(p, k); });
         }
         m.set(29, Items.make(Material.GOLD_INGOT, Lang.t(p, "wardrobe.coins", Text.fmt(d.coins)),
                 Lang.t(p, "wardrobe.unlocked", d.owned.size(), Cosmetics.collectible().size())));
-        m.set(31, Items.make(Material.BARRIER, Lang.t(p, "wardrobe.unequip")), e -> {
+        m.set(31, PackMenuIcons.with(Items.make(Material.BARRIER, Lang.t(p, "wardrobe.unequip")), "m_no"), e -> {
             d.hat = null;
             d.trail = null;
             d.gadget = null;

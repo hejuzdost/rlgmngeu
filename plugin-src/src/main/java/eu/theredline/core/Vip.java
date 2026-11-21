@@ -273,7 +273,7 @@ public final class Vip implements Listener {
     /** /vip: your status, the perks everywhere, one button per minigame, the weekly reward and how to buy. */
     public void menu(Player p) {
         int t = tier(p);
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 6, Lang.t(p, "vip.title"));
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 6, Lang.t(p, "vip.title")).icons();
         m.set(4, Items.make(t == 2 ? Material.GOLD_INGOT : t == 1 ? Material.EMERALD : Material.IRON_INGOT,
                 Lang.t(p, "vip.you", t == 0 ? Lang.t(p, "vip.none") : Rank.of(p).tag), Lang.lines(p, t == 0 ? "vip.you.none" : "vip.you.lore")));
         m.set(13, Items.glow(Items.make(Material.NETHER_STAR, Lang.t(p, "vip.everywhere"), Lang.lines(p, "vip.everywhere.lore"))),
@@ -296,7 +296,7 @@ public final class Vip implements Listener {
     private void perks(Player p, String title, List<Perk> perks) {
         Sfx.play(p, Sfx.CLICK);
         int rows = perks.size() > 14 ? 5 : 4;
-        Menu m = Menu.themed(PackArt.Theme.CRATE, rows, Lang.t(p, "vip.title") + " <dark_gray>- " + title.replaceAll("<[^>]+>", ""));
+        Menu m = Menu.themed(PackArt.Theme.CRATE, rows, Lang.t(p, "vip.title") + " <dark_gray>- " + title.replaceAll("<[^>]+>", "")).icons();
         int[] slots = perks.size() <= 5 ? new int[]{11, 12, 13, 14, 15} : perks.size() <= 14 ? new int[]{10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25}
                 : new int[]{10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34};
         if (perks.size() == 4) slots = new int[]{10, 12, 14, 16};
@@ -347,7 +347,7 @@ public final class Vip implements Listener {
      */
     public void overview(Player p) {
         int t = tier(p);
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 5, Lang.t(p, "vip.info.title"));
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 5, Lang.t(p, "vip.info.title")).icons();
         m.set(4, Items.make(t == 2 ? Material.GOLD_INGOT : t == 1 ? Material.EMERALD : Material.IRON_INGOT,
                 Lang.t(p, "vip.you", t == 0 ? Lang.t(p, "vip.none") : Rank.of(p).tag),
                 Lang.lines(p, t == 0 ? "vip.info.you.none" : "vip.info.you.has", t > 0 ? left(plugin.data(p).vipUntil) : "")));

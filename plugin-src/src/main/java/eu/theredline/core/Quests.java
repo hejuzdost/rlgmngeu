@@ -214,14 +214,14 @@ public final class Quests {
         lore.add("");
         lore.add(Lang.t(p, done ? "quest.lore.done" : canReroll ? "quest.lore.reroll" : "quest.lore.going"));
         ItemStack it = Items.make(done ? Material.LIME_DYE : def.icon(), (done ? "<green><bold>✔ " : "<yellow><bold>") + Lang.t(p, "quest." + def.id(), def.target()), lore);
-        return done ? Items.glow(it) : it;
+        return done ? PackMenuIcons.with(Items.glow(it), "m_yes") : it;
     }
 
     /** /ukoly: today's three quests, this week's one and when they renew. */
     public void menu(Player p) {
         PlayerData d = plugin.data(p);
         roll(d);
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 4, Lang.t(p, "quest.title.menu"));
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 4, Lang.t(p, "quest.title.menu")).icons();
         int left = Math.max(0, rerolls(p) - d.questRerolls);
         int[] slots = {11, 13, 15};
         for (int i = 0; i < d.quests.size() && i < slots.length; i++) {

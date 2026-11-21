@@ -136,7 +136,7 @@ public final class Crates implements Listener {
         PlayerData d = plugin.data(p);
         Lang.Language l = Lang.of(p);
         // only the crates themselves (the wardrobe has its own menu)
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 3, Lang.t(p, "crate.title"));
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 3, Lang.t(p, "crate.title")).icons();
         m.set(4, Items.glow(Items.make(Material.NETHER_STAR, Lang.t(p, "crate.info.name"), Lang.lines(p, "crate.info.lore"))));
         for (boolean relic : new boolean[]{false, true}) {
             int[] w = Cosmetics.weights(relic);
@@ -338,7 +338,7 @@ public final class Crates implements Listener {
 
     /** How many: 1 up to 5, with the total price (VIP discount included). */
     public void countMenu(Player p, Type type) {
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 3, Lang.t(p, "crate.many.title"));
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 3, Lang.t(p, "crate.many.title")).icons();
         int price = price(p, type);
         long coins = plugin.data(p).coins;
         for (int n = 1; n <= BUY_AT_ONCE; n++) {

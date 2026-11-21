@@ -135,7 +135,7 @@ public final class Levels {
     public static void menu(RedlineCore pl, Player p) {
         PlayerData d = pl.data(p);
         // a column down the middle: the level on top, the bar under it, the next levels, the buttons at the bottom
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 6, Lang.t(p, "level.title"));
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 6, Lang.t(p, "level.title")).icons();
         int pct = Math.round(progress(d) * 100);
         StringBuilder bar = new StringBuilder("<green>");
         for (int i = 0; i < 20; i++) {
@@ -187,7 +187,7 @@ public final class Levels {
     }
 
     private static void confirmPrestige(RedlineCore pl, Player p) {
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 3, Lang.t(p, "level.prestige.confirm"));
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 3, Lang.t(p, "level.prestige.confirm")).icons();
         m.set(11, Items.make(Material.LIME_CONCRETE, Lang.t(p, "admin.confirm.yes")), e -> {
             p.closeInventory();
             prestige(pl, p);
