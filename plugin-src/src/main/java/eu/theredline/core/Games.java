@@ -172,7 +172,13 @@ public final class Games<T extends Arena> {
     }
 
     public void shutdown() {
-        for (T a : list) a.shutdown();
+        for (T a : list) {
+            try {
+                a.shutdown();
+            } catch (RuntimeException ex) {
+                RedlineCore.get().getLogger().log(java.util.logging.Level.WARNING, "A game server could not be shut down cleanly", ex);
+            }
+        }
     }
 
     public int playingCount() {

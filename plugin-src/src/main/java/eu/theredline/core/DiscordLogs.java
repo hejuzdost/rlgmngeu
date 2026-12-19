@@ -96,7 +96,11 @@ final class DiscordLogs extends ListenerAdapter implements Listener {
             }
         } catch (Throwable ignored) {
         }
-        flush();
+        try {
+            flush();
+        } catch (RuntimeException ignored) {
+            // the connection to Discord is gone already: the last lines are only in the server log
+        }
     }
 
     // ---------------------------------------------------------------- sending

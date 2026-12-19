@@ -177,8 +177,14 @@ public final class Disguise implements Listener {
     }
 
     private String get(String url) throws Exception {
-        HttpResponse<String> r = http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8)).GET().build(),
-                HttpResponse.BodyHandlers.ofString());
+        HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8)).GET().build();
+        HttpResponse<String> r;
+        try {
+            r = http.send(req, HttpResponse.BodyHandlers.ofString());
+        } catch (java.io.IOException e) {
+            // Mojang closes idle connections ("EOF reached", "request not processed by peer"): a new one works
+            r = http.send(req, HttpResponse.BodyHandlers.ofString());
+        }
         return r.statusCode() == 200 ? r.body() : null;
     }
 

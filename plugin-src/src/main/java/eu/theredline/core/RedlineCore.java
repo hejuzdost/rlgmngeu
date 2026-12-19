@@ -354,37 +354,47 @@ public final class RedlineCore extends JavaPlugin {
         } catch (Throwable t) {
             getLogger().warning("Restart kick failed: " + t);
         }
-        if (votes != null) votes.stop();
-        if (weekly != null) weekly.save();
-        if (health != null) health.cleanStop();
-        if (cosmetics != null) cosmetics.removeAllMorphs();
-        if (christmas != null) christmas.stop();
-        if (devMode != null) devMode.endAll();
-        if (mapEdits != null) mapEdits.endAll();
-        if (buildMode != null) buildMode.endAll();
-        if (duty != null) duty.endAll();
-        if (survival != null) survival.saveAll();
-        if (bubble != null) bubble.stop();
-        if (skyblock != null) skyblock.saveAll();
-        if (tycoon != null) tycoon.save();
-        if (jobs != null) jobs.save();
-        if (claims != null) claims.save();
-        if (discord != null) discord.shutdown();
-        if (jumpRun != null) jumpRun.shutdown();
-        if (tower != null) tower.shutdown();
-        if (ttt != null) ttt.shutdown();
-        if (bedwars != null) bedwars.shutdown();
-        if (buildBattle != null) buildBattle.shutdown();
-        if (pillars != null) pillars.shutdown();
-        if (speedBuilders != null) speedBuilders.shutdown();
-        if (duels != null) duels.shutdown();
-        if (spy != null) spy.shutdown();
-        if (pack != null) pack.stop();
-        if (data != null) data.save();
-        if (reports != null) reports.save();
-        if (chat != null) chat.saveHistory();
-        if (antiCheat != null) antiCheat.saveRecent();
-        if (blockLog != null) blockLog.stop();
+        safely("votes", votes, () -> votes.stop());
+        safely("weekly", weekly, () -> weekly.save());
+        safely("health", health, () -> health.cleanStop());
+        safely("cosmetics", cosmetics, () -> cosmetics.removeAllMorphs());
+        safely("christmas", christmas, () -> christmas.stop());
+        safely("devMode", devMode, () -> devMode.endAll());
+        safely("mapEdits", mapEdits, () -> mapEdits.endAll());
+        safely("buildMode", buildMode, () -> buildMode.endAll());
+        safely("duty", duty, () -> duty.endAll());
+        safely("survival", survival, () -> survival.saveAll());
+        safely("bubble", bubble, () -> bubble.stop());
+        safely("skyblock", skyblock, () -> skyblock.saveAll());
+        safely("tycoon", tycoon, () -> tycoon.save());
+        safely("jobs", jobs, () -> jobs.save());
+        safely("claims", claims, () -> claims.save());
+        safely("discord", discord, () -> discord.shutdown());
+        safely("jumpRun", jumpRun, () -> jumpRun.shutdown());
+        safely("tower", tower, () -> tower.shutdown());
+        safely("ttt", ttt, () -> ttt.shutdown());
+        safely("bedwars", bedwars, () -> bedwars.shutdown());
+        safely("buildBattle", buildBattle, () -> buildBattle.shutdown());
+        safely("pillars", pillars, () -> pillars.shutdown());
+        safely("speedBuilders", speedBuilders, () -> speedBuilders.shutdown());
+        safely("duels", duels, () -> duels.shutdown());
+        safely("spy", spy, () -> spy.shutdown());
+        safely("pack", pack, () -> pack.stop());
+        safely("data", data, () -> data.save());
+        safely("reports", reports, () -> reports.save());
+        safely("chat", chat, () -> chat.saveHistory());
+        safely("antiCheat", antiCheat, () -> antiCheat.saveRecent());
+        safely("blockLog", blockLog, () -> blockLog.stop());
+    }
+
+    /** One step of the shutdown: whatever goes wrong in it, the steps after it (the saves above all) still run. */
+    private void safely(String what, Object part, Runnable step) {
+        if (part == null) return;
+        try {
+            step.run();
+        } catch (Throwable t) {
+            getLogger().log(java.util.logging.Level.WARNING, "Shutdown of " + what + " failed, going on with the rest", t);
+        }
     }
 
     /** Instead of the bare "Server closed": what is going on and roughly when to come back, in each player's language. */

@@ -231,6 +231,8 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                 EnumSet<GatewayIntent> intents = EnumSet.of(GatewayIntent.GUILD_MEMBERS, GatewayIntent.GUILD_MESSAGES, GatewayIntent.GUILD_MODERATION, GatewayIntent.GUILD_VOICE_STATES);
                 if (readsMessages) intents.add(GatewayIntent.MESSAGE_CONTENT);
                 jda = JDABuilder.createLight(token, intents)
+                        // JDA would close itself on SIGTERM, before our shutdown has sent the last logs and the offline status
+                        .setEnableShutdownHook(false)
                         // own rooms need to know who sits in which voice channel
                         .enableCache(net.dv8tion.jda.api.utils.cache.CacheFlag.VOICE_STATE)
                         .setMemberCachePolicy(net.dv8tion.jda.api.utils.MemberCachePolicy.VOICE)
@@ -1175,7 +1177,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
     // ---------------------------------------------------------------- status message
 
     private void updateStatus() {
-        if (ready && jda != null) jda.getPresence().setActivity(Activity.playing(Bukkit.getOnlinePlayers().size() + " hráčů · " + Text.SITE));
+        if (ready && jda != null && jda.getStatus() == JDA.Status.CONNECTED) jda.getPresence().setActivity(Activity.playing(Bukkit.getOnlinePlayers().size() + " hráčů · " + Text.SITE));
         TextChannel c = ready ? channel("status") : null;
         if (c == null) return;
         List<String> names = new ArrayList<>();
