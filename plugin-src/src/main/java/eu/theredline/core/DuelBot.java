@@ -97,6 +97,13 @@ final class DuelBot {
     private int totems;
     private Location lastPos;
     private long stuckSince = -1;
+    /**
+     * A Roguelike Tower enemy: the game shows it the way round walls ({@link #guide}), slowness slows it, it doesn't
+     * regenerate by itself, sets nobody on fire and never teleports.
+     */
+    boolean tower;
+    /** Tower: where to walk now to get to the hero (x, y, z in the world), null when it can manage by itself. */
+    double[] guide;
     // statistics (/duels aistats)
     long nanos, thinks, swings, landed;
 
@@ -297,6 +304,7 @@ final class DuelBot {
 
         see(target, targetSwingTick, me, v, ground);
         brain.think(sense, env, ctl);
+        if (tower) follow(target, me, ground);
 
         body.setRotation(ctl.yaw, ctl.pitch);
         boolean using = body.hasActiveItem() || ticks < eatManualUntil;
@@ -329,13 +337,50 @@ final class DuelBot {
         body.setVelocity(new Vector(v[0], v[1], v[2]));
 
         // natural regeneration with a full food bar, as the player has it
-        double max = maxHealth(), heal = hunger.tick(body.getHealth(), max);
-        if (heal > 0 && body.getHealth() > 0) body.setHealth(Math.min(max, body.getHealth() + heal));
-
-        lastResort(target, me);
+        if (!tower) {
+            double max = maxHealth(), heal = hunger.tick(body.getHealth(), max);
+            if (heal > 0 && body.getHealth() > 0) body.setHealth(Math.min(max, body.getHealth() + heal));
+            lastResort(target, me);
+        }
         lastPos = me;
         nanos += System.nanoTime() - t0;
         thinks++;
+    }
+
+    /**
+     * Tower: the way round what stands between it and the hero (the brain is made for open arenas), a head that turns to
+     * a hero it lost sight of, and slowness on its legs.
+     */
+    private void follow(LivingEntity target, Location me, boolean ground) {
+        boolean busy = body.hasActiveItem() || ticks < eatManualUntil || ctl.action != DuelBrain.Action.NONE;
+        if (guide != null && !busy) {
+            double dx = guide[0] - me.getX(), dz = guide[2] - me.getZ();
+            float want = DuelBrain.yawOf(dx, dz);
+            ctl.yaw = turn(me.getYaw(), want, 40);
+            ctl.pitch = 5;
+            ctl.strafe = 0;
+            ctl.attack = false;
+            // first the turn, then the run
+            ctl.forward = Math.abs(DuelBrain.wrap(want - ctl.yaw)) < 50 ? 1 : 0;
+            ctl.sprint = ctl.forward > 0 && Math.hypot(dx, dz) > 1.2;
+            double r = Math.toRadians(ctl.yaw);
+            ctl.jump = ground && ctl.forward > 0 && env.blocked(me.getX() - Math.sin(r) * 0.7, me.getY(), me.getZ() + Math.cos(r) * 0.7);
+        } else if (guide == null && !sense.visible && !busy) {
+            Location tl = target.getLocation();
+            ctl.yaw = turn(me.getYaw(), DuelBrain.yawOf(tl.getX() - me.getX(), tl.getZ() - me.getZ()), 30);
+            ctl.pitch = 0;
+        }
+        int slow = amp(PotionEffectType.SLOWNESS);
+        if (slow >= 0) {
+            double k = Math.max(0.2, 1 - 0.2 * (slow + 1));
+            ctl.forward *= k;
+            ctl.strafe *= k;
+            ctl.sprint = false;
+        }
+    }
+
+    private static float turn(float from, float to, float most) {
+        return from + (float) DuelBrain.clamp(DuelBrain.wrap(to - from), -most, most);
     }
 
     private int amp(PotionEffectType type) {
@@ -511,7 +556,7 @@ final class DuelBot {
                 target.knockback(0.5, Math.sin(yr), -Math.cos(yr));
                 mover.sprintHit(v);
             }
-            if (mode == Duels.Mode.NODEBUFF) target.setFireTicks(Math.max(target.getFireTicks(), 160));
+            if (mode == Duels.Mode.NODEBUFF && !tower) target.setFireTicks(Math.max(target.getFireTicks(), 160));
         }
         brain.onSwing(ticks, true, registered, mode == Duels.Mode.SUMO || mode == Duels.Mode.BOXING ? 1 : dmg, crit && registered, sprintHit && registered);
         if (axe) body.getEquipment().setItemInMainHand(new ItemStack(weapon(mode)));

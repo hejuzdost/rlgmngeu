@@ -88,8 +88,16 @@ final class TowerFoe {
     final DuelBot bot;
     final Rank rank;
     final String name;
-    /** Their hits on players are multiplied by this (the phase's strength). */
+    /** How hard its abilities land. */
     final double damage;
+    /** A plain blow before the hero's armour, and what its kind makes of it (a brute more, an endermite less). */
+    double power = 3, heft = 1;
+    /** Venom Edge: until when it is poisoned, how strongly and by whom. */
+    long poisonUntil;
+    int poison;
+    java.util.UUID poisoner;
+    /** When it last hurt a hero or was hurt (one that is stuck somewhere gets moved). */
+    long lastAction;
     final List<Ability> abilities = new ArrayList<>();
     final long[] cooldown = new long[8];
     /** A boss phase reached (0, 1 at 66 %, 2 at 33 %). */
@@ -108,6 +116,14 @@ final class TowerFoe {
     boolean alive() {
         return body.isValid() && !body.isDead();
     }
+
+    /** It fights from afar (a clear shot is enough for it). */
+    boolean shoots() {
+        return bot != null && archer;
+    }
+
+    /** Set for the archers. */
+    boolean archer;
 
     boolean tough() {
         return rank != Rank.NORMAL;
@@ -149,10 +165,42 @@ final class TowerFoe {
         return DuelBot.Level.values()[Math.min(4, l)];
     }
 
-    /** How hard their hits land (the kits are the Duels ones; this is what the phase makes of them). */
+    /**
+     * How hard a boss's abilities land, through the hero's armour. The heroes' armour gets one level better with every
+     * phase and takes more and more off a blow, so the numbers climb faster than they feel.
+     */
     static double strength(int phase, int ascension) {
-        double[] s = {0.3, 0.42, 0.58, 0.75, 0.92};
+        double[] s = {0.6, 1.0, 1.8, 2.5, 3.2};
         return s[Math.min(4, phase)] * Math.pow(1.2, ascension);
+    }
+
+    /** A plain blow of a common enemy, before the hero's armour: about 1.7 health in the first phase, 4 in the last. */
+    static double power(int phase, int ascension) {
+        double[] s = {3, 4.5, 8.5, 11.5, 14};
+        return s[Math.min(4, phase)] * Math.pow(1.2, ascension);
+    }
+
+    /** What nothing protects from (a flame of the trap corridor, the ceiling's lightning, a blast), in health. */
+    static double hazard(int phase, int ascension) {
+        double[] s = {2.5, 3, 3.6, 4.3, 5};
+        return s[Math.min(4, phase)] * Math.pow(1.15, ascension);
+    }
+
+    /** The damage of this enemy's blow or arrow, from what the game (or the Duels kit) made of it. */
+    double blow(double raw, boolean arrow) {
+        // the fighters' own swings differ (a full or a hasty one, a critical hit, a fall with the mace): some of it stays
+        if (bot != null) return power * (arrow ? 0.85 * DuelBrain.clamp(raw / 10, 0.4, 1.2) : DuelBrain.clamp(raw / 8, 0.8, 1.5));
+        return power * heft * (arrow ? 0.85 : 1);
+    }
+
+    private static double heft(EntityType t) {
+        return switch (t) {
+            case PIGLIN_BRUTE, VINDICATOR -> 1.25;
+            case ENDERMAN, WITHER_SKELETON -> 1.1;
+            case MAGMA_CUBE, BLAZE -> 0.8;
+            case ENDERMITE, BREEZE -> 0.6;
+            default -> 1;
+        };
     }
 
     /** A player-like fighter: a mannequin with the Duels AI. */
@@ -183,6 +231,7 @@ final class TowerFoe {
         setMax(body, hp);
         DuelBot bot = new DuelBot(body, lv, f.mode, false, null, null);
         bot.skipPreparation();
+        bot.tower = true;
         // in the tower they are opponents to beat, not duellists: hardly any combos, w-taps or strafe chains
         double tame = rank == Rank.BOSS ? 0.5 : rank == Rank.NORMAL ? 0.2 : 0.35;
         bot.brain.p.combo *= tame;
@@ -201,18 +250,21 @@ final class TowerFoe {
         bot.brain.pearlsLeft = 0;
         TowerFoe foe = new TowerFoe(body, bot, rank, title, strength(phase, ascension) * (rank == Rank.BOSS ? 1.1 : rank == Rank.NORMAL ? 1 : 1.05));
         foe.maxHealth = hp;
+        foe.archer = f == Fighter.ARCHER;
+        foe.power = power(phase, ascension) * (rank == Rank.BOSS ? 1.25 : rank == Rank.NORMAL ? 1 : 1.15);
         return foe;
     }
 
+    private static final double[][] HEALTH = {
+            {15, 18, 25, 31, 38},
+            {32, 40, 54, 68, 84},
+            {65, 105, 165, 230, 300},
+            {115, 180, 280, 400, 530}};
+
+    /** The fighters' health: what a hero with the gear and the upgrades of that floor takes down in a few good hits. */
     static double health(Rank rank, int phase, int floor, int ascension) {
-        double base = switch (rank) {
-            case NORMAL -> phase == 0 ? 14 : phase == 1 ? 17 : 20;
-            case ELITE -> 26 + phase * 4;
-            case MINIBOSS -> 50 + phase * 15;
-            case BOSS -> 100 + phase * 40;
-        };
-        // (they wear the phase's armour on top, so the numbers stay modest)
-        return Math.round(base * (1 + 0.03 * (floor - 1)) * Math.pow(1.3, ascension));
+        // (they wear the phase's armour on top)
+        return Math.round(HEALTH[rank.ordinal()][Math.min(4, phase)] * (1 + 0.03 * ((floor - 1) % TowerGame.TOP)) * Math.pow(1.3, ascension));
     }
 
     private static void setMax(LivingEntity e, double hp) {
@@ -245,7 +297,8 @@ final class TowerFoe {
             case RUINS -> new EntityType[]{EntityType.ZOMBIE, EntityType.ZOMBIE, EntityType.SKELETON, EntityType.HUSK};
             case CRYPT -> new EntityType[]{EntityType.ZOMBIE_VILLAGER, EntityType.STRAY, EntityType.BOGGED, EntityType.ZOMBIE};
             case FORGE -> new EntityType[]{EntityType.WITHER_SKELETON, EntityType.BLAZE, EntityType.MAGMA_CUBE, EntityType.PIGLIN_BRUTE};
-            case ASTRAL -> new EntityType[]{EntityType.ENDERMAN, EntityType.ENDERMITE, EntityType.SHULKER, EntityType.STRAY};
+            // (no shulkers: they sat in the walls and hopped under the floor)
+            case ASTRAL -> new EntityType[]{EntityType.ENDERMAN, EntityType.STRAY, EntityType.BREEZE, EntityType.ENDERMITE};
             case CROWN -> new EntityType[]{EntityType.VINDICATOR, EntityType.PILLAGER, EntityType.WITHER_SKELETON, EntityType.EVOKER};
         };
     }
@@ -273,9 +326,13 @@ final class TowerFoe {
             if (x instanceof Slime s) s.setSize(2);
             if (x instanceof org.bukkit.entity.Ageable a) a.setAdult();
         });
-        double hp = Math.max(8, (e.getAttribute(Attribute.MAX_HEALTH) == null ? 20 : e.getAttribute(Attribute.MAX_HEALTH).getBaseValue())
-                * (0.7 + 0.13 * phase) * (1 + 0.04 * (floor - 1)) * Math.pow(1.3, ascension) * (rank == Rank.ELITE ? 2 : 1));
+        double[] grow = {0.75, 1, 1.5, 2.1, 2.8};
+        double own = e.getAttribute(Attribute.MAX_HEALTH) == null ? 20 : e.getAttribute(Attribute.MAX_HEALTH).getBaseValue();
+        double hp = Math.round(Math.max(12, Math.min(28, own)) * grow[Math.min(4, phase)] * (1 + 0.03 * ((floor - 1) % TowerGame.TOP)) * Math.pow(1.3, ascension) * (rank == Rank.ELITE ? 2 : 1));
         setMax(e, hp);
+        // it finds its way over the whole room, not only what a mob notices in the wild
+        AttributeInstance range = e.getAttribute(Attribute.FOLLOW_RANGE);
+        if (range != null) range.setBaseValue(64);
         String nm = switch (type) {
             case ZOMBIE, ZOMBIE_VILLAGER, HUSK -> "Nemrtvý";
             case SKELETON, STRAY, BOGGED -> "Kostlivec";
@@ -287,7 +344,7 @@ final class TowerFoe {
             case PIGLIN_BRUTE -> "Piglin";
             case ENDERMAN -> "Enderman";
             case ENDERMITE -> "Endermit";
-            case SHULKER -> "Shulker";
+            case BREEZE -> "Vánek";
             case VINDICATOR -> "Mstitel";
             case PILLAGER -> "Plenitel";
             case EVOKER -> "Vyvolávač";
@@ -298,8 +355,10 @@ final class TowerFoe {
             e.setCustomNameVisible(true);
             e.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, PotionEffect.INFINITE_DURATION, 0, false, false));
         }
-        TowerFoe foe = new TowerFoe(e, null, rank, nm, 0.62 + 0.12 * phase + 0.2 * ascension);
+        TowerFoe foe = new TowerFoe(e, null, rank, nm, strength(phase, ascension));
         foe.maxHealth = hp;
+        foe.power = power(phase, ascension) * (rank == Rank.ELITE ? 1.15 : 1);
+        foe.heft = heft(type);
         return foe;
     }
 

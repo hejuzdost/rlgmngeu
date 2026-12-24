@@ -38,7 +38,7 @@ final class TowerData {
                 new long[]{60, 140, 260}, new int[]{5, 12, 20}),
         PLUNDER(Material.GOLD_INGOT, "Kořist", "Plunder", "+5 % coinů z věže (platí i v Denní výzvě).", "+5% coins from the tower (also in the Daily Challenge).", true,
                 new long[]{35, 80, 150, 250, 380}, new int[]{0, 5, 10, 15, 20}),
-        LIFT(Material.LADDER, "Výtah", "Lift", "Volný výstup můžeš začít od 2., 3. nebo 4. fáze.", "Start a Free Climb at phase 2, 3 or 4.", false,
+        LIFT(Material.LADDER, "Výtah", "Lift", "Volný výstup můžeš začít od 2., 3. nebo 4. fáze (za každou přeskočenou 3 vylepšení).", "Start a Free Climb at phase 2, 3 or 4 (3 upgrades for every phase skipped).", false,
                 new long[]{50, 130, 260}, new int[]{5, 10, 15}),
         BARTER(Material.EMERALD, "Smlouvání", "Haggling", "Kupec věže je o 6 % levnější.", "The tower trader is 6% cheaper.", false,
                 new long[]{60, 140, 260}, new int[]{8, 14, 20}),
