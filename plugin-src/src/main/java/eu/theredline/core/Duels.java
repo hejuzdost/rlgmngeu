@@ -1651,7 +1651,7 @@ public final class Duels implements Listener {
             e.setCancelled(true);
             return;
         }
-        m.bot.hurt(m.mode == Mode.SUMO || m.mode == Mode.BOXING ? 1 : e.getFinalDamage());
+        m.bot.hurt(m.mode == Mode.SUMO || m.mode == Mode.BOXING ? 1 : e.getFinalDamage(), e instanceof EntityDamageByEntityEvent);
         if (m.mode == Mode.SUMO) {
             e.setDamage(0);
             return;
@@ -1665,7 +1665,8 @@ public final class Duels implements Listener {
             }
             return;
         }
-        if (body.getHealth() + body.getAbsorptionAmount() - e.getFinalDamage() <= 0) {
+        // (the final damage is what is left after the golden hearts took theirs)
+        if (body.getHealth() - e.getFinalDamage() <= 0) {
             e.setCancelled(true);
             if (m.mode == Mode.NETHERITE && m.bot.useTotem()) return;
             end(m, m.a, attacker != null ? "duels.end.kill" : "duels.end.died");

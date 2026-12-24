@@ -6,114 +6,114 @@ Fights per cell: 100, seed 20261115. Win rate = AI wins (draws count half), 95% 
 
 | AI level | Beginner | Average | Strafer | Tryhard | Runner | Camper |
 |---|---|---|---|---|---|---|
-| EASY |  47% ±10 |  10% ± 6 |   0% ± 0 |   0% ± 0 |   5% ± 4 |  13% ± 7 |
-| NORMAL |  95% ± 4 |  74% ± 9 |  17% ± 7 |   0% ± 0 |  49% ±10 |  37% ± 9 |
-| HARD | 100% ± 0 |  95% ± 4 |  63% ± 9 |  16% ± 7 |  89% ± 6 |  82% ± 8 |
-| EXPERT | 100% ± 0 |  99% ± 2 |  91% ± 6 |  32% ± 9 |  98% ± 3 |  88% ± 6 |
-| MASTER | 100% ± 0 | 100% ± 0 | 100% ± 0 |  70% ± 9 | 100% ± 0 | 100% ± 0 |
+| EASY |  47% ±10 |  15% ± 7 |   0% ± 0 |   0% ± 0 |   4% ± 4 |  14% ± 7 |
+| NORMAL |  97% ± 3 |  85% ± 7 |  17% ± 7 |   1% ± 2 |  47% ±10 |  50% ±10 |
+| HARD | 100% ± 0 |  99% ± 2 |  74% ± 9 |  18% ± 8 |  88% ± 6 |  75% ± 8 |
+| EXPERT | 100% ± 0 | 100% ± 0 |  95% ± 4 |  33% ± 9 |  98% ± 3 |  90% ± 6 |
+| MASTER | 100% ± 0 | 100% ± 0 | 100% ± 0 |  75% ± 8 | 100% ± 0 | 100% ± 0 |
 
 ## CLASSIC (1.9+ combat) – AI vs human archetypes
 
 | AI level | Beginner | Average | Strafer | Tryhard | Runner | Camper |
 |---|---|---|---|---|---|---|
-| EASY |  27% ± 9 |   0% ± 0 |   0% ± 0 |   0% ± 0 |   2% ± 2 |   0% ± 0 |
-| NORMAL | 100% ± 0 |  50% ±10 |  11% ± 6 |   1% ± 2 |  85% ± 7 |  16% ± 7 |
-| HARD | 100% ± 0 |  97% ± 3 |  59% ±10 |  14% ± 7 |  98% ± 3 |  79% ± 8 |
-| EXPERT | 100% ± 0 | 100% ± 0 |  99% ± 2 |  72% ± 9 | 100% ± 0 |  92% ± 5 |
-| MASTER | 100% ± 0 | 100% ± 0 | 100% ± 0 |  94% ± 5 | 100% ± 0 | 100% ± 0 |
+| EASY |  25% ± 8 |   0% ± 0 |   0% ± 0 |   0% ± 0 |   1% ± 2 |   0% ± 0 |
+| NORMAL | 100% ± 0 |  58% ±10 |   6% ± 5 |   0% ± 0 |  89% ± 6 |  12% ± 6 |
+| HARD | 100% ± 0 |  96% ± 4 |  57% ±10 |  18% ± 8 | 100% ± 0 |  84% ± 7 |
+| EXPERT | 100% ± 0 | 100% ± 0 |  93% ± 5 |  62% ±10 |  98% ± 3 |  98% ± 3 |
+| MASTER | 100% ± 0 | 100% ± 0 | 100% ± 0 |  92% ± 5 | 100% ± 0 |  99% ± 2 |
 
 ## NODEBUFF (1.8 combat) – AI vs human archetypes
 
 | AI level | Beginner | Average | Strafer | Tryhard | Runner | Camper |
 |---|---|---|---|---|---|---|
-| EASY |  43% ±10 |  43% ±10 |   0% ± 0 |   0% ± 0 |  50% ±10 |   0% ± 0 |
-| NORMAL |  50% ±10 |  95% ± 4 |   0% ± 0 |   0% ± 0 |  53% ±10 |  21% ± 8 |
-| HARD |  73% ± 9 | 100% ± 0 |  98% ± 3 |   4% ± 4 |  60% ±10 |  99% ± 2 |
-| EXPERT | 100% ± 0 | 100% ± 0 | 100% ± 0 |  92% ± 5 |  63% ± 9 | 100% ± 0 |
-| MASTER | 100% ± 0 | 100% ± 0 | 100% ± 0 | 100% ± 0 |  65% ± 9 | 100% ± 0 |
+| EASY |  48% ±10 |  45% ±10 |   0% ± 0 |   0% ± 0 |  50% ±10 |   0% ± 0 |
+| NORMAL |  50% ±10 |  94% ± 5 |   0% ± 0 |   0% ± 0 |  53% ±10 |  21% ± 8 |
+| HARD |  75% ± 9 | 100% ± 0 |  99% ± 2 |   6% ± 5 |  56% ±10 | 100% ± 0 |
+| EXPERT | 100% ± 0 | 100% ± 0 | 100% ± 0 |  92% ± 5 |  61% ±10 | 100% ± 0 |
+| MASTER | 100% ± 0 | 100% ± 0 | 100% ± 0 | 100% ± 0 |  66% ± 9 | 100% ± 0 |
 
 ## SUMO (1.8 combat) – AI vs human archetypes
 
 | AI level | Beginner | Average | Strafer | Tryhard | Runner | Camper |
 |---|---|---|---|---|---|---|
-| EASY |  11% ± 6 |   4% ± 4 |  24% ± 8 |   4% ± 4 |  31% ± 9 | 100% ± 0 |
-| NORMAL |  63% ± 9 |  69% ± 9 |  61% ±10 |  26% ± 9 |  90% ± 6 | 100% ± 0 |
-| HARD |  91% ± 6 |  99% ± 2 |  96% ± 4 |  54% ±10 | 100% ± 0 | 100% ± 0 |
-| EXPERT |  97% ± 3 |  99% ± 2 | 100% ± 0 |  84% ± 7 | 100% ± 0 | 100% ± 0 |
-| MASTER | 100% ± 0 | 100% ± 0 | 100% ± 0 |  94% ± 5 | 100% ± 0 | 100% ± 0 |
+| EASY |  17% ± 7 |   6% ± 5 |  17% ± 7 |   5% ± 4 |  31% ± 9 | 100% ± 0 |
+| NORMAL |  64% ± 9 |  81% ± 8 |  60% ±10 |  23% ± 8 |  93% ± 5 | 100% ± 0 |
+| HARD |  95% ± 4 |  99% ± 2 |  94% ± 5 |  50% ±10 |  99% ± 2 | 100% ± 0 |
+| EXPERT |  98% ± 3 | 100% ± 0 | 100% ± 0 |  82% ± 8 | 100% ± 0 | 100% ± 0 |
+| MASTER | 100% ± 0 | 100% ± 0 | 100% ± 0 |  99% ± 2 | 100% ± 0 | 100% ± 0 |
 
 ## BOXING (1.8 combat) – AI vs human archetypes
 
 | AI level | Beginner | Average | Strafer | Tryhard | Runner | Camper |
 |---|---|---|---|---|---|---|
 | EASY |  50% ±10 |   0% ± 0 |   0% ± 0 |   0% ± 0 |   0% ± 0 |   0% ± 0 |
-| NORMAL |  54% ±10 |  40% ±10 |   0% ± 0 |   0% ± 0 |  49% ±10 |   0% ± 0 |
-| HARD |  99% ± 2 | 100% ± 0 |   2% ± 3 |   0% ± 0 | 100% ± 0 |   0% ± 0 |
-| EXPERT | 100% ± 0 | 100% ± 0 | 100% ± 0 |   0% ± 0 | 100% ± 0 |  50% ±10 |
-| MASTER | 100% ± 0 | 100% ± 0 | 100% ± 0 |  33% ± 9 | 100% ± 0 | 100% ± 0 |
+| NORMAL |  52% ±10 |  48% ±10 |   0% ± 0 |   0% ± 0 |  52% ±10 |   0% ± 0 |
+| HARD |  99% ± 2 | 100% ± 0 |   3% ± 3 |   0% ± 0 | 100% ± 0 |   2% ± 3 |
+| EXPERT | 100% ± 0 | 100% ± 0 | 100% ± 0 |   0% ± 0 | 100% ± 0 |  68% ± 9 |
+| MASTER | 100% ± 0 | 100% ± 0 | 100% ± 0 |  70% ± 9 | 100% ± 0 | 100% ± 0 |
 
 ## GAPPLE (1.9+ combat) – AI vs human archetypes
 
 | AI level | Beginner | Average | Strafer | Tryhard | Runner | Camper |
 |---|---|---|---|---|---|---|
-| EASY |  50% ±10 |  49% ±10 |  50% ±10 |  43% ±10 |  50% ±10 |  50% ±10 |
-| NORMAL |  51% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |
-| HARD |  56% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |
-| EXPERT |  87% ± 7 |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |
-| MASTER |  89% ± 6 |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |
+| EASY |  50% ±10 |  50% ±10 |  50% ±10 |  42% ±10 |  50% ±10 |  50% ±10 |
+| NORMAL |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |
+| HARD |  54% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |
+| EXPERT |  79% ± 8 |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |
+| MASTER |  98% ± 3 |  67% ± 9 |  50% ±10 |  50% ±10 |  50% ±10 |  50% ±10 |
 
 ## NETHERITE (1.9+ combat) – AI vs human archetypes
 
 | AI level | Beginner | Average | Strafer | Tryhard | Runner | Camper |
 |---|---|---|---|---|---|---|
 | EASY |  50% ±10 |  50% ±10 |  50% ±10 |   0% ± 0 |  50% ±10 |   0% ± 0 |
-| NORMAL |  50% ±10 |  50% ±10 |  50% ±10 |   0% ± 0 |  50% ±10 |  34% ± 9 |
-| HARD |  50% ±10 |  59% ±10 |  50% ±10 |   4% ± 4 |  50% ±10 |  50% ±10 |
-| EXPERT | 100% ± 0 | 100% ± 0 |  88% ± 6 |  61% ±10 |  50% ±10 |  51% ±10 |
-| MASTER | 100% ± 0 | 100% ± 0 | 100% ± 1 |  96% ± 4 |  50% ±10 |  97% ± 4 |
+| NORMAL |  50% ±10 |  50% ±10 |  50% ±10 |   0% ± 0 |  50% ±10 |  28% ± 9 |
+| HARD |  50% ±10 |  57% ±10 |  50% ±10 |   5% ± 4 |  50% ±10 |  50% ±10 |
+| EXPERT | 100% ± 0 | 100% ± 0 |  65% ± 9 |  48% ±10 |  50% ±10 |  50% ±10 |
+| MASTER | 100% ± 0 | 100% ± 0 | 100% ± 0 |  95% ± 4 |  50% ±10 |  97% ± 3 |
 
 ## Per level (all modes and human archetypes together)
 
 | Level | Fights | Win rate | Avg fight (s) | Swing accuracy (ray on hitbox) | Hits that counted / swing | Swings/s in fight | Crits | Sprint hits | W-taps | S-taps | Jump resets | KB after hit (normal / jump reset) | Mistakes / fight | Max head turn °/tick |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| EASY | 4200 | 23% | 145.2 |   12% |   10% | 2.43 | 2395 | 63346 | 0 | 0 | 0 | 0.208 / 0.225 | 50.75 | 15.0 |
-| NORMAL | 4200 | 44% | 151.1 |   19% |   15% | 2.88 | 5048 | 143543 | 72449 | 14076 | 30116 | 0.211 / 0.157 | 27.35 | 20.0 |
-| HARD | 4200 | 65% | 143.9 |   25% |   21% | 2.64 | 9637 | 221632 | 202322 | 40046 | 52006 | 0.222 / 0.145 | 14.39 | 24.0 |
-| EXPERT | 4200 | 82% | 126.5 |   36% |   30% | 2.23 | 9727 | 243029 | 269987 | 90003 | 64312 | 0.233 / 0.143 | 6.29 | 28.0 |
-| MASTER | 4200 | 89% | 112.4 |   52% |   43% | 1.86 | 9584 | 237298 | 240452 | 132318 | 66873 | 0.245 / 0.147 | 3.38 | 32.0 |
+| EASY | 4200 | 23% | 146.0 |   12% |    9% | 2.43 | 2363 | 63159 | 0 | 0 | 0 | 0.208 / 0.223 | 51.08 | 15.0 |
+| NORMAL | 4200 | 45% | 151.1 |   19% |   15% | 2.90 | 4947 | 142283 | 72876 | 14240 | 30103 | 0.211 / 0.157 | 27.37 | 20.0 |
+| HARD | 4200 | 66% | 142.8 |   25% |   21% | 2.68 | 9408 | 220742 | 201352 | 39931 | 51126 | 0.221 / 0.145 | 14.25 | 24.0 |
+| EXPERT | 4200 | 81% | 126.5 |   34% |   29% | 2.33 | 8891 | 249569 | 267673 | 90071 | 64372 | 0.231 / 0.143 | 6.27 | 28.0 |
+| MASTER | 4200 | 91% | 108.8 |   49% |   40% | 2.05 | 6010 | 276243 | 242524 | 132386 | 66775 | 0.242 / 0.149 | 3.23 | 32.0 |
 
 ### Tactics (time share and damage balance while used, all fights)
 
 | Level | TRADE | COMBO | BAIT | ESCAPE | CRIT |
 |---|---|---|---|---|---|
-| EASY |   80% time, -2.87 dmg/s |    9% time, -5.02 dmg/s |    0% time, -2.51 dmg/s |   10% time, -3.07 dmg/s |    0% time, -4.30 dmg/s |
-| NORMAL |   68% time, -0.48 dmg/s |   22% time, -2.83 dmg/s |    0% time, -1.54 dmg/s |    9% time, +0.44 dmg/s |    0% time, -4.02 dmg/s |
-| HARD |   72% time, +1.56 dmg/s |   21% time, -2.07 dmg/s |    1% time, +1.14 dmg/s |    6% time, +2.43 dmg/s |    1% time, -3.76 dmg/s |
-| EXPERT |   81% time, +3.49 dmg/s |   15% time, -0.14 dmg/s |    1% time, +2.98 dmg/s |    2% time, +2.49 dmg/s |    1% time, -1.45 dmg/s |
-| MASTER |   79% time, +5.41 dmg/s |   15% time, +2.58 dmg/s |    3% time, +4.53 dmg/s |    1% time, +3.66 dmg/s |    2% time, +2.97 dmg/s |
+| EASY |   80% time, -2.85 dmg/s |   10% time, -4.96 dmg/s |    0% time, -2.40 dmg/s |   10% time, -3.03 dmg/s |    0% time, -4.26 dmg/s |
+| NORMAL |   68% time, -0.49 dmg/s |   22% time, -2.74 dmg/s |    0% time, -1.31 dmg/s |    9% time, +0.45 dmg/s |    0% time, -4.24 dmg/s |
+| HARD |   72% time, +1.54 dmg/s |   21% time, -2.09 dmg/s |    1% time, +0.81 dmg/s |    6% time, +2.56 dmg/s |    1% time, -3.82 dmg/s |
+| EXPERT |   82% time, +3.39 dmg/s |   14% time, -0.35 dmg/s |    1% time, +3.07 dmg/s |    2% time, +2.65 dmg/s |    1% time, -1.84 dmg/s |
+| MASTER |   81% time, +5.81 dmg/s |   15% time, +2.98 dmg/s |    2% time, +5.67 dmg/s |    1% time, +3.37 dmg/s |    2% time, +2.25 dmg/s |
 
 ### Mistakes by kind (per 10 fights)
 
 | Level | HESITATE | LAPSE | OVERRUN | WRONG_STRAFE | MISJUDGE | EDGE_BLIND |
 |---|---|---|---|---|---|---|
-| EASY | 84.9 | 84.8 | 85.1 | 84.5 | 84.0 | 84.3 |
-| NORMAL | 46.0 | 45.4 | 45.6 | 45.6 | 45.8 | 45.1 |
-| HARD | 23.9 | 24.2 | 23.9 | 24.2 | 23.8 | 23.9 |
-| EXPERT | 10.7 | 10.3 | 10.4 | 10.5 | 10.5 | 10.5 |
-| MASTER | 5.6 | 5.7 | 5.5 | 5.5 | 5.7 | 5.7 |
+| EASY | 85.4 | 84.8 | 85.8 | 85.5 | 84.4 | 85.1 |
+| NORMAL | 45.4 | 45.1 | 46.0 | 45.9 | 45.9 | 45.3 |
+| HARD | 23.9 | 24.0 | 23.6 | 23.8 | 23.7 | 23.5 |
+| EXPERT | 10.3 | 10.4 | 10.4 | 10.7 | 10.5 | 10.4 |
+| MASTER | 5.3 | 5.3 | 5.4 | 5.6 | 5.3 | 5.3 |
 
 ## Ladder: AI vs AI one level lower (and the same level)
 
 | Mode | EASY vs EASY | NORMAL vs EASY | HARD vs NORMAL | EXPERT vs HARD | MASTER vs EXPERT | MASTER vs MASTER |
 |---|---|---|---|---|---|---|
-| CLASSIC 1.8 |  53% ±10 (15s) |  96% ± 4 (14s) |  86% ± 7 (21s) |  83% ± 7 (27s) |  84% ± 7 (29s) |  57% ±10 (30s) |
-| CLASSIC 1.9+ |  49% ±10 (91s) |  99% ± 2 (29s) |  88% ± 6 (29s) |  90% ± 6 (33s) |  77% ± 8 (32s) |  51% ±10 (32s) |
-| NODEBUFF 1.8 |  50% ±10 (299s) |  54% ±10 (297s) | 100% ± 0 (239s) |  99% ± 2 (224s) | 100% ± 0 (200s) |  41% ±10 (218s) |
-| SUMO 1.8 |  45% ±10 (39s) |  96% ± 4 (25s) |  94% ± 5 (28s) |  82% ± 8 (22s) |  85% ± 7 (15s) |  45% ±10 (23s) |
-| BOXING 1.8 |  50% ±10 (297s) | 100% ± 0 (189s) | 100% ± 0 (117s) | 100% ± 0 (104s) | 100% ± 0 (95s) |  55% ±10 (99s) |
-| ARCHER 1.8 |  38% ±10 (19s) |  98% ± 3 (12s) |  57% ±10 (11s) |  62% ±10 (8s) |  65% ± 9 (6s) |  56% ±10 (6s) |
-| MACE 1.9+ |  50% ±10 (300s) |  51% ±10 (299s) |  53% ±10 (298s) |  54% ±10 (298s) |  70% ± 9 (279s) |  52% ±10 (289s) |
-| NETHERITE 1.9+ |  50% ±10 (300s) |  50% ±10 (300s) |  50% ±10 (300s) |  50% ±10 (300s) |  50% ±10 (300s) |  50% ±10 (300s) |
+| CLASSIC 1.8 |  49% ±10 (16s) |  95% ± 4 (14s) |  87% ± 7 (21s) |  85% ± 7 (27s) |  81% ± 8 (29s) |  48% ±10 (30s) |
+| CLASSIC 1.9+ |  41% ±10 (106s) | 100% ± 0 (29s) |  90% ± 6 (30s) |  87% ± 7 (33s) |  86% ± 7 (32s) |  45% ±10 (32s) |
+| NODEBUFF 1.8 |  50% ±10 (296s) |  53% ±10 (297s) | 100% ± 0 (235s) | 100% ± 0 (216s) | 100% ± 0 (193s) |  40% ±10 (213s) |
+| SUMO 1.8 |  47% ±10 (44s) |  90% ± 6 (25s) |  93% ± 5 (24s) |  85% ± 7 (16s) |  93% ± 5 (12s) |  53% ±10 (16s) |
+| BOXING 1.8 |  51% ±10 (298s) | 100% ± 0 (184s) | 100% ± 0 (114s) | 100% ± 0 (103s) | 100% ± 0 (93s) |  60% ±10 (98s) |
+| ARCHER 1.8 |  49% ±10 (18s) |  98% ± 3 (12s) |  72% ± 9 (10s) |  54% ±10 (7s) |  67% ± 9 (6s) |  51% ±10 (6s) |
+| MACE 1.9+ |  50% ±10 (300s) |  50% ±10 (300s) |  52% ±10 (298s) |  53% ±10 (299s) |  74% ± 9 (277s) |  47% ±10 (287s) |
+| NETHERITE 1.9+ |  50% ±10 (300s) |  50% ±10 (300s) |  50% ±10 (300s) |  50% ±10 (300s) |  51% ±10 (300s) |  50% ±10 (300s) |
 
 ## Situations
 
@@ -121,20 +121,20 @@ Fights per cell: 100, seed 20261115. Win rate = AI wins (draws count half), 95% 
 
 | Level | CLASSIC win | heals used | NODEBUFF win | heals used |
 |---|---|---|---|---|
-| EASY | 0% | 1.3 | 38% | 28.7 |
-| NORMAL | 40% | 2.4 | 94% | 19.7 |
-| HARD | 76% | 2.8 | 100% | 10.1 |
-| EXPERT | 93% | 2.7 | 100% | 7.4 |
-| MASTER | 99% | 2.5 | 100% | 5.0 |
+| EASY | 0% | 1.2 | 38% | 28.1 |
+| NORMAL | 29% | 2.5 | 93% | 19.3 |
+| HARD | 79% | 2.8 | 100% | 10.0 |
+| EXPERT | 93% | 2.7 | 100% | 6.9 |
+| MASTER | 97% | 2.4 | 100% | 4.3 |
 
 ### Sumo, starting 1.2 blocks from the edge vs Average
 
 | Level | Win rate | Lost by falling off |
 |---|---|---|
-| EASY | 6% | 94 of 100 |
-| NORMAL | 73% | 27 of 100 |
-| HARD | 97% | 3 of 100 |
-| EXPERT | 98% | 2 of 100 |
+| EASY | 4% | 96 of 100 |
+| NORMAL | 83% | 17 of 100 |
+| HARD | 94% | 6 of 100 |
+| EXPERT | 99% | 1 of 100 |
 | MASTER | 99% | 1 of 100 |
 
 ### Information audit: a pillar between them (the opponent hides behind it)
@@ -144,17 +144,17 @@ remember, guess or hear: being on target while hidden as often as while visible 
 
 | Level | On target while visible | On target while hidden | Hidden share of the fight |
 |---|---|---|---|
-| EASY |   66% |   17% |   25% |
-| NORMAL |   75% |   24% |   27% |
-| HARD |   82% |   20% |   25% |
-| EXPERT |   85% |   23% |   24% |
-| MASTER |   85% |   25% |   25% |
+| EASY |   64% |   19% |   27% |
+| NORMAL |   74% |   21% |   28% |
+| HARD |   79% |   23% |   26% |
+| EXPERT |   84% |   24% |   25% |
+| MASTER |   87% |   23% |   24% |
 
 ### Invariants over every fight above
 
 - Largest turn of the AI's head in one tick: 32.0° (cap 40°, no instant turns)
-- Fastest step of the AI on its own legs (not knocked back): 0.609 blocks/tick without Speed, 0.682 with Speed (vanilla: the tick of a sprint jump reaches ~0.5-0.6, sprint-jumping averages 0.356 = 7.1 m/s)
+- Fastest step of the AI on its own legs (not knocked back): 0.615 blocks/tick without Speed, 0.683 with Speed (vanilla: the tick of a sprint jump reaches ~0.5-0.6, sprint-jumping averages 0.356 = 7.1 m/s)
 - Hits are only counted when the look ray meets the hitbox within 3.0 blocks with no block in between (enforced by the simulation, as by DuelBot in the game)
-- Thinking time of the AI: 0.4 µs a tick on average (72423022 ticks); 20 bots fighting at once ≈ 0.01 ms of the 50 ms tick
+- Thinking time of the AI: 0.5 µs a tick on average (71987319 ticks); 20 bots fighting at once ≈ 0.01 ms of the 50 ms tick
 
-Simulated 27800 fights in 67.8 s.
+Simulated 27800 fights in 82.9 s.

@@ -194,8 +194,8 @@ final class DuelSpar implements Listener {
             if (n >= 100) finish(x, other, "100 zásahů");
             return;
         }
-        me.hurt(e.getFinalDamage());
-        if (m.getHealth() + m.getAbsorptionAmount() - e.getFinalDamage() <= 0) {
+        me.hurt(e.getFinalDamage(), e instanceof EntityDamageByEntityEvent);
+        if (m.getHealth() - e.getFinalDamage() <= 0) {
             e.setCancelled(true);
             if (x.mode == Duels.Mode.NETHERITE && me.useTotem()) return;
             finish(x, other, "zabit");

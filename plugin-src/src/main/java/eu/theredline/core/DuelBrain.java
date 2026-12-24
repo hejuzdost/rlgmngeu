@@ -279,8 +279,9 @@ final class DuelBrain {
     long seenAt = -100000;
     double bx, by, bz, bvx, bvz;
     private float byaw;
+    /** When it saw them swing, and when it saw them get hurt (the first tick of the red flash). */
     private long bSwingAt = -1000, bHurtAt = -1000;
-    private boolean bUsing, bBlocking, bBow;
+    private boolean bUsing, bBlocking, bBow, bHurt;
 
     // opponent model (moving averages)
     private double oApproach, oLateral, oSwingRate, oFacing;
@@ -312,6 +313,8 @@ final class DuelBrain {
     // actions
     private long nextHealAt, healStarted = -1, nextPearlAt, shieldUntil, shieldOffUntil, drawSince = -1, nextShotAt, nextDigAt, nextWindAt;
     private boolean healPending, jrPrimed;
+    /** How far off this shot is held (rolled once a shot: a hand holds a wrong angle, it doesn't shake at random). */
+    private double shotErr;
     private long pearlAimUntil, sumoSideUntil, searchUntil, windAt = -1000;
     private double searchX, searchZ;
     private int sumoSide = 1;
@@ -474,7 +477,7 @@ final class DuelBrain {
             case SEARCH -> {
                 // where it last knew them, or a place it hasn't looked yet, looking round as it goes
                 searchPoint(s, t);
-                wantYaw = yawOf(searchX - s.x, searchZ - s.z) + (float) (Math.sin(t * 0.07 + nPh1) * 70);
+                wantYaw = yawOf(searchX - s.x, searchZ - s.z) + (float) (Math.sin(t * 0.06 + nPh1) * 40);
                 wantPitch = 0;
             }
             default -> {}
@@ -542,7 +545,9 @@ final class DuelBrain {
                 bvz = q.vz;
                 byaw = q.yaw;
                 if (q.swing) bSwingAt = pt;
-                if (q.hurt) bHurtAt = pt;
+                // the flash lasts as long as the immunity: it counts from its start, not from the last red tick
+                if (q.hurt && !bHurt) bHurtAt = pt;
+                bHurt = q.hurt;
                 bUsing = q.using;
                 bBlocking = q.blocking;
                 bBow = q.bow;
@@ -561,6 +566,7 @@ final class DuelBrain {
                 known = true;
             }
         }
+        if (!fresh) bHurt = false;
         if (!fresh && known) {
             // out of sight: it imagines them going on for a moment, then only remembers where they were
             if (t - seenAt < d + 15) {
@@ -1063,16 +1069,19 @@ final class DuelBrain {
         }
 
         // bows: draw, aim, let go
-        boolean bowTime = (style.archer && dist > 3.4) || style.bowSpleef || (state == State.KITE && arrowsLeft > 0);
-        if (bowTime && t >= nextShotAt && t - seenAt < 20) {
+        // (nobody in sight for a second: it lowers the bow, a drawn one would slow it to a crawl while it looks for them)
+        boolean bowTime = ((style.archer && dist > 3.4) || style.bowSpleef || (state == State.KITE && arrowsLeft > 0)) && t - seenAt < 20 + delayNow;
+        if (bowTime && t >= nextShotAt) {
             if (drawSince < 0) {
                 drawSince = t;
+                shotErr = rnd.nextGaussian() * p.bowErr * 0.4;
                 c.action = Action.DRAW;
                 return;
             }
             long drawn = t - drawSince;
             double want = p.bowDraw + (style.bowSpleef ? -4 : 0);
-            double err = Math.abs(wrap(c.yaw - aimYaw)) + Math.abs(c.pitch - aimPitch);
+            // how far the crosshair still is from where it wants to shoot
+            double err = Math.abs(wrap(lastWantYaw - aimYaw)) + Math.abs(lastWantPitch - aimPitch);
             if (drawn >= want && (err < 3 + p.bowErr || drawn > want + 15)) {
                 c.action = Action.RELEASE;
                 c.drawn = (int) drawn;
@@ -1214,8 +1223,7 @@ final class DuelBrain {
             if (Double.isNaN(y) || y < dy) hi = mid; // too low (pitch negative is up)
             else lo = mid;
         }
-        double err = rnd.nextGaussian() * p.bowErr * 0.4;
-        return (float) ((lo + hi) / 2 + err);
+        return (float) ((lo + hi) / 2 + shotErr);
     }
 
     /** The height of an arrow shot at this pitch when it has flown {@code dist} blocks, or NaN if it never gets there. */
@@ -1277,6 +1285,8 @@ final class DuelBrain {
      */
     static final class Mover {
         boolean sprinting;
+        /** In water: a player only pushes 0.02 a tick there (the server's water drag does the rest). */
+        boolean water;
         private int jumpDelay;
 
         /** Adds this tick's input to the velocity {@code v} (x, y, z). Returns true when it jumped. */
@@ -1300,7 +1310,7 @@ final class DuelBrain {
                 jumpDelay = 10;
                 jumped = true;
             } else if (!c.jump) jumpDelay = 0;
-            double speed = onGround ? Phys.walkSpeed(sprinting, speedAmp) : Phys.airAccel(sprinting);
+            double speed = water ? 0.02 : onGround ? Phys.walkSpeed(sprinting, speedAmp) : Phys.airAccel(sprinting);
             double[] a = Phys.accel(f, s, yaw, speed);
             v[0] += a[0];
             v[2] += a[1];

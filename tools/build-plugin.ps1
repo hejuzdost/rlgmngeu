@@ -23,6 +23,9 @@ if ($pe) { $cp = $cp + ';' + ($pe.FullName -replace '\\', '/') }
 # GrimAC (the anticheat; its API is inside its jar), from plugins\ or still waiting in update\plugins\
 $grim = @(Get-ChildItem (Join-Path $ServerDir 'plugins') -Filter 'grimac*.jar') + @(Get-ChildItem (Join-Path $ServerDir 'update\plugins') -Filter 'grimac*.jar' -ErrorAction SilentlyContinue) | Select-Object -First 1
 if ($grim) { $cp = $cp + ';' + ($grim.FullName -replace '\\', '/') }
+# the server itself (Mojang names), last so the API above wins
+$nms = Get-ChildItem (Join-Path $ServerDir 'versions') -Recurse -Filter 'paper-*.jar' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if ($nms) { $cp = $cp + ';' + ($nms.FullName -replace '\\', '/') }
 $sources = Get-ChildItem (Join-Path $src 'src\main\java') -Recurse -Filter *.java | ForEach-Object { "`"$($_.FullName -replace '\\', '/')`"" }
 Set-Content "$out\sources.txt" $sources -Encoding ascii
 Set-Content "$out\cp.txt" "-cp `"$cp`"" -Encoding ascii

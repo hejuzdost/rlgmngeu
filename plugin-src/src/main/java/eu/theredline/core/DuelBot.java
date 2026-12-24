@@ -226,8 +226,15 @@ final class DuelBot {
 
     /** It was hurt (the damage that went through). */
     void hurt(double damage) {
+        hurt(damage, true);
+    }
+
+    /** {@code hit}: somebody hit it (only then there is knockback to jump against; fire or a fall have none). */
+    void hurt(double damage, boolean hit) {
+        // a hit its shield took whole
+        if (damage <= 0) return;
         hurtAt = ticks;
-        hurtPending = true;
+        hurtPending |= hit;
         hunger.exhaustion += 0.1;
         brain.onHurt(ticks, damage);
     }
@@ -256,6 +263,8 @@ final class DuelBot {
         body.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 900, 1));
         body.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 100, 1));
         body.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 800, 0));
+        // the blow it survived counts as a hit: the usual protection after one
+        body.setNoDamageTicks(body.getMaximumNoDamageTicks());
         body.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, body.getLocation().add(0, 1, 0), 60, 0.4, 0.8, 0.4, 0.4);
         body.getWorld().playSound(body.getLocation(), Sound.ITEM_TOTEM_USE, 1f, 1f);
         return true;
@@ -308,7 +317,7 @@ final class DuelBot {
 
         body.setRotation(ctl.yaw, ctl.pitch);
         boolean using = body.hasActiveItem() || ticks < eatManualUntil;
-        actions(target, me);
+        actions(target, me, v);
         // after a meal: back to the weapon (and the Combo apple's 1.8 effects, as the players get them)
         if (eating) {
             if (eatManualUntil > 0) {
@@ -327,6 +336,9 @@ final class DuelBot {
 
         // the legs: the player's keys turned into movement, then the server's physics
         int speedAmp = amp(PotionEffectType.SPEED), jumpAmp = amp(PotionEffectType.JUMP_BOOST);
+        mover.water = body.isInWater();
+        // over its waist in water it swims up, as a player holding space
+        if (mover.water && me.clone().add(0, 0.6, 0).getBlock().getType() == Material.WATER) v[1] += 0.04;
         boolean jumped = mover.apply(ctl, ctl.yaw, ground, using || blocking, speedAmp, jumpAmp, v);
         if (jumped) hunger.exhaustion += mover.sprinting ? 0.2 : 0.05;
         if (mover.sprinting && lastPos != null && lastPos.getWorld() == me.getWorld()) hunger.exhaustion += 0.1 * Math.hypot(me.getX() - lastPos.getX(), me.getZ() - lastPos.getZ());
@@ -541,6 +553,8 @@ final class DuelBot {
             target.getWorld().spawnParticle(Particle.DUST_PILLAR, target.getLocation(), 20, 0.4, 0.1, 0.4, Material.STONE.createBlockData());
         }
         double dmg = base + ench;
+        net.minecraft.server.level.ServerPlayer hit = target instanceof org.bukkit.craftbukkit.entity.CraftPlayer cp ? cp.getHandle() : null;
+        net.minecraft.world.phys.Vec3 motion = hit == null ? null : hit.getDeltaMovement();
         int before = target.getNoDamageTicks();
         double hpBefore = target.getHealth() + target.getAbsorptionAmount();
         target.damage(dmg, body);
@@ -558,11 +572,30 @@ final class DuelBot {
             }
             if (mode == Duels.Mode.NODEBUFF && !tower) target.setFireTicks(Math.max(target.getFireTicks(), 160));
         }
+        if (hit != null) sendKnockback((Player) target, hit, motion);
         brain.onSwing(ticks, true, registered, mode == Duels.Mode.SUMO || mode == Duels.Mode.BOXING ? 1 : dmg, crit && registered, sprintHit && registered);
         if (axe) body.getEquipment().setItemInMainHand(new ItemStack(weapon(mode)));
     }
 
-    private void actions(LivingEntity target, Location me) {
+    /**
+     * The end of vanilla Player.attack against a player: the knockback goes to their client at once and the server's own
+     * copy of their movement goes back to what it was. Without this the server (which doesn't move players itself) kept
+     * the push of every hit and added half of it to the next one: each hit of a combo threw the player further and higher.
+     */
+    private static void sendKnockback(Player p, net.minecraft.server.level.ServerPlayer hit, net.minecraft.world.phys.Vec3 motion) {
+        if (!hit.syncVelocity) return;
+        Vector push = p.getVelocity();
+        org.bukkit.event.player.PlayerVelocityEvent ev = new org.bukkit.event.player.PlayerVelocityEvent(p, push.clone());
+        if (ev.callEvent()) {
+            if (!ev.getVelocity().equals(push)) p.setVelocity(ev.getVelocity());
+            hit.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(hit));
+        }
+        hit.syncVelocity = false;
+        hit.setDeltaMovement(motion);
+    }
+
+    /** {@code v}: its velocity this tick, written back to the body after the legs and hands are done. */
+    private void actions(LivingEntity target, Location me, double[] v) {
         var eq = body.getEquipment();
         switch (ctl.action) {
             case POT -> {
@@ -578,6 +611,9 @@ final class DuelBot {
                 body.getWorld().playSound(me, Sound.ENTITY_SPLASH_POTION_THROW, 0.6f, 1f);
             }
             case EAT -> {
+                // whatever it holds up goes down first (a raised shield or a drawn bow keeps the hands busy)
+                if (body.hasActiveItem()) body.clearActiveItem();
+                blocking = false;
                 eq.setItemInMainHand(new ItemStack(mode == Duels.Mode.COMBO ? Material.ENCHANTED_GOLDEN_APPLE : Material.GOLDEN_APPLE));
                 body.startUsingItem(EquipmentSlot.HAND);
                 eating = true;
@@ -586,6 +622,8 @@ final class DuelBot {
                 if (!body.hasActiveItem()) eatManualUntil = ticks + 32;
             }
             case DRAW -> {
+                if (body.hasActiveItem()) body.clearActiveItem();
+                blocking = false;
                 if (eq.getItemInMainHand().getType() != Material.BOW) eq.setItemInMainHand(bow());
                 body.startUsingItem(EquipmentSlot.HAND);
             }
@@ -601,7 +639,6 @@ final class DuelBot {
                     a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
                     body.getWorld().playSound(me, Sound.ENTITY_ARROW_SHOOT, 1f, 1f / (rnd.nextFloat() * 0.4f + 1.2f) + (float) power * 0.5f);
                 }
-                if (mode == Duels.Mode.CLASSIC) eq.setItemInMainHand(new ItemStack(weapon(mode)));
             }
             case SHIELD_UP -> {
                 if (eq.getItemInOffHand().getType() == Material.SHIELD && !body.hasActiveItem()) {
@@ -624,7 +661,7 @@ final class DuelBot {
             case WIND_JUMP -> {
                 // a wind charge at its own feet: up it goes, to come down on the opponent with the mace
                 if (body.isOnGround()) {
-                    body.setVelocity(body.getVelocity().setY(1.15));
+                    v[1] = 1.15;
                     body.getWorld().spawnParticle(Particle.GUST, me, 1);
                     body.getWorld().playSound(me, Sound.ENTITY_WIND_CHARGE_WIND_BURST, 0.8f, 1f);
                     body.swingOffHand();
@@ -633,6 +670,9 @@ final class DuelBot {
             case DIG -> dig(me);
             default -> {}
         }
+        // Classic: the bow stays in hand between shots, the sword comes out when it is done shooting
+        if (mode == Duels.Mode.CLASSIC && ctl.action == DuelBrain.Action.NONE && !body.hasActiveItem() && eq.getItemInMainHand().getType() == Material.BOW
+                && (ctl.attack || brain.state != DuelBrain.State.KITE || brain.arrowsLeft <= 0)) eq.setItemInMainHand(new ItemStack(weapon(mode)));
         // Archer: the bow again once it is out of melee range
         if (mode == Duels.Mode.ARCHER && ctl.action == DuelBrain.Action.NONE && !body.hasActiveItem()
                 && eq.getItemInMainHand().getType() == Material.WOODEN_SWORD && target.getLocation().distanceSquared(me) > 16) eq.setItemInMainHand(bow());
