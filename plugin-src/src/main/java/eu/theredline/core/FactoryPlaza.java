@@ -28,6 +28,10 @@ final class FactoryPlaza {
     private static final class Mover {
         ItemDisplay d;
         double x0, z, a, b, speed, pos, y;
+        /** Cars: which lane (they keep their distance in it), how fast right now, how long something has been in the way. */
+        String lane;
+        double now;
+        int waiting;
         boolean circle;
         double cx, cz, r;
         /** A walk back and forth between two points (x1, z1, x2, z2), pos 0..1. */
@@ -64,7 +68,7 @@ final class FactoryPlaza {
         spinners.add(display(new Location(ty.world, x0 + 0.5, y + 7 + 0.5 * 2.4, 36.5), "rf_prod_9", 2.4f, true));
         // traffic: two lanes on the boulevard, two on the back street
         String[] cars = {"rf_car_red", "rf_car_blue", "rf_car_white", "rf_car_junker", "rf_car_van", "rf_car_super", "rf_truck"};
-        double[][] lanes = {{3.5, 1}, {8.5, -1}, {-104.5, 1}, {-99.5, -1}};
+        double[][] lanes = {{2.9, 1}, {9.1, -1}, {-105.1, 1}, {-98.9, -1}};
         for (double[] lane : lanes) for (int i = 0; i < 4; i++) {
             Mover m = new Mover();
             String model = cars[r.nextInt(cars.length)];
@@ -73,8 +77,10 @@ final class FactoryPlaza {
             m.z = lane[0];
             m.a = -226;
             m.b = 226;
-            m.speed = lane[1] * (0.35 + r.nextDouble() * 0.25);
-            m.pos = m.a + r.nextDouble() * (m.b - m.a);
+            // spread along the lane, all at the same pace: nobody drives through the one in front
+            m.lane = d + ":" + lane[0];
+            m.speed = m.now = lane[1] * 0.42;
+            m.pos = m.a + (i + 0.15 + r.nextDouble() * 0.7) * (m.b - m.a) / 4;
             m.y = y + 1 + 0.5 * scale;
             m.d = display(new Location(ty.world, x0 + m.pos, m.y, m.z), model, scale, false);
             movers.add(m);
@@ -124,6 +130,41 @@ final class FactoryPlaza {
     /** The stalls (district-relative corner; 5 x 3, counter to the south). */
     static final int[][] STALLS = {{-38, 15}, {-31, 15}, {-24, 15}};
 
+    /** Must this car wait? Somebody on the road in front of it (5 seconds at most), or the next car close ahead. */
+    private boolean blocked(Mover m) {
+        double way = Math.signum(m.speed), len = m.b - m.a;
+        for (Mover o : movers) {
+            if (o == m || !m.lane.equals(o.lane)) continue;
+            double gap = ((o.pos - m.pos) * way % len + len) % len;
+            if (gap < 7.5) return true;
+        }
+        for (org.bukkit.entity.Player p : ty.world.getPlayers()) {
+            if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
+            Location l = p.getLocation();
+            double gap = (l.getX() - m.x0 - m.pos) * way;
+            if (gap > 0 && gap < 6 && Math.abs(l.getZ() - m.z) < 1.7 && l.getY() < Tycoon.Y + 4) {
+                if (++m.waiting == 20) ty.world.playSound(m.d.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.8f, 1.2f);
+                return m.waiting < 50;
+            }
+        }
+        m.waiting = 0;
+        return false;
+    }
+
+    /** The district went to sleep: its cars and people go (spawned again on waking). */
+    void forget(int district) {
+        movers.removeIf(m -> {
+            if (Tycoon.districtOf(m.d.getLocation()) != district) return false;
+            m.d.remove();
+            return true;
+        });
+        spinners.removeIf(d -> {
+            if (Tycoon.districtOf(d.getLocation()) != district) return false;
+            d.remove();
+            return true;
+        });
+    }
+
     private void move() {
         tick += 2;
         for (Mover m : movers) {
@@ -148,7 +189,8 @@ final class FactoryPlaza {
                 double bob = Math.abs(Math.sin(tick * 0.3 + m.r)) * 0.06;
                 m.d.teleport(new Location(ty.world, x, m.y + bob, z, yaw + 180f, 0));
             } else {
-                m.pos += m.speed * 2;
+                m.now += (blocked(m) ? -m.now : m.speed - m.now) * 0.25;
+                m.pos += m.now * 2;
                 if (m.pos > m.b) m.pos = m.a;
                 if (m.pos < m.a) m.pos = m.b;
                 boolean wrapped = Math.abs(m.d.getLocation().getX() - (m.x0 + m.pos)) > 5;
@@ -165,6 +207,7 @@ final class FactoryPlaza {
             d.setTransformation(new Transformation(t.getTranslation(), new AxisAngle4f(angle, 0, 1, 0), t.getScale(), new AxisAngle4f()));
         }
         if (tick % 10 == 0) for (int d = 0; d < ty.districts.size(); d++) {
+            if (!ty.awake(d)) continue;
             Location f = new Location(ty.world, d * Tycoon.DISTRICT + 0.5, Tycoon.Y + 5.5, 36.5);
             ty.world.spawnParticle(Particle.FALLING_WATER, f, 12, 1.5, 0.3, 1.5, 0);
             ty.world.spawnParticle(Particle.SPLASH, f.clone().add(0, -4, 0), 10, 2.5, 0.1, 2.5, 0);

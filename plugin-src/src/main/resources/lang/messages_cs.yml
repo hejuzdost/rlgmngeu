@@ -2712,7 +2712,7 @@ rf.tab.stats.lore: "<gray>Celkem vyděláno: <green>{0}\n<gray>Příjem: <green>
 
 rf.tab.help: "<white><bold>Jak hrát"
 
-rf.tab.help.lore: "<gray>Zelená plošina = koupit (šlápni na ni).\n<gray>Zlatá = trezor do batohu → nes do 🏦 banky.\n<gray>Fialová = rebirth, až máš všechno.\n<gray>Všude je PvP (prvních 15 min jsi chráněný).\n<gray>Cizí zlatá plošina = raid na trezor!\n<gray>Kdo umře, upustí batoh s penězi.\n<gray>V továrnách double jump, auta jen ve městě."
+rf.tab.help.lore: "<gray>Zelená plošina = koupit (stačí na ní stát).\n<gray>Zlatá = trezor do batohu → 🏧 bankomat u brány\n<gray>(poplatek 10 %) nebo 🏦 banka na náměstí (zdarma).\n<gray>Turbo na začátku pásu = 30 s dvojnásobná výroba.\n<gray>Fialová = rebirth, až máš všechno.\n<gray>Všude je PvP (prvních 15 min jsi chráněný).\n<gray>Cizí zlatá plošina = raid na trezor!\n<gray>Kdo umře, upustí batoh s penězi.\n<gray>V továrnách double jump, auta jen ve městě."
 
 
 
@@ -2740,7 +2740,7 @@ rf.r.crit.lore: "<gray>+<green>3 %</green> šance za úroveň,\n<gray>že produk
 
 rf.r.offline: "<blue><bold>Noční směna"
 
-rf.r.offline.lore: "<gray>Když nejsi online, továrna vydělá\n<gray>o <green>10 %</green> víc a déle (+2 h) za úroveň.\n<dark_gray>Max. 100× tvůj příjem za sekundu."
+rf.r.offline.lore: "<gray>Když nejsi online, továrna vydělá\n<gray>o <green>10 %</green> víc a déle (+2 h) za úroveň.\n<dark_gray>Nejvýš 30 min plného příjmu, +12 min za úroveň."
 
 
 rf.r.luck: "<light_purple><bold>Štěstí"
@@ -2899,13 +2899,13 @@ rf.top.lifetime: "Nejvíc vyděláno"
 
 rf.top.likes: "Nejvíc lajků"
 
-rf.info: "<red><bold>JAK HRÁT</bold>\n<green>■</green> <white>zelená plošina</white> <gray>= koupit\n<gold>■</gold> <white>zlatá</white> <gray>= vybrat trezor\n<light_purple>■</light_purple> <white>fialová</white> <gray>= rebirth\n<aqua>■</aqua> <white>tyrkysová</white> <gray>= výzkum\n<red>❤</red> <gray>nad bránou = lajk\n<gray>Pozor na zloděje!"
+rf.info: "<red><bold>JAK HRÁT</bold>\n<green>■</green> <white>zelená plošina</white> <gray>= koupit\n<gold>■</gold> <white>zlatá</white> <gray>= vybrat trezor, uložit peníze\n<light_purple>■</light_purple> <white>fialová</white> <gray>= rebirth\n<aqua>■</aqua> <white>tyrkysová</white> <gray>= výzkum\n<red>❤</red> <gray>nad bránou = lajk\n<gray>Pozor na zloděje!"
 
 rf.tut.npc: "<aqua><bold>🤖 TUTORIÁL</bold><gray>: klikni na mě"
 
 rf.tut.skip: "<gray>Přeskočit: <white>Shift"
 
-rf.tut.skipped: "<gray>Tutoriál si můžeš kdykoli pustit znovu u robota na náměstí."
+rf.tut.skipped: "<gray>Tutoriál si můžeš kdykoli pustit znovu u robota za svou bránou."
 
 rf.tut.end.title: "<green><bold>Do práce, řediteli!"
 
@@ -2927,29 +2927,25 @@ rf.tut.4.title: "<aqua><bold>Výrobní linka"
 
 rf.tut.4.sub: "<gray>Droppery vyrábí produkty, pás je veze a upgradery jim zvyšují cenu"
 
-rf.tut.5.title: "<gold><bold>Trezor"
+rf.tut.5.title: "<gold><bold>Trezor a zlatá plošina"
 
-rf.tut.5.sub: "<gray>Za každý produkt ve sběrači přibydou peníze do trezoru"
+rf.tut.5.sub: "<gray>Peníze se hromadí v trezoru. Šlápni na zlatou plošinu a máš je v batohu"
 
-rf.tut.6.title: "<yellow><bold>Zlatá plošina"
+rf.tut.6.title: "<yellow><bold>Bankomat u brány"
 
-rf.tut.6.sub: "<gray>Šlápni na ni a vybereš trezor. Pozor, ostatní ti z něj můžou krást!"
+rf.tut.6.sub: "<gray>Tady peníze uložíš na účet. Teprve z účtu se nakupuje"
 
 rf.tut.7.title: "<white><bold>Stav dál"
 
-rf.tut.7.sub: "<gray>Hala, kancelář, sklad, elektrárna… každá budova přidá +5 % příjmu"
+rf.tut.7.sub: "<gray>Hala, kancelář, sklad, elektrárna: každá budova přidá +5 % příjmu"
 
-rf.tut.8.title: "<light_purple><bold>Celý areál"
+rf.tut.8.title: "<red><bold>Tablet a turbo"
 
-rf.tut.8.sub: "<gray>Roboti, nákladák, heliport. A s rebirthem začneš silnější a s coiny"
+rf.tut.8.sub: "<gray>V tabletu jsou úkoly a výzkum. Tlačítko u pásu na 30 s zdvojnásobí výrobu"
 
-rf.tut.9.title: "<red><bold>Eventy na náměstí"
 
-rf.tut.9.sub: "<gray>Meteority, zlatá horečka, výpadky proudu: reaguj a vydělej víc"
 
-rf.tut.10.title: "<red><bold>Tablet ředitele"
 
-rf.tut.10.sub: "<gray>V ruce máš úkoly, výzkum, perky, návštěvy a žebříčky"
 
 npc.tutorial: "PROHLÍDKA"
 
@@ -3066,7 +3062,7 @@ rf.arm.bought: "<green>✔ Koupeno: <white>{0}</white>"
 
 rf.tab.armory: "<red><bold>Zbrojnice"
 
-rf.tab.armory.lore: "<gray>Meče, pistole, puška, laser a zbroj.\n<gray>Koupené ti zůstanou i po rebirthu.\n\n<yellow>Klikni"
+rf.tab.armory.lore: "<gray>Meče, pistole, puška, laser, zbroj a auta.\n<gray>Koupené ti vydrží do rebirthu.\n\n<yellow>Klikni"
 
 rf.tab.gate.open: "<green><bold>Brána: otevřená"
 
@@ -3162,7 +3158,7 @@ tip.tycoon.10: "Ostnatý drát, elektrické dveře a pasti ztíží raid. Zbran�
 
 rf.bag.title: "<gold><bold>💰 V batohu: {0}"
 
-rf.bag.sub: "<gray>Odnes to do banky na náměstí, cestou tě můžou okrást!"
+rf.bag.sub: "<gray>Ulož je v bankomatu u své brány, nebo bez poplatku v bance"
 
 rf.bag.lost: "<red>Umřel jsi a z batohu vypadlo {0}. Kdo to sebere, má to!"
 
@@ -3172,7 +3168,7 @@ rf.bag.claimed: "<gray>Máš pytel peněz, odnes ho do banky!"
 
 rf.bag.taken: "<red>{0} sebral tvůj pytel s {1}!"
 
-rf.bag.bar: "<gold>💰 V batohu: <white>{0}</white><gray>: odnes do 🏦 banky na náměstí"
+rf.bag.bar: "<gold>💰 V batohu: <white>{0}</white><gray>: 🏧 bankomat u brány, nebo 🏦 banka na náměstí"
 
 rf.bank.title: "<gold><bold>🏦 ULOŽENO"
 
@@ -4018,6 +4014,55 @@ rf.tab.sec.progress: "<yellow><bold>⭐ Postup →"
 rf.tab.sec.fight: "<red><bold>⚔ Boj →"
 
 rf.tab.sec.town: "<green><bold>🏙 Město →"
+rf.atm.label: "<gold><bold>🏧 BANKOMAT</bold>"
+rf.atm.sub: "<green>+{0}</green> <gray>na účtu, poplatek {1}. V bance na náměstí se neplatí."
+rf.atm.empty: "<gray>Nemáš co uložit. Peníze nejdřív vyber ze <gold>zlaté plošiny</gold> u trezoru."
+rf.atm.hot: "<red>Kradené peníze bankomat nebere, <gray>musíš s nimi do banky na náměstí."
+rf.guide.buy: "<green>▶ Kup: <white>{0}</white> <gray>(jdi po zelených světlech na plošinu)"
+rf.guide.vault: "<gold>▶ Vyber trezor: <white>{0}</white> <gray>(jdi po zlatých světlech)"
+rf.guide.wait: "<gray>Vyděláváš na: <white>{0}</white>, chybí <gold>{1}</gold>. Zapni si turbo!"
+rf.turbo.ready: "<red><bold>TURBO</bold>\n<green>klikni a zapni"
+rf.turbo.on: "<gold><bold>TURBO BĚŽÍ</bold>\n<white>{0} s"
+rf.turbo.cooling: "<gray><bold>TURBO</bold>\n<gray>chladne <white>{0}"
+rf.turbo.wait: "<gray>Turbo ještě chladne: <white>{0}"
+rf.turbo.nothing: "<gray>Nejdřív kup první stroj."
+rf.turbo.title: "<red><bold>🔥 TURBO!"
+rf.turbo.sub: "<gray>{0} s vyrábíš dvojnásobnou rychlostí"
+rf.tab.turbo: "<red><bold>Turbo"
+rf.tab.turbo.lore: "<gray>Na <white>{0} s</white> dvojnásobná rychlost výroby.\n<gray>Pak 4 minuty chladne. Tlačítko je\n<gray>i v hale na začátku pásu.\n\n<gray>Stav: {1}"
+rf.tab.turbo.ready: "<green>připravené, klikni"
+rf.tab.home: "<green><bold>Domů k bráně"
+rf.tab.home.lore: "<gray>Přenese tě k bráně tvé továrny.\n<gray>Ne s penězi v batohu ani z boje.\n\n<yellow>Klikni"
+rf.tab.plaza: "<aqua><bold>Na náměstí"
+rf.tab.plaza.lore: "<gray>Přenese tě na náměstí k bance,\n<gray>kavárně a žebříčkům.\n<gray>Ne s penězi v batohu ani z boje.\n\n<yellow>Klikni"
+rf.travel.money: "<red>S penězi v batohu se přenést nejde, ty musíš donést pěšky nebo autem."
+rf.travel.wanted: "<red>Hledaný zloděj se nikam nepřenese."
+rf.travel.fight: "<red>Z boje se přenést nejde, počkej 10 sekund."
+rf.top.week: "Továrna týdne"
+rf.top.week.board: "Počet výrobků od pondělí, první tři berou coiny"
+rf.top.week.lore: "<gray>Kdo od pondělí vyrobí nejvíc výrobků.\n<gray>Ceny: <gold>{0}</gold>, <gold>{1}</gold> a <gold>{2} coinů</gold>.\n<gray>Ty: <white>{3}</white> (aspoň 500)"
+rf.week.won.title: "<gold><bold>🏆 {0}. místo týdne!"
+rf.week.won.sub: "<gray>Tvoje továrna vyhrála <gold>{0} coinů"
+rf.week.won.chat: "<gold>🏆 V soutěži Továrna týdne jsi {0}. a máš <white>{1} coinů</white>!</gold> <gray>Nový týden začíná od nuly."
+rf.reason.week: "Redline Factory: továrna týdne"
+rf.a.products50k: "Velkovýroba"
+rf.a.products50k.lore: "Vyrob 50 000 výrobků."
+rf.a.golden500: "Zlaté ruce"
+rf.a.golden500.lore: "Vyrob 500 zlatých výrobků."
+rf.a.turbo25: "Na plný plyn"
+rf.a.turbo25.lore: "Zapni 25× turbo."
+rf.a.rocket5: "Kosmický exportér"
+rf.a.rocket5.lore: "Vypusť 5 raket."
+rf.a.hunter5: "Lovec odměn"
+rf.a.hunter5.lore: "Dostaň 5 hledaných zlodějů."
+rf.a.streak7: "Věrný ředitel"
+rf.a.streak7.lore: "Přijď do továrny 7 dní v řadě."
+rf.a.week: "Továrna týdne"
+rf.a.week.lore: "Skonči v týdenní soutěži do třetího místa."
+rf.a.story: "Konec příběhu"
+rf.a.story.lore: "Dokonči všech 10 kapitol s Adou."
+rf.a.rebirth25: "Legenda průmyslu"
+rf.a.rebirth25.lore: "Udělej 25 rebirthů."
 
 rf.raid.window: "<red><bold>⏱ RAID ZAČAL</bold><gray>. Máš <white>3 minuty</white> a hackovat můžeš znovu, i když tě přeruší. Pak je 10 min pauza."
 

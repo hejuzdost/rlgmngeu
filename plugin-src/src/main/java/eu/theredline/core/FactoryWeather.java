@@ -80,6 +80,7 @@ final class FactoryWeather {
             if (now >= nextBolt) {
                 nextBolt = now + 6000 + (long) (Math.random() * 9000);
                 for (int d = 0; d < ty.districts.size(); d++) {
+                    if (!ty.awake(d)) continue;
                     double x = d * Tycoon.DISTRICT + Math.random() * 440 - 220, z = Math.random() * 280 - 210;
                     ty.world.strikeLightningEffect(new Location(ty.world, x, Tycoon.Y + 1, z));
                 }

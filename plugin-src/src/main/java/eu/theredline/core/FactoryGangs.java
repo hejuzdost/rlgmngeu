@@ -174,8 +174,8 @@ final class FactoryGangs {
         Gang e = gangs.get(g.warWith);
         if (e != null) e.enemyScore += 10;
         dirty = true;
-        tell(g, "rf.gang.war.kill", killer.getName(), victim.getName(), g.warScore, e == null ? 0 : e.warScore);
-        if (e != null) tell(e, "rf.gang.war.lost", killer.getName(), victim.getName(), e.warScore, g.warScore);
+        tell(g, "rf.gang.war.kill", Disguise.shown(killer), Disguise.shown(victim), g.warScore, e == null ? 0 : e.warScore);
+        if (e != null) tell(e, "rf.gang.war.lost", Disguise.shown(killer), Disguise.shown(victim), e.warScore, g.warScore);
     }
 
     /** A successful raid: gang points, more on an enemy in a war. */
@@ -189,9 +189,9 @@ final class FactoryGangs {
             Gang e = gangs.get(g.warWith);
             if (e != null) {
                 e.enemyScore += 25;
-                tell(e, "rf.gang.war.raided", thief.getName(), e.warScore, g.warScore);
+                tell(e, "rf.gang.war.raided", Disguise.shown(thief), e.warScore, g.warScore);
             }
-            tell(g, "rf.gang.war.raid", thief.getName(), g.warScore, e == null ? 0 : e.warScore);
+            tell(g, "rf.gang.war.raid", Disguise.shown(thief), g.warScore, e == null ? 0 : e.warScore);
         }
         dirty = true;
     }
@@ -433,7 +433,7 @@ final class FactoryGangs {
         }
         g.members.add(p.getUniqueId());
         dirty = true;
-        tell(g, "rf.gang.joined", p.getName(), g.members.size(), MAX_MEMBERS);
+        tell(g, "rf.gang.joined", Disguise.shown(p), g.members.size(), MAX_MEMBERS);
         Sfx.play(p, Sfx.LEVELUP, 1f, 1.4f);
         menu(p);
     }
@@ -452,7 +452,7 @@ final class FactoryGangs {
             gangs.remove(g.id);
         } else {
             if (g.leader.equals(p.getUniqueId())) g.leader = g.members.iterator().next();
-            tell(g, "rf.gang.left.all", p.getName(), name(g.leader));
+            tell(g, "rf.gang.left.all", Disguise.shown(p), name(g.leader));
         }
         dirty = true;
     }
@@ -466,7 +466,7 @@ final class FactoryGangs {
         ty.dirty();
         dirty = true;
         Sfx.play(p, Sfx.BANK, 0.8f, 1f);
-        tell(g, "rf.gang.deposited", p.getName(), Tycoon.money(amount), Tycoon.money(g.bank));
+        tell(g, "rf.gang.deposited", Disguise.shown(p), Tycoon.money(amount), Tycoon.money(g.bank));
         menu(p);
     }
 
@@ -476,10 +476,10 @@ final class FactoryGangs {
         int slot = 0;
         for (Player other : ty.world.getPlayers()) {
             if (other.equals(p) || of(other.getUniqueId()) != null || slot >= 45) continue;
-            m.set(slot++, head(other.getUniqueId(), "<white>" + other.getName(), List.of(Lang.t(p, "rf.gang.invite.click"))), e -> {
+            m.set(slot++, head(other.getUniqueId(), "<white>" + Disguise.shown(other), List.of(Lang.t(p, "rf.gang.invite.click"))), e -> {
                 invites.put(other.getUniqueId(), g.id);
                 inviteUntil.put(other.getUniqueId(), System.currentTimeMillis() + 120_000);
-                Lang.msg(p, "rf.gang.invite.sent", other.getName());
+                Lang.msg(p, "rf.gang.invite.sent", Disguise.shown(other));
                 Lang.msg(other, "rf.gang.invite.got", Disguise.shown(p), "<" + g.color + ">[" + g.tag + "] " + g.name);
                 Sfx.play(other, Sfx.NOTIFY, 1f, 1f);
                 p.closeInventory();

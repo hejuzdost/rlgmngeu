@@ -31,19 +31,18 @@ final class FactoryTutorial implements Listener {
     record Shot(boolean plaza, double[] from, double[] to, double[] look, int ticks) {}
 
     private static final List<Shot> SHOTS = List.of(
-            new Shot(true, new double[]{0, 32, 80}, new double[]{0, 24, 30}, new double[]{0, 4, -60}, 120),
+            new Shot(true, new double[]{0, 32, 80}, new double[]{0, 24, 30}, new double[]{0, 4, -60}, 90),
             // over the town's roofs down onto the street in front of the gate
-            new Shot(false, new double[]{30, 26, 110}, new double[]{48, 9, 103}, new double[]{48, 6, 95}, 110),
-            new Shot(false, new double[]{30, 8, 52}, new double[]{19, 5, 49}, new double[]{15, 1, 43}, 110),
-            new Shot(false, new double[]{16, 5, 47}, new double[]{74, 5, 47}, new double[]{45, 2, 39}, 130),
-            // the vault and its gold pad, from inside the hall (they used to end in the wall)
-            new Shot(false, new double[]{74, 7, 57}, new double[]{80, 5, 56}, new double[]{84.5, 2, 49}, 110),
-            new Shot(false, new double[]{78, 4.5, 58}, new double[]{82, 3.2, 57}, new double[]{85, 1, 54}, 100),
+            new Shot(false, new double[]{30, 26, 110}, new double[]{48, 9, 103}, new double[]{48, 6, 95}, 80),
+            new Shot(false, new double[]{30, 8, 52}, new double[]{19, 5, 49}, new double[]{15, 1, 43}, 90),
+            new Shot(false, new double[]{16, 5, 47}, new double[]{74, 5, 47}, new double[]{45, 2, 39}, 90),
+            // the vault and its gold pad, from inside the hall (it used to end in the wall)
+            new Shot(false, new double[]{74, 7, 57}, new double[]{81, 3.6, 57}, new double[]{84.5, 1.5, 52}, 90),
+            // the cash machine by the gate
+            new Shot(false, new double[]{51, 5, 84}, new double[]{47, 3, 87}, new double[]{41, 2, 89}, 90),
             // along the pads in front of the hall, on the pavement
-            new Shot(false, new double[]{48, 7, 71}, new double[]{74, 7, 70}, new double[]{68, 1, 65}, 110),
-            new Shot(false, new double[]{48, 64, 140}, new double[]{48, 56, 60}, new double[]{48, 0, 40}, 130),
-            new Shot(true, new double[]{-26, 12, 58}, new double[]{26, 10, 58}, new double[]{0, 2, 36}, 120),
-            new Shot(false, new double[]{48, 6, 78}, new double[]{48, 2.6, 92.5}, new double[]{48, 2, 50}, 110));
+            new Shot(false, new double[]{48, 7, 71}, new double[]{74, 7, 70}, new double[]{68, 1, 65}, 85),
+            new Shot(false, new double[]{48, 50, 130}, new double[]{48, 40, 80}, new double[]{48, 0, 40}, 95));
 
     private final Tycoon ty;
     private final Map<UUID, Run> running = new HashMap<>();

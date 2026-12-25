@@ -35,7 +35,7 @@ final class FactoryStory {
     }
 
     private static FactoryTutorial.Shot shot(boolean plaza, double[] from, double[] to, double[] look) {
-        return new FactoryTutorial.Shot(plaza, from, to, look, 110);
+        return new FactoryTutorial.Shot(plaza, from, to, look, 95);
     }
 
     private static double[] v(double x, double y, double z) {
@@ -116,6 +116,7 @@ final class FactoryStory {
             while (c != null && done(o, c)) {
                 reward(p, o, o.story);
                 o.story++;
+                if (o.story > CHAPTERS.size()) ty.menus.achievement(p, o, "story");
                 ty.dirty();
                 advanced = true;
                 c = current(o);
@@ -129,7 +130,10 @@ final class FactoryStory {
     }
 
     private boolean free(Player p) {
-        return !ty.tutorial.playing(p) && !ty.cars.driving(p) && p.getNoDamageTicks() == 0 && p.getGameMode() != org.bukkit.GameMode.SPECTATOR
+        // the very first film waits for the first machine: starting on arrival, it used to swallow the tutorial
+        Tycoon.Profile o = ty.profile(p.getUniqueId());
+        if (o.story == 1 && o.bought.isEmpty()) return false;
+        return !ty.tutorial.playing(p) && !ty.combat.fighting(p) && !ty.cars.driving(p) && p.getNoDamageTicks() == 0 && p.getGameMode() != org.bukkit.GameMode.SPECTATOR
                 && System.currentTimeMillis() - ty.sites.get(p.getUniqueId()).lastMove < 60_000;
     }
 
@@ -173,7 +177,7 @@ final class FactoryStory {
     /** The tablet's story page: every chapter, done / now / locked, with the goals of the current one. */
     void menu(Player p) {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.st.menu"));
+        Menu m = Menu.themed(PackArt.Theme.TYCOON, 4, Lang.t(p, "rf.st.menu"));
         for (int i = 0; i < CHAPTERS.size(); i++) {
             int n = i + 1;
             boolean done = o.story > n, now = o.story == n;
@@ -196,7 +200,7 @@ final class FactoryStory {
                 film(p, n);
             });
         }
-        m.set(22, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> ty.menus.tablet(p));
+        m.set(31, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> ty.menus.tablet(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
@@ -216,6 +220,7 @@ final class FactoryStory {
         o.cash += cash;
         boolean token = o.streak % 7 == 0;
         if (token) o.tokens++;
+        if (o.streak >= 7) ty.menus.achievement(p, o, "streak7");
         ty.dirty();
         Bukkit.getScheduler().runTaskLater(ty.plugin, () -> {
             if (!p.isOnline()) return;

@@ -153,7 +153,7 @@ public final class FactoryArt {
         return (r << 16) | (g << 8) | bl;
     }
 
-    private static void px(BufferedImage im, int x, int y, int rgb) {
+    static void px(BufferedImage im, int x, int y, int rgb) {
         if (x >= 0 && y >= 0 && x < im.getWidth() && y < im.getHeight()) im.setRGB(x, y, argb(rgb));
     }
 
@@ -161,7 +161,7 @@ public final class FactoryArt {
         return im.getRGB(x, y) & 0xFFFFFF;
     }
 
-    private static void rect(BufferedImage im, int x, int y, int w, int h, int rgb) {
+    static void rect(BufferedImage im, int x, int y, int w, int h, int rgb) {
         for (int i = x; i < x + w; i++) for (int j = y; j < y + h; j++) px(im, i, j, rgb);
     }
 
@@ -194,7 +194,7 @@ public final class FactoryArt {
         bevel(im, 0, 0, im.getWidth(), im.getHeight(), 1.25, 0.65);
     }
 
-    private static void outline(BufferedImage im, int x, int y, int w, int h, int rgb) {
+    static void outline(BufferedImage im, int x, int y, int w, int h, int rgb) {
         rect(im, x, y, w, 1, rgb);
         rect(im, x, y + h - 1, w, 1, rgb);
         rect(im, x, y, 1, h, rgb);
@@ -232,6 +232,36 @@ public final class FactoryArt {
             for (int k = 0; k < 15; k++) if (g.charAt(k) == '1') px(im, x + k % 3, y + k / 3, rgb);
             x += 4;
         }
+    }
+
+    /** The big 5 x 7 letters: seven rows of five bits. */
+    private static final Map<Character, int[]> BIG = new LinkedHashMap<>();
+
+    static {
+        String[] g = {"A", "0E11111F111111", "B", "1E11111E11111E", "C", "0E11101010110E", "D", "1E11111111111E", "E", "1F10101E10101F", "F", "1F10101E101010",
+                "G", "0F10101711110F", "H", "1111111F111111", "I", "0E04040404040E", "K", "11121418141211", "L", "1010101010101F", "M", "111B1515111111",
+                "N", "11191513111111", "O", "0E11111111110E", "P", "1E11111E101010", "R", "1E11111E141211", "S", "0F10100E01011E", "T", "1F040404040404",
+                "U", "1111111111110E", "V", "1111111111 0A04".replace(" ", ""), "X", "11110A040A1111", "Y", "11110A04040404", "0", "0E11131519110E", "1", "040C040404040E", "2", "0E11010204081F",
+                "3", "1F02040201110E", "4", "02060A121F0202", "5", "1F101E0101110E", "6", "0608101E11110E", "7", "1F010204080808", "8", "0E11110E11110E", "9", "0E11110F01020C",
+                "+", "0004041F040400", "%", "18190204081303", "$", "040F140E051E04", "!", "04040404040004", "-", "0000001F000000", " ", "00000000000000"};
+        for (int i = 0; i < g.length; i += 2) {
+            int[] rows = new int[7];
+            for (int y = 0; y < 7; y++) rows[y] = Integer.parseInt(g[i + 1].substring(y * 2, y * 2 + 2), 16);
+            BIG.put(g[i].charAt(0), rows);
+        }
+    }
+
+    /** The big letters, each pixel {@code k} times bigger. */
+    static void big(BufferedImage im, String s, int x, int y, int rgb, int k) {
+        for (char c : s.toUpperCase(Locale.ROOT).toCharArray()) {
+            int[] g = BIG.getOrDefault(c, BIG.get(' '));
+            for (int row = 0; row < 7; row++) for (int col = 0; col < 5; col++) if ((g[row] >> (4 - col) & 1) == 1) rect(im, x + col * k, y + row * k, k, k, rgb);
+            x += 6 * k;
+        }
+    }
+
+    static int bigWidth(String s) {
+        return s.length() * 6 - 1;
     }
 
     static int textWidth(String s) {
@@ -272,10 +302,15 @@ public final class FactoryArt {
     }
 
     private static BufferedImage epoxy() {
-        BufferedImage im = solid(0x9E2328, 0.04, 2);
+        BufferedImage im = solid(0xA3262C, 0.03, 2);
         Random r = new Random(5);
-        for (int k = 0; k < 18; k++) px(im, r.nextInt(16), r.nextInt(16), r.nextBoolean() ? 0xC23A3F : 0x6E161A);
-        for (int i = 0; i < 16; i++) px(im, i, (i + 4) % 16, scale(get(im, i, (i + 4) % 16), 1.15));
+        for (int k = 0; k < 16; k++) px(im, r.nextInt(16), r.nextInt(16), r.nextBoolean() ? 0xB8343A : 0x8C1C22);
+        // a soft shine across, the joints at the edge
+        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) if ((x + y) % 16 < 3) px(im, x, y, scale(get(im, x, y), 1.09));
+        for (int i = 0; i < 16; i++) {
+            px(im, i, 0, scale(get(im, i, 0), 0.82));
+            px(im, 0, i, scale(get(im, 0, i), 0.82));
+        }
         return im;
     }
 
@@ -362,6 +397,19 @@ public final class FactoryArt {
         return im;
     }
 
+    /** Smooth sheet metal with a thin joint: big areas of it do not turn into a grid of rivets. */
+    private static BufferedImage sheet(int base, long seed) {
+        BufferedImage im = solid(base, 0.03, seed);
+        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) if ((y * 5 + (int) seed) % 7 == 0) px(im, x, y, scale(get(im, x, y), 0.95));
+        for (int i = 0; i < 16; i++) {
+            px(im, i, 0, scale(get(im, i, 0), 1.12));
+            px(im, i, 15, scale(get(im, i, 15), 0.82));
+            px(im, 0, i, scale(get(im, 0, i), 1.07));
+            px(im, 15, i, scale(get(im, 15, i), 0.86));
+        }
+        return im;
+    }
+
     private static BufferedImage brick() {
         BufferedImage im = solid(0x3B3B3B, 0.03, 10);
         for (int row = 0; row < 4; row++) for (int col = -1; col < 3; col++) {
@@ -414,24 +462,26 @@ public final class FactoryArt {
         return im;
     }
 
-    /** The REDLINE / FACTORY sign, 64 x 16, cut into four blocks. */
+    /** The REDLINE / FACTORY sign, 128 x 32, cut into four blocks. */
     private static BufferedImage signWide() {
-        BufferedImage im = img(64, 16);
-        rect(im, 0, 0, 64, 16, 0x141416);
-        rect(im, 0, 0, 64, 1, RED);
-        rect(im, 0, 15, 64, 1, RED);
-        Graphics2D g = im.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
-        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
-        FontMetrics fm = g.getFontMetrics();
-        String s = "REDLINE";
-        int x = (64 - fm.stringWidth(s)) / 2;
-        g.setColor(new java.awt.Color(RED_DARK));
-        g.drawString(s, x + 1, 10);
-        g.setColor(new java.awt.Color(0xFF4A4A));
-        g.drawString(s, x, 9);
-        g.dispose();
-        text(im, "FACTORY", (64 - textWidth("FACTORY")) / 2, 10, 0xCFCFD4);
+        BufferedImage im = img(128, 32);
+        for (int y = 0; y < 32; y++) for (int x = 0; x < 128; x++) px(im, x, y, (x + y) % 2 == 0 ? 0x131316 : 0x17171B);
+        rect(im, 0, 0, 128, 2, RED);
+        rect(im, 0, 2, 128, 1, RED_DARK);
+        rect(im, 0, 30, 128, 2, RED);
+        rect(im, 0, 29, 128, 1, RED_DARK);
+        int x = (128 - bigWidth("REDLINE") * 2) / 2;
+        big(im, "REDLINE", x + 1, 6, RED_DARK, 2);
+        big(im, "REDLINE", x, 5, 0xFF4A4A, 2);
+        // the upper half of the letters catches the light
+        for (int yy = 5; yy < 11; yy++) for (int xx = 0; xx < 128; xx++) if (get(im, xx, yy) == 0xFF4A4A) px(im, xx, yy, yy < 7 ? 0xFFA8A0 : 0xFF7068);
+        int w = bigWidth("FACTORY");
+        big(im, "FACTORY", (128 - w) / 2, 21, 0xE6E8EC, 1);
+        for (int side = 0; side < 2; side++) for (int k = 0; k < 26; k++) {
+            int xx = side == 0 ? 8 + k : 119 - k;
+            px(im, xx, 24, k % 6 < 3 ? YELLOW : 0x26262A);
+            px(im, xx, 25, k % 6 < 3 ? YELLOW : 0x26262A);
+        }
         return im;
     }
 
@@ -459,8 +509,8 @@ public final class FactoryArt {
     }
 
     private static BufferedImage cut(BufferedImage wide, int i) {
-        BufferedImage im = img(16, 16);
-        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) im.setRGB(x, y, wide.getRGB(i * 16 + x, y));
+        BufferedImage im = img(32, 32);
+        for (int x = 0; x < 32; x++) for (int y = 0; y < 32; y++) im.setRGB(x, y, wide.getRGB(i * 32 + x, y));
         return im;
     }
 
@@ -528,8 +578,9 @@ public final class FactoryArt {
         for (int f = 0; f < 2; f++) {
             BufferedImage im = img(16, 16);
             for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) {
-                double d = Math.min(Math.min(x, 15 - x), Math.min(y, 15 - y)) / 7.0;
-                px(im, x, y, scale(mix(c, 0xFFFFFF, Math.max(0, d - 0.35) * 0.9), f == 0 ? 1 : 0.72));
+                // an even light with a paler core: a row of them reads as one long tube, whichever way it runs
+                double d = Math.max(Math.abs(7.5 - x), Math.abs(7.5 - y)) / 7.5;
+                px(im, x, y, scale(mix(c, 0xFFFFFF, 0.42 - 0.34 * d * d * d), f == 0 ? 1 : 0.72));
             }
             frames.add(im);
         }
@@ -647,6 +698,11 @@ public final class FactoryArt {
 
     /** Big 8 x 8 symbols for pads and icons. */
     private static void drawSymbol(BufferedImage im, String s, int shadow, int c) {
+        symbol(im, s, 4, 4, shadow, c);
+    }
+
+    /** The symbol with its top left corner at (x0, y0). */
+    static void symbol(BufferedImage im, String s, int x0, int y0, int shadow, int c) {
         String[] g = switch (s) {
             case "$" -> new String[]{"...##...", "..####..", ".##.#...", "..###...", "...###..", "...#.##.", "..####..", "...##..."};
             case "coin" -> new String[]{"..####..", ".#....#.", "#..##..#", "#.#..#.#", "#.#..#.#", "#..##..#", ".#....#.", "..####.."};
@@ -655,11 +711,12 @@ public final class FactoryArt {
             case "flask" -> new String[]{"..####..", "...##...", "...##...", "..#..#..", ".#....#.", "#.####.#", "########", ".######."};
             case "H" -> new String[]{"#......#", "#......#", "#......#", "########", "########", "#......#", "#......#", "#......#"};
             case "bolt" -> new String[]{"....###.", "...###..", "..###...", ".######.", "...###..", "..###...", ".##.....", "#......."};
+            case "drop" -> new String[]{"...##...", "...##...", "..####..", ".######.", ".######.", "#######.", ".######.", "..####.."};
             default -> new String[0];
         };
         for (int y = 0; y < g.length; y++) for (int x = 0; x < 8; x++) if (g[y].charAt(x) == '#') {
-            px(im, 4 + x + 1, 4 + y + 1, shadow);
-            px(im, 4 + x, 4 + y, c);
+            px(im, x0 + x + 1, y0 + y + 1, shadow);
+            px(im, x0 + x, y0 + y, c);
         }
     }
 
@@ -778,117 +835,22 @@ public final class FactoryArt {
         return im;
     }
 
+    /** Big paving stones, a red one's corner here and there would tile badly: only the shades differ. */
     private static BufferedImage plaza() {
         BufferedImage im = img(16, 16);
-        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) {
-            boolean dark = ((x / 4) + (y / 4)) % 2 == 0;
-            px(im, x, y, dark ? 0x7E8288 : 0xC4C7CC);
+        int[] stone = {0xB4B8BE, 0xA6AAB1, 0xAAAEB5, 0xBABDC3};
+        for (int q = 0; q < 4; q++) {
+            int x0 = q % 2 * 8, y0 = q / 2 * 8;
+            rect(im, x0, y0, 8, 8, stone[q]);
+            bevel(im, x0, y0, 7, 7, 1.1, 0.88);
+            rect(im, x0 + 7, y0, 1, 8, 0x7C8087);
+            rect(im, x0, y0 + 7, 8, 1, 0x7C8087);
         }
-        noise(im, 0.05, 33);
-        for (int i = 0; i < 16; i += 4) for (int j = 0; j < 16; j++) {
-            px(im, i, j, scale(get(im, i, j), 0.85));
-            px(im, j, i, scale(get(im, j, i), 0.85));
-        }
+        noise(im, 0.035, 33);
         return im;
     }
 
     // ---------------------------------------------------------------- model textures
-
-    private static BufferedImage dropperBody(int tier) {
-        int c = TIER[tier];
-        BufferedImage im = solid(c, 0.05, 40 + tier);
-        bevel(im);
-        rect(im, 0, 5, 16, 5, 0xE9EBEE);
-        rect(im, 0, 5, 16, 1, 0xFFFFFF);
-        rect(im, 0, 9, 16, 1, 0xA8ADB4);
-        String num = new String[]{"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"}[tier];
-        text(im, num, (16 - textWidth(num)) / 2, 5, 0x1E1E22);
-        rivet(im, 1, 1);
-        rivet(im, 13, 1);
-        rivet(im, 1, 12);
-        rivet(im, 13, 12);
-        stripes(im, 0, 13, 16, 3, YELLOW, 0x1E1E22, 2);
-        return im;
-    }
-
-    private static BufferedImage dropperTop(int tier) {
-        BufferedImage im = metal(scale(TIER[tier], 0.8), 50 + tier);
-        outline(im, 4, 4, 8, 8, 0x2A2D32);
-        rect(im, 5, 5, 6, 6, scale(TIER[tier], 0.55));
-        return im;
-    }
-
-    private static BufferedImage tierLamp(int tier) {
-        BufferedImage im = solid(mix(TIER[tier], 0xFFFFFF, 0.35), 0.03, 60 + tier);
-        rect(im, 5, 5, 6, 6, mix(TIER[tier], 0xFFFFFF, 0.7));
-        return im;
-    }
-
-    private static BufferedImage scrap() {
-        BufferedImage im = solid(0x777C83, 0.18, 70);
-        Random r = new Random(71);
-        for (int k = 0; k < 14; k++) px(im, r.nextInt(16), r.nextInt(16), r.nextBoolean() ? 0x8A4A24 : 0x5A5E64);
-        return im;
-    }
-
-    private static BufferedImage rust() {
-        BufferedImage im = solid(0x8A4A24, 0.2, 72);
-        return im;
-    }
-
-    private static BufferedImage thread() {
-        BufferedImage im = img(16, 16);
-        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) px(im, x, y, (y + x / 4) % 3 == 0 ? 0x6E747C : 0xB8BEC6);
-        return im;
-    }
-
-    private static BufferedImage gear() {
-        BufferedImage im = solid(0x9AA0A8, 0.05, 73);
-        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) if (Math.hypot(x - 7.5, y - 7.5) < 2.5) px(im, x, y, 0x3A3E44);
-        bevel(im);
-        return im;
-    }
-
-    private static BufferedImage coil() {
-        BufferedImage im = img(16, 16);
-        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) px(im, x, y, scale(0xC8743A, y % 2 == 0 ? 1.2 : 0.85));
-        noise(im, 0.05, 74);
-        return im;
-    }
-
-    private static BufferedImage pcb() {
-        BufferedImage im = solid(0x1F7A3A, 0.04, 75);
-        for (int k = 0; k < 6; k++) rect(im, 1 + k * 2, 2 + (k * 5) % 9, 1, 6, 0xD9B44A);
-        for (int k = 0; k < 4; k++) rect(im, 2, 3 + k * 3, 10, 1, 0x2E9A4E);
-        outline(im, 0, 0, 16, 16, 0x145226);
-        return im;
-    }
-
-    private static BufferedImage chip() {
-        BufferedImage im = solid(0x1C1D21, 0.04, 76);
-        for (int x = 1; x < 16; x += 3) {
-            px(im, x, 0, STEEL_LIGHT);
-            px(im, x, 15, STEEL_LIGHT);
-        }
-        px(im, 3, 3, 0x6E747C);
-        return im;
-    }
-
-    private static BufferedImage battery() {
-        BufferedImage im = solid(0x22242A, 0.04, 77);
-        rect(im, 0, 0, 16, 5, RED);
-        rect(im, 0, 5, 16, 1, 0xFFFFFF);
-        text(im, "+", 6, 8, YELLOW);
-        for (int x = 0; x < 16; x++) px(im, x, 0, 0xF04A4F);
-        return im;
-    }
-
-    private static BufferedImage engine() {
-        BufferedImage im = metal(0x505660, 78);
-        for (int y = 3; y < 14; y += 3) rect(im, 2, y, 12, 1, 0x30343A);
-        rect(im, 6, 6, 4, 4, RED);
-        return im;
-    }
 
     private static List<BufferedImage> core() {
         List<BufferedImage> frames = new ArrayList<>();
@@ -908,24 +870,6 @@ public final class FactoryArt {
         return frames;
     }
 
-    private static BufferedImage upgFrame(int k) {
-        BufferedImage im = solid(0x3A3E46, 0.05, 80 + k);
-        rect(im, 0, 0, 4, 16, UPG[k]);
-        rect(im, 12, 0, 4, 16, UPG[k]);
-        stripes(im, 4, 0, 8, 3, YELLOW, 0x1E1E22, 2);
-        bevel(im);
-        return im;
-    }
-
-    private static BufferedImage upgSign(int k) {
-        BufferedImage im = solid(0x18181C, 0.03, 85 + k);
-        String s = new String[]{"+25%", "+50%", "+75%", "X2"}[k];
-        rect(im, 0, 0, 16, 2, UPG[k]);
-        rect(im, 0, 14, 16, 2, UPG[k]);
-        text(im, s, (16 - textWidth(s)) / 2, 6, mix(UPG[k], 0xFFFFFF, 0.5));
-        return im;
-    }
-
     private static List<BufferedImage> upgEmit(int k) {
         List<BufferedImage> frames = new ArrayList<>();
         for (int f = 0; f < 4; f++) {
@@ -939,110 +883,27 @@ public final class FactoryArt {
         return frames;
     }
 
-    private static BufferedImage collectorFront() {
-        BufferedImage im = metal(0x2E3138, 90);
-        rect(im, 2, 2, 12, 8, 0x141416);
-        text(im, "RL", 5, 4, RED);
-        rect(im, 2, 10, 12, 1, RED);
-        stripes(im, 0, 12, 16, 4, YELLOW, 0x1E1E22, 2);
-        return im;
-    }
-
-    private static BufferedImage intake() {
-        BufferedImage im = metal(0x2E3138, 91);
-        rect(im, 3, 3, 10, 10, 0x0A0A0C);
-        outline(im, 2, 2, 12, 12, YELLOW);
-        for (int y = 4; y < 12; y += 2) rect(im, 4, y, 8, 1, 0x1E1E22);
-        return im;
-    }
-
-    private static BufferedImage vaultDoor() {
-        BufferedImage im = metal(0x5B616A, 92);
-        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) {
-            double d = Math.hypot(x - 7.5, y - 7.5);
-            if (d < 5.5) px(im, x, y, d < 2 ? 0x2A2D32 : d < 3 ? GOLD : 0x8C9299);
-        }
-        for (int i = 0; i < 8; i++) {
-            double a = i * Math.PI / 4;
-            px(im, 7 + (int) Math.round(Math.cos(a) * 4.5), 7 + (int) Math.round(Math.sin(a) * 4.5), 0x3A3E44);
-        }
-        rect(im, 13, 6, 2, 4, STEEL_LIGHT);
-        return im;
-    }
-
-    private static BufferedImage cash(boolean top) {
-        BufferedImage im = img(16, 16);
-        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) px(im, x, y, top ? 0x4E9A4E : (y % 2 == 0 ? 0xDDEBD6 : 0x6AAE62));
-        if (top) {
-            outline(im, 1, 1, 14, 14, 0x2E6E32);
-            text(im, "$", 6, 5, 0xCDEBC4);
-        }
-        return im;
-    }
-
+    /** A robot's visor: 0 = two eyes and a smile, 1 = a blink, 2 = happy. */
     private static BufferedImage robotFace(int f) {
-        BufferedImage im = solid(0x1A1C20, 0.03, 93);
-        rect(im, 2, 3, 12, 8, 0x0E2A2E);
-        int eye = f == 3 ? 1 : 3;
-        rect(im, 4, 5 + (3 - eye) / 2, 3, eye, CYAN);
-        rect(im, 9, 5 + (3 - eye) / 2, 3, eye, CYAN);
-        rect(im, 5, 9, 6, 1, scale(CYAN, 0.7));
-        return im;
-    }
-
-    private static BufferedImage robotBody(boolean chest) {
-        return robotBody(chest, 0xE6E8EB, RED);
-    }
-
-    /** A robot's body in a colour, with a stripe and the chest plate. */
-    private static BufferedImage robotBody(boolean chest, int base, int stripe) {
-        BufferedImage im = solid(base, 0.04, 94);
-        bevel(im);
-        if (chest) {
-            rect(im, 4, 3, 8, 6, 0x2E3138);
-            text(im, "RL", 5, 4, stripe == RED ? RED : 0xF2F2F2);
-            rect(im, 4, 11, 8, 2, stripe);
-        } else {
-            rect(im, 0, 7, 16, 2, stripe);
+        BufferedImage im = img(16, 16);
+        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) px(im, x, y, y % 2 == 0 ? 0x0B1C24 : 0x0E242E);
+        outline(im, 0, 0, 16, 16, 0x1E2A33);
+        int c = 0x5CF0FF;
+        for (int e : new int[]{3, 10}) {
+            if (f == 0) {
+                rect(im, e, 4, 3, 5, c);
+                px(im, e + 2, 4, 0xFFFFFF);
+                px(im, e + 1, 5, 0xE6FCFF);
+            } else if (f == 1) rect(im, e, 6, 3, 1, c);
+            else {
+                px(im, e, 6, c);
+                px(im, e + 1, 5, c);
+                px(im, e + 2, 6, c);
+            }
         }
-        return im;
-    }
-
-    private static BufferedImage truckCab() {
-        BufferedImage im = solid(RED, 0.04, 95);
-        bevel(im);
-        rect(im, 2, 2, 12, 6, 0x2E5A7A);
-        px(im, 4, 3, 0x9FC8E6);
-        px(im, 5, 3, 0x9FC8E6);
-        return im;
-    }
-
-    private static BufferedImage truckFront() {
-        BufferedImage im = solid(RED, 0.04, 96);
-        rect(im, 1, 1, 14, 6, 0x2E5A7A);
-        for (int i = 0; i < 4; i++) px(im, 3 + i, 5 - i, 0x9FC8E6);
-        rect(im, 3, 9, 10, 4, 0x2A2D32);
-        for (int x = 4; x < 12; x += 2) rect(im, x, 10, 1, 2, 0x8C9299);
-        rect(im, 1, 9, 2, 2, 0xFFF2B0);
-        rect(im, 13, 9, 2, 2, 0xFFF2B0);
-        return im;
-    }
-
-    private static BufferedImage truckBox(boolean logo) {
-        BufferedImage im = solid(0xEDEEF0, 0.03, 97);
-        rect(im, 0, 11, 16, 3, RED);
-        rect(im, 0, 14, 16, 1, RED_DARK);
-        if (logo) {
-            rect(im, 3, 2, 10, 7, 0x141416);
-            text(im, "RL", 5, 3, RED);
-        }
-        return im;
-    }
-
-    private static BufferedImage car(int c) {
-        BufferedImage im = solid(c, 0.04, c);
-        bevel(im);
-        rect(im, 0, 12, 16, 1, scale(c, 0.6));
+        rect(im, 6, 12, 4, 1, c);
+        px(im, 5, 11, c);
+        px(im, 10, 11, c);
         return im;
     }
 
@@ -1056,19 +917,6 @@ public final class FactoryArt {
             frames.add(im);
         }
         return frames;
-    }
-
-    private static BufferedImage heart() {
-        BufferedImage im = solid(0xE0303C, 0.04, 99);
-        for (int i = 2; i < 6; i++) px(im, i, 3, 0xFF8A94);
-        return im;
-    }
-
-    private static BufferedImage heliBody() {
-        BufferedImage im = solid(0xEDEEF0, 0.03, 100);
-        rect(im, 0, 9, 16, 3, RED);
-        text(im, "RL", 5, 2, RED_DARK);
-        return im;
     }
 
     /** texture name -> png (assets/rlgmng/textures/block/factory/). */
@@ -1098,14 +946,8 @@ public final class FactoryArt {
         }
         for (int i = 0; i < 5; i++) px(tower, 3 + i, 6 - i, 0xBFDDF2);
         m.put("glass_tower", tower);
-        m.put("gold", solid(0xE8B73A, 0.05, 114));
-        BufferedImage rocket = img(16, 16);
-        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) px(rocket, x, y, scale(0xEDEEF0, x < 4 ? 0.8 : x > 12 ? 0.85 : 1.0));
-        rect(rocket, 0, 6, 16, 2, RED);
-        text(rocket, "RL", 5, 9, RED);
-        m.put("rocket", rocket);
-        m.put("metal_top", metal(0x5D636B, 34));
-        m.put("metal_bottom", metal(0x40454C, 35));
+        m.put("metal_top", sheet(0x5D636B, 34));
+        m.put("metal_bottom", sheet(0x40454C, 35));
         m.put("brick", brick());
         m.put("concrete", concrete());
         m.put("window", window(false));
@@ -1119,7 +961,7 @@ public final class FactoryArt {
             for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) t.setRGB(x, y, bank.getRGB((i % 8) * 16 + x, (i / 8) * 16 + y));
             m.put("bsign_" + i, t);
         }
-        m.put("sign_back", metal(0x26282D, 36));
+        m.put("sign_back", sheet(0x26282D, 36));
         m.put("vent", vent());
         m.put("pipes", pipes());
         m.put("control", strip(control()));
@@ -1154,175 +996,24 @@ public final class FactoryArt {
         m.put("curb", curb());
         m.put("dark_tile", darkTile());
         m.put("plaza", plaza());
-        // models
-        for (int t = 0; t < 10; t++) {
-            m.put("dr_body_" + t, dropperBody(t));
-            m.put("dr_top_" + t, dropperTop(t));
-            m.put("lamp_" + t, tierLamp(t));
-        }
-        m.put("dr_metal", metal(0x8C9299, 41));
-        m.put("dr_dark", solid(0x22242A, 0.05, 42));
-        m.put("scrap", scrap());
-        m.put("rust", rust());
-        m.put("steel", metal(0xB0B6BE, 43));
-        m.put("thread", thread());
-        m.put("gear", gear());
-        m.put("coil", coil());
-        m.put("pcb", pcb());
-        m.put("chip", chip());
-        m.put("battery", battery());
-        m.put("engine", engine());
-        m.put("arm_red", solid(RED, 0.05, 44));
-        m.put("arm_dark", solid(0x2E3138, 0.05, 45));
-        m.put("drone", metal(0x2E3138, 46));
-        m.put("rotor", solid(0x9AA0A8, 0.05, 47));
-        m.put("lens", solid(0x0E0E10, 0.02, 48));
+        // the models' animated faces, then every model's own picture
         m.put("core", strip(core()));
-        for (int k = 0; k < 4; k++) {
-            m.put("upg_frame_" + k, upgFrame(k));
-            m.put("upg_sign_" + k, upgSign(k));
-            m.put("upg_emit_" + k, strip(upgEmit(k)));
-        }
-        m.put("col_side", metal(0x3A3E46, 49));
-        m.put("col_front", collectorFront());
-        m.put("col_intake", intake());
-        m.put("vault_side", vaultWall());
-        m.put("vault_door", vaultDoor());
-        m.put("cash", cash(false));
-        m.put("cash_top", cash(true));
-        m.put("robot_body", robotBody(false));
-        m.put("robot_chest", robotBody(true));
-        for (int c = 0; c < PLOT_RGB.length; c++) {
-            m.put("robot_body_c" + c, robotBody(false, PLOT_RGB[c], scale(PLOT_RGB[c], 0.55)));
-            m.put("robot_chest_c" + c, robotBody(true, PLOT_RGB[c], scale(PLOT_RGB[c], 0.55)));
-            m.put("neon_c" + c, strip(neon(mix(PLOT_RGB[c], 0xFFFFFF, 0.15))));
-        }
-        m.put("robot_head", solid(0xE6E8EB, 0.04, 101));
+        for (int k = 0; k < 4; k += 3) m.put("upg_emit_" + k, strip(upgEmit(k)));
         List<BufferedImage> face = new ArrayList<>();
-        for (int f = 0; f < 4; f++) face.add(robotFace(f));
+        for (int f = 0; f < 3; f++) face.add(robotFace(f));
         m.put("robot_face", strip(face));
-        m.put("robot_dark", solid(0x2A2D32, 0.05, 102));
-        m.put("lamp_red", solid(0xFF4040, 0.03, 103));
-        m.put("truck_cab", truckCab());
-        m.put("truck_front", truckFront());
-        m.put("truck_box", truckBox(false));
-        m.put("truck_logo", truckBox(true));
-        m.put("tire", solid(0x141416, 0.08, 104));
-        m.put("car_red", car(0xC8262B));
-        m.put("car_blue", car(0x2E5FB8));
-        m.put("car_white", car(0xE6E8EB));
-        m.put("car_glass", solid(0x2E4A60, 0.05, 105));
+        for (int c = 0; c < PLOT_RGB.length; c++) m.put("neon_c" + c, strip(neon(mix(PLOT_RGB[c], 0xFFFFFF, 0.15))));
         m.put("meteor", strip(meteor()));
-        m.put("heart", heart());
-        m.put("heli", heliBody());
-        m.put("turbine", metal(0x7A8089, 106));
-        m.put("gun_metal", metal(0x3A3D44, 107));
-        BufferedImage canvas = solid(0x7A5232, 0.08, 121);
-        for (int y = 0; y < 16; y += 4) rect(canvas, 0, y, 16, 1, 0x6A4528);
-        m.put("bag_canvas", canvas);
-        BufferedImage pocket = solid(0x7A5232, 0.08, 122);
-        rect(pocket, 2, 3, 12, 11, 0x8E6440);
-        rect(pocket, 2, 3, 12, 1, 0x5A3B22);
-        text(pocket, "S", 7, 6, 0xF2C230);
-        rect(pocket, 8, 5, 1, 7, 0xF2C230);
-        m.put("bag_pocket", pocket);
-        BufferedImage strap = solid(0x4A3020, 0.06, 123);
-        rect(strap, 0, 7, 16, 2, 0xB8BEC6);
-        m.put("bag_strap", strap);
-        BufferedImage ps = solid(0x22252B, 0.03, 120);
-        rect(ps, 2, 2, 12, 6, 0x0E3B2A);
-        rect(ps, 3, 3, 10, 1, 0x35E07A);
-        rect(ps, 3, 5, 6, 1, 0x35E07A);
-        rect(ps, 2, 10, 3, 3, 0xE0262B);
-        rect(ps, 6, 10, 3, 3, 0x2FB34A);
-        rect(ps, 10, 10, 4, 3, 0xF2C230);
-        m.put("panel_screen", ps);
-        BufferedImage tface = solid(0x2A2D32, 0.04, 115);
-        rect(tface, 6, 5, 4, 4, RED);
-        rect(tface, 7, 6, 2, 2, 0xFF9090);
-        stripes(tface, 0, 13, 16, 3, YELLOW, 0x1E1E22, 2);
-        m.put("turret_face", tface);
-        BufferedImage plate = metal(0x6E747C, 116);
-        for (int y = 3; y < 16; y += 5) rect(plate, 0, y, 16, 1, 0x4A4F57);
-        m.put("armor_plate", plate);
-        BufferedImage af = metal(0x5A6068, 117);
-        rect(af, 2, 2, 12, 3, 0x1A1C20);
-        rect(af, 3, 9, 10, 4, 0x2A2D32);
-        m.put("armor_front", af);
-        BufferedImage al = metal(0x6E747C, 118);
-        rect(al, 3, 3, 10, 7, 0x141416);
-        text(al, "RL", 5, 4, RED);
-        m.put("armor_logo", al);
-        BufferedImage pb = solid(0xEDEEF0, 0.03, 119);
-        rect(pb, 0, 7, 16, 3, 0x2E5FB8);
-        m.put("police_body", pb);
         List<BufferedImage> lights = new ArrayList<>();
-        for (int fr = 0; fr < 2; fr++) {
+        for (int f = 0; f < 2; f++) {
             BufferedImage li = img(16, 16);
-            rect(li, 0, 0, 8, 16, fr == 0 ? 0xFF3030 : 0x6A1010);
-            rect(li, 8, 0, 8, 16, fr == 0 ? 0x10206A : 0x3060FF);
+            rect(li, 0, 0, 8, 16, f == 0 ? 0xFF3030 : 0x6A1010);
+            rect(li, 8, 0, 8, 16, f == 0 ? 0x10206A : 0x3060FF);
+            rect(li, f == 0 ? 2 : 10, 4, 4, 8, f == 0 ? 0xFFB0B0 : 0xB0C8FF);
             lights.add(li);
         }
         m.put("police_light", strip(lights));
-        BufferedImage fork = solid(YELLOW, 0.05, 111);
-        bevel(fork);
-        stripes(fork, 0, 13, 16, 3, YELLOW, 0x1E1E22, 2);
-        m.put("forklift", fork);
-        BufferedImage tireTop = solid(0x141416, 0.08, 112);
-        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) if (Math.hypot(x - 7.5, y - 7.5) < 2.5) px(tireTop, x, y, 0x3A3D44);
-        m.put("tire_top", tireTop);
-        BufferedImage pumpFront = solid(RED, 0.04, 113);
-        rect(pumpFront, 3, 2, 10, 5, 0x0E2A16);
-        text(pumpFront, "88", 5, 2, 0x3BE36A);
-        rect(pumpFront, 5, 10, 6, 3, 0x2A2D32);
-        m.put("pump_front", pumpFront);
-        BufferedImage rustCar = car(0x8A5A3A);
-        Random rr = new Random(110);
-        for (int k = 0; k < 20; k++) px(rustCar, rr.nextInt(16), rr.nextInt(16), rr.nextBoolean() ? 0x6E3A1E : 0xA87850);
-        m.put("car_rust", rustCar);
-        BufferedImage vanTex = car(0xEDEEF0);
-        rect(vanTex, 0, 9, 16, 3, RED);
-        m.put("car_van", vanTex);
-        m.put("car_van_front", truckFront());
-        BufferedImage sup = car(0xD81E28);
-        rect(sup, 6, 0, 4, 16, 0x1A1B1F);
-        m.put("car_super", sup);
-        m.put("gun_dark", solid(0x1A1B1F, 0.06, 108));
-        BufferedImage grip = solid(0x24262B, 0.05, 120);
-        for (int y = 1; y < 16; y += 3) for (int x = (y / 3) % 2; x < 16; x += 2) px(grip, x, y, 0x15161A);
-        m.put("gun_grip", grip);
-        BufferedImage grille = solid(0x1A1B1F, 0.03, 121);
-        for (int y = 2; y < 15; y += 3) rect(grille, 1, y, 14, 1, 0x5A6068);
-        outline(grille, 0, 0, 16, 16, 0x8C9299);
-        m.put("grille", grille);
-        BufferedImage tail = solid(0xC81E1E, 0.04, 122);
-        rect(tail, 2, 4, 12, 8, 0xFF5050);
-        m.put("tail_light", tail);
-        BufferedImage rim = solid(0x8C9299, 0.03, 123);
-        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) {
-            double r = Math.hypot(x - 7.5, y - 7.5);
-            if (r > 7) px(rim, x, y, 0x141416);
-            else if (r < 2) px(rim, x, y, 0x3A3D44);
-            else if ((x + y) % 5 == 0 || Math.abs(x - y) % 5 == 0) px(rim, x, y, 0xC8CDD3);
-        }
-        m.put("rim", rim);
-        BufferedImage lic = solid(0xF2F2EE, 0.02, 124);
-        outline(lic, 0, 0, 16, 16, 0x1A1B1F);
-        rect(lic, 1, 1, 2, 14, 0x2E5FB8);
-        text(lic, "RL", 5, 5, 0x1A1B1F);
-        m.put("car_plate", lic);
-        m.put("chrome", metal(0xD8DCE2, 125));
-        BufferedImage wire = img(16, 16);
-        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) px(wire, x, y, (x + y) % 4 == 0 ? 0xD8DCE2 : 0x8C9299);
-        m.put("wire", wire);
-        BufferedImage trap = solid(0x4A4F57, 0.08, 109);
-        stripes(trap, 0, 0, 16, 2, YELLOW, 0x1E1E22, 2);
-        stripes(trap, 0, 14, 16, 2, YELLOW, 0x1E1E22, 2);
-        m.put("trap", trap);
-        BufferedImage arrow = img(16, 16);
-        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) px(arrow, x, y, mix(0x9CFFB0, 0x2FB34A, y / 15.0));
-        outline(arrow, 0, 0, 16, 16, 0x1E7A30);
-        m.put("arrow", arrow);
+        FactoryModels.all().forEach((id, b) -> m.put("m_" + id, b.texture()));
         return m;
     }
 
@@ -1342,8 +1033,8 @@ public final class FactoryArt {
         m.put("pad_research", "{\"animation\":{\"frametime\":3,\"interpolate\":true}}");
         m.put("generator", "{\"animation\":{\"frametime\":5}}");
         m.put("core", "{\"animation\":{\"frametime\":3,\"interpolate\":true}}");
-        for (int k = 0; k < 4; k++) m.put("upg_emit_" + k, "{\"animation\":{\"frametime\":2,\"interpolate\":true}}");
-        m.put("robot_face", "{\"animation\":{\"frametime\":10,\"frames\":[0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,0,3]}}");
+        for (int k = 0; k < 4; k += 3) m.put("upg_emit_" + k, "{\"animation\":{\"frametime\":2,\"interpolate\":true}}");
+        m.put("robot_face", "{\"animation\":{\"frametime\":10,\"frames\":[0,0,0,0,0,0,0,0,1,0,0,0,0,2,2,2,0,0,0,1]}}");
         m.put("meteor", "{\"animation\":{\"frametime\":4,\"interpolate\":true}}");
         m.put("police_light", "{\"animation\":{\"frametime\":5}}");
         return m;
@@ -1351,608 +1042,141 @@ public final class FactoryArt {
 
     // ---------------------------------------------------------------- 3D models
 
-    private record Box(double x1, double y1, double z1, double x2, double y2, double z2, String tex, Map<String, String> faces) {}
-
-    private static final class Model {
-        final List<Box> boxes = new ArrayList<>();
-        /** How it is held (guns); null = only the item display transform. */
-        String display;
-
-        Model box(double x1, double y1, double z1, double x2, double y2, double z2, String tex, String... faceTex) {
-            Map<String, String> f = new LinkedHashMap<>();
-            for (int i = 0; i < faceTex.length; i += 2) f.put(faceTex[i], faceTex[i + 1]);
-            boxes.add(new Box(x1, y1, z1, x2, y2, z2, tex, f));
-            return this;
-        }
-
-        String json() {
-            Map<String, String> keys = new LinkedHashMap<>();
-            for (Box b : boxes) {
-                keys.putIfAbsent(b.tex, "t" + keys.size());
-                for (String t : b.faces.values()) keys.putIfAbsent(t, "t" + keys.size());
-            }
-            StringBuilder sb = new StringBuilder("{\"textures\":{");
-            keys.forEach((tex, k) -> sb.append('"').append(k).append("\":\"").append(t(tex)).append("\","));
-            sb.append("\"particle\":\"").append(t(boxes.get(0).tex)).append("\"},\"elements\":[");
-            for (int i = 0; i < boxes.size(); i++) {
-                Box b = boxes.get(i);
-                if (i > 0) sb.append(',');
-                sb.append(String.format(Locale.ROOT, "{\"from\":[%.2f,%.2f,%.2f],\"to\":[%.2f,%.2f,%.2f],\"faces\":{", b.x1, b.y1, b.z1, b.x2, b.y2, b.z2));
-                String[] names = {"north", "south", "east", "west", "up", "down"};
-                for (int f = 0; f < names.length; f++) {
-                    String tex = b.faces.getOrDefault(names[f], b.tex);
-                    if (f > 0) sb.append(',');
-                    sb.append('"').append(names[f]).append("\":{\"uv\":[0,0,16,16],\"texture\":\"#").append(keys.get(tex)).append("\"}");
-                }
-                sb.append("}}");
-            }
-            sb.append("],\"display\":").append(display != null ? display : "{\"fixed\":{\"rotation\":[0,0,0],\"translation\":[0,0,0],\"scale\":[1,1,1]}}").append('}');
-            return sb.toString();
-        }
-    }
-
-    /** A dropper: legs on the belt rails, a funnel and nozzle over the belt, the body, a cap with a lamp; more parts higher up. */
-    private static Model dropper(int t) {
-        String body = "dr_body_" + t, top = "dr_top_" + t, lamp = "lamp_" + t, metal = "dr_metal", dark = "dr_dark";
-        Model m = new Model();
-        for (double[] l : new double[][]{{0.5, 0.5}, {13.5, 0.5}, {0.5, 13.5}, {13.5, 13.5}}) m.box(l[0], 0, l[1], l[0] + 2, 12, l[1] + 2, metal);
-        m.box(0.5, 10, 0.5, 15.5, 11, 15.5, dark);
-        m.box(5, 6, 5, 11, 10, 11, metal);
-        m.box(6.5, 3.5, 6.5, 9.5, 6, 9.5, dark);
-        m.box(2, 11, 2, 14, 23, 14, body, "up", top);
-        m.box(1.5, 22.5, 1.5, 14.5, 24, 14.5, metal);
-        m.box(7, 24, 7, 9, 26, 9, lamp);
-        if (t >= 3) {
-            m.box(12.5, 14, 6, 15.5, 25, 9, "steel");
-            m.box(12.5, 25, 6, 15.5, 26, 9, dark);
-        }
-        if (t >= 6) {
-            m.box(2.5, 24, 2.5, 5.5, 28, 5.5, "coil");
-            m.box(3.5, 28, 3.5, 4.5, 30, 4.5, lamp);
-        }
-        if (t >= 8) m.box(9.5, 24, 9.5, 13, 27.5, 13, lamp);
-        if (t == 9) m.box(6, 26, 6, 10, 30, 10, "core");
-        return m;
-    }
-
-    private static Model product(int t) {
-        Model m = new Model();
-        switch (t) {
-            case 0 -> m.box(3, 0, 4, 12, 5, 11, "scrap").box(5, 5, 5, 10, 8, 9, "scrap").box(9, 1, 2, 13, 6, 6, "rust");
-            case 1 -> m.box(4, 10, 4, 12, 14, 12, "steel").box(6.5, 0, 6.5, 9.5, 10, 9.5, "thread");
-            case 2 -> m.box(3, 0, 3, 13, 4, 13, "gear").box(1, 0, 6, 15, 4, 10, "gear").box(6, 0, 1, 10, 4, 15, "gear");
-            case 3 -> m.box(4, 1, 4, 12, 11, 12, "coil").box(3.5, 0, 3.5, 12.5, 1, 12.5, "dr_dark").box(3.5, 11, 3.5, 12.5, 12, 12.5, "dr_dark");
-            case 4 -> m.box(1, 0, 2, 15, 1, 14, "pcb").box(3, 1, 4, 7, 2, 8, "chip").box(9, 1, 5, 13, 2.5, 9, "chip").box(5, 1, 10, 11, 1.6, 12, "chip");
-            case 5 -> m.box(4, 0, 4, 12, 13, 12, "battery").box(6.5, 13, 6.5, 9.5, 15, 9.5, "steel");
-            case 6 -> m.box(2, 0, 3, 14, 9, 13, "engine").box(3, 9, 4, 6, 12, 12, "steel").box(10, 9, 4, 13, 12, 12, "steel").box(14, 2, 6, 15.5, 6, 10, "dr_dark");
-            case 7 -> m.box(4, 0, 4, 12, 3, 12, "arm_dark").box(6.5, 3, 6.5, 9.5, 11, 9.5, "arm_red").box(5.5, 11, 5.5, 10.5, 14, 10.5, "arm_dark")
-                    .box(9, 12, 6.5, 15, 14.5, 9.5, "arm_red").box(14, 10.5, 6, 16, 13, 10, "steel");
-            case 8 -> m.box(5, 4, 5, 11, 7, 11, "drone").box(1, 5, 7, 15, 6, 9, "dr_dark").box(7, 5, 1, 9, 6, 15, "dr_dark")
-                    .box(0, 6, 0, 4, 6.5, 4, "rotor").box(12, 6, 0, 16, 6.5, 4, "rotor").box(0, 6, 12, 4, 6.5, 16, "rotor").box(12, 6, 12, 16, 6.5, 16, "rotor")
-                    .box(7, 3, 10.5, 9, 4.5, 11.5, "lens");
-            default -> m.box(2, 0, 2, 14, 2, 14, "dr_dark").box(4, 2, 4, 12, 10, 12, "core").box(2, 10, 2, 14, 12, 14, "dr_dark")
-                    .box(2, 2, 2, 3.5, 10, 3.5, "steel").box(12.5, 2, 2, 14, 10, 3.5, "steel").box(2, 2, 12.5, 3.5, 10, 14, "steel").box(12.5, 2, 12.5, 14, 10, 14, "steel");
-        }
-        return m;
-    }
-
-    /** An upgrader: an arch across the belt (the belt runs along x; posts on the rails north and south), the emitter shining down, the multiplier on a plate facing the player. */
-    private static Model upgrader(int k) {
-        String frame = "upg_frame_" + k, emit = "upg_emit_" + k, sign = "upg_sign_" + k;
-        Model m = new Model();
-        m.box(5, 0, 0, 11, 22, 3, frame);
-        m.box(5, 0, 13, 11, 22, 16, frame);
-        m.box(4, 22, 0, 12, 27, 16, frame);
-        m.box(4.5, 9, 16, 11.5, 16, 16.6, sign, "north", "dr_dark");
-        m.box(6, 18, 3.5, 10, 22, 12.5, emit);
-        if (k == 2) m.box(7.5, 14, 7, 8.5, 18, 9, "lamp_red");
-        if (k == 0) m.box(6, 27, 5, 10, 31, 11, "dr_dark");
-        return m;
-    }
-
-    private static Model collector() {
-        Model m = new Model();
-        m.box(0, 0, 0, 16, 18, 16, "col_side", "south", "col_front", "north", "col_front", "west", "col_intake", "up", "metal_top");
-        m.box(3, 18, 3, 13, 22, 13, "dr_metal");
-        m.box(5, 22, 5, 11, 26, 11, "dr_dark");
-        m.box(-1, 0, -1, 17, 2, 17, "hazard");
-        return m;
-    }
-
-    private static Model vault() {
-        return new Model().box(1, 0, 1, 15, 15, 15, "vault_side", "south", "vault_door").box(0, 15, 0, 16, 16, 16, "dr_dark").box(2, 0, 15, 4, 1, 16, "dr_dark");
-    }
-
-    private static Model cashStack() {
-        return new Model().box(2, 0, 4, 14, 4, 12, "cash", "up", "cash_top").box(3, 4, 5, 13, 6, 11, "cash", "up", "cash_top");
-    }
-
-    private static Model robot() {
-        return robot("robot_body", "robot_chest");
-    }
-
-    private static Model robot(String body, String chest) {
-        Model m = new Model();
-        m.box(4, 0, 5, 12, 3, 11, "robot_dark");
-        m.box(4, 3, 4, 12, 11, 12, body, "south", chest);
-        m.box(5, 11, 5, 11, 16, 11, "robot_head", "south", "robot_face");
-        m.box(7.5, 16, 7.5, 8.5, 19, 8.5, "robot_dark");
-        m.box(7, 19, 7, 9, 20.5, 9, "lamp_red");
-        m.box(2.5, 5, 6.5, 4, 10, 9.5, "robot_dark");
-        m.box(12, 5, 6.5, 13.5, 10, 9.5, "robot_dark");
-        return m;
-    }
-
-    private static Model truck() {
-        Model m = new Model();
-        m.box(2, 1, -14, 14, 2.5, 16, "dr_dark");
-        m.box(2, 2.5, 9, 14, 12, 16, "truck_cab", "south", "truck_front");
-        m.box(1, 2.5, -14, 15, 15, 8.5, "truck_box", "east", "truck_logo", "west", "truck_logo");
-        for (double z : new double[]{-11, -5, 11}) {
-            m.box(0.5, 0, z, 2.5, 4, z + 4, "tire");
-            m.box(13.5, 0, z, 15.5, 4, z + 4, "tire");
-        }
-        return m;
-    }
-
-    private static Model car(String c) {
-        Model m = new Model();
-        m.box(2, 1, -6, 14, 6, 22, "car_" + c);
-        m.box(3, 6, 1, 13, 10, 14, "car_glass", "up", "car_" + c);
-        for (double z : new double[]{-4, 16}) {
-            m.box(1, 0, z, 3, 3.5, z + 4, "tire");
-            m.box(13, 0, z, 15, 3.5, z + 4, "tire");
-        }
-        m.box(3, 2, 21.9, 5, 4, 22.2, "lamp_9").box(11, 2, 21.9, 13, 4, 22.2, "lamp_9");
-        return m;
-    }
-
-    private static Model meteorModel() {
-        return new Model().box(2, 0, 3, 14, 10, 13, "meteor").box(4, 8, 2, 12, 14, 11, "meteor").box(0, 2, 5, 4, 8, 11, "meteor").box(11, 3, 9, 16, 9, 15, "meteor");
-    }
-
-    private static Model turbine() {
-        Model m = new Model();
-        m.box(1, 0, 1, 15, 3, 15, "dr_dark");
-        m.box(2, 3, 2, 14, 13, 14, "turbine");
-        for (int y = 4; y < 13; y += 2) m.box(1.5, y, 1.5, 14.5, y + 0.6, 14.5, "dr_metal");
-        m.box(5, 13, 5, 11, 18, 11, "steel");
-        m.box(6, 18, 6, 10, 20, 10, "lamp_red");
-        return m;
-    }
-
-    private static Model heli() {
-        Model m = new Model();
-        m.box(4, 3, -2, 12, 11, 14, "heli", "south", "car_glass");
-        m.box(7, 7, -15, 9, 9.5, -2, "heli");
-        m.box(6, 7, -16, 10, 12, -14, "heli");
-        m.box(-12, 12, 5, 28, 12.5, 7, "rotor").box(7, 12, -11, 9, 12.5, 23, "rotor");
-        m.box(7.5, 11, 5.5, 8.5, 12, 6.5, "dr_dark");
-        m.box(3, 0, 0, 4, 1, 12, "dr_dark").box(12, 0, 0, 13, 1, 12, "dr_dark");
-        m.box(3.5, 1, 2, 4, 3, 3, "dr_dark").box(12, 1, 2, 12.5, 3, 3, "dr_dark").box(3.5, 1, 9, 4, 3, 10, "dr_dark").box(12, 1, 9, 12.5, 3, 10, "dr_dark");
-        return m;
-    }
-
-    private static Model heartModel() {
-        return new Model().box(2, 7, 6, 8, 13, 10, "heart").box(8, 7, 6, 14, 13, 10, "heart").box(4, 3, 6, 12, 8, 10, "heart").box(6, 1, 6, 10, 4, 10, "heart").box(7, 0, 6, 9, 1.5, 10, "heart");
-    }
-
-    private static Model camera() {
-        return new Model().box(6, 0, 6, 10, 6, 10, "dr_dark").box(4, 6, 3, 12, 11, 14, "robot_head", "south", "lens").box(6.5, 7, 13.5, 9.5, 10, 15, "lens");
-    }
-
-    /** Held like a gun: the barrel (+x in the model) points forward. */
-    private static final String HELD = "{\"thirdperson_righthand\":{\"rotation\":[0,-90,0],\"translation\":[0,3,1],\"scale\":[0.85,0.85,0.85]},"
-            + "\"thirdperson_lefthand\":{\"rotation\":[0,90,0],\"translation\":[0,3,1],\"scale\":[0.85,0.85,0.85]},"
-            + "\"firstperson_righthand\":{\"rotation\":[0,-90,0],\"translation\":[1.5,3.5,-1],\"scale\":[0.8,0.8,0.8]},"
-            + "\"firstperson_lefthand\":{\"rotation\":[0,90,0],\"translation\":[1.5,3.5,-1],\"scale\":[0.8,0.8,0.8]},"
-            + "\"gui\":{\"rotation\":[0,90,0],\"translation\":[0,0,0],\"scale\":[0.9,0.9,0.9]},"
-            + "\"ground\":{\"rotation\":[0,0,0],\"translation\":[0,2,0],\"scale\":[0.5,0.5,0.5]},"
-            + "\"fixed\":{\"rotation\":[0,90,0],\"translation\":[0,0,0],\"scale\":[0.9,0.9,0.9]}}";
-
-    /** A pistol: slide with grip serrations, frame, grip, trigger guard, sights and a red line. */
-    private static Model pistol() {
-        Model m = new Model()
-                .box(2, 5.5, 7, 13, 8.5, 9, "gun_metal").box(2.5, 6, 6.9, 4.5, 8, 9.1, "gun_dark")
-                .box(6, 6.4, 6.95, 12, 6.9, 9.05, "arm_red")
-                .box(3, 4.5, 7.1, 13, 5.5, 8.9, "gun_dark").box(13, 6.3, 7.5, 13.6, 7.7, 8.5, "lens")
-                .box(2.5, 0.3, 7, 5.5, 4.5, 9, "gun_grip").box(2.3, -0.3, 6.9, 5.7, 0.3, 9.1, "gun_dark")
-                .box(5.5, 3, 7.6, 8.5, 3.4, 8.4, "gun_dark").box(8.1, 3.4, 7.6, 8.5, 4.5, 8.4, "gun_dark")
-                .box(6.4, 3.4, 7.8, 6.9, 4.5, 8.2, "steel")
-                .box(12, 8.5, 7.7, 12.6, 9.1, 8.3, "gun_dark").box(2.4, 8.5, 7.3, 3.2, 9.1, 8.7, "gun_dark")
-                .box(1.5, 7, 7.6, 2, 8.4, 8.4, "steel");
-        m.display = HELD;
-        return m;
-    }
-
-    /** An assault rifle: stock, receiver, handguard with a rail, barrel and muzzle brake, a curved magazine and a scope. */
-    private static Model rifle() {
-        Model m = new Model()
-                .box(-4.5, 2.5, 7, -4, 7, 9, "gun_grip").box(-4, 3, 7.1, 0, 6.5, 8.9, "gun_dark").box(0, 5, 7.4, 1.5, 6.5, 8.6, "steel")
-                .box(1.5, 4.5, 7, 10.5, 8, 9, "gun_metal").box(1.5, 6.8, 6.95, 10.5, 7.2, 9.05, "arm_red")
-                .box(2, 7, 9, 3, 7.5, 9.6, "steel")
-                .box(10.5, 4.8, 6.9, 17, 7.6, 9.1, "gun_dark").box(10.5, 7.6, 7.5, 17, 8, 8.5, "steel")
-                .box(17, 5.6, 7.6, 21, 6.8, 8.4, "gun_dark").box(21, 5.3, 7.3, 23, 7.1, 8.7, "steel")
-                .box(6, 1, 7.3, 8.5, 4.5, 8.7, "gun_dark").box(6.6, -1, 7.3, 9, 1, 8.7, "gun_dark")
-                .box(2.5, 1, 7.2, 4.5, 4.5, 8.8, "gun_grip")
-                .box(4.5, 3.4, 7.6, 6, 3.8, 8.4, "gun_dark").box(4.8, 3.8, 7.8, 5.2, 4.5, 8.2, "steel")
-                .box(4, 8, 7.6, 4.6, 8.8, 8.4, "gun_dark").box(8, 8, 7.6, 8.6, 8.8, 8.4, "gun_dark")
-                .box(3, 8.8, 7.3, 10, 10.4, 8.7, "gun_dark").box(2.9, 9, 7.4, 3, 10.2, 8.6, "lens").box(10, 9, 7.4, 10.1, 10.2, 8.6, "lens");
-        m.display = HELD;
-        return m;
-    }
-
-    /** A compact SMG: short barrel with a suppressor, a long straight magazine, a folding stock and a fore grip. */
-    private static Model smg() {
-        Model m = new Model()
-                .box(-2, 5, 7.4, 0.5, 6, 8.6, "steel").box(-2.5, 3.5, 7.2, -2, 6.5, 8.8, "gun_grip")
-                .box(0.5, 4.5, 7, 9, 7.8, 9, "gun_metal").box(0.5, 6.6, 6.95, 9, 7, 9.05, "arm_red")
-                .box(9, 5.3, 7.4, 11, 7, 8.6, "gun_dark").box(11, 5.1, 7.2, 15.5, 7.2, 8.8, "gun_dark").box(15.5, 5.6, 7.6, 15.7, 6.7, 8.4, "lens")
-                .box(1.5, 1, 7.2, 3.5, 4.5, 8.8, "gun_grip")
-                .box(4.5, -1.5, 7.4, 6.3, 4.5, 8.6, "gun_dark")
-                .box(8, 2.5, 7.4, 9.2, 4.5, 8.6, "gun_grip")
-                .box(3.5, 3.4, 7.6, 4.5, 3.8, 8.4, "gun_dark").box(3.7, 3.8, 7.8, 4.1, 4.5, 8.2, "steel")
-                .box(2, 7.8, 7.6, 7, 8.4, 8.4, "steel").box(6, 8.4, 7.7, 6.6, 9, 8.3, "gun_dark");
-        m.display = HELD;
-        return m;
-    }
-
-    /** A pump shotgun: wooden stock and pump, a fat double tube, brass-lit shells on the side. */
-    private static Model shotgun() {
-        Model m = new Model()
-                .box(-5, 2.5, 7.1, 1, 6.5, 8.9, "crate").box(-5.5, 2, 7, -5, 7, 9, "gun_grip")
-                .box(1, 4.5, 7, 7, 8, 9, "gun_metal")
-                .box(7, 6, 7.2, 21, 7.8, 8.8, "gun_dark").box(7, 4.6, 7.3, 18, 6, 8.7, "steel")
-                .box(10, 4.2, 6.9, 14.5, 6.4, 9.1, "crate")
-                .box(20.5, 6.1, 7.4, 21.1, 7.7, 8.6, "lens")
-                .box(1.5, 1, 7.2, 3.5, 4.5, 8.8, "gun_grip")
-                .box(3.5, 3.4, 7.6, 5, 3.8, 8.4, "gun_dark").box(3.9, 3.8, 7.8, 4.3, 4.5, 8.2, "steel")
-                .box(2, 5.2, 6.85, 2.6, 7.2, 7, "arm_red").box(3, 5.2, 6.85, 3.6, 7.2, 7, "arm_red").box(4, 5.2, 6.85, 4.6, 7.2, 7, "arm_red")
-                .box(19.5, 7.8, 7.8, 20.1, 8.4, 8.2, "chrome");
-        m.display = HELD;
-        return m;
-    }
-
-    /** The sniper: a long thin barrel with a brake, a big scope on rings, a bipod folded under, a cheek rest. */
-    private static Model sniper() {
-        Model m = new Model()
-                .box(-6, 2.5, 7.1, -1, 6.5, 8.9, "gun_dark").box(-6.5, 2, 7, -6, 7, 9, "gun_grip").box(-4, 6.5, 7.3, -1, 7.3, 8.7, "gun_grip")
-                .box(-1, 4.5, 7, 9, 7.6, 9, "gun_metal").box(-1, 6.4, 6.95, 9, 6.8, 9.05, "arm_red")
-                .box(9, 4.8, 7.1, 14, 7, 8.9, "gun_dark")
-                .box(14, 5.4, 7.6, 25, 6.5, 8.4, "gun_dark").box(25, 5.1, 7.3, 27, 6.8, 8.7, "steel")
-                .box(16, 3.4, 7.5, 16.6, 5.4, 8.5, "steel").box(16, 3, 7.2, 22, 3.4, 8.8, "steel")
-                .box(1, 1, 7.2, 3, 4.5, 8.8, "gun_grip").box(4, 2, 7.4, 6, 4.5, 8.6, "gun_dark")
-                .box(3, 3.4, 7.6, 4.3, 3.8, 8.4, "gun_dark").box(3.3, 3.8, 7.8, 3.7, 4.5, 8.2, "steel")
-                .box(1, 7.6, 7.6, 1.6, 8.6, 8.4, "gun_dark").box(7, 7.6, 7.6, 7.6, 8.6, 8.4, "gun_dark")
-                .box(-1, 8.6, 7.1, 10, 10.6, 8.9, "gun_dark").box(-1.6, 8.4, 6.9, -1, 10.8, 9.1, "gun_dark").box(10, 8.4, 6.9, 10.8, 10.8, 9.1, "gun_dark")
-                .box(-1.7, 8.8, 7.3, -1.6, 10.4, 8.7, "lens").box(10.8, 8.8, 7.3, 10.9, 10.4, 8.7, "core")
-                .box(4, 10.6, 7.7, 5, 11.2, 8.3, "steel");
-        m.display = HELD;
-        return m;
-    }
-
-    /** The laser: a glowing energy cell on top, cooling fins, emitter rings round a glowing core. */
-    private static Model laserGun() {
-        Model m = new Model()
-                .box(3, 0, 7.1, 5.5, 5, 8.9, "gun_grip").box(0, 5, 7, 1, 8, 9, "gun_dark")
-                .box(1, 4.5, 6.5, 12, 8.5, 9.5, "upg_frame_2")
-                .box(6, 4.2, 9.5, 10, 7.6, 9.9, "gun_dark").box(6, 4.2, 6.1, 10, 7.6, 6.5, "gun_dark")
-                .box(3.2, 8.5, 7.2, 8.8, 10, 8.8, "core").box(2.6, 8.3, 7, 3.2, 10.2, 9, "steel").box(8.8, 8.3, 7, 9.4, 10.2, 9, "steel")
-                .box(12, 5, 6.8, 13, 8, 9.2, "steel").box(13, 5.7, 7.3, 16, 7.3, 8.7, "core")
-                .box(14.2, 5.3, 6.9, 14.8, 7.7, 9.1, "steel").box(16, 5.3, 6.9, 17, 7.7, 9.1, "steel").box(17, 6, 7.6, 18, 7, 8.4, "core")
-                .box(5.5, 3, 7.6, 8.5, 3.4, 8.4, "gun_dark").box(8.1, 3.4, 7.6, 8.5, 4.5, 8.4, "gun_dark").box(6.4, 3.4, 7.8, 6.9, 4.5, 8.2, "core");
-        m.display = HELD;
-        return m;
-    }
-
-    /** The warehouse's forklift: yellow body, a seat, the mast and forks in front (south), a crate on them. */
-    private static Model forklift() {
-        Model m = new Model();
-        m.box(3, 1.5, 0, 13, 7, 12, "forklift", "up", "dr_dark");
-        m.box(4, 7, 1, 12, 8, 6, "dr_dark");
-        m.box(4, 8, 0, 5, 16, 1, "dr_metal").box(11, 8, 0, 12, 16, 1, "dr_metal").box(4, 15, 0, 12, 16, 7, "dr_metal");
-        m.box(4, 1, 12, 5, 16, 13, "dr_metal").box(11, 1, 12, 12, 16, 13, "dr_metal");
-        m.box(5, 2, 13, 6, 3, 21, "steel").box(10, 2, 13, 11, 3, 21, "steel");
-        m.box(5, 3, 14, 11, 8, 20, "crate", "up", "crate_top");
-        for (double z : new double[]{1, 9}) {
-            m.box(2, 0, z, 3.5, 3.5, z + 3, "tire");
-            m.box(12.5, 0, z, 14, 3.5, z + 3, "tire");
-        }
-        return m;
-    }
-
-    /** The pet drone: a body in the factory's colour, an eye, four rotors on arms. */
-    private static Model petDrone(String body) {
-        Model m = new Model();
-        m.box(5, 5, 5, 11, 9, 11, body, "south", "robot_face");
-        m.box(1, 7, 7.5, 15, 8, 8.5, "dr_dark").box(7.5, 7, 1, 8.5, 8, 15, "dr_dark");
-        for (double[] r : new double[][]{{0, 0}, {12, 0}, {0, 12}, {12, 12}}) m.box(r[0], 8, r[1], r[0] + 4, 8.4, r[1] + 4, "rotor");
-        m.box(7, 3.5, 7, 9, 5, 9, "lamp_red");
-        return m;
-    }
-
-    /** The export rocket: a white body, a red band, fins and a nose (tall: it is shown big). */
-    private static Model rocketModel() {
-        Model m = new Model();
-        m.box(5, 2, 5, 11, 22, 11, "rocket");
-        m.box(6, 22, 6, 10, 26, 10, "arm_red").box(7, 26, 7, 9, 28, 9, "arm_red");
-        m.box(3, 0, 7, 5, 6, 9, "arm_red").box(11, 0, 7, 13, 6, 9, "arm_red").box(7, 0, 3, 9, 6, 5, "arm_red").box(7, 0, 11, 9, 6, 13, "arm_red");
-        m.box(6, 0, 6, 10, 2, 10, "dr_dark");
-        return m;
-    }
-
-    /** The money backpack worn on the back: a stuffed canvas bag, straps on the player's side (north),
-     *  a pocket with a gold dollar facing back (south), banknotes sticking out of the top. */
-    private static Model backpack() {
-        Model m = new Model();
-        m.box(3, 0, 5, 13, 12, 11, "bag_canvas", "south", "bag_pocket");
-        m.box(2.5, 10, 4.5, 13.5, 13, 11.5, "bag_strap");
-        m.box(4, 1, 4.4, 5.5, 12, 5, "bag_strap").box(10.5, 1, 4.4, 12, 12, 5, "bag_strap");
-        m.box(1.5, 2, 6, 3, 8, 10, "bag_canvas").box(13, 2, 6, 14.5, 8, 10, "bag_canvas");
-        m.box(4, 13, 6, 8, 16, 9, "cash", "up", "cash_top").box(8.5, 13, 7, 12, 15, 10, "cash", "up", "cash_top");
-        m.box(6, 13, 8.5, 10, 15.5, 11, "cash", "up", "cash_top");
-        return m;
-    }
-
-    /** A lock / door control desk: a post and a box with a screen and buttons, facing south. */
-    private static Model controlPanel() {
-        Model m = new Model();
-        m.box(5, 0, 5, 11, 1, 11, "dr_dark").box(7, 1, 7, 9, 12, 9, "gun_metal");
-        m.box(2, 12, 5, 14, 22, 11, "gun_metal", "south", "panel_screen", "up", "dr_dark");
-        m.box(3, 22, 6, 13, 23, 10, "arm_red");
-        return m;
-    }
-
-    /** A defence turret: a base, a turning head, two barrels to the front (south), a red eye. */
-    private static Model turret() {
-        Model m = new Model();
-        m.box(3, 0, 3, 13, 3, 13, "dr_dark").box(5, 3, 5, 11, 8, 11, "gun_metal");
-        m.box(3, 8, 3, 13, 13, 13, "gun_metal", "south", "turret_face");
-        m.box(5, 9.5, 13, 7, 11.5, 22, "gun_dark").box(9, 9.5, 13, 11, 11.5, 22, "gun_dark");
-        m.box(7, 13, 6, 9, 15, 10, "dr_dark").box(7.5, 15, 7.5, 8.5, 16.5, 8.5, "lamp_red");
-        return m;
-    }
-
-    /** A guard drone: bigger than the pet, black and red, with a stun gun under it. */
-    private static Model guardDrone() {
-        Model m = new Model();
-        m.box(4, 5, 4, 12, 10, 12, "gun_metal", "south", "turret_face", "up", "arm_red");
-        m.box(0, 8, 7, 16, 9, 9, "dr_dark").box(7, 8, 0, 9, 9, 16, "dr_dark");
-        for (double[] r : new double[][]{{-2, -2}, {12, -2}, {-2, 12}, {12, 12}}) m.box(r[0], 9, r[1], r[0] + 6, 9.4, r[1] + 6, "rotor");
-        m.box(7, 2, 9, 9, 5, 13, "gun_dark").box(7.5, 2.5, 13, 8.5, 3.5, 14, "lamp_9");
-        return m;
-    }
-
-    /** The armoured truck: the truck with grey plates, a reinforced front and slits. */
-    private static Model armoredTruck() {
-        Model m = new Model();
-        m.box(2, 1, -14, 14, 2.5, 16, "dr_dark");
-        m.box(1.5, 2.5, 9, 14.5, 12.5, 16.5, "armor_plate", "south", "armor_front");
-        m.box(0.5, 2.5, -14, 15.5, 15.5, 8.5, "armor_plate", "east", "armor_logo", "west", "armor_logo");
-        m.box(3, 15.5, -10, 13, 16.5, 4, "gun_metal");
-        for (double z : new double[]{-11, -5, 11}) {
-            m.box(0, 0, z, 2.5, 4.5, z + 4, "tire");
-            m.box(13.5, 0, z, 16, 4.5, z + 4, "tire");
-        }
-        return m;
-    }
-
-    /** The truck's escort: a low black car with a gun on the roof. */
-    private static Model escortCar() {
-        Model m = new Model();
-        m.box(1.5, 1, -6, 14.5, 5.5, 22, "gun_metal");
-        m.box(3, 5.5, 1, 13, 9, 14, "car_glass", "up", "gun_dark");
-        m.box(7, 9, 5, 9, 10.5, 9, "dr_dark").box(7.5, 9.5, 9, 8.5, 10.2, 16, "gun_dark");
-        for (double z : new double[]{-4, 16}) {
-            m.box(0.5, 0, z, 2.5, 3.5, z + 4, "tire");
-            m.box(13.5, 0, z, 15.5, 3.5, z + 4, "tire");
-        }
-        m.box(3, 2, 21.9, 5, 4, 22.2, "lamp_9").box(11, 2, 21.9, 13, 4, 22.2, "lamp_9");
-        return m;
-    }
-
-    /** A police car: white with a blue stripe, the light bar (red / blue, flashing) on the roof. */
-    private static Model policeCar() {
-        Model m = new Model();
-        m.box(2, 1, -6, 14, 6, 22, "police_body");
-        m.box(3, 6, 1, 13, 10, 14, "car_glass", "up", "police_body");
-        m.box(3.5, 10, 6, 12.5, 11.5, 9, "police_light");
-        for (double z : new double[]{-4, 16}) {
-            m.box(1, 0, z, 3, 3.5, z + 4, "tire");
-            m.box(13, 0, z, 15, 3.5, z + 4, "tire");
-        }
-        m.box(3, 2, 21.9, 5, 4, 22.2, "lamp_9").box(11, 2, 21.9, 13, 4, 22.2, "lamp_9");
-        return m;
-    }
-
-    /** A stack of tyres. */
-    private static Model tires() {
-        Model m = new Model();
-        for (int i = 0; i < 4; i++) {
-            double o = i % 2 == 0 ? 2.5 : 3.5;
-            m.box(o, i * 3.4, o, 16 - o, i * 3.4 + 2.6, 16 - o, "tire", "up", "tire_top");
-            m.box(5, i * 3.4 + 2.6, 5, 11, i * 3.4 + 3.4, 11, "dr_metal");
-        }
-        return m;
-    }
-
-    /** A fuel pump: a red body with a screen and a hose. */
-    private static Model pump() {
-        Model m = new Model();
-        m.box(4, 0, 5, 12, 18, 11, "arm_red", "south", "pump_front");
-        m.box(3.5, 18, 4.5, 12.5, 20, 11.5, "dr_dark");
-        m.box(12, 6, 7, 13, 14, 8, "dr_dark");
-        return m;
-    }
-
-    /** Four wheels (a tyre and a rim on its outer side) at the given axles; {@code w} the tyre's length, {@code h} its height. */
-    private static void wheels(Model m, double[] axles, double w, double h, double inX, double outX) {
-        for (double z : axles) {
-            m.box(outX, 0, z, inX, h, z + w, "tire");
-            m.box(16 - inX, 0, z, 16 - outX, h, z + w, "tire");
-            m.box(outX - 0.15, h * 0.2, z + w * 0.2, outX, h * 0.8, z + w * 0.8, "rim");
-            m.box(16 - outX, h * 0.2, z + w * 0.2, 16 - outX + 0.15, h * 0.8, z + w * 0.8, "rim");
-        }
-    }
-
-    /** An old banger: a rusty hatchback, one door from another car, a dent and a broken headlight, an exhaust. */
-    private static Model junker() {
-        Model m = new Model();
-        m.box(1.5, 2, -7, 14.5, 6.5, 21, "car_rust");
-        m.box(2, 6.5, 13.5, 14, 7.2, 21, "car_rust").box(5, 6.6, 16, 9, 7.4, 19, "rust");
-        m.box(2.5, 6.5, 0, 13.5, 11.2, 13.5, "car_glass", "up", "car_rust");
-        m.box(2.2, 11.2, -0.5, 13.8, 12, 13, "car_rust");
-        m.box(2.4, 6.5, -7, 13.6, 9, 0, "car_rust");
-        m.box(1.4, 2.5, 4, 1.6, 6, 11, "car_blue");
-        m.box(1, 1.8, 21, 15, 3.8, 22.4, "dr_dark").box(1, 1.8, -8.4, 15, 3.8, -7, "dr_dark");
-        m.box(5, 4, 21, 11, 6, 21.3, "grille");
-        m.box(2.3, 4.2, 21, 4.6, 5.8, 21.4, "lamp_6").box(11.4, 4.2, 21, 13.7, 5.8, 21.4, "dr_dark");
-        m.box(2, 4.5, -7.3, 4, 6, -7, "tail_light").box(12, 4.5, -7.3, 14, 6, -7, "tail_light");
-        m.box(6, 2.2, -8.7, 10, 3.6, -8.4, "car_plate");
-        m.box(11, 1.4, -9, 12, 2.4, -7, "steel");
-        m.box(0.6, 7.5, 12.5, 1.5, 8.5, 14, "car_rust").box(14.5, 7.5, 12.5, 15.4, 8.5, 14, "car_rust");
-        wheels(m, new double[]{-5, 15}, 4, 4, 3, 0.8);
-        return m;
-    }
-
-    /** The van: a tall cargo box with the Redline stripe and logo, a cab with a windscreen, a roof rack and a beacon. */
-    private static Model van() {
-        Model m = new Model();
-        m.box(1.5, 3, -8, 14.5, 14.5, 15, "car_van", "east", "truck_logo", "west", "truck_logo");
-        m.box(1.8, 3, 15, 14.2, 12, 19.5, "car_van");
-        m.box(2.5, 8, 19.5, 13.5, 11.8, 19.8, "car_glass");
-        m.box(1.6, 8, 15.5, 1.8, 11.5, 19, "car_glass").box(14.2, 8, 15.5, 14.4, 11.5, 19, "car_glass");
-        m.box(1.8, 3, 19.5, 14.2, 8, 22.5, "car_van", "south", "car_van_front");
-        m.box(1.2, 2, 22.3, 14.8, 3.8, 23.3, "dr_dark").box(1.2, 2, -8.8, 14.8, 3.8, -7.8, "dr_dark");
-        m.box(2.2, 5.6, 22.5, 4.6, 7, 22.8, "lamp_6").box(11.4, 5.6, 22.5, 13.8, 7, 22.8, "lamp_6");
-        m.box(1.8, 8, -8.3, 3.2, 12, -8, "tail_light").box(12.8, 8, -8.3, 14.2, 12, -8, "tail_light");
-        m.box(7.9, 4, -8.2, 8.1, 13.5, -8, "dr_dark");
-        m.box(6, 2.3, -9.1, 10, 3.5, -8.8, "car_plate");
-        m.box(3, 14.5, -6, 3.6, 15.3, 13, "steel").box(12.4, 14.5, -6, 13, 15.3, 13, "steel").box(3, 15.3, 4, 13, 15.6, 4.6, "steel");
-        m.box(7, 14.5, 13.5, 9, 15.6, 14.8, "lamp_6");
-        m.box(0.4, 9, 18.5, 1.6, 10.5, 19.5, "dr_dark").box(14.4, 9, 18.5, 15.6, 10.5, 19.5, "dr_dark");
-        wheels(m, new double[]{-6, 16}, 4.2, 4.2, 3, 0.8);
-        return m;
-    }
-
-    /** The supercar: low and wide with a splitter, side intakes, an engine deck behind the cabin, a big wing and four exhausts. */
-    private static Model supercar() {
-        Model m = new Model();
-        m.box(1, 1.2, -8, 15, 4.5, 21, "car_super");
-        m.box(1.5, 1.2, 21, 14.5, 3.4, 23, "car_super").box(1, 0.6, 21.5, 15, 1.2, 24, "dr_dark");
-        m.box(1.5, 4.5, 12, 14.5, 5.1, 20.5, "car_super").box(6.5, 5.1, 13, 9.5, 5.4, 20, "dr_dark");
-        m.box(3, 4.5, 1, 13, 7.6, 12, "car_glass", "up", "car_super");
-        m.box(0.8, 2, 0, 1, 4, 6, "grille").box(15, 2, 0, 15.2, 4, 6, "grille");
-        m.box(2, 4.5, -6.5, 14, 5.4, 1, "grille");
-        m.box(1, 7.6, -8.4, 15, 8.2, -5.6, "car_super").box(0.8, 5.6, -8.4, 1.2, 8.6, -5.6, "dr_dark").box(14.8, 5.6, -8.4, 15.2, 8.6, -5.6, "dr_dark");
-        m.box(3.5, 4.5, -7.6, 4.5, 7.6, -6.4, "dr_dark").box(11.5, 4.5, -7.6, 12.5, 7.6, -6.4, "dr_dark");
-        m.box(2, 0.6, -8.8, 14, 2, -7.8, "dr_dark").box(2, 3, -8.3, 14, 3.8, -7.9, "tail_light");
-        m.box(5, 1.2, -9.2, 6.2, 2.2, -8, "chrome").box(6.6, 1.2, -9.2, 7.8, 2.2, -8, "chrome").box(8.2, 1.2, -9.2, 9.4, 2.2, -8, "chrome").box(9.8, 1.2, -9.2, 11, 2.2, -8, "chrome");
-        m.box(1.8, 3, 22.8, 5, 3.6, 23.2, "lamp_9").box(11, 3, 22.8, 14.2, 3.6, 23.2, "lamp_9");
-        m.box(0.3, 6, 11, 1.2, 6.8, 12.2, "car_super").box(14.8, 6, 11, 15.7, 6.8, 12.2, "car_super");
-        wheels(m, new double[]{-6.5, 14.5}, 5, 3.6, 2.5, 0.3);
-        return m;
-    }
-
-    /** Barbed wire: two posts, three strands, spikes. */
-    private static Model wire() {
-        Model m = new Model().box(0, 0, 7, 1.5, 10, 9, "dr_dark").box(14.5, 0, 7, 16, 10, 9, "dr_dark");
-        for (double y : new double[]{2.5, 5.5, 8.5}) m.box(0, y, 7.6, 16, y + 0.6, 8.4, "wire");
-        for (int x = 2; x < 14; x += 3) for (double y : new double[]{2.5, 5.5, 8.5}) m.box(x, y - 0.6, 7.2, x + 0.8, y + 1.2, 8.8, "wire");
-        return m;
-    }
-
-    /** A pressure trap: a steel plate with spikes, nearly flat. */
-    private static Model trap() {
-        Model m = new Model().box(1, 0, 1, 15, 0.8, 15, "trap");
-        for (int x = 3; x < 14; x += 4) for (int z = 3; z < 14; z += 4) m.box(x, 0.8, z, x + 1, 2.2, z + 1, "steel");
-        return m;
-    }
-
-    /** id -> item model json (assets/rlgmng/models/item/factory/). */
+    /** id -> item model json (assets/rlgmng/models/item/factory/); the models themselves are in {@link FactoryModels}. */
     public static Map<String, String> itemModels() {
         Map<String, String> m = new LinkedHashMap<>();
-        for (int t = 0; t < 10; t++) {
-            m.put("rf_dropper_" + t, dropper(t).json());
-            m.put("rf_prod_" + t, product(t).json());
-        }
-        for (int k = 0; k < 4; k++) m.put("rf_upg_" + k, upgrader(k).json());
-        m.put("rf_collector", collector().json());
-        m.put("rf_vault", vault().json());
-        m.put("rf_cash", cashStack().json());
-        m.put("rf_robot", robot().json());
-        for (int c = 0; c < PLOT_RGB.length; c++) m.put("rf_robot_c" + c, robot("robot_body_c" + c, "robot_chest_c" + c).json());
-        m.put("rf_truck", truck().json());
-        for (String c : new String[]{"red", "blue", "white"}) m.put("rf_car_" + c, car(c).json());
-        m.put("rf_meteor", meteorModel().json());
-        m.put("rf_turbine", turbine().json());
-        m.put("rf_heli", heli().json());
-        m.put("rf_heart", heartModel().json());
-        m.put("rf_camera", camera().json());
-        m.put("rf_pistol", pistol().json());
-        m.put("rf_car_junker", junker().json());
-        m.put("rf_forklift", forklift().json());
-        for (int c = 0; c < PLOT_RGB.length; c++) m.put("rf_pet_c" + c, petDrone("robot_body_c" + c).json());
-        m.put("rf_pet_gold", petDrone("gold").json());
-        m.put("rf_rocket", rocketModel().json());
-        m.put("rf_turret", turret().json());
-        m.put("rf_panel", controlPanel().json());
-        m.put("rf_backpack", backpack().json());
-        m.put("rf_bill", new Model().box(4, 7.8, 5, 12, 8.2, 11, "cash", "up", "cash_top", "down", "cash_top").json());
-        m.put("rf_guard_drone", guardDrone().json());
-        m.put("rf_truck_armored", armoredTruck().json());
-        m.put("rf_car_escort", escortCar().json());
-        m.put("rf_car_police", policeCar().json());
-        m.put("rf_tires", tires().json());
-        m.put("rf_pump", pump().json());
-        m.put("rf_car_van", van().json());
-        m.put("rf_car_super", supercar().json());
-        m.put("rf_rifle", rifle().json());
-        m.put("rf_laser", laserGun().json());
-        m.put("rf_smg", smg().json());
-        m.put("rf_shotgun", shotgun().json());
-        m.put("rf_sniper", sniper().json());
-        m.put("rf_wire", wire().json());
-        m.put("rf_trap", trap().json());
-        m.put("rf_arrow", new Model().box(6, 9, 6, 10, 16, 10, "arrow").box(3, 6, 3, 13, 9, 13, "arrow").box(5, 3, 5, 11, 6, 11, "arrow").box(7, 0, 7, 9, 3, 9, "arrow").json());
+        FactoryModels.all().forEach((id, b) -> m.put(id, b.json()));
         return m;
     }
 
     // ---------------------------------------------------------------- flat icons (menus, hotbar, pads)
 
-    private static BufferedImage icon(int bg, String symbol) {
-        BufferedImage im = img(16, 16);
-        for (int x = 1; x < 15; x++) for (int y = 1; y < 15; y++) px(im, x, y, scale(bg, 0.9 + 0.2 * (15 - y) / 14.0));
-        outline(im, 1, 1, 14, 14, scale(bg, 0.5));
-        drawSymbol(im, symbol, scale(bg, 0.35), 0xFFFFFF);
+    /** The icons' 10 x 10 drawings: # = white, + = the accent. */
+    private static final Map<String, String> GLYPHS = new LinkedHashMap<>();
+
+    static {
+        GLYPHS.put("hammer", "..######..|.########.|.########.|.###++###.|....++....|....++....|....++....|....++....|....++....|....++....");
+        GLYPHS.put("bolt", ".....####.|....####..|...####...|..####....|.########.|.#######..|....###...|...###....|..###.....|..#.......");
+        GLYPHS.put("flask", "...####...|....##....|....##....|...#..#...|...#..#...|..#....#..|..#++++#..|.#++++++#.|.#++++++#.|..######..");
+        GLYPHS.put("rebirth", "...####...|..######.#|.##....###|.##...####|##........|........##|####...##.|###....##.|#.######..|...####...");
+        GLYPHS.put("dollar", "....##....|..######..|.##.##.##.|.##.##....|..######..|....##.##.|.##.##.##.|..######..|....##....|..........");
+        GLYPHS.put("coin", "...####...|..#++++#..|.#++##++#.|#++#++++#.|#++#++++##|#++#++++##|#++#++++#.|.#++##++#.|..#++++#..|...####...");
+        GLYPHS.put("lock", "...####...|..##..##..|..##..##..|..##..##..|.########.|.###++###.|.###++###.|.####+###.|.########.|..........");
+        GLYPHS.put("trophy", ".########.|##++++++##|#.++++++.#|#.++++++.#|.#++++++#.|...++++...|....##....|....##....|...####...|..######..");
+        GLYPHS.put("heart", "..........|.###..###.|##+######+|#+########|##########|.########.|..######..|...####...|....##....|..........");
+        GLYPHS.put("brush", "........##|.......###|......###.|.....###..|....###...|..+++#....|.+++++....|.+++++....|++++++....|++++......");
+        GLYPHS.put("gate", ".########.|##......##|#..#..#..#|#..#..#..#|##########|#..#..#..#|#..#..#..#|##########|#..#..#..#|#..#..#..#");
+        GLYPHS.put("gateopen", ".########.|##......##|##......##|#++....++#|#.++..++.#|#..+..+..#|#..+..+..#|#..+..+..#|#..+..+..#|#..+..+..#");
+        GLYPHS.put("turbo", "....+.....|...++..+..|..+++.++..|..+##+++..|.++####++.|.+#####++.|.+######+.|.+##++##+.|..+#++#+..|...++++...");
+        GLYPHS.put("list", "...####...|.########.|.#......#.|.#+.####.#|.#......#.|.#+.####.#|.#......#.|.#+.##..#.|.#......#.|.########.");
+        GLYPHS.put("book", "..........|####..####|#..#..#..#|#++#..#++#|#..#..#..#|#++#..#++#|#..#..#..#|####..####|...####...|..........");
+        GLYPHS.put("medal", "...####...|..######..|.###++###.|.##++++##.|.##++++##.|.###++###.|..######..|...####...|..++..++..|..++..++..");
+        GLYPHS.put("bars", ".......++.|.......++.|.......++.|....##.++.|....##.++.|....##.++.|.++.##.++.|.++.##.++.|.++.##.++.|##########");
+        GLYPHS.put("swords", "##......##|###....###|.###..###.|..######..|...####...|...####...|.#######+.|++##..##++|.++....++.|++.+..+.++");
+        GLYPHS.put("people", "..........|....##....|...####...|.+.####.+.|+++.##.+++|+++....+++|.+.####.+.|++######++|++######++|++######++");
+        GLYPHS.put("target", "...####...|.##.##.##.|.#..##..#.|#...##...#|####++####|####++####|#...##...#|.#..##..#.|.##.##.##.|...####...");
+        GLYPHS.put("eye", "..........|...####...|.########.|##..++..##|#..++++..#|#..++++..#|##..++..##|.########.|...####...|..........");
+        GLYPHS.put("house", "....##....|...####...|..######..|.########.|##########|.########.|.##....##.|.##.++.##.|.##.++.##.|.##.++.##.");
+        GLYPHS.put("city", "...####...|...#++#...|...####...|####++####|#+######+#|####++####|#+######+#|####++####|#+##..##+#|####..####");
+        GLYPHS.put("help", "..######..|.##....##.|.##....##.|......###.|.....##...|....##....|....##....|..........|....##....|....##....");
+        GLYPHS.put("value", "....##....|...####...|..######..|.########.|....##....|....##....|..........|..++++++..|.++++++++.|..++++++..");
+        GLYPHS.put("speed", "##...##...|.##...##..|..##...##.|...##...##|....##...#|...##...##|..##...##.|.##...##..|##...##...|..........");
+        GLYPHS.put("crit", "....##....|.#..##..#.|..######..|..######..|####++####|####++####|..######..|..######..|.#..##..#.|....##....");
+        GLYPHS.put("moon", "...####...|..###.....|.###....+.|.###...+++|.###....+.|.###......|.####...#.|..#######.|...#####..|..........");
+        GLYPHS.put("clover", "..##..##..|.####.###.|.########.|..######..|.####.###.|####.#####|.###+.###.|..#.+..#..|.....+....|......+...");
+        GLYPHS.put("robot", "....++....|....##....|.########.|.#......#.|.#.+..+.#.|.#.+..+.#.|.#......#.|.########.|...#..#...|.########.");
+        GLYPHS.put("chart", "#.......++|#......+++|#.....++.+|#.#..++...|#.##++....|#.+++.....|#++..##...|#.##.##.##|#.##.##.##|##########");
+        GLYPHS.put("flag", ".#........|.#+++++...|.#++++++++|.#++++++++|.#++++++..|.#...+++..|.#........|.#........|.#........|###.......");
+        GLYPHS.put("golden", "....++....|....++....|...++++...|++++++++++|.++++++++.|..++++++..|..++++++..|.++++++++.|.+++..+++.|.+......+.");
+        GLYPHS.put("gauge", "...####...|..#....#..|.#......#.|#......+.#|#.....+..#|#....+...#|#...++...#|#...++...#|.#......#.|.########.");
+        GLYPHS.put("dice", ".########.|#........#|#.++..++.#|#.++..++.#|#........#|#...++...#|#...++...#|#.++..++.#|#.++..++.#|.########.");
+        GLYPHS.put("truck", "..........|.######...|.######...|.######.##|.######.##|.######+##|.#########|.#########|..oo...oo.|..oo...oo.");
+    }
+
+    /** A 32 x 32 tile with round corners in a colour, the drawing twice as big on it with a shadow. */
+    private static BufferedImage icon(int bg, String glyph, int accent) {
+        BufferedImage im = img(32, 32);
+        for (int x = 1; x < 31; x++) for (int y = 1; y < 31; y++) {
+            int cx = Math.min(x - 1, 30 - x), cy = Math.min(y - 1, 30 - y);
+            if (cx + cy < 3) continue;
+            boolean edge = cx == 0 || cy == 0 || cx + cy == 3;
+            double g = 1.18 - 0.42 * (y / 31.0) + ((x + y) % 32 < 5 ? 0.05 : 0);
+            px(im, x, y, edge ? scale(bg, y < 16 && (cy == 0 || cx + cy == 3) ? 1.5 : 0.5) : cx == 1 || cy == 1 ? scale(bg, y < 16 ? 1.3 : 0.62) : scale(bg, g));
+        }
+        String[] rows = GLYPHS.get(glyph).split("\\|");
+        for (int pass = 0; pass < 2; pass++) for (int y = 0; y < 10; y++) for (int x = 0; x < 10; x++) {
+            char c = rows[y].charAt(x);
+            if (c == '.') continue;
+            if (pass == 0) rect(im, 6 + x * 2 + 1, 6 + y * 2 + 1, 2, 2, scale(bg, 0.32));
+            else {
+                int ink = scale(c == '#' ? 0xFFFFFF : c == 'o' ? 0x1C1E23 : accent, 1.0 - y * 0.018);
+                rect(im, 6 + x * 2, 6 + y * 2, 2, 2, ink);
+                if (y == 0 || rows[y - 1].charAt(x) == '.') rect(im, 6 + x * 2, 6 + y * 2, 2, 1, mix(ink, 0xFFFFFF, 0.6));
+            }
+        }
         return im;
     }
 
     private static BufferedImage tablet() {
-        BufferedImage im = img(16, 16);
-        rect(im, 2, 1, 12, 14, 0x1A1C20);
-        outline(im, 2, 1, 12, 14, 0x5D636B);
-        rect(im, 4, 3, 8, 9, 0x2A0E10);
-        rect(im, 5, 4, 6, 1, RED);
-        rect(im, 5, 6, 4, 1, 0xCFCFD4);
-        rect(im, 5, 8, 5, 1, 0xCFCFD4);
-        rect(im, 5, 10, 3, 1, GREEN);
-        px(im, 7, 13, 0x8C9299);
-        px(im, 8, 13, 0x8C9299);
+        BufferedImage im = img(32, 32);
+        rect(im, 5, 1, 22, 30, 0x17181C);
+        outline(im, 5, 1, 22, 30, 0x767D87);
+        rect(im, 6, 2, 20, 1, 0xB8BEC6);
+        rect(im, 5, 1, 1, 1, 0x3A3D44);
+        for (int y = 4; y < 26; y++) rect(im, 7, y, 18, 1, mix(0x3A1014, 0x14080A, y / 26.0));
+        rect(im, 7, 4, 18, 4, RED);
+        text(im, "RL", 9, 4, 0xFFFFFF);
+        int[] c = {GREEN, GOLD, CYAN, PURPLE, 0xF07A20, 0x3D8BE0};
+        for (int k = 0; k < 6; k++) {
+            int x = 8 + k % 3 * 6, y = 10 + k / 3 * 6;
+            rect(im, x, y, 4, 4, c[k]);
+            rect(im, x, y, 4, 1, mix(c[k], 0xFFFFFF, 0.5));
+        }
+        for (int k = 0; k < 8; k++) rect(im, 8 + k * 2, 25 - (k * 5 % 4) - 1, 1, k * 5 % 4 + 1, 0x3BE36A);
+        rect(im, 14, 28, 4, 1, 0xB8BEC6);
         return im;
     }
 
-    /** id -> 16 x 16 icon (rlgmng:item/factory/<id>). */
+    /** id -> icon (rlgmng:item/factory/<id>). */
     public static Map<String, BufferedImage> icons() {
         Map<String, BufferedImage> m = new LinkedHashMap<>();
         m.put("rf_ic_tablet", tablet());
-        m.put("rf_ic_build", icon(0x8C6A3A, "H"));
-        m.put("rf_ic_power", icon(0xD9A521, "bolt"));
-        m.put("rf_ic_research", icon(0x2AA8C0, "flask"));
-        m.put("rf_ic_rebirth", icon(PURPLE, "rebirth"));
-        m.put("rf_ic_cash", icon(GREEN, "$"));
-        m.put("rf_ic_coin", icon(GOLD, "coin"));
-        m.put("rf_ic_lock", icon(0x6A6E75, "lock"));
+        m.put("rf_ic_build", icon(0x9A6E36, "hammer", 0xF0C070));
+        m.put("rf_ic_power", icon(0xD99A1A, "bolt", 0xFFFFFF));
+        m.put("rf_ic_research", icon(0x1F93AC, "flask", 0x8CF5FF));
+        m.put("rf_ic_rebirth", icon(PURPLE, "rebirth", 0xFFFFFF));
+        m.put("rf_ic_cash", icon(0x2B9C44, "dollar", 0xFFFFFF));
+        m.put("rf_ic_coin", icon(0xB87E16, "coin", 0xFFD862));
+        m.put("rf_ic_lock", icon(0x5C6169, "lock", 0x3A3E44));
+        m.put("rf_ic_top", icon(0xB57A12, "trophy", 0xFFDC5E));
+        m.put("rf_ic_heart", icon(0xC4243A, "heart", 0xFFB4BE));
+        m.put("rf_ic_custom", icon(0xC2489A, "brush", 0xFFD862));
+        m.put("rf_ic_gate", icon(0xA8262C, "gate", 0xFFFFFF));
+        m.put("rf_ic_gate_open", icon(0x2B9C44, "gateopen", 0xBFFFC9));
+        m.put("rf_ic_turbo", icon(0xA3180F, "turbo", 0xFFA030));
+        m.put("rf_ic_quests", icon(0x3A6FC4, "list", 0x6BFF8E));
+        m.put("rf_ic_story", icon(0x7A4A2A, "book", 0xF0C070));
+        m.put("rf_ic_ach", icon(0x4B52C0, "medal", 0xFFD862));
+        m.put("rf_ic_stats", icon(0x2E7F86, "bars", 0x8CF5FF));
+        m.put("rf_ic_armory", icon(0x5A3038, "swords", 0xE8A23A));
+        m.put("rf_ic_gang", icon(0x3E4A66, "people", 0xFF6A6A));
+        m.put("rf_ic_wanted", icon(0x9C2A18, "target", 0xFFD862));
+        m.put("rf_ic_visit", icon(0x2C8F6C, "eye", 0x123C30));
+        m.put("rf_ic_home", icon(0x2F72B8, "house", 0xFFD862));
+        m.put("rf_ic_plaza", icon(0x67707E, "city", 0xFFD862));
+        m.put("rf_ic_help", icon(0x2A84D8, "help", 0xFFFFFF));
+        m.put("rf_ic_r_value", icon(0x2B9C44, "value", 0xFFD862));
+        m.put("rf_ic_r_speed", icon(0xD06A18, "speed", 0xFFFFFF));
+        m.put("rf_ic_r_crit", icon(0xC02A2A, "crit", 0xFFD862));
+        m.put("rf_ic_r_offline", icon(0x34408C, "moon", 0xFFE68A));
+        m.put("rf_ic_r_luck", icon(0x2C8A3C, "clover", 0xC8FF8A));
+        m.put("rf_ic_r_robots", icon(0x5A6470, "robot", 0x5CF0FF));
+        m.put("rf_ic_p_investor", icon(0x1F7A5A, "chart", 0x7CFFB0));
+        m.put("rf_ic_p_head_start", icon(0x2F72B8, "flag", 0xFF5A5A));
+        m.put("rf_ic_p_golden", icon(0xB87E16, "golden", 0xFFE27A));
+        m.put("rf_ic_p_overclock", icon(0xB03A1A, "gauge", 0xFFD862));
+        m.put("rf_ic_p_lucky", icon(0x8A3AB8, "dice", 0xFFD862));
+        m.put("rf_ic_p_auto_truck", icon(0x4A5A74, "truck", 0xFF6A6A));
         return m;
     }
 }

@@ -98,6 +98,24 @@ final class FactoryLogistics implements Listener {
         this.ty = ty;
     }
 
+    /** What this player's truck is carrying right now (saved as if it were still in the vault). */
+    double onTheWay(UUID owner) {
+        for (Truck t : trucks.values()) if (t.site.owner.id.equals(owner)) return t.load;
+        return 0;
+    }
+
+    /** Nobody is left in the district: bags still lying there go back to the vaults they came from. */
+    void sleep(int district) {
+        for (Bag b : new ArrayList<>(bags)) if (Tycoon.districtOf(b.at) == district) giveBack(b);
+    }
+
+    private void giveBack(Bag b) {
+        Tycoon.Profile o = b.from == null ? null : ty.profiles.get(b.from);
+        if (o != null) o.vault += b.amount;
+        ty.dirty();
+        remove(b);
+    }
+
     void start() {
         Bukkit.getScheduler().runTaskTimer(ty.plugin, this::tick, 1L, 2L);
         Bukkit.getScheduler().runTaskTimer(ty.plugin, this::second, 20L, 20L);
@@ -149,6 +167,33 @@ final class FactoryLogistics implements Listener {
         p.showTitle(Title.title(Text.mm(Lang.t(p, "rf.bank.title")), Text.mm(Lang.t(p, "rf.bank.sub", Tycoon.money(amount), Tycoon.money(o.cash))),
                 Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(300))));
         ty.world.spawnParticle(Particle.WAX_ON, p.getLocation().add(0, 1, 0), 25, .5, .7, .5, 0);
+    }
+
+    /** The cash machine's fee (none for newcomers), so the trip to the bank and the truck stay worth it. */
+    static final double ATM_FEE = 0.10;
+
+    /** The cash machine by your own gate: the money in the backpack goes on the account - except what was stolen. */
+    void atm(Player p) {
+        Tycoon.Profile o = ty.profile(p.getUniqueId());
+        double own = o.carried - Math.min(o.hot, o.carried);
+        if (own < 1) {
+            if (o.carried >= 1) {
+                p.sendActionBar(Text.mm(Lang.t(p, "rf.atm.hot")));
+                Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
+            } else p.sendActionBar(Text.mm(Lang.t(p, "rf.atm.empty")));
+            return;
+        }
+        double fee = o.protect > 0 ? 0 : own * ATM_FEE, amount = own - fee;
+        o.carried -= own;
+        if (o.carried < 1) o.carried = 0;
+        o.cash += amount;
+        ty.dirty();
+        ty.menus.progress(o, "collect", amount);
+        Sfx.play(p, Sfx.TYCOON_CASH);
+        p.showTitle(Title.title(Text.mm(Lang.t(p, "rf.bank.title")), Text.mm(fee > 0 ? Lang.t(p, "rf.atm.sub", Tycoon.money(amount), Tycoon.money(fee))
+                : Lang.t(p, "rf.bank.sub", Tycoon.money(amount), Tycoon.money(o.cash))),
+                Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(300))));
+        ty.world.spawnParticle(Particle.WAX_ON, p.getLocation().add(0, 1, 0), 18, .4, .6, .4, 0);
     }
 
     @EventHandler
@@ -246,7 +291,7 @@ final class FactoryLogistics implements Listener {
             p.showTitle(Title.title(Text.mm(Lang.t(p, "rf.bag.title", Tycoon.money(o.carried))), Text.mm(Lang.t(p, "rf.bag.claimed")),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(300))));
             Player from = b.from == null ? null : Bukkit.getPlayer(b.from);
-            if (from != null && !from.equals(p)) Lang.msg(from, "rf.bag.taken", p.getName(), Tycoon.money(b.amount));
+            if (from != null && !from.equals(p)) Lang.msg(from, "rf.bag.taken", Disguise.shown(p), Tycoon.money(b.amount));
         }
     }
 
@@ -313,25 +358,25 @@ final class FactoryLogistics implements Listener {
         if (backStreets(t)) {
             if (s.index < 4) {
                 // out onto the boulevard, up the outer alley, along the back street, down the middle alley
-                l.add(new double[]{s.ox() + 47.5, 4.5});
-                l.add(new double[]{alley, 4.5});
-                l.add(new double[]{alley, -103.5});
-                l.add(new double[]{x0 - 0.5, -103.5});
-                l.add(new double[]{x0 - 0.5, 4.5});
+                l.add(new double[]{s.ox() + 47.5, 5.0});
+                l.add(new double[]{alley, 5.0});
+                l.add(new double[]{alley, -103.0});
+                l.add(new double[]{x0 - 0.5, -103.0});
+                l.add(new double[]{x0 - 0.5, 5.0});
             } else {
                 // along the back street to the outer alley and down it to the boulevard
-                l.add(new double[]{s.ox() + 47.5, -103.5});
-                l.add(new double[]{alley, -103.5});
-                l.add(new double[]{alley, 4.5});
+                l.add(new double[]{s.ox() + 47.5, -103.0});
+                l.add(new double[]{alley, -103.0});
+                l.add(new double[]{alley, 5.0});
             }
         } else if (s.index < 4) {
-            l.add(new double[]{s.ox() + 47.5, 4.5});
+            l.add(new double[]{s.ox() + 47.5, 5.0});
         } else {
-            l.add(new double[]{s.ox() + 47.5, -103.5});
-            l.add(new double[]{x0 - 0.5, -103.5});
-            l.add(new double[]{x0 - 0.5, 4.5});
+            l.add(new double[]{s.ox() + 47.5, -103.0});
+            l.add(new double[]{x0 - 0.5, -103.0});
+            l.add(new double[]{x0 - 0.5, 5.0});
         }
-        l.add(new double[]{x0 + BANK_DOCK[0], 4.5});
+        l.add(new double[]{x0 + BANK_DOCK[0], 5.0});
         l.add(new double[]{x0 + BANK_DOCK[0], BANK_DOCK[1] + 2});
         return l;
     }
@@ -466,7 +511,11 @@ final class FactoryLogistics implements Listener {
             t.x += dx / d * step;
             t.z += dz / d * step;
         }
-        if (d > 0.01) t.yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        // the nose comes round over a few steps instead of snapping at every corner
+        if (d > 0.01) {
+            float want = (float) Math.toDegrees(Math.atan2(-dx, dz)), turn = ((want - t.yaw) % 360 + 540) % 360 - 180;
+            t.yaw += Math.max(-14f, Math.min(14f, turn));
+        }
         Location l = new Location(ty.world, t.x, Tycoon.Y + 1 + 1.2, t.z, t.yaw + 180f, 0);
         t.model.teleport(l);
         if (t.hit != null) {
@@ -611,9 +660,7 @@ final class FactoryLogistics implements Listener {
                 continue;
             }
             // nobody took it: back into the owner's vault
-            Tycoon.Profile o = b.from == null ? null : ty.profiles.get(b.from);
-            if (o != null) o.vault += b.amount;
-            remove(b);
+            giveBack(b);
         }
         for (Player p : ty.world.getPlayers()) {
             Tycoon.Profile o = ty.profiles.get(p.getUniqueId());

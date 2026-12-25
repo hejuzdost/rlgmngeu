@@ -86,6 +86,8 @@ public final class Tycoon implements Listener {
     static final int BELT_Z = 39, BELT_X0 = 12, BELT_X1 = 80, COLLECT_X = 81, GATE_X = 48;
     /** The pads that are not for sale: the vault's gold pad, research (in the office), rebirth (corner, plot-local). */
     static final int[] COLLECT_PAD = {84, 53}, RESEARCH_PAD = {18, 80}, REBIRTH_PAD = {86, 64};
+    /** The cash machine's pad inside the gate: the backpack's money goes to the bank from here too, for a fee. */
+    static final int[] ATM_PAD = {41, 88};
     static final String[] PRODUCTS = {"scrap", "bolt", "gear", "coil", "circuit", "battery", "engine", "arm", "drone", "core"};
 
     static {
@@ -236,6 +238,10 @@ public final class Tycoon implements Listener {
         String gotDay = "";
         final Set<String> liked = new HashSet<>();
         String likeDay = "";
+        /** The weekly contest: which week, products made in it; a prize (coins, place) waiting for the next visit. */
+        String week = "";
+        long weekMade, prize;
+        int prizePlace;
 
         int likesNow() { return LocalDate.now().toString().equals(gotDay) ? likesToday : 0; }
         /** Today's quests: "id:goal:progress:done". */
@@ -281,6 +287,8 @@ public final class Tycoon implements Listener {
         final int district, index;
         Profile owner;
         boolean built, active;
+        /** The plot was given up: whatever was still being built or spawned for it must stop. */
+        volatile boolean gone;
         final List<Entity> entities = new ArrayList<>();
         final Map<String, TextDisplay> labels = new HashMap<>();
         final Map<String, ItemDisplay> icons = new HashMap<>();
@@ -314,8 +322,9 @@ public final class Tycoon implements Listener {
         Interaction fix;
         TextDisplay fixLabel;
         BossBar rushBar;
-        // the truck: 0 parked, ticks into its trip otherwise
-        int truckTick, truckWait = 200;
+        /** The turbo: runs until, may be started again at; its sign. */
+        long turboUntil, turboReady;
+        TextDisplay turboLabel;
         long lastSound;
 
         Site(int district, int index) {
@@ -358,9 +367,12 @@ public final class Tycoon implements Listener {
     final FactoryTurrets turrets;
     final FactoryPolice police;
     final FactoryBackpack backpack;
+    final FactoryGuide guide;
     private final Map<UUID, BossBar> cashBars = new HashMap<>();
     /** Theft cooldowns: thief -> until, victim -> until. */
     private final Map<UUID, Long> thiefCooldown = new HashMap<>(), victimCooldown = new HashMap<>();
+    /** Districts with somebody in them, and when that was last so: their chunks stay loaded and the town lives. */
+    private final Map<Integer, Long> awake = new HashMap<>();
     /** The plot a visitor is in (for the "you're visiting" title and the visit quest). */
     private final Map<UUID, String> visiting = new HashMap<>();
 
@@ -382,6 +394,7 @@ public final class Tycoon implements Listener {
         this.turrets = new FactoryTurrets(this);
         this.police = new FactoryPolice(this);
         this.backpack = new FactoryBackpack(this);
+        this.guide = new FactoryGuide(this);
     }
 
     public boolean isTycoon(World w) {
@@ -424,14 +437,14 @@ public final class Tycoon implements Listener {
         if (Worlds.needsBuild(plugin, world, "rf_map", MAP_VERSION)) buildDistrict(0);
         // factories still standing from before a restart: their owners are gone
         else for (int i = 0; i < PER_DISTRICT; i++) freePlot(new Site(0, i));
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(TAG)) e.remove();
-            districtDisplays(0);
-        }, 40L);
+        // what is left of an earlier run goes; the town itself wakes up with the first player (see wake)
+        for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(TAG)) e.remove();
+        menus.start();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 2L, 2L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::animate, 1L, 1L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::second, 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::playReward, 1200L, 1200L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::newWeek, 100L, 1200L);
         Bukkit.getScheduler().runTaskTimer(plugin, () -> { if (dirty) save(); }, 600L, 600L);
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             long until = System.nanoTime() + 15_000_000L;
@@ -457,6 +470,7 @@ public final class Tycoon implements Listener {
 
     private void load() {
         YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        week = y.getString("week", "");
         ConfigurationSection s = y.getConfigurationSection("profiles");
         if (s == null) {
             migrateOld();
@@ -506,6 +520,10 @@ public final class Tycoon implements Listener {
             p.slot = c.getInt("slot", -1);
             p.likesToday = c.getInt("likes-today");
             p.likeDay = c.getString("like-day", "");
+            p.week = c.getString("week", "");
+            p.weekMade = c.getLong("week-made");
+            p.prize = c.getLong("prize");
+            p.prizePlace = c.getInt("prize-place");
             p.gotDay = c.getString("got-day", "");
             p.liked.addAll(c.getStringList("liked"));
             p.questDay = c.getString("quest-day", "");
@@ -519,6 +537,54 @@ public final class Tycoon implements Listener {
             }
             profiles.put(p.id, p);
         }
+    }
+
+    /** The contest's running week ("2026-W52"), and what its three best factories win. */
+    String week = "";
+    static final long[] WEEK_PRIZES = {1000, 600, 300};
+    static final int WEEK_MIN = 500;
+
+    private static String thisWeek() {
+        LocalDate d = LocalDate.now();
+        return d.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) + "-W" + d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR);
+    }
+
+    /** Every minute: a new week began - the last one's three best get their prize (on their next visit), everybody starts at zero. */
+    private void newWeek() {
+        String now = thisWeek();
+        if (now.equals(week)) return;
+        List<Profile> best = ranked(java.util.Comparator.comparingLong((Profile o) -> -madeThisWeek(o)));
+        if (!week.isEmpty()) for (int i = 0; i < Math.min(WEEK_PRIZES.length, best.size()); i++) {
+            Profile o = best.get(i);
+            if (madeThisWeek(o) < WEEK_MIN) break;
+            o.prize += WEEK_PRIZES[i];
+            o.prizePlace = i + 1;
+            o.add("weekWins", 1);
+        }
+        week = now;
+        dirty = true;
+        for (Site s : sites.values()) {
+            Player p = Bukkit.getPlayer(s.owner.id);
+            if (p != null && s.active) prize(p, s.owner);
+        }
+    }
+
+    long madeThisWeek(Profile o) {
+        return week.equals(o.week) ? o.weekMade : 0;
+    }
+
+    /** The prize of a contest won while away. */
+    private void prize(Player p, Profile o) {
+        if (o.prize <= 0) return;
+        long coins = o.prize;
+        o.prize = 0;
+        dirty = true;
+        plugin.addCoins(p, coins, Lang.t(p, "rf.reason.week"));
+        p.showTitle(Title.title(Text.mm(Lang.t(p, "rf.week.won.title", o.prizePlace)), Text.mm(Lang.t(p, "rf.week.won.sub", coins)),
+                Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(700))));
+        Lang.msg(p, "rf.week.won.chat", o.prizePlace, coins);
+        Sfx.play(p, Sfx.ACHIEVEMENT, 1f, 1f);
+        menus.checkAchievements(p, o);
     }
 
     /** The Christmas factory (tycoon.yml) had other things to buy: progress starts over, rebirths stay (and become perk tokens). */
@@ -540,11 +606,13 @@ public final class Tycoon implements Listener {
 
     public void save() {
         YamlConfiguration y = new YamlConfiguration();
+        y.set("week", week);
         for (Profile p : profiles.values()) {
             String k = "profiles." + p.id + ".";
             y.set(k + "name", p.name);
             y.set(k + "cash", p.cash);
-            y.set(k + "vault", p.vault);
+            // what a truck is just carrying is only in memory: counted back into the vault
+            y.set(k + "vault", p.vault + logistics.onTheWay(p.id));
             y.set(k + "lifetime", p.lifetime);
             y.set(k + "run", p.run);
             y.set(k + "rebirths", p.rebirths);
@@ -579,6 +647,10 @@ public final class Tycoon implements Listener {
             y.set(k + "slot", p.slot);
             y.set(k + "likes-today", p.likesToday);
             y.set(k + "like-day", p.likeDay);
+            y.set(k + "week", p.week);
+            y.set(k + "week-made", p.weekMade);
+            y.set(k + "prize", p.prize == 0 ? null : p.prize);
+            y.set(k + "prize-place", p.prize == 0 ? null : p.prizePlace);
             y.set(k + "got-day", p.gotDay);
             y.set(k + "liked", new ArrayList<>(p.liked));
             y.set(k + "quest-day", p.questDay);
@@ -588,7 +660,10 @@ public final class Tycoon implements Listener {
         }
         if (gangs != null) gangs.save();
         try {
-            y.save(file);
+            // written next to it and swapped in: a crash in the middle never leaves half a file
+            File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
+            y.save(tmp);
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             dirty = false;
         } catch (IOException e) {
             plugin.getLogger().warning("Could not save factory.yml: " + e.getMessage());
@@ -650,7 +725,7 @@ public final class Tycoon implements Listener {
         }
 
         /** Placed layer by layer from the ground up, with building sounds, for the player who bought it. */
-        void animate(Player p, Runnable done) {
+        void animate(Site s, Player p, Runnable done) {
             Map<Integer, List<Integer>> layers = new java.util.TreeMap<>();
             for (int i = 0; i < at.size(); i++) layers.computeIfAbsent(at.get(i)[1], k -> new ArrayList<>()).add(i);
             double cx = 0, cz = 0;
@@ -663,6 +738,7 @@ public final class Tycoon implements Listener {
             for (Map.Entry<Integer, List<Integer>> layer : layers.entrySet()) {
                 int n = step++;
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (s.gone) return;
                     for (int i : layer.getValue()) put(i);
                     Location l = mid.clone().add(0, layer.getKey(), 0);
                     world.spawnParticle(Particle.CLOUD, l, 6, 3, 0.2, 3, 0.02);
@@ -670,6 +746,7 @@ public final class Tycoon implements Listener {
                 }, 2L + n * 3L);
             }
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (s.gone) return;
                 if (p.isOnline()) {
                     p.playSound(mid, Sound.BLOCK_ANVIL_USE, 0.5f, 1.5f);
                     p.playSound(mid, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
@@ -823,7 +900,49 @@ public final class Tycoon implements Listener {
         }
     }
 
-    /** Leaderboards, the info board, the free plots' signs (not saved; spawned again on start). */
+    /**
+     * Somebody is in this district: its chunks stay loaded until they are gone. Without that the town is wider than
+     * what the server keeps round a player, and everything that is not a block (machines, labels, cars, boards) is
+     * not saved - it was gone for good the moment you walked to the bank.
+     */
+    void wake(int d) {
+        if (awake.put(d, System.currentTimeMillis()) != null) return;
+        int x0 = d * DISTRICT;
+        for (int cx = (x0 - 232) >> 4; cx <= (x0 + 231) >> 4; cx++) {
+            int x = cx;
+            work.add(() -> {
+                if (awake.containsKey(d)) for (int cz = -216 >> 4; cz <= 80 >> 4; cz++) world.addPluginChunkTicket(x, cz, plugin);
+            });
+        }
+        work.add(() -> { if (awake.containsKey(d)) districtDisplays(d); });
+    }
+
+    boolean awake(int d) {
+        return awake.containsKey(d);
+    }
+
+    /** Every second: a district nobody has been in for half a minute goes to sleep (its town is spawned again on waking). */
+    private void sleepers() {
+        long now = System.currentTimeMillis();
+        for (Player p : world.getPlayers()) {
+            int d = districtOf(p.getLocation());
+            if (d < districts.size()) wake(d);
+        }
+        for (Site s : sites.values()) wake(s.district);
+        for (int d : new ArrayList<>(awake.keySet())) {
+            if (now - awake.get(d) < 30_000) continue;
+            awake.remove(d);
+            int x0 = d * DISTRICT;
+            logistics.sleep(d);
+            plaza.forget(d);
+            for (Entity e : world.getEntities())
+                if (e.getScoreboardTags().contains(TAG) && districtOf(e.getLocation()) == d) e.remove();
+            for (int cx = (x0 - 232) >> 4; cx <= (x0 + 231) >> 4; cx++)
+                for (int cz = -216 >> 4; cz <= 80 >> 4; cz++) world.removePluginChunkTicket(cx, cz, plugin);
+        }
+    }
+
+    /** Leaderboards, the info board, the free plots' signs (not saved; spawned again whenever the district wakes). */
     private void districtDisplays(int d) {
         double x0 = d * DISTRICT;
         sign(new Location(world, x0 + 0.5, Y + 10.2, 62.0), 2.2f, "<red><bold>REDLINE FACTORY", 0, null);
@@ -902,6 +1021,7 @@ public final class Tycoon implements Listener {
         if ((x == 43 || x == 52) && z >= 63) return "rf_curb";
         if (z >= 61 && z <= 62) return "rf_sidewalk";
         if (x >= 6 && x <= 40 && z >= 63 && z <= 69) return "rf_asphalt";
+        if (x >= 40 && x <= 42 && z >= 86 && z <= 91) return "rf_sidewalk";
         if (x >= 6 && x <= 34 && z >= 72 && z <= 90) return "rf_foundation";
         if (x >= 60 && x <= 90 && z >= 72 && z <= 90) return "rf_foundation";
         if (x >= 53 && x <= 59 && z >= 72 && z <= 90) return "rf_plate";
@@ -933,6 +1053,14 @@ public final class Tycoon implements Listener {
         b.box(COLLECT_X, 0, BELT_Z - 2, COLLECT_X + 3, 0, BELT_Z + 2, "rf_hazard");
         b.box(81, 0, 46, 88, 0, 51, "rf_plate");
         b.set(GATE_X, 4, PLOT - 3, "light[level=12]");
+    }
+
+    /** The cash machine's corner left of the driveway, just inside the gate: its pad and a canopy with a lamp. */
+    private void atm(Build b) {
+        b.box(ATM_PAD[0], 0, ATM_PAD[1], ATM_PAD[0] + 1, 0, ATM_PAD[1] + 1, "rf_pad_collect");
+        b.box(40, 1, 86, 40, 4, 86, "rf_beam").box(40, 1, 91, 40, 4, 91, "rf_beam");
+        b.box(40, 5, 86, 41, 5, 91, "rf_wall_dark").box(42, 5, 86, 42, 5, 91, "rf_neon_c3");
+        b.set(40, 5, 88, "rf_lamp").set(40, 5, 89, "rf_lamp").set(41, 4, 88, "light[level=14]");
     }
 
     private static void fence(Build b, int x, int z, boolean post, String bars) {
@@ -1077,7 +1205,8 @@ public final class Tycoon implements Listener {
             b.set(t[0] - 1, 1, t[1], "spruce_stairs[facing=west,half=bottom,shape=straight]");
             b.set(t[0] + 1, 1, t[1], "spruce_stairs[facing=east,half=bottom,shape=straight]");
         }
-        b.box(9, 1, 43, 21, 1, 43, "rf_hazard");
+        // the low wall leaves room for the turbo's button and the robots' way
+        b.box(14, 1, 43, 21, 1, 43, "rf_hazard");
         // workbenches right of the door: desks with tools, pipes and screens on the wall above
         for (int x = 59; x <= 75; x++) {
             String desk = x % 4 == 3 ? "rf_beam" : x % 4 == 0 ? "smithing_table" : x % 4 == 1 ? "rf_control" : "anvil[facing=east]";
@@ -1266,7 +1395,7 @@ public final class Tycoon implements Listener {
         Random r = new Random(7);
         String[] flowers = {"poppy", "dandelion", "cornflower", "allium", "azure_bluet", "oxeye_daisy", "red_tulip"};
         for (int x = 1; x <= 94; x++) for (int z = 91; z <= 94; z++) {
-            if (x >= 42 && x <= 53) continue;
+            if (x >= 39 && x <= 53) continue;
             b.set(x, 0, z, "grass_block");
             if (r.nextInt(3) == 0 && !(x >= 56 && x <= 59)) b.set(x, 1, z, flowers[r.nextInt(flowers.length)]);
         }
@@ -1323,8 +1452,10 @@ public final class Tycoon implements Listener {
         return i;
     }
 
+    private static final float DROPPER_SCALE = 2.2f;
+
     private void spawnDropper(Site s, int t) {
-        ItemDisplay d = model(s, "rf_dropper_" + t, dropperX(t) + 0.5, Y + 2, BELT_Z + 0.5, 0, 2.2f);
+        ItemDisplay d = model(s, "rf_dropper_" + t, dropperX(t) + 0.5, Y + 2, BELT_Z + 0.5, 0, DROPPER_SCALE);
         d.setInterpolationDuration(3);
         s.droppers.put(t, d);
     }
@@ -1352,6 +1483,13 @@ public final class Tycoon implements Listener {
         hitbox(s, 57.5, Y + 1, 92.5, 1.3f, 2.7f, "rf_tutorial");
         label(s, 57.5, Y + 4.3, 92.5, Lang.t(Lang.Language.CS, "rf.tut.npc") + "\n" + Lang.t(Lang.Language.EN, "rf.tut.npc"), 0.8f);
         combat.spawnGate(s);
+        // the turbo's button at the head of the belt
+        model(s, "rf_turbo", 11.5, Y + 1, 42.0, 0, 1.4f);
+        hitbox(s, 11.5, Y + 1, 42.0, 1.5f, 1.7f, "rf_turbo");
+        s.turboLabel = label(s, 11.5, Y + 3.2, 42.0, "", 0.8f);
+        // the cash machine, facing the driveway
+        model(s, "rf_atm", 40.6, Y + 1, 89.0, -90f, 2.0f);
+        label(s, 41.4, Y + 4.3, 89.0, Lang.t(Lang.Language.CS, "rf.atm.label") + "\n<gray>" + Lang.t(Lang.Language.EN, "rf.atm.label"), 0.8f);
         // the gate: the owner's name, and the heart visitors like the factory with
         label(s, GATE_X, Y + 9.0, PLOT - 0.5, "<" + color(s) + "><bold>" + o.name + "</bold>\n<gray>⚙ " + Lang.t(Lang.Language.CS, "rf.factory.of") + " / " + Lang.t(Lang.Language.EN, "rf.factory.of")
                 + "\n<red>❤ " + o.likes, 1.4f);
@@ -1695,7 +1833,7 @@ public final class Tycoon implements Listener {
         plugin.leaveQueues(p);
         plugin.cosmetics().stopMorph(p);
         Profile o = profile(p.getUniqueId());
-        o.name = p.getName();
+        o.name = Disguise.shown(p);
         boolean fresh = o.bought.isEmpty() && o.lifetime == 0;
         Site s = sites.get(p.getUniqueId());
         if (s == null) s = claim(p, o);
@@ -1712,6 +1850,7 @@ public final class Tycoon implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline() && isTycoon(p.getWorld())) drone.spawn(p); }, 40L);
         offline(p, o);
         menus.questsFor(o);
+        if (o.prize > 0) Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline() && isTycoon(p.getWorld())) prize(p, o); }, 200L);
         p.showTitle(Title.title(Text.mm("<gradient:#ff3b3b:#ffb03b>" + PackIcons.title("REDLINE FACTORY")), Text.mm(Lang.t(p, fresh ? "rf.welcome.new" : "rf.welcome")),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(700))));
         Lang.msg(p, fresh ? "rf.intro" : "rf.back", money(o.cash), o.rebirths);
@@ -1724,6 +1863,19 @@ public final class Tycoon implements Listener {
 
     Location gate(Site s) {
         return new Location(world, s.ox() + GATE_X, Y + 1, s.oz() + PLOT - 3.5, 180f, 0f);
+    }
+
+    /** Quick travel from the tablet: not out of a fight, not with money on your back, not while the town hunts you. */
+    boolean mayTravel(Player p) {
+        Profile o = profile(p.getUniqueId());
+        String no = o.carried >= 1 ? "rf.travel.money" : police.wanted(o) ? "rf.travel.wanted" : combat.fighting(p) || p.isDead() ? "rf.travel.fight" : null;
+        if (no == null) {
+            cars.park(p);
+            return true;
+        }
+        Lang.msg(p, no);
+        Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
+        return false;
     }
 
     /** A free plot for the player (their last one if it is free), built from their progress. */
@@ -1745,9 +1897,12 @@ public final class Tycoon implements Listener {
             d = districts.size() - 1;
             i = 0;
             buildDistrict(d);
-            int dd = d;
-            work.add(() -> districtDisplays(dd));
+            // something to stand on until the streets are built
+            Build floor = new Build(d * DISTRICT, 0);
+            floor.box(PX[0] + GATE_X - 4, 0, PZ[0] + PLOT - 8, PX[0] + GATE_X + 5, 0, PZ[0] + PLOT + 4, "rf_asphalt");
+            for (int n = 0; n < floor.at.size(); n++) floor.put(n);
         }
+        wake(d);
         Site s = new Site(d, i);
         s.owner = o;
         o.slot = d * PER_DISTRICT + i;
@@ -1758,12 +1913,14 @@ public final class Tycoon implements Listener {
         clearAbove(s);
         Build b = build(s);
         base(s, b);
+        atm(b);
         for (String id : o.bought) {
             Item it = items.get(id);
             if (it != null) structure(s, it, b);
         }
         b.place();
         work.add(() -> {
+            if (s.gone) return;
             s.built = true;
             s.active = true;
             Player owner = Bukkit.getPlayer(o.id);
@@ -1781,7 +1938,8 @@ public final class Tycoon implements Listener {
 
     /** The owner left: everything that moves goes, the plot is free again. */
     private void release(Site s) {
-        if (s.active) s.owner.lastSeen = System.currentTimeMillis();
+        s.gone = true;
+        s.owner.lastSeen = System.currentTimeMillis();
         logistics.despawnTruck(s);
         s.active = false;
         events.endAll(s);
@@ -1799,12 +1957,18 @@ public final class Tycoon implements Listener {
         dirty = true;
     }
 
+    /** The most the factory makes while its owner is away, in seconds of its income. */
+    static long offlineCap(Profile o) {
+        return 1800 + 720L * o.level("offline");
+    }
+
     /** While you're away the factory keeps running at half speed (research: more), for up to 8 hours (research: more). */
     private void offline(Player p, Profile o) {
         if (o.lastSeen <= 0) return;
         long secs = Math.min((8 + 2L * o.level("offline")) * 3600, (System.currentTimeMillis() - o.lastSeen) / 1000);
         o.lastSeen = 0;
-        double earned = Math.min(income(o) * 100, income(o) * secs * (0.5 + 0.1 * o.level("offline")));
+        // at most half an hour of full income (research: up to an hour and a half): worth coming back to, never better than playing
+        double earned = Math.min(income(o) * offlineCap(o), income(o) * secs * (0.5 + 0.1 * o.level("offline")));
         if (earned < 1 || secs < 60) return;
         o.vault += earned;
         earn(o, earned);
@@ -1862,7 +2026,7 @@ public final class Tycoon implements Listener {
             Profile o = s.owner;
             boolean afk = System.currentTimeMillis() - s.lastMove > AFK_MS;
             if (!afk && !s.outage) {
-                int interval = interval(o);
+                int interval = turbo(s) ? Math.max(3, interval(o) / 2) : interval(o);
                 for (int t = 0; t < TIERS; t++) {
                     if (!o.bought.contains("d" + t)) continue;
                     s.timers[t] -= 2;
@@ -1871,7 +2035,7 @@ public final class Tycoon implements Listener {
                     drop(s, t);
                 }
             }
-            double step = beltSpeed(o) / 10.0;
+            double step = beltSpeed(o) / 10.0 * (turbo(s) ? 1.5 : 1);
             Iterator<Product> it = s.products.iterator();
             while (it.hasNext()) {
                 Product pr = it.next();
@@ -1893,6 +2057,46 @@ public final class Tycoon implements Listener {
                 }
             }
         }
+    }
+
+    // ---------------------------------------------------------------- the turbo
+
+    static final long TURBO_MS = 30_000, TURBO_GAP = 4 * 60_000;
+
+    boolean turbo(Site s) {
+        return s.turboUntil > System.currentTimeMillis();
+    }
+
+    /** The red button at the head of the belt (or the tablet's): half a minute at double speed, then it has to cool down. */
+    void startTurbo(Player p, Site s) {
+        long now = System.currentTimeMillis();
+        if (!s.active || now < s.turboReady) {
+            p.sendActionBar(Text.mm(Lang.t(p, "rf.turbo.wait", Text.mmss((int) Math.max(0, (s.turboReady - now) / 1000)))));
+            Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
+            return;
+        }
+        if (s.owner.bought.isEmpty()) {
+            p.sendActionBar(Text.mm(Lang.t(p, "rf.turbo.nothing")));
+            return;
+        }
+        s.turboUntil = now + TURBO_MS;
+        s.turboReady = now + TURBO_GAP;
+        s.owner.add("turbos", 1);
+        p.showTitle(Title.title(Text.mm(Lang.t(p, "rf.turbo.title")), Text.mm(Lang.t(p, "rf.turbo.sub", TURBO_MS / 1000)),
+                Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1600), Duration.ofMillis(300))));
+        p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1f, 1.8f);
+        p.playSound(p.getLocation(), Sound.ITEM_FIRECHARGE_USE, 0.7f, 1.2f);
+        turboSign(s, p);
+        menus.checkAchievements(p, s.owner);
+    }
+
+    private void turboSign(Site s, Player p) {
+        if (s.turboLabel == null || !s.turboLabel.isValid()) return;
+        long now = System.currentTimeMillis();
+        s.turboLabel.text(Text.mm(turbo(s) ? Lang.t(p, "rf.turbo.on", (s.turboUntil - now) / 1000 + 1)
+                : now < s.turboReady ? Lang.t(p, "rf.turbo.cooling", Text.mmss((int) ((s.turboReady - now) / 1000))) : Lang.t(p, "rf.turbo.ready")));
+        if (turbo(s)) for (int x = BELT_X0; x < BELT_X1; x += 6)
+            world.spawnParticle(Particle.FLAME, s.ox() + x + rnd.nextDouble() * 6, Y + 2.1, s.oz() + BELT_Z + (rnd.nextBoolean() ? -0.6 : 1.6), 2, 0.1, 0.05, 0.05, 0.01);
     }
 
     private int countBefore(Site s, Product pr) {
@@ -1929,7 +2133,7 @@ public final class Tycoon implements Listener {
         s.products.add(new Product(d, t, value, x, golden));
         ItemDisplay body = s.droppers.get(t);
         if (body != null && body.isValid()) {
-            float sc = 1.6f;
+            float sc = DROPPER_SCALE;
             body.setInterpolationDelay(0);
             body.setTransformation(new Transformation(new Vector3f(0, -0.06f, 0), new AxisAngle4f(), new Vector3f(sc * 1.04f, sc * 0.94f, sc * 1.04f), new AxisAngle4f()));
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -1945,6 +2149,11 @@ public final class Tycoon implements Listener {
         }
         if (golden) world.spawnParticle(Particle.WAX_ON, at, 4, 0.15, 0.15, 0.15, 0);
         o.add("products", 1);
+        if (!week.equals(o.week)) {
+            o.week = week;
+            o.weekMade = 0;
+        }
+        o.weekMade++;
         if (golden) {
             o.add("golden", 1);
             menus.progress(o, "golden", 1);
@@ -2013,7 +2222,7 @@ public final class Tycoon implements Listener {
 
     /** The robots walk a loop round the inside of the hall, one after another. */
     private void walkRobots(Site s) {
-        double[][] loop = {{9.5, 21.5}, {88.0, 21.5}, {88.0, 57.5}, {9.5, 57.5}};
+        double[][] loop = {{9.5, 22.0}, {87.0, 22.0}, {87.0, 56.0}, {9.5, 56.0}};
         double len = 0;
         double[] seg = new double[4];
         for (int i = 0; i < 4; i++) {
@@ -2055,11 +2264,15 @@ public final class Tycoon implements Listener {
             if (p != null) p.hideBossBar(e.getValue());
             return true;
         });
+        sleepers();
         for (Site s : new ArrayList<>(sites.values())) {
             if (!s.active || !s.built) continue;
             Player p = Bukkit.getPlayer(s.owner.id);
             if (p == null) continue;
             Profile o = s.owner;
+            standing(p, s);
+            guide.second(p, s);
+            turboSign(s, p);
             cashBar(s, p);
             if (s.vaultLabel != null && s.vaultLabel.isValid())
                 s.vaultLabel.text(Text.mm(Lang.t(p, o.bought.contains("truck") ? "rf.vault.auto" : "rf.vault", money(o.vault))
@@ -2103,6 +2316,17 @@ public final class Tycoon implements Listener {
         }
     }
 
+    /** Waiting on a pad: it is bought the moment there is enough money, without stepping off and on again. */
+    private void standing(Player p, Site s) {
+        if (tutorial.playing(p) || p.getGameMode() == GameMode.SPECTATOR || siteAt(p.getLocation()) != s || p.getLocation().getBlockY() != Y + 1) return;
+        int x = p.getLocation().getBlockX() - s.ox(), z = p.getLocation().getBlockZ() - s.oz();
+        for (Item it : items.values()) {
+            if (x < it.px() || x > it.px() + 1 || z < it.pz() || z > it.pz() + 1 || !available(s.owner, it)) continue;
+            if (s.owner.cash >= it.price()) buy(p, s, it);
+            return;
+        }
+    }
+
     /** A newcomer's factory: a sign with the time left in front of the gate; nobody else may come in or raid it. */
     private void shieldSign(Site s) {
         if (s.owner.protect <= 0) {
@@ -2121,6 +2345,7 @@ public final class Tycoon implements Listener {
     private void ownerOnly(Site s, Player owner) {
         List<Entity> pads = new ArrayList<>(s.labels.values());
         pads.addAll(s.icons.values());
+        if (s.turboLabel != null) pads.add(s.turboLabel);
         pads.addAll(s.arrows.values());
         for (Entity e : pads) {
             if (!e.isValid()) continue;
@@ -2242,6 +2467,10 @@ public final class Tycoon implements Listener {
         Profile o = here.owner;
         if (o.bought.contains("office") && (x == RESEARCH_PAD[0] || x == RESEARCH_PAD[0] + 1) && (z == RESEARCH_PAD[1] || z == RESEARCH_PAD[1] + 1)) {
             menus.research(p);
+            return;
+        }
+        if ((x == ATM_PAD[0] || x == ATM_PAD[0] + 1) && (z == ATM_PAD[1] || z == ATM_PAD[1] + 1)) {
+            logistics.atm(p);
             return;
         }
         if (everything(o) && (x == REBIRTH_PAD[0] || x == REBIRTH_PAD[0] + 1) && (z == REBIRTH_PAD[1] || z == REBIRTH_PAD[1] + 1)) {
@@ -2395,7 +2624,7 @@ public final class Tycoon implements Listener {
         if (b.at.isEmpty()) {
             after.run();
             p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_USE, 0.5f, 1.5f);
-        } else b.animate(p, after);
+        } else b.animate(s, p, after);
         Sfx.play(p, Sfx.LEVELUP, 0.6f, 1.6f);
         Lang.msg(p, "rf.bought", Lang.t(p, "rf.i." + it.id()));
         menus.progress(o, "buy", 1);
@@ -2600,6 +2829,11 @@ public final class Tycoon implements Listener {
         }
         if (tags.contains("rf_tutorial")) {
             tutorial.start(p);
+            return;
+        }
+        if (tags.contains("rf_turbo")) {
+            Site mine = sites.get(p.getUniqueId());
+            if (mine != null && tags.contains(mine.tag())) startTurbo(p, mine);
             return;
         }
         if (tags.contains("rf_like")) {

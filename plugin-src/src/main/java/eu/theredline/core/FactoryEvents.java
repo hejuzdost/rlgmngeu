@@ -448,7 +448,7 @@ final class FactoryEvents {
         p.playSound(p.getLocation(), Sound.BLOCK_ANCIENT_DEBRIS_BREAK, 1f, 0.8f);
         Sfx.play(p, Sfx.COIN, 1f, 1.2f);
         Lang.msg(p, first ? "rf.ev.meteor.first" : "rf.ev.meteor.got", Tycoon.money(reward));
-        if (first) for (Player o2 : playersIn(d)) if (o2 != p) Lang.msg(o2, "rf.ev.meteor.firstother", p.getName());
+        if (first) for (Player o2 : playersIn(d)) if (o2 != p) Lang.msg(o2, "rf.ev.meteor.firstother", Disguise.shown(p));
         ty.menus.checkAchievements(p, o);
     }
 }

@@ -2712,7 +2712,7 @@ rf.tab.stats.lore: "<gray>Earned in total: <green>{0}\n<gray>Income: <green>{1}/
 
 rf.tab.help: "<white><bold>How to play"
 
-rf.tab.help.lore: "<gray>Green pad = buy (step on it).\n<gray>Gold = vault into your backpack → to the 🏦 bank.\n<gray>Purple = rebirth, once you have everything.\n<gray>PvP everywhere (15 min protection at first).\n<gray>Someone else's gold pad = raid the vault!\n<gray>Whoever dies drops their backpack of money.\n<gray>Double jump in the factories, cars only in town."
+rf.tab.help.lore: "<gray>Green pad = buy (just stand on it).\n<gray>Gold = vault into your backpack → 🏧 cash machine\n<gray>by the gate (10 % fee) or the 🏦 plaza bank (free).\n<gray>Turbo at the head of the belt = 30 s of double output.\n<gray>Purple = rebirth, once you have everything.\n<gray>PvP everywhere (15 min protection at first).\n<gray>Someone else's gold pad = raid the vault!\n<gray>Whoever dies drops their backpack of money.\n<gray>Double jump in the factories, cars only in town."
 
 
 
@@ -2740,7 +2740,7 @@ rf.r.crit.lore: "<gray>+<green>3 %</green> chance per level\n<gray>for a golden 
 
 rf.r.offline: "<blue><bold>Night Shift"
 
-rf.r.offline.lore: "<gray>While you're offline the factory earns\n<green>10 %</green> <gray>more and longer (+2 h) per level.\n<dark_gray>At most 100× your income per second."
+rf.r.offline.lore: "<gray>While you're offline the factory earns\n<green>10 %</green> <gray>more and longer (+2 h) per level.\n<dark_gray>At most 30 min of full income, +12 min per level."
 
 
 rf.r.luck: "<light_purple><bold>Luck"
@@ -2899,13 +2899,13 @@ rf.top.lifetime: "Most earned"
 
 rf.top.likes: "Most likes"
 
-rf.info: "<red><bold>HOW TO PLAY</bold>\n<green>■</green> <white>green pad</white> <gray>= buy\n<gold>■</gold> <white>gold</white> <gray>= take the vault\n<light_purple>■</light_purple> <white>purple</white> <gray>= rebirth\n<aqua>■</aqua> <white>turquoise</white> <gray>= research\n<red>❤</red> <gray>over the gate = like\n<gray>Watch out for thieves!"
+rf.info: "<red><bold>HOW TO PLAY</bold>\n<green>■</green> <white>green pad</white> <gray>= buy\n<gold>■</gold> <white>gold</white> <gray>= take the vault, deposit money\n<light_purple>■</light_purple> <white>purple</white> <gray>= rebirth\n<aqua>■</aqua> <white>turquoise</white> <gray>= research\n<red>❤</red> <gray>over the gate = like\n<gray>Watch out for thieves!"
 
 rf.tut.npc: "<aqua><bold>🤖 TUTORIAL</bold><gray>: click me"
 
 rf.tut.skip: "<gray>Skip: <white>Shift"
 
-rf.tut.skipped: "<gray>You can watch the tutorial again any time at the robot on the plaza."
+rf.tut.skipped: "<gray>You can watch the tutorial again any time at the robot behind your gate."
 
 rf.tut.end.title: "<green><bold>Get to work, director!"
 
@@ -2927,29 +2927,25 @@ rf.tut.4.title: "<aqua><bold>The production line"
 
 rf.tut.4.sub: "<gray>Droppers make products, the belt carries them, upgraders raise their value"
 
-rf.tut.5.title: "<gold><bold>The vault"
+rf.tut.5.title: "<gold><bold>The vault and its gold pad"
 
-rf.tut.5.sub: "<gray>Every product in the collector adds money to your vault"
+rf.tut.5.sub: "<gray>Money piles up in the vault. Step on the gold pad to put it in your backpack"
 
-rf.tut.6.title: "<yellow><bold>The gold pad"
+rf.tut.6.title: "<yellow><bold>The cash machine by the gate"
 
-rf.tut.6.sub: "<gray>Step on it to take the vault, but careful, others can steal from it!"
+rf.tut.6.sub: "<gray>Deposit your money here. Only what is on the account can be spent"
 
 rf.tut.7.title: "<white><bold>Keep building"
 
-rf.tut.7.sub: "<gray>Hall, office, warehouse, power plant… every building adds +5 % income"
+rf.tut.7.sub: "<gray>Hall, office, warehouse, power plant: every building adds +5 % income"
 
-rf.tut.8.title: "<light_purple><bold>The whole site"
+rf.tut.8.title: "<red><bold>The tablet and the turbo"
 
-rf.tut.8.sub: "<gray>Robots, a truck, a helipad, and a rebirth makes you stronger, with coins"
+rf.tut.8.sub: "<gray>Quests and research are in the tablet. The button by the belt doubles output for 30 s"
 
-rf.tut.9.title: "<red><bold>Events on the plaza"
 
-rf.tut.9.sub: "<gray>Meteors, golden rushes, power cuts, react and earn more"
 
-rf.tut.10.title: "<red><bold>The director's tablet"
 
-rf.tut.10.sub: "<gray>In your hand: quests, research, perks, visits and leaderboards"
 
 npc.tutorial: "TOUR"
 
@@ -3066,7 +3062,7 @@ rf.arm.bought: "<green>✔ Bought: <white>{0}</white>"
 
 rf.tab.armory: "<red><bold>Armoury"
 
-rf.tab.armory.lore: "<gray>Swords, pistol, rifle, laser and armour.\n<gray>Bought gear stays even after a rebirth.\n\n<yellow>Click"
+rf.tab.armory.lore: "<gray>Swords, pistol, rifle, laser, armour and cars.\n<gray>They stay yours until your next rebirth.\n\n<yellow>Click"
 
 rf.tab.gate.open: "<green><bold>Gate: open"
 
@@ -3162,7 +3158,7 @@ tip.tycoon.10: "Barbed wire, the electric door and traps make raids harder, buy 
 
 rf.bag.title: "<gold><bold>💰 In your backpack: {0}"
 
-rf.bag.sub: "<gray>Take it to the bank on the plaza, you can be robbed on the way!"
+rf.bag.sub: "<gray>Deposit it in the cash machine by your gate, or free of charge at the bank"
 
 rf.bag.lost: "<red>You died and {0} fell out of your backpack, finders keepers!"
 
@@ -3172,7 +3168,7 @@ rf.bag.claimed: "<gray>You took a bag of money, get it to the bank!"
 
 rf.bag.taken: "<red>{0} took your bag with {1}!"
 
-rf.bag.bar: "<gold>💰 Backpack: <white>{0}</white><gray>: take it to the 🏦 bank on the plaza"
+rf.bag.bar: "<gold>💰 Backpack: <white>{0}</white><gray>: 🏧 cash machine by the gate, or the 🏦 bank on the plaza"
 
 rf.bank.title: "<gold><bold>🏦 DEPOSITED"
 
@@ -4018,6 +4014,55 @@ rf.tab.sec.progress: "<yellow><bold>⭐ Progress →"
 rf.tab.sec.fight: "<red><bold>⚔ Fighting →"
 
 rf.tab.sec.town: "<green><bold>🏙 Town →"
+rf.atm.label: "<gold><bold>🏧 CASH MACHINE</bold>"
+rf.atm.sub: "<green>+{0}</green> <gray>on your account, fee {1}. The bank on the plaza is free."
+rf.atm.empty: "<gray>Nothing to deposit. Take the money from the <gold>gold pad</gold> by the vault first."
+rf.atm.hot: "<red>The cash machine won't take stolen money, <gray>get it to the bank on the plaza."
+rf.guide.buy: "<green>▶ Buy: <white>{0}</white> <gray>(follow the green lights to the pad)"
+rf.guide.vault: "<gold>▶ Empty the vault: <white>{0}</white> <gray>(follow the gold lights)"
+rf.guide.wait: "<gray>Saving up for: <white>{0}</white>, <gold>{1}</gold> to go. Try the turbo!"
+rf.turbo.ready: "<red><bold>TURBO</bold>\n<green>click to start"
+rf.turbo.on: "<gold><bold>TURBO IS ON</bold>\n<white>{0} s"
+rf.turbo.cooling: "<gray><bold>TURBO</bold>\n<gray>cooling <white>{0}"
+rf.turbo.wait: "<gray>The turbo is still cooling: <white>{0}"
+rf.turbo.nothing: "<gray>Buy your first machine first."
+rf.turbo.title: "<red><bold>🔥 TURBO!"
+rf.turbo.sub: "<gray>Double speed for {0} s"
+rf.tab.turbo: "<red><bold>Turbo"
+rf.tab.turbo.lore: "<gray>Double production speed for <white>{0} s</white>.\n<gray>Then it cools down for 4 minutes. The button\n<gray>is also in the hall, at the head of the belt.\n\n<gray>State: {1}"
+rf.tab.turbo.ready: "<green>ready, click"
+rf.tab.home: "<green><bold>Home to your gate"
+rf.tab.home.lore: "<gray>Takes you to your factory's gate.\n<gray>Not with money in the backpack or out of a fight.\n\n<yellow>Click"
+rf.tab.plaza: "<aqua><bold>To the plaza"
+rf.tab.plaza.lore: "<gray>Takes you to the plaza with the bank,\n<gray>the café and the leaderboards.\n<gray>Not with money in the backpack or out of a fight.\n\n<yellow>Click"
+rf.travel.money: "<red>You can't travel with money in your backpack, carry it on foot or by car."
+rf.travel.wanted: "<red>A wanted thief can't travel."
+rf.travel.fight: "<red>You can't travel out of a fight, wait 10 seconds."
+rf.top.week: "Factory of the week"
+rf.top.week.board: "Products made since Monday, the top three win coins"
+rf.top.week.lore: "<gray>Who makes the most products since Monday.\n<gray>Prizes: <gold>{0}</gold>, <gold>{1}</gold> and <gold>{2} coins</gold>.\n<gray>You: <white>{3}</white> (at least 500)"
+rf.week.won.title: "<gold><bold>🏆 No. {0} of the week!"
+rf.week.won.sub: "<gray>Your factory won <gold>{0} coins"
+rf.week.won.chat: "<gold>🏆 You came no. {0} in Factory of the week and win <white>{1} coins</white>!</gold> <gray>The new week starts from zero."
+rf.reason.week: "Redline Factory: factory of the week"
+rf.a.products50k: "Mass production"
+rf.a.products50k.lore: "Make 50,000 products."
+rf.a.golden500: "Golden touch"
+rf.a.golden500.lore: "Make 500 golden products."
+rf.a.turbo25: "Full throttle"
+rf.a.turbo25.lore: "Use the turbo 25 times."
+rf.a.rocket5: "Space exporter"
+rf.a.rocket5.lore: "Launch 5 rockets."
+rf.a.hunter5: "Bounty hunter"
+rf.a.hunter5.lore: "Take down 5 wanted thieves."
+rf.a.streak7: "Loyal director"
+rf.a.streak7.lore: "Come to your factory 7 days in a row."
+rf.a.week: "Factory of the week"
+rf.a.week.lore: "Finish in the top three of the weekly contest."
+rf.a.story: "The end of the story"
+rf.a.story.lore: "Finish all 10 chapters with Ada."
+rf.a.rebirth25: "Legend of industry"
+rf.a.rebirth25.lore: "Do 25 rebirths."
 
 rf.raid.window: "<red><bold>⏱ RAID STARTED</bold><gray>: you have <white>3 minutes</white>. You may hack again if you get interrupted. Then a 10 min pause."
 

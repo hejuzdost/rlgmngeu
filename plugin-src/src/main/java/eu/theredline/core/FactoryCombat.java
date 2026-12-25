@@ -64,7 +64,7 @@ final class FactoryCombat implements Listener {
             new Gear("sword_diamond", "sword", 5.6, Material.DIAMOND_SWORD, null, 7, 0, 0),
             new Gear("sword_redline", "sword", 7.6, Material.NETHERITE_SWORD, null, 8, 0, 0),
             new Gear("pistol", "gun", 4.0, Material.IRON_HOE, "rf_pistol", 4, 12, 32),
-            new Gear("smg", "gun", 5.2, Material.STONE_HOE, "rf_smg", 2.5, 3, 26),
+            new Gear("smg", "gun", 5.2, Material.STONE_HOE, "rf_smg", 1.7, 4, 26),
             new Gear("shotgun", "gun", 6.0, Material.GOLDEN_HOE, "rf_shotgun", 2.2, 22, 14),
             new Gear("rifle", "gun", 6.8, Material.DIAMOND_HOE, "rf_rifle", 7, 18, 48),
             new Gear("sniper", "gun", 7.8, Material.WOODEN_HOE, "rf_sniper", 15, 45, 90),
@@ -356,6 +356,8 @@ final class FactoryCombat implements Listener {
         double total = 0;
         for (Map.Entry<Player, Double> h : hits.entrySet()) {
             Player victim = h.getKey();
+            // every bullet counts: without this the half second after a hit swallowed most of a fast gun's shots
+            victim.setNoDamageTicks(0);
             victim.damage(h.getValue(), p);
             total += h.getValue();
             ty.world.spawnParticle(Particle.BLOCK, victim.getLocation().add(0, 1.2, 0), 12, 0.2, 0.3, 0.2, Material.REDSTONE_BLOCK.createBlockData());
@@ -444,12 +446,15 @@ final class FactoryCombat implements Listener {
         if (e.getEntity() instanceof Player victim) {
             if (allowed.contains(victim.getUniqueId())) {
                 e.setCancelled(false);
+                lastFight.put(victim.getUniqueId(), System.currentTimeMillis());
                 return;
             }
             if (e instanceof EntityDamageByEntityEvent ev) {
                 Player a = attacker(ev.getDamager());
                 if (a != null && pvp(a, victim)) {
                     e.setCancelled(false);
+                    lastFight.put(a.getUniqueId(), System.currentTimeMillis());
+                    lastFight.put(victim.getUniqueId(), System.currentTimeMillis());
                     if (raids.containsKey(victim.getUniqueId())) cancel(victim, "rf.raid.hit");
                     return;
                 }
@@ -478,7 +483,7 @@ final class FactoryCombat implements Listener {
         kp.cash += bounty;
         kp.add("bounties", 1);
         ty.dirty();
-        Lang.msg(k, "rf.bounty.owner", v.getName(), Tycoon.money(bounty));
+        Lang.msg(k, "rf.bounty.owner", Disguise.shown(v), Tycoon.money(bounty));
         Lang.msg(v, "rf.bounty.victim", Disguise.shown(k), Tycoon.money(bounty));
         Sfx.play(k, Sfx.LEVELUP, 0.7f, 1.4f);
     }
@@ -528,10 +533,17 @@ final class FactoryCombat implements Listener {
         if (secure) thief.setGlowing(true);
         thief.showTitle(Title.title(Text.mm(Lang.t(thief, "rf.raid.start.title")), Text.mm(Lang.t(thief, "rf.raid.start.sub", secure ? 20 : 8)),
                 Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(300))));
-        owner.showTitle(Title.title(Text.mm(Lang.t(owner, "rf.raid.alarm.title")), Text.mm(Lang.t(owner, "rf.raid.alarm.sub", thief.getName())),
+        owner.showTitle(Title.title(Text.mm(Lang.t(owner, "rf.raid.alarm.title")), Text.mm(Lang.t(owner, "rf.raid.alarm.sub", Disguise.shown(thief))),
                 Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(3), Duration.ofMillis(300))));
-        Lang.msg(owner, "rf.raid.alarm.chat", thief.getName());
+        Lang.msg(owner, "rf.raid.alarm.chat", Disguise.shown(thief));
     }
+
+    /** Hurt somebody or was hurt in the last 10 seconds, or in the middle of a raid: no teleporting out of it. */
+    boolean fighting(Player p) {
+        return raidUntil.containsKey(p.getUniqueId()) || System.currentTimeMillis() - lastFight.getOrDefault(p.getUniqueId(), 0L) < 10_000;
+    }
+
+    private final Map<UUID, Long> lastFight = new HashMap<>();
 
     boolean raiding(Player p, Tycoon.Site s) {
         Raid r = raids.get(p.getUniqueId());
@@ -550,7 +562,7 @@ final class FactoryCombat implements Listener {
         thief.setGlowing(false);
         Lang.msg(thief, key);
         Player owner = Bukkit.getPlayer(r.site.owner.id);
-        if (owner != null) Lang.msg(owner, "rf.raid.stopped", thief.getName());
+        if (owner != null) Lang.msg(owner, "rf.raid.stopped", Disguise.shown(thief));
     }
 
     void left(Player p) {
@@ -600,7 +612,7 @@ final class FactoryCombat implements Listener {
             t.playSound(t.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 0.6f, 0.8f + r.progress * 0.05f);
             Player owner = Bukkit.getPlayer(r.site.owner.id);
             if (owner != null) {
-                owner.sendActionBar(Text.mm(Lang.t(owner, "rf.raid.alarm.bar", t.getName(), r.need - r.progress)));
+                owner.sendActionBar(Text.mm(Lang.t(owner, "rf.raid.alarm.bar", Disguise.shown(t), r.need - r.progress)));
                 if (r.progress % 2 == 1) Sfx.play(owner, Sfx.F_ALARM, 0.8f, 1f);
             }
             if (r.progress >= r.need) {
@@ -703,7 +715,7 @@ final class FactoryCombat implements Listener {
         p.sendActionBar(Text.mm(Lang.t(p, "rf.gate.hack", hits, 15)));
         Player owner = Bukkit.getPlayer(s.owner.id);
         if (hits == 1 && owner != null) {
-            Lang.msg(owner, "rf.gate.attack", p.getName());
+            Lang.msg(owner, "rf.gate.attack", Disguise.shown(p));
             owner.playSound(owner.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 0.6f);
         }
         if (hits < 15) return;
@@ -712,7 +724,7 @@ final class FactoryCombat implements Listener {
         ty.world.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_OPEN, 1f, 0.7f);
         Lang.msg(p, "rf.gate.broken");
         if (owner != null) {
-            owner.showTitle(Title.title(Text.mm(Lang.t(owner, "rf.gate.broken.title")), Text.mm(Lang.t(owner, "rf.gate.broken.sub", p.getName())),
+            owner.showTitle(Title.title(Text.mm(Lang.t(owner, "rf.gate.broken.title")), Text.mm(Lang.t(owner, "rf.gate.broken.sub", Disguise.shown(p))),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(300))));
             owner.playSound(owner.getLocation(), Sound.BLOCK_BELL_USE, 1f, 0.8f);
         }
@@ -769,14 +781,14 @@ final class FactoryCombat implements Listener {
         p.playSound(p.getLocation(), Sound.ENTITY_ZOMBIE_ATTACK_IRON_DOOR, 0.5f, 1.4f);
         p.sendActionBar(Text.mm(Lang.t(p, "rf.def.door.hack", hits, 12)));
         Player owner = Bukkit.getPlayer(s.owner.id);
-        if (hits == 1 && owner != null) Lang.msg(owner, "rf.def.door.attack", p.getName());
+        if (hits == 1 && owner != null) Lang.msg(owner, "rf.def.door.attack", Disguise.shown(p));
         if (hits < 12) return;
         panelHits.remove(s.tag());
         doorOff.put(s.tag(), System.currentTimeMillis() + 60_000);
         ty.world.playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 1f, 0.8f);
         Lang.msg(p, "rf.def.door.off.thief");
         if (owner != null) {
-            Lang.msg(owner, "rf.def.door.off.owner", p.getName());
+            Lang.msg(owner, "rf.def.door.off.owner", Disguise.shown(p));
             owner.playSound(owner.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 1f, 0.8f);
         }
     }
@@ -830,7 +842,7 @@ final class FactoryCombat implements Listener {
             hurt(p, 6);
             p.sendActionBar(Text.mm(Lang.t(p, "rf.def.trap")));
             Player owner = Bukkit.getPlayer(s.owner.id);
-            if (owner != null) Lang.msg(owner, "rf.def.trap.owner", p.getName());
+            if (owner != null) Lang.msg(owner, "rf.def.trap.owner", Disguise.shown(p));
         }
     }
 }

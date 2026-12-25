@@ -130,7 +130,7 @@ final class FactoryPolice implements Listener {
             if (victim != null && back >= 1) {
                 victim.vault += back;
                 Player vp = Bukkit.getPlayer(victim.id);
-                if (vp != null) Lang.msg(vp, "rf.police.returned", Tycoon.money(back), v.getName());
+                if (vp != null) Lang.msg(vp, "rf.police.returned", Tycoon.money(back), Disguise.shown(v));
             }
             o.carried -= back;
             Lang.msg(v, "rf.police.caught", Tycoon.money(back));
@@ -142,13 +142,15 @@ final class FactoryPolice implements Listener {
                 Tycoon.Profile kp = ty.profile(k.getUniqueId());
                 double paid = Math.min(o.cash, o.bounty);
                 o.cash -= paid;
-                kp.cash += o.bounty;
+                // the town adds a little when the thief is broke - never the whole bounty, or friends would print money with it
+                paid += Math.min(o.bounty - paid, 500 + ty.income(kp) * 120);
+                kp.cash += paid;
                 kp.add("hunted", 1);
                 ty.gangs.addPoints(k.getUniqueId(), 15);
-                k.showTitle(Title.title(Text.mm(Lang.t(k, "rf.wanted.got.title")), Text.mm(Lang.t(k, "rf.wanted.got.sub", v.getName(), Tycoon.money(o.bounty))),
+                k.showTitle(Title.title(Text.mm(Lang.t(k, "rf.wanted.got.title")), Text.mm(Lang.t(k, "rf.wanted.got.sub", Disguise.shown(v), Tycoon.money(paid))),
                         Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(3), Duration.ofMillis(400))));
                 Sfx.play(k, Sfx.ACHIEVEMENT, 1f, 1.3f);
-                for (Player x : ty.world.getPlayers()) Lang.msg(x, "rf.wanted.caught.all", Disguise.shown(k), Disguise.shown(v), Tycoon.money(o.bounty));
+                for (Player x : ty.world.getPlayers()) Lang.msg(x, "rf.wanted.caught.all", Disguise.shown(k), Disguise.shown(v), Tycoon.money(paid));
                 end(v, o);
             } else if (police) {
                 for (Player x : ty.world.getPlayers()) Lang.msg(x, "rf.wanted.police.all", Disguise.shown(v));
@@ -235,7 +237,7 @@ final class FactoryPolice implements Listener {
         for (Player x : ty.world.getPlayers()) {
             Tycoon.Profile o = ty.profiles.get(x.getUniqueId());
             if (o == null || !wanted(o) || slot > 25) continue;
-            var it = Items.make(org.bukkit.Material.PLAYER_HEAD, "<red><bold>🚨 " + x.getName(), Lang.lines(p, "rf.wanted.menu.line", Tycoon.money(o.bounty), o.heat,
+            var it = Items.make(org.bukkit.Material.PLAYER_HEAD, "<red><bold>🚨 " + Disguise.shown(x), Lang.lines(p, "rf.wanted.menu.line", Tycoon.money(o.bounty), o.heat,
                     ty.siteAt(x.getLocation()) == null ? Lang.t(p, "rf.wanted.where.street") : Lang.t(p, "rf.wanted.where.factory")));
             if (it.getItemMeta() instanceof org.bukkit.inventory.meta.SkullMeta sm) {
                 Heads.owner(sm, x);
@@ -256,8 +258,8 @@ final class FactoryPolice implements Listener {
     void district(int d) {
         for (Car c : cars) if (c.district == d) return;
         double x0 = d * Tycoon.DISTRICT;
-        cars.add(new Car(d, 8.5, x0 - 220, x0 + 220, x0 - 60));
-        cars.add(new Car(d, -100.5, x0 - 220, x0 + 220, x0 + 80));
+        cars.add(new Car(d, 7.0, x0 - 220, x0 + 220, x0 - 60));
+        cars.add(new Car(d, -101.0, x0 - 220, x0 + 220, x0 + 80));
     }
 
     private boolean districtActive(int d) {
