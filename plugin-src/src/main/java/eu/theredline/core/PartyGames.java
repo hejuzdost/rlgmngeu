@@ -51,8 +51,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Party Games: a game of ten quick microgames picked at random from {@link Micro}. Every microgame ranks the players and gives
- * points (5, 3, 2, everyone else 1; nothing for no score at all); most points at the end wins. All microgames are built by code in
+ * Party Games: a game of ten quick microgames picked at random from {@link Micro} (no two alike, none from the last game).
+ * Every microgame ranks the players and gives points (5, 3, 2, everyone else 1; nothing for no score at all), the last one
+ * twice as many; most points at the end wins. All microgames are built by code in
  * the same arena (x/z -21..21 around y 100), which is cleared in between; players who are out watch from
  * the gallery around it.
  */
@@ -60,7 +61,7 @@ public final class PartyGames implements Arena {
     public static final int MIN = 2, MAX = 16, ROUNDS = 10;
     public static final String WORLD = "partygames";
     static final int Y = 100;
-    private static final int R = 21, GALLERY = 26, TNT_FUSE = 10 * 20;
+    private static final int R = 21, GALLERY = 26, TNT_FUSE = 10 * 20, INTRO = 110;
 
     public static boolean isWorld(String name) {
         return name.equals(WORLD) || name.startsWith(WORLD + "_");
@@ -72,24 +73,43 @@ public final class PartyGames implements Arena {
         RACE(Material.GOLDEN_BOOTS, 80, false), ARCHERY(Material.BOW, 40, false), ANVILS(Material.ANVIL, 50, true),
         COLORS(Material.WHITE_WOOL, 60, true), DECAY(Material.SAND, 60, true), MINING(Material.IRON_PICKAXE, 45, false),
         SNOWBALLS(Material.SNOWBALL, 40, false),
-        TOWER(Material.LADDER, 50, false), MAZE(Material.OAK_LEAVES, 45, false), INFECTION(Material.ZOMBIE_HEAD, 60, true),
+        TOWER(Material.LADDER, 50, false), MAZE(Material.OAK_LEAVES, 45, false), INFECTION(Material.ZOMBIE_HEAD, 60, true, 3),
         // these are played by PartyMicros
         LAVA(Material.LAVA_BUCKET, 75, true), SWING(Material.END_ROD, 70, true), FIRE(Material.FLINT_AND_STEEL, 65, true),
         THINICE(Material.PACKED_ICE, 60, true), ROAD(Material.MINECART, 60, false), WAVE(Material.ORANGE_STAINED_GLASS, 70, true),
         BOXING(Material.RED_WOOL, 60, true), FLAG(Material.RED_BANNER, 60, false), HUNTER(Material.BOW, 60, false),
-        BLIND(Material.BLACK_CONCRETE, 60, true), PAINT(Material.MAGENTA_DYE, 45, false), EGGS(Material.EGG, 45, false),
+        BLIND(Material.BLACK_CONCRETE, 60, true, 3), PAINT(Material.MAGENTA_DYE, 45, false), EGGS(Material.EGG, 45, false),
         FISHING(Material.FISHING_ROD, 60, false), MEMORY(Material.PAINTING, 90, true),
-        BLOCKS(Material.GRASS_BLOCK, 60, false);
+        BLOCKS(Material.GRASS_BLOCK, 60, false),
+        // and these by PartyTricks
+        SIMON(Material.BELL, 60, false), SUGAR(Material.SUGAR, 75, false), MOLES(Material.BROWN_WOOL, 45, false),
+        DIVE(Material.TARGET, 50, false), SUMS(Material.WRITABLE_BOOK, 60, false), LASERS(Material.REDSTONE_LAMP, 60, true),
+        STARS(Material.SLIME_BLOCK, 45, false), TUG(Material.LEAD, 40, false), DODGE(Material.SNOWBALL, 75, true),
+        HOARD(Material.GOLD_NUGGET, 60, false), ORDERS(Material.SMOKER, 60, false), SNAKE(Material.LIME_CONCRETE, 60, true),
+        WIND(Material.WIND_CHARGE, 65, true), FOOTBALL(Material.WHITE_WOOL, 80, false), SHAFT(Material.IRON_SHOVEL, 45, false);
+
+        /** Games that play much the same: at most one of each group in a game. */
+        private static final List<Set<Micro>> ALIKE = List.of(Set.of(DECAY, THINICE), Set.of(COLORS, BLOCKS), Set.of(DIAMONDS, EGGS, MAZE),
+                Set.of(SUMO, BOXING), Set.of(FIRE, LASERS), Set.of(ANIMALS, MOLES), Set.of(SNOWBALLS, DODGE), Set.of(MINING, SHAFT), Set.of(TOWER, LAVA));
+
+        boolean trick() { return ordinal() >= SIMON.ordinal(); }
 
         final Material icon;
         final int seconds;
         /** Last one standing (true) or most points (false). */
         final boolean elimination;
+        /** Not much of a game with fewer players than this. */
+        final int players;
 
         Micro(Material icon, int seconds, boolean elimination) {
+            this(icon, seconds, elimination, MIN);
+        }
+
+        Micro(Material icon, int seconds, boolean elimination, int players) {
             this.icon = icon;
             this.seconds = seconds;
             this.elimination = elimination;
+            this.players = players;
         }
 
         String key() {
@@ -118,6 +138,9 @@ public final class PartyGames implements Arena {
     /** Still in the current microgame, and the order they went out (first out first). */
     final Set<UUID> in = new LinkedHashSet<>();
     private final List<UUID> outOrder = new ArrayList<>(), finished = new ArrayList<>();
+    /** How far each one got before going out (who goes in the same moment ranks the same), and when the last one went. */
+    private final Map<UUID, Integer> outRank = new HashMap<>();
+    private int lastOut, lastRank;
     private final Set<UUID> tnt = new LinkedHashSet<>();
     private final Map<Lang.Language, BossBar> bars = new EnumMap<>(Lang.Language.class);
     /** The waiting room's bar: how many wait, the countdown, or that a game is on. */
@@ -129,10 +152,19 @@ public final class PartyGames implements Arena {
     private int roundIndex, tntFuse, startedWith;
     Micro micro;
     private final PartyMicros extras;
+    final PartyTricks tricks;
+    /** What the last game played: something else comes first now. */
+    private final Set<Micro> recent = new LinkedHashSet<>();
     /** Set by an admin: the next game plays exactly these. */
     private final List<Micro> forced = new ArrayList<>();
     /** Colours: the step of the current cycle and ticks left in it; the colour called. */
     private int cycle, cycleTicks, called;
+    /** Sprint: past the door in the middle, a fall goes back only there. */
+    private final Set<UUID> middle = new LinkedHashSet<>();
+    /** Hot TNT: who has just got rid of it can't be given it back at once (until this tick). */
+    private final Map<UUID, Integer> tntSafe = new HashMap<>();
+    /** Snowballs: who is leading and glows, a hit on them counts twice. */
+    private UUID leader;
     /** Mizející podlaha: blocks that go (packed x/y/z) and when. */
     private final Map<Long, Integer> decaying = new HashMap<>();
     /** Catching animals: what each living animal is worth. */
@@ -148,6 +180,7 @@ public final class PartyGames implements Arena {
         this.id = id;
         this.dropKey = new NamespacedKey(plugin, "pg_drop");
         this.extras = new PartyMicros(this, rnd);
+        this.tricks = new PartyTricks(this, rnd);
         for (Lang.Language l : Lang.Language.values()) {
             bars.put(l, BossBar.bossBar(Component.empty(), 1f, BossBar.Color.PURPLE, BossBar.Overlay.PROGRESS));
             queueBars.put(l, BossBar.bossBar(Component.empty(), 0f, BossBar.Color.PINK, BossBar.Overlay.PROGRESS));
@@ -191,7 +224,7 @@ public final class PartyGames implements Arena {
     public boolean inQueue(Player p) { return queue.contains(p.getUniqueId()); }
     public boolean isPlaying(Player p) { return playing.contains(p.getUniqueId()) || late.contains(p.getUniqueId()); }
     public int playingCount() { return queue.size() + playing.size() + late.size(); }
-    @Override public boolean joinsLate() { return !open() && phase != Phase.END && playing.size() + late.size() < MAX; }
+    @Override public boolean joinsLate() { return !open() && phase != Phase.END && roundIndex < plan.size() - 1 && playing.size() + late.size() < MAX; }
     public String mapName() { return "Party Arena"; }
 
     public boolean isArena(World w) {
@@ -300,6 +333,7 @@ public final class PartyGames implements Arena {
         tnt.remove(u);
         bars.values().forEach(p::hideBossBar);
         p.setGlowing(false);
+        for (var fx : p.getActivePotionEffects()) p.removePotionEffect(fx.getType());
         plugin.lobby().sendToLobby(p, true);
     }
 
@@ -312,7 +346,8 @@ public final class PartyGames implements Arena {
 
     public List<String> board(Player p) {
         List<String> l = new ArrayList<>();
-        l.add(Lang.t(p, "pg.sb.round", Math.min(roundIndex + 1, ROUNDS), ROUNDS));
+        int rounds = Math.max(1, plan.size());
+        l.add(Lang.t(p, "pg.sb.round", Math.min(roundIndex + 1, rounds), rounds));
         if (micro != null) l.add(Lang.t(p, "pg.sb.micro", Lang.t(p, micro.key())));
         l.add(Lang.t(p, "pg.sb.points", points.getOrDefault(p.getUniqueId(), 0)));
         l.add("");
@@ -456,6 +491,7 @@ public final class PartyGames implements Arena {
                     }
                     String f = (x + z & 1) == 0 ? "lime_concrete" : "green_concrete";
                     if (x <= -18 || x >= 18) f = "gold_block";
+                    else if (x == 0) f = "yellow_concrete";
                     else if (x == -16) f = z <= -1 ? "lime_terracotta" : null;
                     else if (x == -15 || x == -13 || x == -11) f = null;
                     else if (x == -14) f = z >= 1 ? "lime_terracotta" : null;
@@ -515,7 +551,7 @@ public final class PartyGames implements Arena {
                     put(x, Y - 3, z, "bedrock");
                     for (int y = Y - 2; y <= Y; y++) {
                         int r = rnd.nextInt(100);
-                        put(x, y, z, r < 3 ? "diamond_ore" : r < 9 ? "gold_ore" : r < 20 ? "iron_ore" : r < 38 ? "coal_ore" : "stone");
+                        put(x, y, z, rnd.nextInt(70) == 0 ? "tnt" : r < 3 ? "diamond_ore" : r < 9 ? "gold_ore" : r < 20 ? "iron_ore" : r < 38 ? "coal_ore" : "stone");
                     }
                 }
             }
@@ -536,10 +572,11 @@ public final class PartyGames implements Arena {
                     put(b, y, a, "barrier");
                 }
                 for (int y = Y + 1; y <= Y + TOWER_STEPS; y++) put(0, y, 0, "quartz_pillar");
-                for (int i = 0; i < TOWER_STEPS; i++) {
-                    double a = Math.toRadians(i * 30);
+                // two stairs opposite each other, so they don't all queue for one step
+                for (int i = 0; i < TOWER_STEPS; i++) for (int s = 0; s < 2; s++) {
+                    double a = Math.toRadians(i * 30 + s * 180);
                     int x = (int) Math.round(Math.cos(a) * 4), z = (int) Math.round(Math.sin(a) * 4);
-                    put(x, Y + 1 + i, z, WOOL[i % WOOL.length] + "_concrete");
+                    put(x, Y + 1 + i, z, WOOL[(i + s * 3) % WOOL.length] + "_concrete");
                 }
                 int top = Y + TOWER_STEPS + 1;
                 for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) put(x, top, z, "gold_block");
@@ -552,7 +589,7 @@ public final class PartyGames implements Arena {
                     for (int dx = 0; dx <= 1; dx++) for (int dz = 0; dz <= 1; dz++) for (int y = Y + 1; y <= Y + 3; y++) put(x + dx, y, z + dz, "nether_bricks");
                 }
             }
-            default -> extras.build(m);
+            default -> { if (m.trick()) tricks.build(m); else extras.build(m); }
         }
     }
 
@@ -680,7 +717,7 @@ public final class PartyGames implements Arena {
                 inv.setItem(0, pick);
             }
             case SNOWBALLS -> inv.setItem(0, new ItemStack(Material.SNOWBALL, 16));
-            default -> extras.kit(p);
+            default -> { if (micro.trick()) tricks.kit(p); else extras.kit(p); }
         }
     }
 
@@ -706,16 +743,21 @@ public final class PartyGames implements Arena {
                 if (--ticks <= 0) begin();
             }
             case INTRO -> {
-                if (--ticks <= 0) run();
+                if (--ticks <= 0) { run(); return; }
+                // the second half of the rules, and three ticks of the clock before it starts
+                if (ticks == INTRO / 2) for (Player p : online(playing)) explain(p, 1);
+                if (ticks <= 60 && ticks % 20 == 0) for (Player p : online(playing)) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.2f);
             }
             case RUN -> {
                 runTick();
                 float left = Math.max(0f, ticks / (float) (micro.seconds * 20));
                 bars.values().forEach(b -> b.progress(left));
-                if (ticks % 20 == 0) bars.forEach((l, b) -> b.name(Text.mm(Lang.t(l, "pg.bar", Lang.t(l, micro.key()), roundIndex + 1, ROUNDS, ticks / 20))));
+                if (ticks % 20 == 0) bars.forEach((l, b) -> b.name(Text.mm(Lang.t(l, "pg.bar", Lang.t(l, micro.key()), roundIndex + 1, plan.size(), ticks / 20))));
                 // infection plays until the last survivor is caught (with two players there is one from the start)
                 if (--ticks <= 0 || (micro.elimination && micro != Micro.INFECTION && in.size() <= 1 && playing.size() > 1) || in.isEmpty()
-                        || finishLine() && finished.size() >= Math.min(3, playing.size())) endMicro(true);
+                        || finishLine() && finished.size() >= Math.min(3, playing.size()) || tricks.done()
+                        // everybody else has gone home
+                        || playing.size() + late.size() < Math.min(2, startedWith)) endMicro(true);
             }
             case OUTRO -> {
                 if (--ticks <= 0) {
@@ -741,9 +783,7 @@ public final class PartyGames implements Arena {
         updateQueueBar();
         startedWith = playing.size();
         plan.clear();
-        List<Micro> all = new ArrayList<>(List.of(Micro.values()));
-        Collections.shuffle(all, rnd);
-        plan.addAll(forced.isEmpty() ? all.subList(0, ROUNDS) : forced);
+        plan.addAll(forced.isEmpty() ? pick() : forced);
         forced.clear();
         roundIndex = 0;
         for (Player p : online(playing)) {
@@ -757,6 +797,40 @@ public final class PartyGames implements Arena {
         intro();
     }
 
+    /**
+     * The ten of this game: none that needs more players, no two alike, nothing from the last game while there is anything
+     * else, and never more than two eliminations in a row (or those who are out early would mostly watch).
+     */
+    private List<Micro> pick() {
+        List<Micro> all = new ArrayList<>(List.of(Micro.values()));
+        all.removeIf(m -> m.players > playing.size() && playing.size() >= MIN);
+        Collections.shuffle(all, rnd);
+        all.sort(java.util.Comparator.comparing(recent::contains));
+        List<Micro> ten = new ArrayList<>();
+        for (Micro m : all) {
+            if (ten.size() >= ROUNDS || Micro.ALIKE.stream().anyMatch(s -> s.contains(m) && ten.stream().anyMatch(s::contains))) continue;
+            if (!m.elimination || ten.stream().filter(o -> o.elimination).count() < ROUNDS / 2) ten.add(m);
+        }
+        recent.clear();
+        recent.addAll(ten);
+        for (int tries = 0; tries < 100; tries++) {
+            boolean fine = true;
+            for (int i = 2; i < ten.size(); i++) fine &= !(ten.get(i).elimination && ten.get(i - 1).elimination && ten.get(i - 2).elimination);
+            if (fine) break;
+            Collections.shuffle(ten, rnd);
+        }
+        return ten;
+    }
+
+    private boolean last() { return plan.size() > 1 && roundIndex == plan.size() - 1; }
+
+    /** The name of the game and one sentence of its rules (the whole text doesn't fit on the screen, it is in the chat). */
+    private void explain(Player p, int part) {
+        String[] how = Lang.t(p, micro.key() + ".how").split("(?<=[.!?]) ", 3);
+        p.showTitle(Title.title(Text.mm((last() ? "<red><bold>×2 " : "") + "<gold><bold>" + Lang.t(p, micro.key())), Text.mm("<white>" + how[Math.min(part, how.length - 1)]),
+                Title.Times.times(Duration.ofMillis(part == 0 ? 200 : 0), Duration.ofMillis(3000), Duration.ofMillis(300))));
+    }
+
     /** The next microgame: built, everyone placed, its name and how it works on screen. */
     private void intro() {
         // who joined during the last microgame plays from now on
@@ -768,11 +842,17 @@ public final class PartyGames implements Arena {
         halfway.clear();
         micro = plan.get(roundIndex);
         phase = Phase.INTRO;
-        ticks = 80;
+        ticks = INTRO;
         extras.reset();
-        build(micro);
+        tricks.reset();
         score.clear();
+        build(micro);
         in.clear();
+        outRank.clear();
+        lastOut = lastRank = 0;
+        middle.clear();
+        tntSafe.clear();
+        leader = null;
         outOrder.clear();
         finished.clear();
         tnt.clear();
@@ -788,11 +868,11 @@ public final class PartyGames implements Arena {
             p.setGlowing(false);
             p.getInventory().setHelmet(null);
             for (var e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
-            p.setGameMode(micro == Micro.SPLEEF || micro == Micro.MINING ? GameMode.SURVIVAL : GameMode.ADVENTURE);
+            p.setGameMode(micro == Micro.SPLEEF || micro == Micro.MINING || micro == Micro.MOLES || micro == Micro.SHAFT ? GameMode.SURVIVAL : GameMode.ADVENTURE);
             p.setFallDistance(0);
-            p.teleport(spawn(i, ps.size()));
-            p.showTitle(Title.title(Text.mm("<gold><bold>" + Lang.t(p, micro.key())), Text.mm(Lang.t(p, micro.key() + ".how")),
-                    Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(3200), Duration.ofMillis(400))));
+            p.teleport(spawn(p, i, ps.size()));
+            explain(p, 0);
+            if (last()) Lang.msg(p, "pg.double");
             Lang.msg(p, "pg.next", roundIndex + 1, plan.size(), Lang.t(p, micro.key()), Lang.t(p, micro.key() + ".how"));
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 1.2f);
         }
@@ -802,17 +882,17 @@ public final class PartyGames implements Arena {
         });
     }
 
-    private Location spawn(int i, int n) {
+    private Location spawn(Player p, int i, int n) {
         if (micro == Micro.RACE) return new Location(world, -19.5, Y + 1, -2 + (i % 5) + 0.5, -90, 0);
         if (micro == Micro.MAZE) return mazeCell();
-        Location special = extras.spawn(i, n);
+        Location special = micro.trick() ? tricks.spawn(p, i, n) : extras.spawn(i, n);
         if (special != null) return special;
         double r = switch (micro) {
             case SUMO -> 5.5;
             case HILL -> 10;
             case ARCHERY -> 3;
             case TOWER -> 6.5;
-            default -> extras.radius() > 0 ? extras.radius() : 9;
+            default -> Math.max(extras.radius(), tricks.radius()) > 0 ? Math.max(extras.radius(), tricks.radius()) : 9;
         };
         double a = Math.PI * 2 * i / Math.max(1, n);
         int x = (int) Math.round(Math.cos(a) * r), z = (int) Math.round(Math.sin(a) * r);
@@ -833,13 +913,14 @@ public final class PartyGames implements Arena {
         }
         if (micro == Micro.ANIMALS) for (int i = animalCap(); i > 0; i--) animal();
         if (micro == Micro.TNT) { tntFuse = TNT_FUSE; pickTnt(); }
-        if (micro == Micro.ARCHERY) for (int i = 0; i < 10; i++) newTarget();
+        if (micro == Micro.ARCHERY) for (int i = 8 + playing.size() / 2; i > 0; i--) newTarget();
         if (micro == Micro.COLORS) cycleTicks = 60;
         if (micro == Micro.MAZE) {
             for (int i = 0; i < 30; i++) drop(mazeCell().add(0, 0.3, 0), Material.GOLD_NUGGET);
             for (int i = 0; i < 6; i++) drop(mazeCell().add(0, 0.3, 0), Material.GOLD_INGOT);
         }
         extras.run();
+        tricks.run();
         if (micro == Micro.INFECTION) {
             List<UUID> list = new ArrayList<>(in);
             Collections.shuffle(list, rnd);
@@ -852,15 +933,38 @@ public final class PartyGames implements Arena {
         return micro == Micro.DECAY ? Y - 9 : Y - 3;
     }
 
-    /** Race and tower: the first ones over the line or on top. */
+    /** The races: the first ones over the line, on top or at the bottom. */
     private boolean finishLine() {
-        return micro == Micro.RACE || micro == Micro.TOWER;
+        return micro == Micro.RACE || micro == Micro.TOWER || micro == Micro.SUGAR || micro == Micro.SHAFT;
+    }
+
+    boolean finished(Player p) { return finished.contains(p.getUniqueId()); }
+
+    /** Over the line: up to the gallery, and the others have not much time left. */
+    void finish(Player p) {
+        if (finished.contains(p.getUniqueId())) return;
+        finished.add(p.getUniqueId());
+        for (Player o : online(playing)) Lang.msg(o, "pg.race.finish", Disguise.shown(p), finished.size());
+        Sfx.play(p, Sfx.ACHIEVEMENT, 0.8f, 1.4f);
+        p.getInventory().clear();
+        p.setGameMode(GameMode.ADVENTURE);
+        p.teleport(gallery());
+        p.setFallDistance(0);
+        ticks = Math.min(ticks, 25 * 20);
+    }
+
+    /** Remembers when somebody went out. Out in the same moment is the same place; {@code apart}: one by one even so. */
+    private void wentOut(UUID u, boolean apart) {
+        if (outOrder.isEmpty() || apart || lastOut - ticks > 5) lastRank = outOrder.size();
+        lastOut = ticks;
+        outOrder.add(u);
+        outRank.put(u, lastRank);
     }
 
     /** Infection: the player turns into a zombie and hunts the others (counted as out, but plays on). */
     private void infect(Player p, Player by) {
         if (p == null || !in.remove(p.getUniqueId())) return;
-        outOrder.add(p.getUniqueId());
+        wentOut(p.getUniqueId(), false);
         p.getInventory().setHelmet(new ItemStack(Material.ZOMBIE_HEAD));
         p.setGlowing(true);
         p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SPEED, 20 * 120, 0, false, false));
@@ -880,8 +984,10 @@ public final class PartyGames implements Arena {
             case 0 -> {
                 called = tiles[rnd.nextInt(23)][rnd.nextInt(23)];
                 cycleTicks = Math.max(15, 60 - (cycle / 3) * 10);
+                // later the word is written in another colour: the word is what counts
+                String ink = WOOL_TAGS[cycle >= 12 ? rnd.nextInt(WOOL.length) : called];
                 for (Player p : online(playing)) {
-                    p.showTitle(Title.title(Text.mm(WOOL_TAGS[called] + "<bold>" + Lang.t(p, "bp.color." + WOOL_KEYS[called]).toUpperCase()), Component.empty(),
+                    p.showTitle(Title.title(Text.mm(ink + "<bold>" + Lang.t(p, "bp.color." + WOOL_KEYS[called]).toUpperCase()), Component.empty(),
                             Title.Times.times(Duration.ZERO, Duration.ofMillis(cycleTicks * 50L), Duration.ofMillis(200))));
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 2f);
                     if (in.contains(p.getUniqueId())) for (int i = 0; i < 9; i++)
@@ -999,14 +1105,14 @@ public final class PartyGames implements Arena {
                 if (micro == Micro.RACE) {
                     // a fall: back to the line they last started from
                     boolean back = halfway.contains(p.getUniqueId());
-                    p.teleport(new Location(world, back ? 19.5 : -19.5, Y + 1, Math.max(-1.5, Math.min(2.5, p.getLocation().getZ())), back ? 90 : -90, 0));
+                    p.teleport(new Location(world, middle.contains(p.getUniqueId()) ? 0.5 : back ? 19.5 : -19.5, Y + 1, Math.max(-1.5, Math.min(2.5, p.getLocation().getZ())), back ? 90 : -90, 0));
                     p.setFallDistance(0);
                     p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 0.6f, 1f);
                 } else if (micro == Micro.TOWER) {
                     // a tower has no way down but the ground: start the climb again
                     p.teleport(new Location(world, 6.5, Y + 1, 0.5, 90, 0));
                     p.setFallDistance(0);
-                } else if (!extras.fall(p)) out(p);
+                } else if (!(micro.trick() ? tricks.fall(p) : extras.fall(p))) out(p);
             }
         }
         switch (micro) {
@@ -1027,7 +1133,7 @@ public final class PartyGames implements Arena {
                     for (Player p : top) {
                         score.merge(p.getUniqueId(), top.size() == 1 ? 2 : 1, Integer::sum);
                         Sfx.play(p, Sfx.COIN, 0.4f, top.size() == 1 ? 1.9f : 1.6f);
-                        p.sendActionBar(Text.mm(Lang.t(p, "pg.hill.score", score.get(p.getUniqueId()))));
+                        p.sendActionBar(Text.mm(Lang.t(p, top.size() == 1 ? "pg.hill.alone" : "pg.hill.score", score.get(p.getUniqueId()))));
                     }
                 }
             }
@@ -1035,8 +1141,8 @@ public final class PartyGames implements Arena {
                 // the rain follows the number of players (two used to wade through hundreds); the last 10 s pour
                 boolean rush = ticks < 200;
                 if (ticks % 6 == 0 && world.getEntitiesByClass(Item.class).size() < 150) for (int i = (1 + playing.size() / 4) * (rush ? 2 : 1); i > 0; i--) {
-                    boolean emerald = rnd.nextInt(rush ? 4 : 10) == 0;
-                    ItemStack it = new ItemStack(emerald ? Material.EMERALD : Material.DIAMOND);
+                    boolean emerald = rnd.nextInt(rush ? 4 : 10) == 0, coal = !emerald && rnd.nextInt(7) == 0;
+                    ItemStack it = new ItemStack(emerald ? Material.EMERALD : coal ? Material.COAL : Material.DIAMOND);
                     it.editMeta(meta -> meta.getPersistentDataContainer().set(dropKey, PersistentDataType.STRING, UUID.randomUUID().toString()));
                     Location at = new Location(world, rnd.nextInt(21) - 10 + 0.5, Y + 8, rnd.nextInt(21) - 10 + 0.5);
                     world.dropItem(at, it, d -> {
@@ -1045,11 +1151,18 @@ public final class PartyGames implements Arena {
                         d.setGlowing(emerald);
                     });
                 }
+                // coal doesn't stay lying about for ever, or in the end there would be no way through
+                if (ticks % 20 == 0) for (Item it : world.getEntitiesByClass(Item.class)) if (it.getItemStack().getType() == Material.COAL && it.getTicksLived() > 160) it.remove();
+            }
+            case INFECTION -> {
+                // the last zombie left the game: somebody else is one now
+                if (in.size() > 1 && playing.stream().allMatch(in::contains)) infect(Bukkit.getPlayer(new ArrayList<>(in).get(rnd.nextInt(in.size()))), null);
             }
             case COLORS -> colorsTick();
             case DECAY -> decayTick();
             case ANVILS -> anvilsTick();
             case SNOWBALLS -> {
+                if (ticks % 20 == 0) leader();
                 if (ticks % 40 == 0) for (Player p : online(in)) {
                     ItemStack s = p.getInventory().getItem(0);
                     if (s == null || s.getType() != Material.SNOWBALL || s.getAmount() < 16) p.getInventory().setItem(0, new ItemStack(Material.SNOWBALL, 16));
@@ -1062,33 +1175,34 @@ public final class PartyGames implements Arena {
                     // the highest step reached ranks those who don't make it
                     score.merge(p.getUniqueId(), (int) (l.getY() - Y), Math::max);
                     if (finished.contains(p.getUniqueId()) || l.getY() < top - 0.3 || Math.abs(l.getX()) > 3 || Math.abs(l.getZ()) > 3) continue;
-                    finished.add(p.getUniqueId());
-                    for (Player o : online(playing)) Lang.msg(o, "pg.race.finish", Disguise.shown(p), finished.size());
-                    Sfx.play(p, Sfx.ACHIEVEMENT, 0.8f, 1.4f);
-                    p.teleport(gallery());
+                    finish(p);
                 }
             }
             case RACE -> {
                 for (Player p : online(in)) {
                     UUID u = p.getUniqueId();
                     if (finished.contains(u)) continue;
+                    double at = p.getLocation().getX();
+                    if (at < 18 && p.getLocation().getY() > Y + 0.9 && (halfway.contains(u) ? at <= 0.9 : at >= 0.1) && middle.add(u)) Sfx.play(p, Sfx.PK_CHECKPOINT, 0.6f, 1.2f);
                     if (!halfway.contains(u)) {
                         if (p.getLocation().getX() >= 18) {
                             halfway.add(u);
+                            middle.remove(u);
                             p.showTitle(Title.title(Component.empty(), Text.mm(Lang.t(p, "pg.race.half")), Title.Times.times(Duration.ZERO, Duration.ofMillis(1200), Duration.ofMillis(300))));
                             Sfx.play(p, Sfx.COIN, 0.8f, 1.4f);
                         }
                         continue;
                     }
                     if (p.getLocation().getX() > -18) continue;
-                    finished.add(p.getUniqueId());
-                    score.put(p.getUniqueId(), 100 - finished.size());
-                    for (Player o : online(playing)) Lang.msg(o, "pg.race.finish", Disguise.shown(p), finished.size());
-                    Sfx.play(p, Sfx.ACHIEVEMENT, 0.8f, 1.4f);
-                    p.teleport(gallery());
+                    finish(p);
                 }
             }
             case TNT -> {
+                // whoever had it went home
+                if (tnt.isEmpty() && in.size() > 1) {
+                    tntFuse = TNT_FUSE;
+                    pickTnt();
+                }
                 if (--tntFuse <= 0) {
                     for (UUID u : new ArrayList<>(tnt)) {
                         Player p = Bukkit.getPlayer(u);
@@ -1105,8 +1219,23 @@ public final class PartyGames implements Arena {
                     if (tntFuse <= 60) for (Player p : online(tnt)) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 2f);
                 }
             }
-            default -> extras.tick();
+            default -> { if (micro.trick()) tricks.tick(); else extras.tick(); }
         }
+    }
+
+    /** Snowballs: the one player with the most points glows. */
+    private void leader() {
+        int best = in.stream().mapToInt(u -> score.getOrDefault(u, 0)).max().orElse(0);
+        List<UUID> top = in.stream().filter(u -> score.getOrDefault(u, 0) == best).toList();
+        UUID now = best > 0 && top.size() == 1 ? top.getFirst() : null;
+        if (Objects.equals(now, leader)) return;
+        Player was = leader == null ? null : Bukkit.getPlayer(leader), is = now == null ? null : Bukkit.getPlayer(now);
+        if (was != null) was.setGlowing(false);
+        if (is != null) {
+            is.setGlowing(true);
+            is.sendActionBar(Text.mm(Lang.t(is, "pg.snow.lead")));
+        }
+        leader = now;
     }
 
     /** Animals in the pen at once: more with more players. */
@@ -1192,7 +1321,8 @@ public final class PartyGames implements Arena {
     void out(Player p) {
         UUID u = p.getUniqueId();
         if (!in.remove(u)) return;
-        outOrder.add(u);
+        // in the lava the lowest are put out first, one after another
+        wentOut(u, micro == Micro.LAVA);
         if (tnt.contains(u)) takeTnt(p);
         p.getInventory().clear();
         p.setFireTicks(0);
@@ -1202,6 +1332,8 @@ public final class PartyGames implements Arena {
         p.teleport(gallery());
         p.setFallDistance(0);
         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_HURT, 1f, 1f);
+        p.showTitle(Title.title(Text.mm("<red><bold>" + Lang.t(p, "pg.out.title")), Text.mm(Lang.t(p, "pg.out.sub", in.size() + 1)),
+                Title.Times.times(Duration.ZERO, Duration.ofMillis(1400), Duration.ofMillis(300))));
         for (Player o : online(playing)) Lang.msg(o, "pg.out", Disguise.shown(p), in.size());
     }
 
@@ -1213,13 +1345,15 @@ public final class PartyGames implements Arena {
         for (Player p : online(tnt)) takeTnt(p);
         tnt.clear();
         extras.end();
+        tricks.end();
         // ranking: the score (catches, seconds, race place) or how long they stayed in
         List<UUID> rank = new ArrayList<>(playing);
         Map<UUID, Integer> key = new HashMap<>();
         for (UUID u : rank) {
             int k;
             // infection: who infected others ranks higher among the infected
-            if (micro.elimination) k = in.contains(u) ? 1000 : outOrder.indexOf(u) + (micro == Micro.INFECTION || micro == Micro.BLIND ? 2 * score.getOrDefault(u, 0) : 0);
+            if (micro == Micro.DODGE) k = tricks.rank(u, in.contains(u), outRank.getOrDefault(u, 0));
+            else if (micro.elimination) k = in.contains(u) ? 1000 : outRank.getOrDefault(u, 0) + (micro == Micro.INFECTION || micro == Micro.BLIND ? 2 * score.getOrDefault(u, 0) : 0);
             else if (finishLine()) k = finished.contains(u) ? 1000 - finished.indexOf(u) : score.getOrDefault(u, 0);
             else k = score.getOrDefault(u, 0);
             key.put(u, k);
@@ -1241,6 +1375,7 @@ public final class PartyGames implements Arena {
             int got = place < PLACE_POINTS.length ? PLACE_POINTS[place] : 1;
             // no points for standing about in a game of points (or for ending below zero)
             if (!micro.elimination && !finishLine() && k <= 0) got = 0;
+            if (last()) got *= 2;
             if (award) points.merge(u, got, Integer::sum);
             Player o = Bukkit.getPlayer(u);
             if (shown++ < 3) lines.add((place + 1) + "|" + (o == null ? "?" : Disguise.shown(o)) + "|" + got);
@@ -1275,7 +1410,7 @@ public final class PartyGames implements Arena {
         clearArena();
         int best = playing.stream().mapToInt(u -> points.getOrDefault(u, 0)).max().orElse(0);
         List<Player> winners = online(playing).stream().filter(p -> points.getOrDefault(p.getUniqueId(), 0) == best).toList();
-        String names = String.join(", ", winners.stream().map(Player::getName).toList());
+        String names = String.join(", ", winners.stream().map(Disguise::shown).toList());
         for (Player p : online(playing)) {
             PlayerData d = plugin.data(p);
             int pts = points.getOrDefault(p.getUniqueId(), 0);
@@ -1354,7 +1489,7 @@ public final class PartyGames implements Arena {
         }
         // the games in PartyMicros decide about punches themselves
         if (phase == Phase.RUN && e instanceof EntityDamageByEntityEvent me && me.getDamager() instanceof Player att && in.contains(att.getUniqueId())
-                && in.contains(victim.getUniqueId()) && extras.melee(att, victim, e)) return;
+                && in.contains(victim.getUniqueId()) && (micro.trick() ? tricks.melee(att, victim, e) : extras.melee(att, victim, e))) return;
         boolean hit = e instanceof EntityDamageByEntityEvent be && be.getDamager() instanceof Player;
         boolean pushing = phase == Phase.RUN && (micro == Micro.SUMO || micro == Micro.HILL || micro == Micro.TNT);
         if (hit && pushing && in.contains(victim.getUniqueId())) {
@@ -1365,8 +1500,11 @@ public final class PartyGames implements Arena {
             }
             // a push, no damage
             e.setDamage(0);
-            if (micro == Micro.TNT && tnt.contains(attacker.getUniqueId()) && !tnt.contains(victim.getUniqueId())) {
+            if (micro == Micro.TNT && tnt.contains(attacker.getUniqueId()) && !tnt.contains(victim.getUniqueId())
+                    && tntSafe.getOrDefault(victim.getUniqueId(), Integer.MAX_VALUE) > ticks) {
                 takeTnt(attacker);
+                // a second and a half to get away, or the two of them just slap it to and fro
+                tntSafe.put(attacker.getUniqueId(), ticks - 30);
                 giveTnt(victim);
                 for (Player o : online(playing)) Lang.msg(o, "pg.tnt.passed", Disguise.shown(attacker), Disguise.shown(victim));
             }
@@ -1378,7 +1516,7 @@ public final class PartyGames implements Arena {
     /** While a microgame is being introduced the players stand still (they may look round). */
     @EventHandler(ignoreCancelled = true)
     public void onMove(org.bukkit.event.player.PlayerMoveEvent e) {
-        if (phase != Phase.INTRO || !mine(e.getPlayer()) || !in.contains(e.getPlayer().getUniqueId())) return;
+        if (phase != Phase.INTRO && !(phase == Phase.RUN && tricks.frozen(e.getPlayer())) || !mine(e.getPlayer()) || !in.contains(e.getPlayer().getUniqueId())) return;
         Location from = e.getFrom(), to = e.getTo();
         if (from.getX() == to.getX() && from.getZ() == to.getZ() && to.getY() <= from.getY()) return;
         Location stay = from.clone();
@@ -1393,20 +1531,26 @@ public final class PartyGames implements Arena {
         if (e.getPlayer().getGameMode() == GameMode.CREATIVE) return;
         if (phase == Phase.RUN && micro == Micro.SPLEEF && in.contains(e.getPlayer().getUniqueId()) && e.getBlock().getType() == Material.SNOW_BLOCK) {
             e.setDropItems(false);
+            // every third block makes a snowball, and that breaks the snow it lands on
+            Player p = e.getPlayer();
+            if (score.merge(p.getUniqueId(), 1, Integer::sum) % 3 == 0) {
+                ItemStack balls = p.getInventory().getItem(1);
+                int n = balls == null ? 0 : balls.getAmount();
+                if (n < 8) p.getInventory().setItem(1, new ItemStack(Material.SNOWBALL, n + 1));
+            }
+            return;
+        }
+        if (phase == Phase.RUN && in.contains(e.getPlayer().getUniqueId()) && tricks.digs(e.getPlayer(), e.getBlock())) {
+            e.setDropItems(false);
+            e.setExpToDrop(0);
             return;
         }
         if (phase == Phase.RUN && micro == Micro.MINING && in.contains(e.getPlayer().getUniqueId()) && e.getBlock().getY() >= Y - 2) {
-            int worth = switch (e.getBlock().getType()) {
-                case COAL_ORE -> 1;
-                case IRON_ORE -> 2;
-                case GOLD_ORE -> 3;
-                case DIAMOND_ORE -> 5;
-                case STONE -> 0;
-                default -> -1;
-            };
+            int worth = ore(e.getBlock().getType());
             if (worth >= 0) {
                 e.setDropItems(false);
                 e.setExpToDrop(0);
+                if (e.getBlock().getType() == Material.TNT) worth = blast(e.getBlock());
                 if (worth > 0) {
                     Player p = e.getPlayer();
                     int s = score.merge(p.getUniqueId(), worth, Integer::sum);
@@ -1417,6 +1561,54 @@ public final class PartyGames implements Arena {
             }
         }
         e.setCancelled(true);
+    }
+
+    /** What a block in the mine is worth, -1 when it can't be dug. */
+    private static int ore(Material m) {
+        return switch (m) {
+            case COAL_ORE -> 1;
+            case IRON_ORE -> 2;
+            case GOLD_ORE -> 3;
+            case DIAMOND_ORE -> 5;
+            case STONE, TNT -> 0;
+            default -> -1;
+        };
+    }
+
+    /** TNT in the mine: everything around goes at once, and all the ore in it belongs to whoever dug it up. */
+    private int blast(Block at) {
+        int sum = 0;
+        for (int dx = -2; dx <= 2; dx++) for (int dy = -2; dy <= 2; dy++) for (int dz = -2; dz <= 2; dz++) {
+            Block b = at.getRelative(dx, dy, dz);
+            if (dx * dx + dy * dy + dz * dz > 5 || b.getY() < Y - 2 || b.equals(at)) continue;
+            int v = ore(b.getType());
+            if (v < 0) continue;
+            sum += v;
+            b.setType(Material.AIR, false);
+        }
+        world.spawnParticle(Particle.EXPLOSION_EMITTER, at.getLocation().add(0.5, 0.5, 0.5), 1);
+        world.playSound(at.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.2f);
+        return sum;
+    }
+
+    /** Clicks on moles, a swing at the ball, shift on the rope: the games in PartyTricks decide. */
+    @EventHandler
+    public void onClick(org.bukkit.event.player.PlayerInteractEvent e) {
+        if (phase != Phase.RUN || micro == null || !micro.trick() || !mine(e.getPlayer()) || !in.contains(e.getPlayer().getUniqueId())) return;
+        if (e.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_BLOCK && e.getClickedBlock() != null && tricks.click(e.getPlayer(), e.getClickedBlock())) e.setCancelled(true);
+        // the barrels and the smoker are only for show
+        if (e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null && e.getClickedBlock().getType().isInteractable())
+            e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+    }
+
+    @EventHandler
+    public void onSwing(org.bukkit.event.player.PlayerAnimationEvent e) {
+        if (phase == Phase.RUN && micro != null && micro.trick() && mine(e.getPlayer()) && in.contains(e.getPlayer().getUniqueId())) tricks.swing(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onSneak(org.bukkit.event.player.PlayerToggleSneakEvent e) {
+        if (e.isSneaking() && phase == Phase.RUN && micro != null && micro.trick() && mine(e.getPlayer()) && in.contains(e.getPlayer().getUniqueId())) tricks.sneak(e.getPlayer());
     }
 
     @EventHandler
@@ -1466,6 +1658,12 @@ public final class PartyGames implements Arena {
             return;
         }
         e.getItem().remove();
+        if (it.getType() == Material.COAL) {
+            int s = score.merge(p.getUniqueId(), -2, Integer::sum);
+            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 0.8f);
+            p.sendActionBar(Text.mm(Lang.t(p, "pg.animals.lost", 2, s)));
+            return;
+        }
         boolean big = it.getType() == Material.EMERALD || it.getType() == Material.GOLD_INGOT;
         int s = score.merge(p.getUniqueId(), big ? 3 : 1, Integer::sum);
         Sfx.play(p, Sfx.COIN, 0.6f, big ? 0.8f : 1.5f);
@@ -1476,7 +1674,14 @@ public final class PartyGames implements Arena {
     @EventHandler
     public void onProjectile(org.bukkit.event.entity.ProjectileHitEvent e) {
         if (!mine(e.getEntity()) || phase != Phase.RUN || !(e.getEntity().getShooter() instanceof Player shooter) || !in.contains(shooter.getUniqueId())) return;
-        if (extras.projectile(shooter, e)) return;
+        if (micro.trick() ? tricks.projectile(shooter, e) : extras.projectile(shooter, e)) return;
+        if (micro == Micro.SPLEEF) {
+            Block b = e.getHitBlock();
+            if (b == null || b.getType() != Material.SNOW_BLOCK) return;
+            world.spawnParticle(Particle.BLOCK, b.getLocation().add(0.5, 1, 0.5), 10, 0.3, 0.2, 0.3, b.getBlockData());
+            b.setType(Material.AIR, false);
+            return;
+        }
         if (micro == Micro.ARCHERY && e.getHitBlock() != null && (e.getHitBlock().getType() == Material.TARGET || e.getHitBlock().getType() == Material.GOLD_BLOCK)) {
             int value = e.getHitBlock().getType() == Material.GOLD_BLOCK ? 3 : 1;
             e.getHitBlock().setType(Material.WHITE_CONCRETE, false);
@@ -1492,7 +1697,7 @@ public final class PartyGames implements Arena {
             return;
         }
         if (micro == Micro.SNOWBALLS && e.getHitEntity() instanceof Player victim && !victim.equals(shooter) && in.contains(victim.getUniqueId())) {
-            int s = score.merge(shooter.getUniqueId(), 1, Integer::sum);
+            int s = score.merge(shooter.getUniqueId(), victim.getUniqueId().equals(leader) ? 2 : 1, Integer::sum);
             shooter.playSound(shooter.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, 0.8f, 1.5f);
             victim.playSound(victim.getLocation(), Sound.BLOCK_SNOW_BREAK, 1f, 1f);
             victim.setVelocity(victim.getVelocity().add(e.getEntity().getVelocity().normalize().multiply(0.35).setY(0.2)));

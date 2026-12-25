@@ -48,8 +48,8 @@ import java.util.UUID;
  */
 final class PartyMicros {
     private static final int Y = PartyGames.Y;
-    private static final String[] DYES = {"red", "blue", "lime", "yellow", "purple", "orange", "cyan", "pink", "black", "brown", "green", "light_blue", "magenta", "gray", "light_gray", "white"};
-    private static final Color[] DYE_COLORS = {Color.RED, Color.BLUE, Color.LIME, Color.YELLOW, Color.PURPLE, Color.ORANGE, Color.fromRGB(0x169C9C), Color.fromRGB(0xF38BAA), Color.BLACK, Color.fromRGB(0x835432), Color.GREEN, Color.fromRGB(0x3AB3DA), Color.FUCHSIA, Color.GRAY, Color.SILVER, Color.WHITE};
+    static final String[] DYES = {"red", "blue", "lime", "yellow", "purple", "orange", "cyan", "pink", "black", "brown", "green", "light_blue", "magenta", "gray", "light_gray", "white"};
+    static final Color[] DYE_COLORS = {Color.RED, Color.BLUE, Color.LIME, Color.YELLOW, Color.PURPLE, Color.ORANGE, Color.fromRGB(0x169C9C), Color.fromRGB(0xF38BAA), Color.BLACK, Color.fromRGB(0x835432), Color.GREEN, Color.fromRGB(0x3AB3DA), Color.FUCHSIA, Color.GRAY, Color.SILVER, Color.WHITE};
     /** Blocks to find: chosen so that many look alike. */
     private static final Material[] FIND = {
             Material.OAK_PLANKS, Material.BIRCH_PLANKS, Material.SPRUCE_PLANKS, Material.JUNGLE_PLANKS, Material.ACACIA_PLANKS, Material.DARK_OAK_PLANKS, Material.CHERRY_PLANKS, Material.MANGROVE_PLANKS,
@@ -288,6 +288,9 @@ final class PartyMicros {
 
     private void buildPond() {
         g.floor(14, "sand", "spruce_fence");
+        // banks round the water: a diver used to swim out under the sand and fall out of the world
+        for (int x = -10; x <= 10; x++) for (int z = -10; z <= 10; z++) if (Math.hypot(x, z) > 8.4 && Math.hypot(x, z) < 10.5)
+            for (int y = Y - 3; y < Y; y++) g.put(x, y, z, "sandstone");
         for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) {
             if (Math.hypot(x, z) > 8.4) continue;
             for (int y = Y - 2; y <= Y; y++) g.put(x, y, z, "water");
@@ -336,7 +339,7 @@ final class PartyMicros {
         };
     }
 
-    private static ItemStack dyed(Material m, Color c) {
+    static ItemStack dyed(Material m, Color c) {
         ItemStack it = new ItemStack(m);
         it.editMeta(meta -> {
             if (meta instanceof LeatherArmorMeta lm) lm.setColor(c);
@@ -673,9 +676,10 @@ final class PartyMicros {
             wallAlongX = rnd.nextBoolean();
             wallDir = rnd.nextBoolean() ? 1 : -1;
             wallPos = -wallDir * 15;
-            wallEvery = Math.max(2, 6 - waves / 2);
+            // quick from the start (the first walls used to take nine seconds each), then faster with fewer, narrower holes
+            wallEvery = waves < 3 ? 4 : waves < 8 ? 3 : 2;
             wallHoles.clear();
-            int holes = Math.max(1, 3 - waves / 3), width = Math.max(1, 3 - waves / 3);
+            int holes = waves < 3 ? 3 : 2, width = waves < 3 ? 3 : waves < 6 ? 2 : 1;
             for (int h = 0; h < holes; h++) {
                 int start = rnd.nextInt(25 - width) - 12;
                 for (int a = 0; a < width; a++) wallHoles.add(start + a);
@@ -757,7 +761,7 @@ final class PartyMicros {
             int s = g.score.merge(holder, 1, Integer::sum);
             Sfx.play(h, Sfx.COIN, 0.3f, 1.7f);
             h.sendActionBar(Text.mm(Lang.t(h, "pg.flag.you", s)));
-            for (Player p : in()) if (!p.equals(h)) p.sendActionBar(Text.mm(Lang.t(p, "pg.flag.holder", h.getName())));
+            for (Player p : in()) if (!p.equals(h)) p.sendActionBar(Text.mm(Lang.t(p, "pg.flag.holder", Disguise.shown(h))));
         }
     }
 
