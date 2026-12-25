@@ -191,8 +191,8 @@ public final class AdminMenu {
         for (int i = 0; i < list.size() && i < 45; i++) {
             AntiCheat.Flag f = list.get(i);
             Player t = Bukkit.getPlayer(f.player());
-            m.set(i, Items.make(f.vl() >= 10 ? Material.RED_DYE : Material.YELLOW_DYE, "<white>" + f.name() + " <dark_gray>- <yellow>" + f.check(),
-                    Lang.lines(p, "admin.ac.entry", fmt.format(new java.util.Date(f.time())), f.vl(), f.detail(), Lang.t(p, t != null ? "report.online" : "report.offline"))),
+            m.set(i, Items.make(f.percent() >= 60 ? Material.RED_DYE : Material.YELLOW_DYE, "<white>" + f.name() + " <dark_gray>- <yellow>" + f.check(),
+                    Lang.lines(p, "admin.ac.entry", fmt.format(new java.util.Date(f.time())), f.percent(), f.detail(), Lang.t(p, t != null ? "report.online" : "report.offline"))),
                     e -> {
                         if (e.isRightClick()) {
                             if (can(p, Rank.ADMINISTRATOR)) acClear(p, f.player(), f.name());

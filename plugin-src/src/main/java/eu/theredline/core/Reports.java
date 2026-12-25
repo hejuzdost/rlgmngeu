@@ -179,6 +179,8 @@ public final class Reports implements Listener {
 
     /** Filed by the anticheat. */
     public void auto(Player t, String reason) {
+        // one is enough while the team hasn't closed it
+        if (reports.stream().anyMatch(r -> r.open && r.reporter == null && "AntiCheat".equals(r.reporterName) && r.target.equals(t.getUniqueId()))) return;
         alert(add(null, "AntiCheat", t, "text:" + reason));
     }
 
@@ -218,7 +220,7 @@ public final class Reports implements Listener {
         r.logs.add("<yellow>AntiCheat (" + flags.size() + "):");
         for (AntiCheat.Flag f : flags.subList(Math.max(0, flags.size() - 10), flags.size()))
             r.logs.add("<gray>" + java.time.Instant.ofEpochMilli(f.time()).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withNano(0)
-                    + " <red>" + f.check() + " <gray>VL " + f.vl() + " " + MiniMessageEscape.of(f.detail()));
+                    + " <red>" + f.check() + " <gray>" + f.percent() + " % " + MiniMessageEscape.of(f.detail()));
     }
 
     private static final class MiniMessageEscape {
