@@ -477,7 +477,7 @@ public final class Lobby implements Listener {
         boolean ready = dailyReady(p);
         // the streak the next claim would continue (a missed day starts again at 1)
         int streak = ready ? (d.loginDay == today - 1 ? d.loginStreak + 1 : 1) : d.loginStreak;
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 4, Lang.t(p, "daily.title"));
+        Menu m = Menu.look(p, ready ? MenuLook.DAILY_READY : MenuLook.DAILY_DONE, Lang.t(p, "daily.title"));
         for (int day = 1; day <= 7; day++) {
             int shown = ((streak - 1) / 7) * 7 + day;
             // past the first week every day pays the top amount, as the claim does
@@ -486,14 +486,15 @@ public final class Lobby implements Listener {
             var it = Items.make(done ? Material.LIME_STAINED_GLASS_PANE : now ? Material.CHEST_MINECART : Material.MINECART,
                     Lang.t(p, done ? "daily.day.done" : now ? "daily.day.now" : "daily.day", shown), Lang.lines(p, "daily.day.lore", coins));
             it.setAmount(Math.min(64, shown));
-            m.set(10 + day - 1, now ? Items.glow(it) : it, e -> { if (now) { claimDaily(p); dailyMenu(p); } });
+            PackMenuIcons.with(it, done ? "m_yes" : now ? "lobby_daily_ready" : "lobby_daily_wait");
+            m.set(2 + day - 1, now ? Items.glow(it) : it, e -> { if (now) { claimDaily(p); dailyMenu(p); } });
         }
-        m.set(22, Items.make(ready ? Material.GOLD_BLOCK : Material.CLOCK, Lang.t(p, ready ? "daily.claim" : "daily.claimed"),
+        m.card(9, 5, 2, Items.make(ready ? Material.GOLD_BLOCK : Material.CLOCK, Lang.t(p, ready ? "daily.claim" : "daily.claimed"),
                 Lang.lines(p, ready ? "daily.claim.lore" : "daily.claimed.lore", Vip.dailyBonus(p, DAILY[Math.min(streak, DAILY.length) - 1]))), e -> {
             if (dailyReady(p)) { claimDaily(p); dailyMenu(p); }
             else Sfx.play(p, Sfx.ERROR);
         });
-        m.set(31, Items.make(Material.EMERALD, Lang.t(p, "daily.vip"), Lang.lines(p, "daily.vip.lore")), e -> plugin.vip().menu(p));
+        m.card(14, 4, 2, Items.make(Material.EMERALD, Lang.t(p, "daily.vip"), Lang.lines(p, "daily.vip.lore")), e -> plugin.vip().menu(p));
         m.fill(Material.PURPLE_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }

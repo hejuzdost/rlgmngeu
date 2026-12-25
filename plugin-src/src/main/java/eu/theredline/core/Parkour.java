@@ -465,8 +465,8 @@ public final class Parkour implements Listener {
 
     public void menu(Player p) {
         PlayerData d = plugin.data(p);
-        Menu m = new Menu(3, Lang.t(p, "pk.menu.title"));
-        int slot = 11;
+        Menu m = Menu.look(p, MenuLook.PARKOUR, Lang.t(p, "pk.menu.title"));
+        int slot = 0;
         for (Kind k : Kind.values()) {
             long wait = cooldown(d, k), best = best(d, k);
             List<String> lore = new ArrayList<>(Lang.lines(p, k.key() + ".lore", k.reward, best > 0 ? time(best) : "-",
@@ -480,13 +480,14 @@ public final class Parkour implements Listener {
                 PlayerData td = plugin.dataStore().peek(top.get(i).getKey());
                 lore.add("<gold>#" + (i + 1) + " <white>" + (td == null ? "?" : td.name) + " <gray>" + time(top.get(i).getValue()));
             }
-            m.set(slot, Items.make(k == Kind.EASY ? Material.LIME_CONCRETE : Material.RED_CONCRETE, Lang.t(p, k.key() + ".title"), lore), e -> {
+            m.card(slot, 4, 2, Items.make(k == Kind.EASY ? Material.LIME_CONCRETE : Material.RED_CONCRETE, Lang.t(p, k.key() + ".title"), lore), e -> {
                 p.closeInventory();
                 if (plugin.busy(p)) return;
                 play(p, k);
             });
-            slot += 4;
+            slot += 5;
         }
+        if (plugin.lobby().isLobby(p.getWorld())) m.back(p, () -> Menus.game(p));
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }

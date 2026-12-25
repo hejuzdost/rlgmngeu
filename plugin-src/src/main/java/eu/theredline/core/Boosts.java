@@ -180,10 +180,10 @@ public final class Boosts {
 
     // ---------------------------------------------------------------- the menu (/boost)
 
-    /** Coin boosts in the second row, XP boosts in the third, what multiplies the rewards now at the top. */
+    /** What multiplies the rewards now at the top, under it the coin boosts and the XP boosts by their length. */
     public void menu(Player p) {
         PlayerData d = plugin.data(p);
-        Menu m = Menu.themed(PackArt.Theme.SHOP, 5, Lang.t(p, "boost.title")).icons();
+        Menu m = Menu.look(p, MenuLook.BOOSTS, Lang.t(p, "boost.title")).icons();
         double vip = Vip.multiplier(p), event = plugin.boost();
         List<String> info = new java.util.ArrayList<>(Lang.lines(p, "boost.info.lore", times(vip), running(p, Kind.COINS), running(p, Kind.XP),
                 event > 1 ? "<gold>x" + times(event) : "<dark_gray>-",
@@ -193,11 +193,11 @@ public final class Boosts {
             info.addAll(Lang.lines(p, "boost.event.hint"));
         }
         boolean any = minutesLeft(p, Kind.COINS) > 0 || minutesLeft(p, Kind.XP) > 0;
-        m.set(4, Items.make(any ? Material.BEACON : Material.GLASS_BOTTLE, Lang.t(p, "boost.info.name"), info));
+        m.chip(0, 9, Items.make(any ? Material.BEACON : Material.GLASS_BOTTLE, Lang.t(p, "boost.info.name"), info), null);
         for (Kind k : Kind.values()) {
-            int row = k == Kind.COINS ? 1 : 2;
-            m.set(row * 9 + 1, Items.make(k == Kind.COINS ? Material.SUNFLOWER : Material.EXPERIENCE_BOTTLE, Lang.t(p, k == Kind.COINS ? "boost.row.coins" : "boost.row.xp"),
-                    Lang.lines(p, k == Kind.COINS ? "boost.row.coins.lore" : "boost.row.xp.lore", running(p, k))));
+            int row = k == Kind.COINS ? 2 : 3;
+            m.card(row * 9, 2, 1, Items.make(k == Kind.COINS ? Material.SUNFLOWER : Material.EXPERIENCE_BOTTLE, Lang.t(p, k == Kind.COINS ? "boost.row.coins" : "boost.row.xp"),
+                    Lang.lines(p, k == Kind.COINS ? "boost.row.coins.lore" : "boost.row.xp.lore", running(p, k))), null);
             Material[] icons = k == Kind.COINS ? COIN_ICONS : XP_ICONS;
             for (int i = 0; i < LENGTHS.length; i++) {
                 int minutes = LENGTHS[i], have = owned(d, k).getOrDefault(minutes, 0);
@@ -208,7 +208,6 @@ public final class Boosts {
                 m.set(row * 9 + 3 + i, have > 0 ? PackMenuIcons.with(Items.glow(it), kind == Kind.COINS ? "m_coin_boost" : "m_xp_boost") : it, e -> activate(p, kind, minutes));
             }
         }
-        m.set(40, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
         m.fill(Material.LIME_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }

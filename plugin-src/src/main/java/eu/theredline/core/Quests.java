@@ -217,27 +217,46 @@ public final class Quests {
         return done ? PackMenuIcons.with(Items.glow(it), "m_yes") : it;
     }
 
+    /** One quest's row: its icon and a progress bar of five parts with the same text. */
+    private void row(Menu m, int slot, PlayerData d, String state, Map<String, Def> defs, ItemStack icon) {
+        m.set(slot, icon);
+        String[] q = parts(state);
+        if (q == null || !defs.containsKey(q[0])) return;
+        Def def = defs.get(q[0]);
+        double part = q[2].equals("1") ? 1 : Math.min(0.99, Math.max(0, def.stat().applyAsLong(d) - Long.parseLong(q[1])) / (double) def.target());
+        var meta = icon.getItemMeta();
+        var mini = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage();
+        m.bar(slot + 1, 5, part, mini.serialize(meta.displayName()), meta.lore() == null ? List.of() : meta.lore().stream().map(mini::serialize).toList());
+    }
+
+    private static ItemStack tick(Player p) {
+        return PackMenuIcons.with(Items.make(Material.LIME_DYE, Lang.t(p, "quest.lore.done")), "m_yes");
+    }
+
     /** /ukoly: today's three quests, this week's one and when they renew. */
     public void menu(Player p) {
         PlayerData d = plugin.data(p);
         roll(d);
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 4, Lang.t(p, "quest.title.menu")).icons();
+        // every quest has a row: what it is, how far it is, the button to swap it; VIPs have a fourth one
+        int daily = Math.min(4, d.quests.size());
+        Menu m = Menu.look(p, daily > 3 ? MenuLook.QUESTS_VIP : MenuLook.QUESTS, Lang.t(p, "quest.title.menu")).icons();
         int left = Math.max(0, rerolls(p) - d.questRerolls);
-        int[] slots = {11, 13, 15};
-        for (int i = 0; i < d.quests.size() && i < slots.length; i++) {
+        for (int i = 0; i < daily; i++) {
             int index = i;
             String state = d.quests.get(i);
             boolean done = state.endsWith(":1");
-            m.set(slots[i], icon(p, d, state, DAILY, false, left > 0 && !done), e -> {
-                if (done || !e.isRightClick()) return;
-                reroll(p, index);
-            });
+            row(m, 9 * i + 2, d, state, DAILY, icon(p, d, state, DAILY, false, left > 0 && !done));
+            if (done) m.set(9 * i + 8, tick(p));
+            else m.set(9 * i + 8, PackMenuIcons.with(Items.make(Material.PAPER, Lang.t(p, "quest.swap"), Lang.lines(p, left > 0 ? "quest.swap.lore" : "quest.swap.none", left)), "restart"), e -> reroll(p, index));
         }
-        m.set(31, icon(p, d, d.weeklyQuest, WEEKLY, true, false));
+        int week = daily > 3 ? 38 : 29;
+        row(m, week, d, d.weeklyQuest, WEEKLY, icon(p, d, d.weeklyQuest, WEEKLY, true, false));
+        String[] w = parts(d.weeklyQuest);
+        if (w != null && w[2].equals("1")) m.set(week + 6, tick(p));
         long toDay = ChronoUnit.MINUTES.between(LocalDateTime.now(), LocalDate.now().plusDays(1).atStartOfDay());
-        m.set(4, Items.make(Material.CLOCK, Lang.t(p, "quest.info.name"), Lang.lines(p, "quest.info.lore", toDay / 60, toDay % 60, left)));
-        m.set(29, Items.make(Material.PAPER, Lang.t(p, "quest.weekly.label")));
-        m.set(33, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> Menus.game(p));
+        m.chip(week + 9, 4, Items.make(Material.CLOCK, Lang.t(p, "quest.info.name"), Lang.lines(p, "quest.info.lore", toDay / 60, toDay % 60, left)), null);
+        m.chip(week + 13, 3, Items.make(Material.EXPERIENCE_BOTTLE, Lang.t(p, "level.title"), Lang.t(p, "word.click.open")), e -> Levels.menu(plugin, p));
+        m.back(p, () -> Menus.game(p));
         m.fill(Material.PURPLE_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }

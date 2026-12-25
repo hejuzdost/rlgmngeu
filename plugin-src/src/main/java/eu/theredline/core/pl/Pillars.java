@@ -509,10 +509,10 @@ public final class Pillars implements eu.theredline.core.Arena {
 
     /** Everyone votes for one of the three on offer; VIPs pick from all of them. */
     public void modifierMenu(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 5, Lang.t(p, "pl.modvote.title"));
+        Menu m = Menu.look(p, eu.theredline.core.MenuLook.PL_MODS, Lang.t(p, "pl.modvote.title"));
         Map<PlModifier, Integer> n = tally();
         boolean vip = Vip.tier(p) > 0;
-        int[] top = {11, 13, 15}, low = {28, 29, 30, 31, 32, 33, 34, 39, 41};
+        int[] top = {2, 3, 4}, low = {11, 12, 13, 14, 15, 16, 17, 20, 21};
         for (int i = 0; i < 3; i++) choice(m, top[i], p, offer.get(i), n, true);
         int k = 0;
         for (PlModifier mod : PlModifier.values()) if (!offer.contains(mod) && k < low.length) choice(m, low[k++], p, mod, n, vip || mod == PlModifier.NONE);

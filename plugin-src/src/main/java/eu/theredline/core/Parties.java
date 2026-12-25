@@ -295,20 +295,21 @@ public final class Parties implements Listener {
     }
 
     private void warpMenu(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.DEFAULT, 4, Lang.t(p, "party.warp.title")).icons();
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 31};
+        Menu m = Menu.look(p, MenuLook.PARTY_WARP, Lang.t(p, "party.warp.title")).icons();
+        // nine games, four worlds and the lobby, as WARPS has them
+        int[] slots = {11, 12, 13, 14, 15, 16, 17, 18, 19, 23, 24, 25, 26, 29};
         for (int i = 0; i < WARPS.length && i < slots.length; i++) {
             String id = (String) WARPS[i][0];
-            m.set(slots[i], Items.make((Material) WARPS[i][1], id.equals("bubble") ? Lang.t(p, "server.bubble.name") : (String) WARPS[i][2], Lang.lines(p, "party.warp.lore")), e -> {
+            m.chip(slots[i], id.equals("lobby") ? 3 : 1, Items.make((Material) WARPS[i][1], id.equals("bubble") ? Lang.t(p, "server.bubble.name") : (String) WARPS[i][2], Lang.lines(p, "party.warp.lore")), e -> {
                 p.closeInventory();
                 warp(p, id);
             });
         }
-        m.set(4, Items.glow(Items.make(Material.ENDER_PEARL, Lang.t(p, "party.warp.here"), Lang.lines(p, "party.warp.here.lore"))), e -> {
+        m.chip(0, 9, Items.glow(Items.make(Material.ENDER_PEARL, Lang.t(p, "party.warp.here"), Lang.lines(p, "party.warp.here.lore"))), e -> {
             p.closeInventory();
             warp(p, "here");
         });
-        m.set(27, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> menu(p));
+        m.back(p, () -> menu(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
@@ -513,11 +514,11 @@ public final class Parties implements Listener {
     /** /party: the members, invite, leave or disband. */
     public void menu(Player p) {
         Party pt = byPlayer.get(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.DEFAULT, 4, Lang.t(p, "party.title")).icons();
+        Menu m = Menu.look(p, pt == null ? MenuLook.PARTY_NONE : isLeader(p) ? MenuLook.PARTY_LEAD : MenuLook.PARTY_MEMBER, Lang.t(p, "party.title")).icons();
         if (pt == null) {
-            m.set(13, Items.make(Material.CAKE, Lang.t(p, "party.empty.name"), Lang.lines(p, "party.empty.lore", Vip.tier(p) == 2 ? VIP_PLUS_MAX : MAX)));
+            m.card(0, 9, 2, Items.make(Material.CAKE, Lang.t(p, "party.empty.name"), Lang.lines(p, "party.empty.lore", Vip.tier(p) == 2 ? VIP_PLUS_MAX : MAX)), null);
         } else {
-            int slot = 10;
+            int slot = 2;
             for (UUID u : pt.members) {
                 boolean leader = u.equals(pt.leader);
                 Player o = Bukkit.getPlayer(u);
@@ -531,19 +532,19 @@ public final class Parties implements Listener {
                         menu(p);
                     }
                 });
-                if (slot == 17) slot = 19;
+                if (slot == 9) slot = 11;
             }
         }
         if (pt == null || isLeader(p))
-            m.set(30, PackMenuIcons.with(Items.glow(Items.make(Material.LIME_DYE, Lang.t(p, "party.btn.invite"), Lang.lines(p, "party.btn.invite.lore"))), "inv_party"),
+            m.chip(18, 5, PackMenuIcons.with(Items.glow(Items.make(Material.LIME_DYE, Lang.t(p, "party.btn.invite"), Lang.lines(p, "party.btn.invite.lore"))), "inv_party"),
                     e -> plugin.chat().ask(p, "party.ask.name", n -> invite(p, n.trim())));
         if (pt != null) {
-            if (isLeader(p)) m.set(32, PackMenuIcons.with(Items.make(Material.TNT, Lang.t(p, "party.btn.disband")), "m_no"), e -> { p.closeInventory(); disband(p); });
-            else m.set(32, Items.make(Material.OAK_DOOR, Lang.t(p, "party.btn.leave")), e -> { p.closeInventory(); leave(p); });
+            if (isLeader(p)) m.chip(27, 5, PackMenuIcons.with(Items.make(Material.TNT, Lang.t(p, "party.btn.disband")), "m_no"), e -> { p.closeInventory(); disband(p); });
+            else m.chip(18, 5, Items.make(Material.OAK_DOOR, Lang.t(p, "party.btn.leave")), e -> { p.closeInventory(); leave(p); });
         }
-        m.set(31, Items.make(Material.BOOK, Lang.t(p, "party.btn.help"), Lang.lines(p, "party.btn.help.lore")));
-        if (pt != null && isLeader(p) && pt.members.size() > 1)
-            m.set(28, Items.glow(Items.make(Material.ENDER_PEARL, Lang.t(p, "party.btn.warp"), Lang.lines(p, "party.btn.warp.lore"))), e -> { p.closeInventory(); warp(p, "here"); });
+        m.chip(pt != null && isLeader(p) ? 32 : 23, 4, Items.make(Material.BOOK, Lang.t(p, "party.btn.help"), Lang.lines(p, "party.btn.help.lore")), null);
+        if (pt != null && isLeader(p))
+            m.chip(23, 4, Items.glow(Items.make(Material.ENDER_PEARL, Lang.t(p, "party.btn.warp"), Lang.lines(p, "party.btn.warp.lore"))), e -> { p.closeInventory(); warp(p, "here"); });
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }

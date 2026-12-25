@@ -134,8 +134,8 @@ public final class Levels {
     /** /level: progress and the next rewards. */
     public static void menu(RedlineCore pl, Player p) {
         PlayerData d = pl.data(p);
-        // a column down the middle: the level on top, the bar under it, the next levels, the buttons at the bottom
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 6, Lang.t(p, "level.title")).icons();
+        // the level on top, the bar under it, the next levels, the buttons at the bottom
+        Menu m = Menu.look(p, MenuLook.LEVEL, Lang.t(p, "level.title")).icons();
         int pct = Math.round(progress(d) * 100);
         StringBuilder bar = new StringBuilder("<green>");
         for (int i = 0; i < 20; i++) {
@@ -143,14 +143,9 @@ public final class Levels {
             bar.append('|');
         }
         String xp = Text.fmt(d.levelXp) + " / " + Text.fmt(need(d.level));
-        m.set(4, Items.glow(Items.make(Material.EXPERIENCE_BOTTLE, Lang.t(p, "level.current", label(d)),
-                Lang.lines(p, "level.current.lore", Text.fmt(d.levelXp), Text.fmt(need(d.level)), pct, bar.toString()))));
-        // the progress bar: seven panes, green as far as the level has got
-        int filled = Math.round(progress(d) * 7);
-        for (int i = 0; i < 7; i++) {
-            m.set(10 + i, Items.make(i < filled ? Material.LIME_STAINED_GLASS_PANE : Material.GRAY_STAINED_GLASS_PANE,
-                    Lang.t(p, "level.bar", pct), List.of("<gray>" + xp + " XP")));
-        }
+        m.chip(0, 9, Items.glow(Items.make(Material.EXPERIENCE_BOTTLE, Lang.t(p, "level.current", label(d)),
+                Lang.lines(p, "level.current.lore", Text.fmt(d.levelXp), Text.fmt(need(d.level)), pct, bar.toString()))), null);
+        m.bar(9, 9, progress(d), Lang.t(p, "level.bar", pct), List.of("<gray>" + xp + " XP"));
         // the next seven levels; every 5th and 10th stand out
         for (int i = 0; i < 7; i++) {
             int lv = d.level + 1 + i;
@@ -161,17 +156,17 @@ public final class Levels {
             if (i == 0) lore.add(Lang.t(p, "level.next.left", Text.fmt(Math.max(0, need(d.level) - d.levelXp))));
             org.bukkit.inventory.ItemStack it = Items.make(icon, Lang.t(p, "level.next", color(lv) + lv), lore);
             if (lv % 5 == 0) Items.glow(it);
-            m.set(28 + i, it);
+            m.set(20 + i, it);
         }
-        m.set(47, Items.make(Material.BOOK, Lang.t(p, "level.how"), Lang.lines(p, "level.how.lore")));
-        m.set(49, Items.make(Material.BEACON, Lang.t(p, "boost.open"), Lang.lines(p, "boost.open.lore", "x" + String.valueOf(pl.multiplier(p)).replace(".0", "").replace('.', ','))),
+        m.chip(27, 3, Items.make(Material.BOOK, Lang.t(p, "level.how"), Lang.lines(p, "level.how.lore")), null);
+        m.chip(30, 3, Items.make(Material.BEACON, Lang.t(p, "boost.open"), Lang.lines(p, "boost.open.lore", "x" + String.valueOf(pl.multiplier(p)).replace(".0", "").replace('.', ','))),
                 e -> pl.boosts().menu(p));
         // prestige: from level 100, back to 1 with a star
         boolean can = d.level >= PRESTIGE_AT;
         org.bukkit.inventory.ItemStack pr = Items.make(can ? Material.NETHER_STAR : Material.GRAY_DYE, Lang.t(p, "level.prestige.name"),
                 Lang.lines(p, can ? "level.prestige.ready" : "level.prestige.lore", PRESTIGE_AT, star(d.prestige + 1) + "<white>", Math.round(PRESTIGE_BONUS * 100 * Math.min(5, d.prestige + 1)), Text.fmt(prestigeCoins(d.prestige + 1))));
         if (can) Items.glow(pr);
-        m.set(51, pr, e -> {
+        m.chip(33, 3, pr, e -> {
             if (d.level < PRESTIGE_AT) {
                 Lang.msg(p, "level.prestige.notyet", PRESTIGE_AT);
                 return;
@@ -187,12 +182,12 @@ public final class Levels {
     }
 
     private static void confirmPrestige(RedlineCore pl, Player p) {
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 3, Lang.t(p, "level.prestige.confirm")).icons();
-        m.set(11, Items.make(Material.LIME_CONCRETE, Lang.t(p, "admin.confirm.yes")), e -> {
+        Menu m = Menu.look(p, MenuLook.CONFIRM, Lang.t(p, "level.prestige.confirm")).icons();
+        m.card(0, 4, 2, Items.make(Material.LIME_CONCRETE, Lang.t(p, "admin.confirm.yes")), e -> {
             p.closeInventory();
             prestige(pl, p);
         });
-        m.set(15, Items.make(Material.RED_CONCRETE, Lang.t(p, "admin.confirm.no")), e -> menu(pl, p));
+        m.card(5, 4, 2, Items.make(Material.RED_CONCRETE, Lang.t(p, "admin.confirm.no")), e -> menu(pl, p));
         m.fill(Material.PURPLE_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }

@@ -55,8 +55,8 @@ public final class BwNpcs {
     public static void menu(Player p) {
         RedlineCore pl = RedlineCore.get();
         PlayerData d = pl.data(p);
-        Menu m = new Menu(4, Lang.t(p, "bwnpc.title"));
-        int[] slots = {10, 11, 12, 14, 15, 16};
+        Menu m = Menu.look(p, eu.theredline.core.MenuLook.BW_TRADER, Lang.t(p, "bwnpc.title"));
+        int[] slots = {3, 4, 5, 6, 7, 8};
         for (int i = 0; i < SKINS.size(); i++) {
             Skin s = SKINS.get(i);
             boolean owned = has(p, s), chosen = s.id().equals(d.bwNpc), allowed = Vip.tier(p) >= s.tier();
@@ -74,7 +74,7 @@ public final class BwNpcs {
         boolean none = byId(d.bwNpc) == null;
         ItemStack villager = Items.make(Material.EMERALD, Lang.t(p, "bwnpc.villager"), Lang.lines(p, none ? "bwnpc.chosen" : "bwnpc.default"));
         if (none) Items.glow(villager);
-        m.set(22, villager, e -> {
+        m.set(2, villager, e -> {
             d.bwNpc = null;
             pl.dataStore().markDirty();
             Sfx.play(p, Sfx.CLICK, 0.5f, 1f);

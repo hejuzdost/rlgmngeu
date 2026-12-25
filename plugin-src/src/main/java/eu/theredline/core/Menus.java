@@ -37,12 +37,12 @@ public final class Menus {
     public static void language(Player p, boolean forced) {
         RedlineCore pl = RedlineCore.get();
         boolean pack = pl.pack().hasPack(p);
-        Menu m = new Menu(3, "<dark_gray>Language / Jazyk");
-        m.set(11, flag(p, "en", Material.BLUE_BANNER, (pack ? "<white>" + Language.EN.glyph + " " : "") + "<white><bold>English",
+        Menu m = Menu.look(p, MenuLook.LANGUAGE, "<dark_gray>Jazyk / Language");
+        m.card(5, 4, 3, flag(p, "en", Material.BLUE_BANNER, (pack ? "<white>" + Language.EN.glyph + " " : "") + "<white><bold>English",
                 "<gray>Click to play in English",
                 new Pattern(DyeColor.WHITE, PatternType.CROSS), new Pattern(DyeColor.RED, PatternType.STRAIGHT_CROSS)),
                 e -> choose(p, Language.EN, forced));
-        m.set(15, flag(p, "cs", Material.WHITE_BANNER, (pack ? "<white>" + Language.CS.glyph + " " : "") + "<white><bold>Čeština",
+        m.card(0, 4, 3, flag(p, "cs", Material.WHITE_BANNER, (pack ? "<white>" + Language.CS.glyph + " " : "") + "<white><bold>Čeština",
                 "<gray>Klikni pro hraní v češtině",
                 new Pattern(DyeColor.RED, PatternType.HALF_HORIZONTAL_BOTTOM), new Pattern(DyeColor.BLUE, PatternType.TRIANGLE_TOP)),
                 e -> choose(p, Language.CS, forced));
@@ -93,8 +93,8 @@ public final class Menus {
     public static void region(Player p, boolean first) {
         RedlineCore pl = RedlineCore.get();
         boolean pack = pl.pack().hasPack(p);
-        Menu m = new Menu(3, Lang.t(p, "region.title"));
-        int slot = 10;
+        Menu m = Menu.look(p, MenuLook.REGION, Lang.t(p, "region.title"));
+        int slot = 2;
         for (Region r : Region.values()) {
             String key = r == Region.CZ ? "cs" : r == Region.EN ? "england" : r.code;
             m.set(slot++, flag(p, key, r.banner, (pack ? "<white>" + r.glyph + " " : "") + "<white><bold>" + r.label, Lang.t(p, "region.click"), r.patterns), e -> {
@@ -300,18 +300,18 @@ public final class Menus {
             Lang.msg(p, "vip.only");
             return;
         }
-        Menu m = new Menu(4, Lang.t(p, "skin.menu.title"));
+        Menu m = Menu.look(p, MenuLook.SKIN, Lang.t(p, "skin.menu.title"));
         for (int i = 0; i < SKIN_PICKS.length; i++) {
             String name = SKIN_PICKS[i];
             ItemStack head = Items.make(Material.PLAYER_HEAD, "<white><bold>" + name, Lang.lines(p, "skin.menu.pick.lore"));
             SkullMeta sm = (SkullMeta) head.getItemMeta();
             sm.setPlayerProfile(Bukkit.createProfile(name));
             head.setItemMeta(sm);
-            m.set(10 + i, head, e -> { click(p); p.closeInventory(); pl.disguise().skinCommand(p, new String[]{name}); });
+            m.set(2 + i, head, e -> { click(p); p.closeInventory(); pl.disguise().skinCommand(p, new String[]{name}); });
         }
-        m.set(21, Items.make(Material.NAME_TAG, Lang.t(p, "skin.menu.custom"), Lang.lines(p, "skin.menu.custom.lore")),
+        m.card(9, 4, 2, Items.make(Material.NAME_TAG, Lang.t(p, "skin.menu.custom"), Lang.lines(p, "skin.menu.custom.lore")),
                 e -> { click(p); pl.chat().ask(p, "skin.menu.ask", n -> pl.disguise().skinCommand(p, new String[]{n.trim()})); });
-        m.set(23, Items.make(Material.BARRIER, Lang.t(p, "skin.menu.reset"), Lang.lines(p, "skin.menu.reset.lore")),
+        m.card(14, 4, 2, Items.make(Material.BARRIER, Lang.t(p, "skin.menu.reset"), Lang.lines(p, "skin.menu.reset.lore")),
                 e -> { click(p); p.closeInventory(); pl.disguise().skinCommand(p, new String[]{"reset"}); });
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
@@ -336,16 +336,16 @@ public final class Menus {
     }
 
     public static void settings(Player p) {
-        Menu m = new Menu(3, Lang.t(p, "menu.settings.name")).icons();
-        m.set(11, PackMenuIcons.with(Items.make(Material.BOOK, Lang.t(p, "menu.language.name"), Lang.lines(p, "menu.language.lore")), "m_globe"), e -> { click(p); language(p, false); });
-        m.set(15, Items.make(Material.RED_BANNER, Lang.t(p, "menu.region.name"), Lang.lines(p, "menu.region.lore")), e -> { click(p); region(p, false); });
+        Menu m = Menu.look(p, MenuLook.SETTINGS, Lang.t(p, "menu.settings.name").replaceAll("<[^>]+>", "")).icons();
+        m.card(0, 3, 2, PackMenuIcons.with(Items.make(Material.BOOK, Lang.t(p, "menu.language.name"), Lang.lines(p, "menu.language.lore")), "m_globe"), e -> { click(p); language(p, false); });
+        m.card(6, 3, 2, Items.make(Material.RED_BANNER, Lang.t(p, "menu.region.name"), Lang.lines(p, "menu.region.lore")), e -> { click(p); region(p, false); });
         // back to your own skin (for everyone; changing it is a VIP perk, in the skin menu)
-        m.set(13, Items.make(Material.PLAYER_HEAD, Lang.t(p, "skin.menu.reset"), Lang.lines(p, "skin.settings.reset.lore")), e -> {
+        m.card(3, 3, 2, Items.make(Material.PLAYER_HEAD, Lang.t(p, "skin.menu.reset"), Lang.lines(p, "skin.settings.reset.lore")), e -> {
             click(p);
             p.closeInventory();
             RedlineCore.get().disguise().skinCommand(p, new String[]{"reset"});
         });
-        m.set(22, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> game(p));
+        m.back(p, () -> game(p));
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
@@ -374,7 +374,7 @@ public final class Menus {
     /** BedWars: Solos (8 x 1), Duos (4 x 2) or Quads (4 x 4). */
     public static void bwMaps(Player p) {
         RedlineCore pl = RedlineCore.get();
-        Menu m = new Menu(3, Lang.t(p, "bw.modes.title")).icons();
+        Menu m = Menu.look(p, MenuLook.BEDWARS, Lang.t(p, "bw.modes.title")).icons();
         var mine = pl.bedwars().of(p);
         int[] sizes = {1, 2, 4};
         Material[] icons = {Material.RED_BED, Material.LIME_BED, Material.LIGHT_BLUE_BED};
@@ -383,8 +383,7 @@ public final class Menus {
             boolean queued = mine != null && mine.inQueue(p) && mine.mode() == size;
             ItemStack it = modeItem(p, icons[i], "<yellow><bold>BedWars " + eu.theredline.core.bw.BedWars.modeName(size), "bw.mode.lore." + size,
                     pl.bedwars().waiting(size), queued, size * eu.theredline.core.bw.BedWars.teamsFor(size));
-            it.setAmount(size);
-            m.set(11 + i * 2, it, e -> {
+            m.card(i * 3, 3, 2, it, queued, e -> {
                 click(p);
                 p.closeInventory();
                 if (queued) pl.bedwars().leaveQueue(p);
@@ -394,7 +393,7 @@ public final class Menus {
                 }
             });
         }
-        m.set(22, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> game(p));
+        m.back(p, () -> game(p));
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
@@ -436,8 +435,9 @@ public final class Menus {
         }
         PlayerData d = pl.data(p);
         Language l = Lang.of(p);
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 5, Lang.t(p, "wardrobe.title")).icons();
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 21, 22, 23};
+        Menu m = Menu.look(p, MenuLook.WARDROBE, Lang.t(p, "wardrobe.title")).icons();
+        // where each of KINDS has its button: what is worn, what is around the player, what games show, the music
+        int[] slots = {0, 9, 6, 3, 12, 15, 24, 21, 18, 27};
         for (int i = 0; i < KINDS.length; i++) {
             Kind k = KINDS[i];
             List<Cosmetic> all = Cosmetics.ofKind(k);
@@ -446,11 +446,11 @@ public final class Menus {
             ItemStack it = Items.make(KIND_ICONS[i], Lang.t(p, "wardrobe." + k.name().toLowerCase()),
                     Lang.lines(p, "wardrobe.category.lore", owned, all.size(), on == null ? Lang.t(p, "wardrobe.none") : on.coloredName(l)));
             if (on != null) Items.glow(it);
-            m.set(slots[i], PackMenuIcons.with(it, KIND_MODELS[i]), e -> { click(p); category(p, k); });
+            m.chip(slots[i], 3, PackMenuIcons.with(it, KIND_MODELS[i]), e -> { click(p); category(p, k); });
         }
-        m.set(29, Items.make(Material.GOLD_INGOT, Lang.t(p, "wardrobe.coins", Text.fmt(d.coins)),
-                Lang.t(p, "wardrobe.unlocked", d.owned.size(), Cosmetics.collectible().size())));
-        m.set(31, PackMenuIcons.with(Items.make(Material.BARRIER, Lang.t(p, "wardrobe.unequip")), "m_no"), e -> {
+        m.chip(38, 7, Items.make(Material.GOLD_INGOT, Lang.t(p, "wardrobe.coins", Text.fmt(d.coins)),
+                Lang.t(p, "wardrobe.unlocked", d.owned.size(), Cosmetics.collectible().size())), null);
+        m.chip(33, 3, PackMenuIcons.with(Items.make(Material.BARRIER, Lang.t(p, "wardrobe.unequip")), "m_no"), e -> {
             d.hat = null;
             d.trail = null;
             d.gadget = null;
@@ -469,11 +469,11 @@ public final class Menus {
             refreshWorn(p);
             wardrobe(p);
         });
-        m.set(33, Items.make(Material.CHEST, Lang.t(p, "menu.crate.name"), Lang.t(p, "word.click.open")), e -> {
+        m.chip(30, 3, Items.make(Material.CHEST, Lang.t(p, "menu.crate.name"), Lang.t(p, "word.click.open")), e -> {
             click(p);
             pl.crates().openPreview(p);
         });
-        m.set(36, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> { click(p); game(p); });
+        m.back(p, () -> game(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
@@ -487,14 +487,15 @@ public final class Menus {
             return;
         }
         PlayerData d = pl.data(p);
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 6, Lang.t(p, "wardrobe.title") + " <dark_gray>- " + Lang.t(p, "wardrobe." + kind.name().toLowerCase()).replaceAll("<[^>]+>", ""));
         // the same rarity side by side, from common up to relic
         List<Cosmetic> list = new java.util.ArrayList<>(Cosmetics.ofKind(kind));
+        boolean sound = kind == Kind.WIN_SOUND || kind == Kind.MUSIC, many = list.size() > 27;
+        MenuLook look = sound ? many ? MenuLook.COSMETICS_SOUND_MANY : MenuLook.COSMETICS_SOUND : many ? MenuLook.COSMETICS_MANY : MenuLook.COSMETICS;
+        Menu m = Menu.look(p, look, Lang.t(p, "wardrobe.title") + " <dark_gray>- " + Lang.t(p, "wardrobe." + kind.name().toLowerCase()).replaceAll("<[^>]+>", ""));
         list.sort(java.util.Comparator.comparingInt(c -> c.rarity().ordinal()));
-        int[] grid = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43};
-        for (int i = 0; i < Math.min(list.size(), grid.length); i++) {
+        for (int i = 0; i < Math.min(list.size(), 45); i++) {
             Cosmetic c = list.get(i);
-            m.set(grid[i], icon(p, d, c), e -> {
+            m.set(i, icon(p, d, c), e -> {
                 // right click on a win animation or sound you have: see / hear it first
                 if (e.isRightClick() && Vip.owns(p, d, c.id()) && (c.kind() == Kind.WIN_ANIM || c.kind() == Kind.WIN_SOUND || c.kind() == Kind.MUSIC)) {
                     click(p);
@@ -504,10 +505,10 @@ public final class Menus {
                 } else toggle(p, d, c);
             });
         }
-        m.set(49, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> { click(p); pl.victory().stopPreview(p); pl.music().stopPreview(p); wardrobe(p); });
+        m.back(p, () -> { pl.victory().stopPreview(p); pl.music().stopPreview(p); wardrobe(p); });
         // the win sounds and the music: a button that silences the preview
-        if (kind == Kind.WIN_SOUND || kind == Kind.MUSIC)
-            m.set(53, Items.make(Material.NOTE_BLOCK, Lang.t(p, "wardrobe.sound.stop"), Lang.lines(p, "wardrobe.sound.stop.lore")), e -> {
+        if (sound)
+            m.chip(many ? 49 : 31, 5, Items.make(Material.NOTE_BLOCK, Lang.t(p, "wardrobe.sound.stop"), Lang.lines(p, "wardrobe.sound.stop.lore")), e -> {
                 pl.victory().stopPreview(p);
                 pl.music().stopPreview(p);
                 Sfx.play(p, Sfx.CLICK, 0.4f, 0.8f);
@@ -520,13 +521,12 @@ public final class Menus {
     public static void collection(Player p, List<Cosmetic> list, String title) {
         RedlineCore pl = RedlineCore.get();
         PlayerData d = pl.data(p);
-        Menu m = new Menu(4, title);
-        int[] grid = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
-        for (int i = 0; i < Math.min(list.size(), grid.length); i++) {
+        Menu m = Menu.look(p, MenuLook.CHRISTMAS, title.replaceAll("<[^>]+>", ""));
+        for (int i = 0; i < Math.min(list.size(), 18); i++) {
             Cosmetic c = list.get(i);
-            m.set(grid[i], icon(p, d, c), e -> { if (Vip.owns(p, d, c.id())) toggle(p, d, c); });
+            m.set(i, icon(p, d, c), e -> { if (Vip.owns(p, d, c.id())) toggle(p, d, c); });
         }
-        m.set(31, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> { click(p); pl.crates().openPreview(p); });
+        m.back(p, () -> pl.crates().openPreview(p));
         m.fill(Material.RED_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }

@@ -419,8 +419,8 @@ public final class Disguise implements Listener {
         PlayerData d = plugin.data(p);
         String[] dr = drafts.computeIfAbsent(p.getUniqueId(), k -> new String[]{
                 d.nick != null ? d.nick : randomName(), d.nickSkin != null ? d.nickSkin : randomSkin(), d.nickRank != null ? d.nickRank : "DEFAULT"});
-        Menu m = new Menu(4, Lang.t(p, "nick.menu.title"));
-        m.set(11, Items.make(org.bukkit.Material.NAME_TAG, Lang.t(p, "nick.menu.name", dr[0]), Lang.lines(p, "nick.menu.name.lore")), e -> {
+        Menu m = Menu.look(p, MenuLook.NICK, Lang.t(p, "nick.menu.title"));
+        m.chip(0, 3, Items.make(org.bukkit.Material.NAME_TAG, Lang.t(p, "nick.menu.name", dr[0]), Lang.lines(p, "nick.menu.name.lore")), e -> {
             if (e.isRightClick()) plugin.chat().ask(p, "nick.menu.name.ask", n -> {
                 String nn = n.trim();
                 if (!NAME.matcher(nn).matches()) Lang.msg(p, "skin.invalid", nn);
@@ -436,7 +436,7 @@ public final class Disguise implements Listener {
         org.bukkit.inventory.meta.SkullMeta sm = (org.bukkit.inventory.meta.SkullMeta) head.getItemMeta();
         sm.setPlayerProfile(Bukkit.createProfile(dr[1]));
         head.setItemMeta(sm);
-        m.set(13, head, e -> {
+        m.chip(3, 3, head, e -> {
             if (e.isRightClick()) plugin.chat().ask(p, "nick.menu.skin.ask", n -> {
                 String nn = n.trim();
                 if (!NAME.matcher(nn).matches()) Lang.msg(p, "skin.invalid", nn);
@@ -449,13 +449,13 @@ public final class Disguise implements Listener {
             }
         });
         Rank shown = Rank.of(dr[2]);
-        m.set(15, Items.make(shown == Rank.VIP_PLUS ? org.bukkit.Material.GOLD_BLOCK : shown == Rank.VIP ? org.bukkit.Material.EMERALD_BLOCK : org.bukkit.Material.STONE,
+        m.chip(6, 3, Items.make(shown == Rank.VIP_PLUS ? org.bukkit.Material.GOLD_BLOCK : shown == Rank.VIP ? org.bukkit.Material.EMERALD_BLOCK : org.bukkit.Material.STONE,
                 Lang.t(p, "nick.menu.rank", rankLabel(p, dr[2])), Lang.lines(p, "nick.menu.rank.lore")), e -> {
             int i = java.util.Arrays.asList(RANKS).indexOf(dr[2]);
             dr[2] = RANKS[(i + 1) % RANKS.length];
             nickMenu(p);
         });
-        m.set(30, Items.glow(Items.make(org.bukkit.Material.LIME_DYE, Lang.t(p, "nick.menu.apply"), Lang.lines(p, "nick.menu.apply.lore", dr[0], dr[1], rankLabel(p, dr[2])))), e -> {
+        m.chip(9, 5, Items.glow(Items.make(org.bukkit.Material.LIME_DYE, Lang.t(p, "nick.menu.apply"), Lang.lines(p, "nick.menu.apply.lore", dr[0], dr[1], rankLabel(p, dr[2])))), e -> {
             p.closeInventory();
             String nick = dr[0];
             Player online = Bukkit.getPlayerExact(nick);
@@ -469,7 +469,7 @@ public final class Disguise implements Listener {
             putOn(p, nick, dr[1], dr[2]);
         });
         if (d.nick != null)
-            m.set(32, Items.make(org.bukkit.Material.BARRIER, Lang.t(p, "nick.menu.reset"), Lang.lines(p, "nick.menu.reset.lore", realName(p))), e -> {
+            m.chip(14, 4, Items.make(org.bukkit.Material.BARRIER, Lang.t(p, "nick.menu.reset"), Lang.lines(p, "nick.menu.reset.lore", realName(p))), e -> {
                 p.closeInventory();
                 drafts.remove(p.getUniqueId());
                 resetNick(p);

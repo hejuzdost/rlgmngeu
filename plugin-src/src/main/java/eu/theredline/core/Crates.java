@@ -135,9 +135,12 @@ public final class Crates implements Listener {
         }
         PlayerData d = plugin.data(p);
         Lang.Language l = Lang.of(p);
-        // only the crates themselves (the wardrobe has its own menu)
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 3, Lang.t(p, "crate.title")).icons();
-        m.set(4, Items.glow(Items.make(Material.NETHER_STAR, Lang.t(p, "crate.info.name"), Lang.lines(p, "crate.info.lore"))));
+        // the crates side by side (three at Christmas), under them what they are and where to wear what comes out
+        boolean three = christmasOn();
+        Menu m = Menu.look(p, three ? MenuLook.CRATES_XMAS : MenuLook.CRATES, Lang.t(p, "crate.title")).icons();
+        m.chip(20, 4, Items.make(Material.NETHER_STAR, Lang.t(p, "crate.info.name"), Lang.lines(p, "crate.info.lore")), null);
+        m.chip(24, 3, Items.make(Material.ARMOR_STAND, Lang.t(p, "menu.wardrobe.name"), Lang.lines(p, "menu.wardrobe.lore")), e -> Menus.wardrobe(p));
+        m.back(p, () -> Menus.game(p));
         for (boolean relic : new boolean[]{false, true}) {
             int[] w = Cosmetics.weights(relic);
             List<String> lore = new ArrayList<>(Lang.lines(p, relic ? "crate.relic.lore" : "crate.regular.lore"));
@@ -152,16 +155,17 @@ public final class Crates implements Listener {
             else lore.addAll(Lang.lines(p, afford ? "crate.buy" : "crate.poor.lore", Text.fmt(price(p, relic ? Type.RELIC : Type.REGULAR)), Text.fmt(d.coins)));
             lore.add(Lang.t(p, freeN > 1 ? "crate.many.hint.free" : "crate.many.hint", Math.min(freeN, FREE_AT_ONCE), BUY_AT_ONCE));
             ItemStack it = Items.make(relic ? Material.ENDER_CHEST : Material.CHEST, Lang.t(p, relic ? "crate.relic.name" : "crate.regular.name"), lore);
-            if (relic || freeN > 0) Items.glow(it);
+            // how many are free is written in the corner
+            if (freeN > 1) it.setAmount(Math.min(64, freeN));
             Type t = relic ? Type.RELIC : Type.REGULAR;
-            m.set(relic ? 15 : 11, it, e -> {
+            m.card(relic ? three ? 6 : 5 : 0, three ? 3 : 4, 2, it, e -> {
                 // shift: all the free ones at once, or a few bought at once
                 if (!e.isShiftClick()) buy(p, t);
                 else if (t == Type.REGULAR && freeLeft(p) > 0) openMany(p, t, FREE_AT_ONCE, true);
                 else countMenu(p, t);
             });
         }
-        if (christmasOn()) {
+        if (three) {
             int[] w = Cosmetics.CHRISTMAS_WEIGHTS;
             List<Cosmetic> xmas = Cosmetics.christmasAll();
             long owned = xmas.stream().filter(c -> d.owned.contains(c.id())).count();
@@ -173,7 +177,7 @@ public final class Crates implements Listener {
             boolean afford = d.coins >= price(p, Type.CHRISTMAS);
             lore.addAll(Lang.lines(p, afford ? "crate.buy" : "crate.poor.lore", Text.fmt(price(p, Type.CHRISTMAS)), Text.fmt(d.coins)));
             lore.add(Lang.t(p, "crate.xmas.preview"));
-            m.set(13, Items.glow(Items.make(Material.RED_SHULKER_BOX, Lang.t(p, "crate.xmas.name"), lore)), e -> {
+            m.card(3, 3, 2, Items.make(Material.RED_SHULKER_BOX, Lang.t(p, "crate.xmas.name"), lore), e -> {
                 if (e.isShiftClick()) countMenu(p, Type.CHRISTMAS);
                 else if (e.isRightClick()) Menus.collection(p, xmas, Lang.t(p, "crate.xmas.name"));
                 else buy(p, Type.CHRISTMAS);
@@ -338,7 +342,7 @@ public final class Crates implements Listener {
 
     /** How many: 1 up to 5, with the total price (VIP discount included). */
     public void countMenu(Player p, Type type) {
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 3, Lang.t(p, "crate.many.title")).icons();
+        Menu m = Menu.look(p, MenuLook.CRATE_COUNT, Lang.t(p, "crate.many.title")).icons();
         int price = price(p, type);
         long coins = plugin.data(p).coins;
         for (int n = 1; n <= BUY_AT_ONCE; n++) {
@@ -347,12 +351,12 @@ public final class Crates implements Listener {
             ItemStack it = Items.make(type == Type.RELIC ? Material.ENDER_CHEST : type == Type.CHRISTMAS ? Material.RED_SHULKER_BOX : Material.CHEST,
                     Lang.t(p, "crate.many.n", n), Lang.lines(p, coins >= total ? "crate.many.lore" : "crate.many.poor", Text.fmt(total), Text.fmt(coins)));
             it.setAmount(n);
-            m.set(11 + n - 1, it, e -> {
+            m.set(2 + n - 1, it, e -> {
                 if (count == 1) buy(p, type);
                 else openMany(p, type, count, false);
             });
         }
-        m.set(22, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> openPreview(p));
+        m.back(p, () -> openPreview(p));
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }

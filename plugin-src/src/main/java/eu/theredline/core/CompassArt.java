@@ -39,8 +39,8 @@ final class CompassArt {
     // ---------------------------------------------------------------- the letters
 
     private static final Map<Character, String[]> FONT = new HashMap<>();
-    /** Letters with a mark over them: the plain letter and the mark (' or v). */
-    private static final Map<Character, String> MARKED = Map.of('Ě', "Ev", 'Í', "I'", 'Á', "A'", 'Ý', "Y'", 'Š', "Sv");
+    /** Letters with a mark over them: the plain letter and the mark (', v or o). */
+    private static final Map<Character, String> MARKED = new HashMap<>();
 
     static {
         String[][] g = {
@@ -51,7 +51,12 @@ final class CompassArt {
                 {"M", "#...#", "##.##", "#.#.#", "#...#", "#...#"}, {"N", "#..#", "##.#", "#.##", "#..#", "#..#"}, {"O", ".#.", "#.#", "#.#", "#.#", ".#."},
                 {"P", "##.", "#.#", "##.", "#..", "#.."}, {"R", "##.", "#.#", "##.", "#.#", "#.#"}, {"S", ".##", "#..", ".#.", "..#", "##."},
                 {"T", "###", ".#.", ".#.", ".#.", ".#."}, {"U", "#.#", "#.#", "#.#", "#.#", "###"}, {"V", "#.#", "#.#", "#.#", "#.#", ".#."},
-                {"W", "#...#", "#...#", "#.#.#", "##.##", "#...#"}, {"Y", "#.#", "#.#", ".#.", ".#.", ".#."}};
+                {"W", "#...#", "#...#", "#.#.#", "##.##", "#...#"}, {"Y", "#.#", "#.#", ".#.", ".#.", ".#."},
+                {"Q", ".#.", "#.#", "#.#", "##.", ".##"}, {"X", "#.#", "#.#", ".#.", "#.#", "#.#"}, {"Z", "###", "..#", ".#.", "#..", "###"},
+                {"0", "###", "#.#", "#.#", "#.#", "###"}, {"1", ".#", "##", ".#", ".#", ".#"}, {"2", "##.", "..#", ".#.", "#..", "###"}, {"3", "##.", "..#", ".#.", "..#", "##."},
+                {"4", "#.#", "#.#", "###", "..#", "..#"}, {"5", "###", "#..", "##.", "..#", "##."}, {"6", ".##", "#..", "###", "#.#", "###"}, {"7", "###", "..#", ".#.", ".#.", ".#."},
+                {"8", "###", "#.#", "###", "#.#", "###"}, {"9", "###", "#.#", "###", "..#", "##."}, {"+", "...", ".#.", "###", ".#.", "..."}, {"?", "##.", "..#", ".#.", "...", ".#."}};
+        for (String m : "ĚEv ÍI' ÁA' ÝY' ŠSv ČCv ŘRv ŽZv ŮUo ÚU' ÉE' ÓO' ŇNv ĎDv ŤTv".split(" ")) MARKED.put(m.charAt(0), m.substring(1));
         for (String[] row : g) FONT.put(row[0].charAt(0), java.util.Arrays.copyOfRange(row, 1, 6));
     }
 
@@ -60,14 +65,18 @@ final class CompassArt {
         return FONT.get(m == null ? c : m.charAt(0));
     }
 
-    private static int width(String s) {
+    static boolean marked(String s) {
+        return s.chars().anyMatch(c -> MARKED.containsKey((char) c));
+    }
+
+    static int width(String s) {
         int w = -1;
         for (char c : s.toCharArray()) w += c == ' ' ? 3 : letter(c)[0].length() + 1;
         return w;
     }
 
     /** Pixel letters with a dark shadow; {@code y} is the top of the plain letters, marks go two pixels above. */
-    private static void text(BufferedImage i, String s, int x, int y, int color) {
+    static void text(BufferedImage i, String s, int x, int y, int color) {
         for (int pass = 0; pass < 2; pass++) {
             int cx = x, o = pass == 0 ? 1 : 0, c = pass == 0 ? 0xFF0A080C : color;
             for (char ch : s.toCharArray()) {
@@ -81,7 +90,11 @@ final class CompassArt {
                 String m = MARKED.get(ch);
                 if (m != null) {
                     int mid = cx + w / 2;
-                    if (m.charAt(1) == 'v') {
+                    if (m.charAt(1) == 'o') {
+                        px(i, mid + o, y - 3 + o, c);
+                        px(i, mid - 1 + o, y - 2 + o, c);
+                        px(i, mid + 1 + o, y - 2 + o, c);
+                    } else if (m.charAt(1) == 'v') {
                         px(i, mid - 1 + o, y - 3 + o, c);
                         px(i, mid + 1 + o, y - 3 + o, c);
                         px(i, mid + o, y - 2 + o, c);
@@ -95,21 +108,21 @@ final class CompassArt {
         }
     }
 
-    private static void centred(BufferedImage i, String s, int x0, int w, int y, int color) {
+    static void centred(BufferedImage i, String s, int x0, int w, int y, int color) {
         text(i, s, x0 + (w - width(s)) / 2, y, color);
     }
 
     // ---------------------------------------------------------------- brushes
 
-    private static void px(BufferedImage i, int x, int y, int c) {
+    static void px(BufferedImage i, int x, int y, int c) {
         if (x >= 0 && y >= 0 && x < i.getWidth() && y < i.getHeight()) i.setRGB(x, y, c);
     }
 
-    private static void rect(BufferedImage i, int x, int y, int w, int h, int c) {
+    static void rect(BufferedImage i, int x, int y, int w, int h, int c) {
         for (int yy = y; yy < y + h; yy++) for (int xx = x; xx < x + w; xx++) px(i, xx, yy, c);
     }
 
-    private static int mix(int a, int b, double t) {
+    static int mix(int a, int b, double t) {
         t = Math.max(0, Math.min(1, t));
         int r = (int) ((a >> 16 & 255) * (1 - t) + (b >> 16 & 255) * t), g = (int) ((a >> 8 & 255) * (1 - t) + (b >> 8 & 255) * t), bl = (int) ((a & 255) * (1 - t) + (b & 255) * t);
         return 0xFF000000 | r << 16 | g << 8 | bl;
@@ -124,7 +137,7 @@ final class CompassArt {
     }
 
     /** A ball lit from the top left. */
-    private static void ball(BufferedImage i, double cx, double cy, double r, int light, int mid, int dark) {
+    static void ball(BufferedImage i, double cx, double cy, double r, int light, int mid, int dark) {
         for (int y = 0; y < i.getHeight(); y++) for (int x = 0; x < i.getWidth(); x++) {
             double dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy);
             if (d > r) continue;
@@ -254,7 +267,7 @@ final class CompassArt {
     private static final int BODY = 0xFF1C1A21, BODY_L = 0xFF38343F, BODY_D = 0xFF100E14, EDGE = 0xFF08070A, RED = 0xFFD81E2C, RED_D = 0xFF7A0A14;
 
     /** A frame round a card with cut corners. */
-    private static void frame(BufferedImage i, int x, int y, int w, int h, int light, int dark) {
+    static void frame(BufferedImage i, int x, int y, int w, int h, int light, int dark) {
         for (int k = 1; k < w - 1; k++) {
             px(i, x + k, y, light);
             px(i, x + k, y + h - 1, dark);
@@ -292,7 +305,7 @@ final class CompassArt {
     }
 
     /** A row's name over two slots: a coloured tab pointing at its games. */
-    private static void label(BufferedImage i, int col, int row, String name, int light, int dark) {
+    static void label(BufferedImage i, int col, int row, String name, int light, int dark) {
         int x = 7 + 18 * col, y = 17 + 18 * row;
         for (int yy = 2; yy < 16; yy++) {
             int tip = Math.min(yy - 2, 15 - yy) / 2;
@@ -303,7 +316,7 @@ final class CompassArt {
     }
 
     /** A slot in the colour of its row. */
-    private static void slot(BufferedImage i, int col, int row, int tint) {
+    static void slot(BufferedImage i, int col, int row, int tint) {
         int x = 7 + 18 * col, y = 17 + 18 * row, fill = mix(BODY, tint, 0.26), light = mix(BODY, tint, 0.62), dark = mix(BODY_D, tint, 0.18);
         rect(i, x + 1, y + 1, 16, 16, fill);
         for (int k = 1; k < 17; k++) {
@@ -314,9 +327,9 @@ final class CompassArt {
         }
     }
 
-    /** The whole background; {@code icons} = the pack's flat icons (PackIcons). */
-    static BufferedImage image(Lang.Language l, Map<String, BufferedImage> icons) {
-        boolean cs = l == Lang.Language.CS;
+    /** An empty menu of {@code rows} rows: the dark body with the red line, no slots but the player's own. */
+    static BufferedImage base(int rows) {
+        int H = 114 + 18 * rows;
         BufferedImage i = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = i.createGraphics();
         g.setColor(new Color(EDGE));
@@ -333,7 +346,25 @@ final class CompassArt {
             px(i, x, 3, mix(0xFFFF8088, RED, Math.abs(x - W / 2.0) / 60));
             px(i, x, 4, RED_D);
         }
+        // a thin line and the player's own slots, quieter than the menu
+        rect(i, 7, 17 + 18 * rows + 3, 162, 1, RED_D);
+        for (int r = 0; r < 4; r++) for (int c = 0; c < 9; c++) {
+            int x = 7 + 18 * c, y = 18 * rows + (r < 3 ? 30 + 18 * r : 88);
+            rect(i, x + 1, y + 1, 16, 16, 0xFF2A2731);
+            for (int k = 1; k < 17; k++) {
+                px(i, x + k, y, BODY_D);
+                px(i, x, y + k, BODY_D);
+                px(i, x + k, y + 17, 0xFF46414F);
+                px(i, x + 17, y + k, 0xFF46414F);
+            }
+        }
+        return i;
+    }
 
+    /** The compass; {@code icons} = the pack's flat icons (PackIcons). */
+    static BufferedImage image(Lang.Language l, Map<String, BufferedImage> icons) {
+        boolean cs = l == Lang.Language.CS;
+        BufferedImage i = base(6);
         card(i, 0, bubble(), cs ? "BUBLINA" : "BUBBLES", 0xFFE0A0FF, 0xFF6A2CB8);
         card(i, 1, disasters(), cs ? "KATASTROFY" : "DISASTERS", 0xFFFFA04A, 0xFF9A2414);
         card(i, 2, factory(), "FACTORY", 0xFFFFE07A, 0xFF9A6A10);
@@ -357,19 +388,6 @@ final class CompassArt {
         slot(i, 8, 4, build);
         label(i, 0, 5, "LOBBY", lobby, 0xFF164A8A);
         for (int c = 2; c < 9; c++) slot(i, c, 5, lobby);
-
-        // a thin line and the player's own slots, quieter than the menu
-        rect(i, 7, 17 + 18 * 6 + 3, 162, 1, RED_D);
-        for (int r = 0; r < 4; r++) for (int c = 0; c < 9; c++) {
-            int x = 7 + 18 * c, y = 18 * 6 + (r < 3 ? 30 + 18 * r : 88);
-            rect(i, x + 1, y + 1, 16, 16, 0xFF2A2731);
-            for (int k = 1; k < 17; k++) {
-                px(i, x + k, y, BODY_D);
-                px(i, x, y + k, BODY_D);
-                px(i, x + k, y + 17, 0xFF46414F);
-                px(i, x + 17, y + k, 0xFF46414F);
-            }
-        }
         return i;
     }
 }

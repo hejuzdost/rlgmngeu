@@ -663,7 +663,7 @@ public final class SpeedBuilders implements Arena {
 
     public void styleMenu(Player p, boolean buildBattle) {
         String tag = buildBattle ? "bb_style" : "spb_style";
-        eu.theredline.core.Menu m = eu.theredline.core.Menu.themed(eu.theredline.core.PackArt.Theme.CRATE, 3, Lang.t(p, buildBattle ? "bb.style.title" : "spb.style.title"));
+        eu.theredline.core.Menu m = eu.theredline.core.Menu.look(p, eu.theredline.core.MenuLook.STYLES, Lang.t(p, buildBattle ? "bb.style.title" : "spb.style.title"));
         SbStyle[] all = SbStyle.values();
         SbStyle mine = styleOf(p, buildBattle);
         for (int i = 0; i < all.length; i++) {
@@ -672,7 +672,7 @@ public final class SpeedBuilders implements Arena {
                     : hasStyle(p, s, buildBattle) ? Lang.t(p, "spb.style.pick")
                     : Lang.t(p, s.freeTier == 1 ? "spb.style.buy.vip" : "spb.style.buy.vipplus", s.price);
             ItemStack it = Items.make(s.icon, "<white><bold>" + Lang.t(p, s.key()), Lang.lines(p, s.key() + ".lore", state));
-            m.set(10 + i, s == mine ? Items.glow(it) : it, e -> {
+            m.set(2 + i, s == mine ? Items.glow(it) : it, e -> {
                 PlayerData d = plugin.data(p);
                 if (!hasStyle(p, s, buildBattle)) {
                     if (!plugin.takeCoins(p, s.price)) {

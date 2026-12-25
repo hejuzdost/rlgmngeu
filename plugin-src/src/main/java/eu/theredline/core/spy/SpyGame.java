@@ -281,15 +281,14 @@ public final class SpyGame implements Arena {
     public void roleMenu(Player p) {
         if (!inQueue(p)) return;
         Integer now = wish.get(p.getUniqueId());
-        Menu m = new Menu(3, Lang.t(p, "spy.wish.title"));
-        m.set(4, Items.make(Material.SPYGLASS, Lang.t(p, "spy.wish.head"), Lang.lines(p, "spy.wish.head.lore", policeChance(p), 100 - policeChance(p))));
-        Object[][] opts = {{11, 1, Material.TRIPWIRE_HOOK, "spy.wish.police"}, {13, 0, Material.PAPER, "spy.wish.any"}, {15, 2, Material.AMETHYST_SHARD, "spy.wish.spy"}};
+        Menu m = Menu.look(p, eu.theredline.core.MenuLook.SPY_ROLE, Lang.t(p, "spy.wish.title"));
+        m.chip(18, 9, Items.make(Material.SPYGLASS, Lang.t(p, "spy.wish.head"), Lang.lines(p, "spy.wish.head.lore", policeChance(p), 100 - policeChance(p))), null);
+        Object[][] opts = {{0, 1, Material.TRIPWIRE_HOOK, "spy.wish.police"}, {3, 0, Material.PAPER, "spy.wish.any"}, {6, 2, Material.AMETHYST_SHARD, "spy.wish.spy"}};
         for (Object[] o : opts) {
             int value = (int) o[1];
             boolean chosen = value == 0 ? now == null : Integer.valueOf(value).equals(now);
             ItemStack it = Items.make((Material) o[2], Lang.t(p, (String) o[3]), Lang.lines(p, (String) o[3] + ".lore"));
-            if (chosen) it = Items.glow(it);
-            m.set((int) o[0], it, e -> {
+            m.card((int) o[0], 3, 2, it, chosen, e -> {
                 if (value == 0) wish.remove(p.getUniqueId());
                 else wish.put(p.getUniqueId(), value);
                 Sfx.play(p, Sfx.CONFIRM, 0.6f, 1.2f);

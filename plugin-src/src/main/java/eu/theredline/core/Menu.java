@@ -20,6 +20,8 @@ public final class Menu implements InventoryHolder {
     private final Inventory inv;
     private final Map<Integer, Consumer<InventoryClickEvent>> actions = new HashMap<>();
     public Runnable onClose;
+    /** The buttons are part of the background's picture (see MenuLook): items over them are invisible, nothing is filled with glass. */
+    private boolean drawn;
     /** Buttons get the pack's icons by what they are made of (see PackMenuIcons): only for menus of buttons. */
     private boolean auto;
 
@@ -40,6 +42,70 @@ public final class Menu implements InventoryHolder {
     /** A menu with a background of its own: {@code title} is taken as it is, the picture's glyph is part of it. */
     static Menu drawn(int rows, String title) {
         return new Menu(title, rows);
+    }
+
+    /**
+     * A menu with one of the drawn backgrounds of the lobby. Players without the pack get the same items in a plain
+     * chest: {@link #card} and {@link #chip} put a single ordinary item there.
+     */
+    public static Menu look(org.bukkit.entity.Player p, MenuLook look, String title) {
+        boolean drawn = backgrounds() && RedlineCore.get().pack().hasPack(p);
+        Menu m = new Menu(drawn ? look.panel(Lang.of(p)) + "<white>" + title.replaceAll("</?dark_gray>", "") : title, look.rows);
+        m.drawn = drawn;
+        return m;
+    }
+
+    private static final org.bukkit.NamespacedKey BLANK = new org.bukkit.NamespacedKey("rlgmng", "blank");
+
+    private static ItemStack modelled(ItemStack item, String model) {
+        ItemStack it = item.clone();
+        var meta = it.getItemMeta();
+        meta.setItemModel(model == null ? BLANK : new org.bukkit.NamespacedKey("rlgmng", model));
+        it.setItemMeta(meta);
+        return it;
+    }
+
+    /** A big drawn button over {@code cols} x {@code rows} slots: the whole of it can be clicked. The amount shows in its corner, {@code chosen} puts a tick on it. */
+    public Menu card(int slot, int cols, int rows, ItemStack item, boolean chosen, Consumer<InventoryClickEvent> action) {
+        if (!drawn) return set(slot + (rows - 1) / 2 * 9 + cols / 2, chosen ? Items.glow(item) : item, action);
+        for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) {
+            ItemStack one = modelled(item, chosen && r == 0 && c == cols - 1 ? "m_yes" : null);
+            if (r != rows - 1 || c != cols - 1) one.setAmount(1);
+            inv.setItem(slot + 9 * r + c, one);
+            actions.put(slot + 9 * r + c, action);
+        }
+        return this;
+    }
+
+    public Menu card(int slot, int cols, int rows, ItemStack item, Consumer<InventoryClickEvent> action) {
+        return card(slot, cols, rows, item, false, action);
+    }
+
+    /** A drawn button one row high: the item is its icon, the rest of it (its name) can be clicked too. */
+    public Menu chip(int slot, int cols, ItemStack item, Consumer<InventoryClickEvent> action) {
+        set(slot, item, action);
+        if (drawn) for (int c = 1; c < cols; c++) {
+            ItemStack one = modelled(item, null);
+            one.setAmount(1);
+            inv.setItem(slot + c, one);
+            actions.put(slot + c, action);
+        }
+        return this;
+    }
+
+    /** The way back in the bottom left corner. */
+    public Menu back(org.bukkit.entity.Player p, Runnable to) {
+        return chip(inv.getSize() - 9, 2, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> to.run());
+    }
+
+    /** A progress bar over {@code n} slots; it is full only when {@code part} is 1 and never empty once something is done. */
+    public Menu bar(int slot, int n, double part, String name, java.util.List<String> lore) {
+        int full = part >= 1 ? n : part <= 0 ? 0 : Math.max(1, Math.min(n - 1, (int) Math.round(part * n)));
+        for (int i = 0; i < n; i++) {
+            ItemStack it = Items.make(i < full ? Material.LIME_STAINED_GLASS_PANE : Material.GRAY_STAINED_GLASS_PANE, name, lore);
+            set(slot + i, drawn ? modelled(it, i < full ? "ui_bar_on" : "ui_bar_off") : it);
+        }
+        return this;
     }
 
     /** A menu drawn in one of the themed panels (felt, shop wood, crates, tycoon, admin). */
@@ -99,6 +165,7 @@ public final class Menu implements InventoryHolder {
     }
 
     public Menu fill(Material pane) {
+        if (drawn) return this;
         ItemStack f = Items.filler(pane);
         for (int i = 0; i < inv.getSize(); i++) if (inv.getItem(i) == null) inv.setItem(i, f);
         return this;

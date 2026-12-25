@@ -57,10 +57,10 @@ public final class DailyShop {
     public void menu(Player p) {
         PlayerData d = plugin.data(p);
         Lang.Language l = Lang.of(p);
-        Menu m = Menu.themed(PackArt.Theme.SHOP, 4, Lang.t(p, "dshop.title"));
+        Menu m = Menu.look(p, MenuLook.DAILY_SHOP, Lang.t(p, "dshop.title"));
         long left = ChronoUnit.MINUTES.between(LocalDateTime.now(), LocalDate.now().plusDays(1).atStartOfDay());
-        m.set(4, PackMenuIcons.with(Items.make(Material.CLOCK, Lang.t(p, "dshop.info.name"), Lang.lines(p, "dshop.info.lore", left / 60, left % 60)), "m_clock"));
-        int[] slots = {10, 11, 12, 14, 15, 16};
+        m.set(8, PackMenuIcons.with(Items.make(Material.CLOCK, Lang.t(p, "dshop.info.name"), Lang.lines(p, "dshop.info.lore", left / 60, left % 60)), "m_clock"));
+        int[] slots = {2, 3, 4, 5, 6, 7};
         List<Cosmetics.Cosmetic> offer = today();
         for (int i = 0; i < offer.size() && i < slots.length; i++) {
             Cosmetics.Cosmetic c = offer.get(i);
@@ -75,9 +75,10 @@ public final class DailyShop {
             if (owned) Items.glow(it);
             m.set(slots[i], it, e -> buy(p, c));
         }
-        m.set(31, PackMenuIcons.with(Items.make(Material.GOLD_INGOT, Lang.t(p, "shop.balance", Text.fmt(d.coins))), "m_coins"));
-        m.set(27, PackMenuIcons.with(Items.make(Material.ARMOR_STAND, Lang.t(p, "menu.wardrobe.name"), Lang.lines(p, "menu.wardrobe.lore")), "lobby_wardrobe"), e -> Menus.wardrobe(p));
-        m.set(35, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> Menus.game(p));
+        m.chip(9, 3, PackMenuIcons.with(Items.make(Material.GOLD_INGOT, Lang.t(p, "shop.balance", Text.fmt(d.coins))), "m_coins"), null);
+        m.chip(15, 3, PackMenuIcons.with(Items.make(Material.CHEST, Lang.t(p, "menu.crate.name"), Lang.t(p, "word.click.open")), "m_crate"), e -> plugin.crates().openPreview(p));
+        m.chip(12, 3, PackMenuIcons.with(Items.make(Material.ARMOR_STAND, Lang.t(p, "menu.wardrobe.name"), Lang.lines(p, "menu.wardrobe.lore")), "lobby_wardrobe"), e -> Menus.wardrobe(p));
+        m.back(p, () -> Menus.game(p));
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }

@@ -118,14 +118,14 @@ public final class Spectate {
             return;
         }
         List<Player> rounds = runningRounds(g);
-        Menu m = Menu.themed(PackArt.Theme.DEFAULT, 3, "<dark_gray>" + g.name().replaceAll("<[^>]+>", ""));
-        m.set(11, Items.glow(Items.make(Material.LIME_DYE, Lang.t(p, "play.join"), Lang.lines(p, "play.join.lore"))), e -> {
+        Menu m = Menu.look(p, MenuLook.PLAY, "<dark_gray>" + g.name().replaceAll("<[^>]+>", "")).icons();
+        m.card(0, 4, 2, Items.make(Material.LIME_DYE, Lang.t(p, "play.join"), Lang.lines(p, "play.join.lore")), e -> {
             Sfx.play(p, Sfx.CLICK, 0.5f, 1.2f);
             p.closeInventory();
             g.join().accept(p);
         });
-        m.set(13, Items.make(g.icon(), g.name()));
-        m.set(15, Items.make(rounds.isEmpty() ? Material.GRAY_DYE : Material.ENDER_EYE, Lang.t(p, "play.watch"),
+        m.set(4, Items.make(g.icon(), g.name()));
+        m.card(5, 4, 2, Items.make(rounds.isEmpty() ? Material.GRAY_DYE : Material.ENDER_EYE, Lang.t(p, "play.watch"),
                 Lang.lines(p, rounds.isEmpty() ? "play.watch.none" : "play.watch.lore", rounds.size())), e -> {
             p.closeInventory();
             if (rounds.isEmpty()) {

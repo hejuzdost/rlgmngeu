@@ -96,21 +96,17 @@ public final class MapVote {
             return;
         }
         Collection<UUID> voters = a.voters();
-        // up to five maps every other slot, more of them in two rows
-        boolean many = names.length > 5;
-        Menu m = new Menu(many ? 4 : 3, Lang.t(p, "vote.title"));
-        int row = (names.length + 1) / 2;
+        // seven maps next to the label, more of them in a second row
+        Menu m = Menu.look(p, names.length > 7 ? MenuLook.MAPS_MANY : MenuLook.MAPS, Lang.t(p, "vote.title"));
         Material[] icons = a.mapIcons();
-        int start = 13 - names.length + 1;
-        for (int i = 0; i < names.length; i++) {
+        for (int i = 0; i < Math.min(names.length, 16); i++) {
             int map = i;
             boolean mine = Integer.valueOf(i).equals(v.mine(p));
             int c = v.count(i, voters);
             var item = Items.make(i < icons.length ? icons[i] : Material.MAP, (mine ? "<green>" : "<yellow>") + "<bold>" + names[i],
                     Lang.lines(p, mine ? "vote.lore.mine" : "vote.lore", c));
             if (c > 0) item.setAmount(Math.min(64, c));
-            int slot = !many ? start + i * 2 : row <= 4 ? (i < row ? 10 : 19) + i % row * 2 : (i < row ? 10 : 19) + i % row;
-            m.set(slot, mine ? Items.glow(item) : item, e -> {
+            m.set(2 + i, mine ? Items.glow(item) : item, e -> {
                 v.vote(p, map);
                 Sfx.play(p, Sfx.CLICK);
                 int w = weightOf(p);

@@ -158,16 +158,16 @@ public final class Reports implements Listener {
     }
 
     private void reasonMenu(Player p, Player t) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "report.title", t.getName()));
+        Menu m = Menu.look(p, MenuLook.REPORT, Lang.t(p, "report.title", t.getName()));
         for (int i = 0; i < REASONS.size(); i++) {
             String key = REASONS.get(i);
-            m.set(10 + i, Items.make(ICONS[i], "<white>" + Lang.t(p, "pun.reason." + key), Lang.lines(p, "report.reason.lore")), e -> {
+            m.set(2 + i, Items.make(ICONS[i], "<white>" + Lang.t(p, "pun.reason." + key), Lang.lines(p, "report.reason.lore")), e -> {
                 click(p);
                 p.closeInventory();
                 file(p, t, "key:" + key);
             });
         }
-        m.set(16, Items.make(Material.WRITABLE_BOOK, Lang.t(p, "report.custom"), Lang.lines(p, "report.reason.lore")),
+        m.set(8, Items.make(Material.WRITABLE_BOOK, Lang.t(p, "report.custom"), Lang.lines(p, "report.reason.lore")),
                 e -> plugin.chat().ask(p, "report.custom.what", text -> file(p, t, "text:" + text)));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());

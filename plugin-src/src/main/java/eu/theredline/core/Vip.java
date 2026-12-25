@@ -109,16 +109,16 @@ public final class Vip implements Listener {
     /** /barva: the name colour in tab, over the head and in chat. */
     public void colorMenu(Player p) {
         int t = tier(p);
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 4, Lang.t(p, "vip.color.title"));
+        Menu m = Menu.look(p, MenuLook.VIP_COLOR, Lang.t(p, "vip.color.title"));
         PlayerData d = plugin.data(p);
-        int[] slots = {10, 11, 12, 13, 14, 15, 19, 20, 21, 22, 23, 24};
+        int[] slots = {2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16};
         for (int i = 0; i < COLORS.length; i++) {
             String c = COLORS[i];
             int need = i < 6 ? 1 : 2;
             boolean chosen = c.equals(d.nameColor), allowed = t >= need;
             org.bukkit.inventory.ItemStack it = Items.make(COLOR_ICONS[i], "<" + c + "><bold>" + p.getName(),
                     Lang.lines(p, chosen ? "vip.color.chosen" : allowed ? "vip.color.pick" : need == 2 ? "vip.color.plus" : "vip.color.vip"));
-            m.set(slots[i] + (i >= 6 ? 0 : 0), chosen ? Items.glow(it) : it, e -> {
+            m.set(slots[i], chosen ? Items.glow(it) : it, e -> {
                 if (!allowed) {
                     Sfx.play(p, Sfx.ERROR, 0.7f, 1f);
                     Lang.msg(p, need == 2 ? "vip.need.plus" : "vip.need", Lang.t(p, "vip.color.name"));
@@ -131,13 +131,13 @@ public final class Vip implements Listener {
                 colorMenu(p);
             });
         }
-        m.set(16, Items.make(Material.BARRIER, Lang.t(p, "vip.color.reset"), Lang.lines(p, "vip.color.reset.lore")), e -> {
+        m.chip(20, 6, Items.make(Material.BARRIER, Lang.t(p, "vip.color.reset"), Lang.lines(p, "vip.color.reset.lore")), e -> {
             d.nameColor = null;
             plugin.dataStore().markDirty();
             plugin.names().refreshTarget(p);
             colorMenu(p);
         });
-        m.set(31, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> overview(p));
+        m.back(p, () -> overview(p));
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
@@ -272,37 +272,39 @@ public final class Vip implements Listener {
 
     /** /vip: your status, the perks everywhere, one button per minigame, the weekly reward and how to buy. */
     public void menu(Player p) {
-        int t = tier(p);
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 6, Lang.t(p, "vip.title")).icons();
-        m.set(4, Items.make(t == 2 ? Material.GOLD_INGOT : t == 1 ? Material.EMERALD : Material.IRON_INGOT,
-                Lang.t(p, "vip.you", t == 0 ? Lang.t(p, "vip.none") : Rank.of(p).tag), Lang.lines(p, t == 0 ? "vip.you.none" : "vip.you.lore")));
-        m.set(13, Items.glow(Items.make(Material.NETHER_STAR, Lang.t(p, "vip.everywhere"), Lang.lines(p, "vip.everywhere.lore"))),
+        Menu m = Menu.look(p, MenuLook.VIP_PERKS, Lang.t(p, "vip.title")).icons();
+        m.chip(0, 9, Items.glow(Items.make(Material.NETHER_STAR, Lang.t(p, "vip.everywhere"), Lang.lines(p, "vip.everywhere.lore"))),
                 e -> perks(p, Lang.t(p, "vip.everywhere"), everywhere(p)));
         List<Game> games = games();
-        int[] slots = {19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 39, 40, 41};
+        int[] slots = {11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26};
         for (int i = 0; i < games.size() && i < slots.length; i++) {
             Game g = games.get(i);
             m.set(slots[i], Items.make(g.icon(), text(p, g.name()), Lang.lines(p, "vip.game.lore", g.perks().size())), e -> perks(p, text(p, g.name()), g.perks()));
         }
-        long left = weeklyLeft(p);
-        m.set(48, Items.make(left == 0 && t > 0 ? Material.CHEST_MINECART : Material.MINECART, Lang.t(p, "vip.claim.name"),
-                Lang.lines(p, t == 0 ? "vip.claim.novip" : left == 0 ? "vip.claim.ready" : "vip.claim.wait", WEEKLY[Math.max(1, t)], hours(left))), e -> claim(p));
-        m.set(50, Items.glow(Items.make(Material.GOLD_BLOCK, Lang.t(p, "vip.buy.name"), Lang.lines(p, "vip.buy.lore"))), e -> buy(p));
+        m.chip(29, 4, claimItem(p), e -> claim(p, () -> menu(p)));
+        m.back(p, () -> overview(p));
+        m.chip(33, 3, Items.glow(Items.make(Material.GOLD_BLOCK, Lang.t(p, "vip.buy.name"), Lang.lines(p, "vip.buy.lore"))), e -> buy(p));
         m.fill(Material.PURPLE_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
+    }
+
+    /** The weekly reward's button: ready, or when it will be. */
+    private org.bukkit.inventory.ItemStack claimItem(Player p) {
+        int t = tier(p);
+        long left = weeklyLeft(p);
+        boolean ready = left == 0 && t > 0;
+        var it = PackMenuIcons.with(Items.make(ready ? Material.CHEST_MINECART : Material.MINECART, Lang.t(p, "vip.claim.name"),
+                Lang.lines(p, t == 0 ? "vip.claim.novip" : left == 0 ? "vip.claim.ready" : "vip.claim.wait", WEEKLY[Math.max(1, t)], hours(left))), ready ? "lobby_daily_ready" : "lobby_daily_wait");
+        return ready ? Items.glow(it) : it;
     }
 
     /** The perks of one minigame (or the ones that count everywhere). */
     private void perks(Player p, String title, List<Perk> perks) {
         Sfx.play(p, Sfx.CLICK);
-        int rows = perks.size() > 14 ? 5 : 4;
-        Menu m = Menu.themed(PackArt.Theme.CRATE, rows, Lang.t(p, "vip.title") + " <dark_gray>- " + title.replaceAll("<[^>]+>", "")).icons();
-        int[] slots = perks.size() <= 5 ? new int[]{11, 12, 13, 14, 15} : perks.size() <= 14 ? new int[]{10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25}
-                : new int[]{10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34};
-        if (perks.size() == 4) slots = new int[]{10, 12, 14, 16};
-        for (int i = 0; i < perks.size() && i < slots.length; i++) m.set(slots[i], perkItem(p, perks.get(i)));
-        m.set(rows * 9 - 6, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> menu(p));
-        m.set(rows * 9 - 4, Items.glow(Items.make(Material.GOLD_BLOCK, Lang.t(p, "vip.buy.name"), Lang.lines(p, "vip.buy.lore"))), e -> buy(p));
+        Menu m = Menu.look(p, MenuLook.VIP_LIST, Lang.t(p, "vip.title") + " <dark_gray>- " + title.replaceAll("<[^>]+>", "")).icons();
+        for (int i = 0; i < Math.min(18, perks.size()); i++) m.set(i, perkItem(p, perks.get(i)));
+        m.back(p, () -> menu(p));
+        m.chip(23, 4, Items.glow(Items.make(Material.GOLD_BLOCK, Lang.t(p, "vip.buy.name"), Lang.lines(p, "vip.buy.lore"))), e -> buy(p));
         m.fill(Material.PURPLE_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
@@ -347,24 +349,25 @@ public final class Vip implements Listener {
      */
     public void overview(Player p) {
         int t = tier(p);
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 5, Lang.t(p, "vip.info.title")).icons();
-        m.set(4, Items.make(t == 2 ? Material.GOLD_INGOT : t == 1 ? Material.EMERALD : Material.IRON_INGOT,
+        Menu m = Menu.look(p, MenuLook.VIP, Lang.t(p, "vip.info.title")).icons();
+        m.set(13, Items.make(t == 2 ? Material.GOLD_INGOT : t == 1 ? Material.EMERALD : Material.IRON_INGOT,
                 Lang.t(p, "vip.you", t == 0 ? Lang.t(p, "vip.none") : Rank.of(p).tag),
                 Lang.lines(p, t == 0 ? "vip.info.you.none" : "vip.info.you.has", t > 0 ? left(plugin.data(p).vipUntil) : "")));
-        m.set(20, Items.make(Material.EMERALD_BLOCK, Lang.t(p, "vip.info.vip.name"), Lang.lines(p, "vip.info.vip.lore")), e -> howToPay(p, false));
-        m.set(24, Items.glow(Items.make(Material.GOLD_BLOCK, Lang.t(p, "vip.info.plus.name"), Lang.lines(p, "vip.info.plus.lore"))), e -> howToPay(p, true));
-        m.set(22, Items.make(Material.NETHER_STAR, Lang.t(p, "vip.info.all.name"), Lang.lines(p, "vip.info.all.lore")), e -> menu(p));
+        m.card(0, 4, 3, Items.make(Material.EMERALD_BLOCK, Lang.t(p, "vip.info.vip.name"), Lang.lines(p, "vip.info.vip.lore")), e -> howToPay(p, false));
+        m.card(5, 4, 3, Items.make(Material.GOLD_BLOCK, Lang.t(p, "vip.info.plus.name"), Lang.lines(p, "vip.info.plus.lore")), e -> howToPay(p, true));
+        m.chip(27, 3, Items.make(Material.NETHER_STAR, Lang.t(p, "vip.info.all.name"), Lang.lines(p, "vip.info.all.lore")), e -> menu(p));
         // the VIP extras to set up
-        m.set(31, Items.make(Material.NAME_TAG, Lang.t(p, "vip.color.name"), Lang.lines(p, "vip.color.lore")), e -> colorMenu(p));
-        m.set(38, Items.make(Material.PAPER, Lang.t(p, "vip.info.card.name"), Lang.lines(p, "vip.info.card.lore")), e -> {
+        m.chip(30, 3, Items.make(Material.NAME_TAG, Lang.t(p, "vip.color.name"), Lang.lines(p, "vip.color.lore")), e -> colorMenu(p));
+        m.chip(33, 3, claimItem(p), e -> claim(p, () -> overview(p)));
+        m.chip(36, 3, Items.make(Material.PAPER, Lang.t(p, "vip.info.card.name"), Lang.lines(p, "vip.info.card.lore")), e -> {
             p.closeInventory();
             Lang.msg(p, "vip.info.card.chat", SHOP_URL);
         });
-        m.set(40, Items.make(Material.WRITABLE_BOOK, Lang.t(p, "vip.info.activate.name"), Lang.lines(p, "vip.info.activate.lore")), e -> {
+        m.chip(39, 3, Items.make(Material.WRITABLE_BOOK, Lang.t(p, "vip.info.activate.name"), Lang.lines(p, "vip.info.activate.lore")), e -> {
             p.closeInventory();
             Lang.msg(p, "vip.info.activate.chat");
         });
-        m.set(42, Items.make(Material.BOOK, Lang.t(p, "vip.info.terms.name"), Lang.lines(p, "vip.info.terms.lore")), e -> {
+        m.chip(42, 3, Items.make(Material.BOOK, Lang.t(p, "vip.info.terms.name"), Lang.lines(p, "vip.info.terms.lore")), e -> {
             p.closeInventory();
             Lang.msg(p, "vip.info.terms.chat", SHOP_URL);
         });
@@ -396,6 +399,11 @@ public final class Vip implements Listener {
     }
 
     private void claim(Player p) {
+        claim(p, () -> menu(p));
+    }
+
+    /** {@code again} = the menu it was clicked in, to show it anew. */
+    private void claim(Player p, Runnable again) {
         int t = tier(p);
         if (t == 0) {
             Lang.msg(p, "vip.only");
@@ -413,7 +421,7 @@ public final class Vip implements Listener {
         plugin.addCoins(p, WEEKLY[t], Lang.t(p, "vip.claim.reason"));
         Sfx.play(p, Sfx.CONFIRM);
         Lang.msg(p, "vip.claim.done", WEEKLY[t]);
-        if (p.getOpenInventory().getTopInventory().getHolder() instanceof Menu) menu(p);
+        if (p.getOpenInventory().getTopInventory().getHolder() instanceof Menu) again.run();
     }
 
     // ---------------------------------------------------------------- /fly in the lobby
