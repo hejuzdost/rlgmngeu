@@ -1,7 +1,9 @@
 package eu.theredline.core;
 
 import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
+import net.kyori.adventure.title.TitlePart;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -20,6 +22,8 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.scoreboard.DisplaySlot;
+import org.bukkit.scoreboard.Objective;
 import org.bukkit.util.Vector;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -34,9 +38,13 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * The lobby's cinematic tour (voluntary). It opens with the player flying in on a little plane whose engine gives
- * up over the hub - a cartoon nose-dive and a crash on the plaza ("welcome!") - and then the camera glides quickly
- * over the hub: the main games (the newest one, Roguelike Tower, with its own fanfare), the minigames, the worlds,
- * the crate, quests, VIP, the Hall of Fame, the lake and back to the spawn. Calm music plays under it all (CC0, OpenGameArt).
+ * up over the hub - a cartoon nose-dive and a crash on the plaza ("welcome!") - and then the camera goes round the
+ * hub: the whole plaza, the five Redline Originals (the newest one, Roguelike Tower, with its own fanfare), every
+ * minigame and world along the two arcades, the lake, the crate, the stalls, the Hall of Fame and back to the spawn.
+ * Every stop has a name (title), one or two short lines on what it is (subtitle) and a practical tip (action bar);
+ * the titles sit in the middle of the screen, so the camera aims a little low and what it shows stands above them.
+ * The lines have to fit the screen at the biggest GUI scale: check them and the camera with tools/lobby-check (Tour).
+ * Calm music plays under it all (CC0, OpenGameArt).
  * The plane, the wreck and every particle and sound are only for the one watching. Offered in a window right after
  * joining (until it is watched or turned down for good), at the guide NPC and with /tutorial; watching it to the
  * end pays 1000 coins once. Sneaking skips it.
@@ -53,17 +61,25 @@ public final class LobbyTutorial implements Listener {
     /** How high above the plaza the plane flies in: well above the gate and its towers; it only drops almost straight down onto the plaza. */
     private static final double CRUISE = 60;
 
+    /** How long the camera travels to a stop it glides to. */
+    private static final int GLIDE = 18;
+    /** The action bar fades after a while, so it is sent again this often. */
+    private static final int BAR_EVERY = 25;
+
     /**
-     * A camera move after the plane: from, to, the point looked at (world coordinates), how long, the text it shows,
-     * and whether it is the new game (a bigger show).
+     * One stop after the plane. The camera drifts from {@code from} to {@code to} looking at {@code look} (world
+     * coordinates); {@code glide} = it gets here from the stop before without a cut. The texts are tut.KEY.title, .sub,
+     * .tip and, with {@code two}, .sub2 for the second half. {@code fresh} = the new game (a bigger show).
      */
-    private record Shot(Vector from, Vector to, Vector look, int ticks, String key, boolean fresh) {}
+    record Stop(Vector from, Vector to, Vector look, int ticks, String key, boolean two, boolean glide, boolean fresh) {}
 
     /** Everything one running tour holds on to. */
     private static final class Run {
         BukkitTask task;
         BossBar bar;
         final List<BlockDisplay> plane = new ArrayList<>();
+        /** The stop the camera is at and the one whose texts are shown (they change halfway through a glide). */
+        int stop = -1, told = -1;
     }
 
     private final RedlineCore plugin;
@@ -91,49 +107,79 @@ public final class LobbyTutorial implements Listener {
         return v(s[0], s.length >= 4 ? s[3] : fallbackY, s[1]);
     }
 
-    /** A shot of a stage: from the plaza (south of it), gliding from one side to the other. */
-    private static Shot stage(Vector s, double from, double to, int ticks, String key, boolean fresh) {
-        return new Shot(s.clone().add(v(from, 3, 11)), s.clone().add(v(to, 2, 8.5)), s.clone().add(v(0, 2.8, 0)), ticks, key, fresh);
+    /** A Redline Original on its stage, from the plaza (south of it), drifting from one side to the other. */
+    private static void stage(List<Stop> l, String spot, double from, double to, int ticks, String key, boolean fresh) {
+        Vector s = spot(spot, LobbyBuilder.Y + 4);
+        if (s != null) l.add(new Stop(s.clone().add(v(from, 2.2, 13.5)), s.clone().add(v(to, 1.8, 12)), s.clone().add(v(0, -1.3, 0)), ticks, key, true, false, fresh));
     }
 
-    /** The tour after the crash: the hub's places (or, in the old island layout, round the spawn). */
-    private List<Shot> shots() {
-        List<Shot> l = new ArrayList<>();
+    /** Somebody in an arcade or at a stall, from the front; {@code east} = they look east. */
+    private static void face(List<Stop> l, String spot, boolean east, double dist, int ticks, String key, boolean two, boolean glide) {
+        Vector s = spot(spot, LobbyBuilder.Y + 2);
+        if (s == null) return;
+        double d = east ? dist : -dist;
+        l.add(new Stop(s.clone().add(v(d, 1.3, -0.9)), s.clone().add(v(d * 0.95, 1.2, 0.7)), s.clone().add(v(0, -dist * 0.15, 0)), ticks, key, two, glide && !l.isEmpty(), false));
+    }
+
+    /** The tour of the plaza after the crash (wherever its characters stand now). */
+    static List<Stop> plazaStops() {
+        List<Stop> l = new ArrayList<>();
         int y = LobbyBuilder.Y;
-        if (Hub.on()) {
-            double x = Hub.HX + 0.5, z = Hub.HZ;
-            // the Redline Originals on their stages, from the plaza (wherever their characters stand now)
-            Vector dis = spot("dis", y + 4), bub = spot("bubble", y + 4), fac = spot("tycoon", y + 4), tow = spot("tower", y + 4), spy = spot("spy", y + 4);
-            if (dis != null) l.add(stage(dis, -4, 3, 75, "dis", false));
-            if (bub != null) l.add(stage(bub, 4, -2, 70, "bub", false));
-            if (fac != null) l.add(stage(fac, -4, 2, 70, "factory", false));
-            if (spy != null) l.add(stage(spy, 3, -4, 70, "spy", false));
-            if (tow != null) l.add(stage(tow, 5, 2, 95, "tower", true));
-            // along both arcades
-            l.add(new Shot(v(x - 13, y + 5, z - 9), v(x - 13, y + 4, z + 20), v(x - 29, y + 4.5, z + 7), 90, "2", false));
-            l.add(new Shot(v(x + 13, y + 5, z + 20), v(x + 13, y + 4, z - 9), v(x + 29, y + 4.5, z + 7), 80, "3", false));
-            // the crate, the stalls and the Hall of Fame in the south
-            l.add(new Shot(v(x, y + 8, z + 28), v(x, y + 3.5, z + 34), v(x, y + 3, z + HubPlaza.CRATE_Z), 65, "6", false));
-            double[] qs = LobbyBuilder.SPOTS.get("quests"), pt = LobbyBuilder.SPOTS.get("party");
-            if (qs != null && pt != null) {
-                double qx = (qs[0] + pt[0]) / 2, qz = (qs[1] + pt[1]) / 2;
-                l.add(new Shot(v(qx - 9, y + 4, qz - 5), v(qx - 7, y + 3.5, qz + 4), v(qx, y + 2.5, qz), 70, "5", false));
-            }
-            double[] vs = LobbyBuilder.SPOTS.get("vip");
-            if (vs != null) l.add(new Shot(v(vs[0] + 7, y + 4, vs[1] + 4), v(vs[0] + 4, y + 3, vs[1] + 2), v(vs[0], y + 2.5, vs[1]), 65, "vip", false));
-            l.add(new Shot(v(x, y + 5, z + HubPlaza.HALL_Z + 3.5), v(x, y + 5.5, z + HubPlaza.HALL_Z + 6), v(x, y + 6, z + HubPlaza.POD_Z), 65, "4", false));
-            l.add(new Shot(v(x + 66, y + 12, z + 32), v(x + 55, y + 6, z + 34), v(x + 42, y + 1, z + 37), 75, "7", false));
-            // high over the whole plaza, then down to the spawn
-            l.add(new Shot(v(x + 34, y + 50, z + 72), v(x + 14, y + 36, z + 52), v(x, y + 6, z - 8), 80, "8", false));
-            l.add(new Shot(v(x, y + 12, z + HubPlaza.SPAWN_Z + 9), v(x, y + 3.7, z + HubPlaza.SPAWN_Z + 1), v(x, y + 12, z + HubPlaza.GATE_Z), 100, "9", false));
-        } else {
-            Location sp = plugin.lobby().spawn();
-            double x = sp.getX(), z = sp.getZ();
-            l.add(new Shot(v(x - 20, y + 10, z), v(x, y + 10, z - 20), v(x, y, z), 100, "2", false));
-            l.add(new Shot(v(x + 20, y + 10, z), v(x, y + 10, z + 20), v(x, y, z), 100, "4", false));
-            l.add(new Shot(v(x + 6, y + 4, z + 6), v(x + 1, y + 2.6, z + 1), v(x - 10, y + 2, z - 10), 100, "9", false));
-        }
+        double x = Hub.HX + 0.5, z = Hub.HZ;
+        // where is what: over the spawn, towards the gate
+        l.add(new Stop(v(x, y + 21, z + 36), v(x, y + 15, z + 27), v(x, y + 3, z - 14), 120, "plaza", true, false, false));
+        // the Redline Originals: the middle, the right side, the left side with the new one at the end
+        stage(l, "dis", -4, 3, 110, "dis", false);
+        stage(l, "bubble", 4, -2, 110, "bub", false);
+        stage(l, "spy", 3, -4, 110, "spy", false);
+        stage(l, "tycoon", -4, 2, 110, "factory", false);
+        stage(l, "tower", 5, 1, 130, "tower", true);
+        // along the arcade of minigames and the one of worlds and building, from bay to bay
+        String[] west = {"bw", "pvp", "ttt", "pillars", "blockparty", "pg"}, east = {"survival", "skyblock", "bb", "spb", "parkour"};
+        for (int i = 0; i < west.length; i++) face(l, west[i], true, 7, 60, west[i], false, i > 0);
+        for (int i = 0; i < east.length; i++) face(l, east[i], false, 7, 60, east[i], false, i > 0);
+        // through its last arch to the lake
+        l.add(new Stop(v(x + 66, y + 12, z + 32), v(x + 55, y + 6, z + 34), v(x + 42, y + 1, z + 37), 100, "lake", true, false, false));
+        // the south: the crate, the shops, the community, the Hall of Fame
+        l.add(new Stop(v(x, y + 5, z + 29), v(x, y + 3.5, z + 34), v(x, y + 1, z + HubPlaza.CRATE_Z), 100, "crate", true, false, false));
+        face(l, "vip", true, 5, 120, "vip", true, false);
+        face(l, "dshop", true, 5, 65, "dshop", false, true);
+        face(l, "vote", true, 5, 65, "vote", false, true);
+        face(l, "quests", false, 5, 70, "quests", false, false);
+        face(l, "party", false, 5, 70, "party", false, true);
+        l.add(new Stop(v(x, y + 5, z + HubPlaza.HALL_Z + 3.5), v(x, y + 5.5, z + HubPlaza.HALL_Z + 6), v(x, y + 3.2, z + HubPlaza.POD_Z), 85, "fame", false, false, false));
+        // high over the whole plaza, then down to the spawn
+        l.add(new Stop(v(x + 34, y + 50, z + 72), v(x + 14, y + 36, z + 52), v(x, y + 6, z - 8), 110, "menu", true, false, false));
+        l.add(new Stop(v(x, y + 12, z + HubPlaza.SPAWN_Z + 9), v(x, y + 3.7, z + HubPlaza.SPAWN_Z + 1), v(x, y + 12, z + HubPlaza.GATE_Z), 100, "end", false, false, false));
         return l;
+    }
+
+    /** In the old island layout: round the spawn. */
+    private List<Stop> islandStops() {
+        int y = LobbyBuilder.Y;
+        Location sp = plugin.lobby().spawn();
+        double x = sp.getX(), z = sp.getZ();
+        return List.of(new Stop(v(x - 20, y + 10, z), v(x, y + 10, z - 20), v(x, y, z), 110, "menu", true, false, false),
+                new Stop(v(x + 6, y + 4, z + 6), v(x + 1, y + 2.6, z + 1), v(x - 10, y + 2, z - 10), 100, "end", false, false, false));
+    }
+
+    /** Where the camera is {@code k} ticks into a stop and the point it looks at. */
+    static Vector[] camera(List<Stop> stops, int i, int k) {
+        Stop s = stops.get(i);
+        // a slow drift with a soft start and stop; after a cut with a gentle rise in the middle
+        double f = k / (double) s.ticks();
+        f = f * f * f * (f * (f * 6 - 15) + 10);
+        Vector at = s.from().clone().add(s.to().clone().subtract(s.from()).multiply(f)), look = s.look().clone();
+        if (s.glide() && i > 0) {
+            if (k < GLIDE) {
+                double g = k / (double) GLIDE;
+                g = g * g * (3 - 2 * g);
+                Stop b = stops.get(i - 1);
+                at = b.to().clone().add(at.subtract(b.to()).multiply(g));
+                look = b.look().clone().add(look.subtract(b.look()).multiply(g));
+            }
+        } else if (i + 1 >= stops.size() || !stops.get(i + 1).glide()) at.setY(at.getY() + Math.sin(f * Math.PI) * 0.6);
+        return new Vector[]{at, look};
     }
 
     private static Location loc(World w, Vector at, Vector look) {
@@ -241,14 +287,14 @@ public final class LobbyTutorial implements Listener {
             Lang.msg(p, "tut.lobbyonly");
             return;
         }
-        List<Shot> shots = shots();
+        List<Stop> stops = Hub.on() ? plazaStops() : islandStops();
         World w = p.getWorld();
         Location spawn = Hub.on() ? Hub.spawn(w) : plugin.lobby().spawn();
         Vector crash = crashPoint(spawn), b = back(spawn), side = v(-b.getZ(), 0, b.getX());
         // the plane comes in from the far side of the hub, over the plaza (not over the gate and the castle behind it)
         Vector heading = b.clone();
         int total = INTRO;
-        for (Shot s : shots) total += s.ticks();
+        for (Stop s : stops) total += s.ticks();
         final int length = total;
 
         Run run = new Run();
@@ -258,12 +304,12 @@ public final class LobbyTutorial implements Listener {
         plugin.music().stop(p);
         p.setGameMode(GameMode.SPECTATOR);
         spawnPlane(p, run, crash.toLocation(w).add(0, 2, 0));
-        run.bar = BossBar.bossBar(Text.mm(Lang.t(p, "tut.bar")), 0f, BossBar.Color.RED, BossBar.Overlay.NOTCHED_10);
+        run.bar = BossBar.bossBar(Text.mm(Lang.t(p, "tut.bar")), 0f, BossBar.Color.RED, BossBar.Overlay.PROGRESS);
         p.showBossBar(run.bar);
+        sidebar(p, false);
         boolean music = Sfx.has(MUSIC);
 
         int[] tick = {0};
-        int[] shot = {-1};
         float[] spin = {0};
         run.task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (!p.isOnline() || !p.getWorld().equals(w)) {
@@ -280,7 +326,7 @@ public final class LobbyTutorial implements Listener {
             if (t < INTRO) intro(p, run, w, crash, b, side, heading, t, spin);
             else {
                 wreckSmoke(p, w, crash, t);
-                tour(p, run, w, shots, t - INTRO, shot);
+                tour(p, run, w, stops, t - INTRO);
             }
         }, 1L, 1L);
     }
@@ -407,55 +453,74 @@ public final class LobbyTutorial implements Listener {
         if (t % 15 == 0) p.spawnParticle(Particle.SMALL_FLAME, c, 3, 0.4, 0.2, 0.4, 0.01);
     }
 
-    /** The flight over the hub after the crash. */
-    private void tour(Player p, Run run, World w, List<Shot> shots, int t, int[] shot) {
+    /** The way round the hub after the crash. */
+    private void tour(Player p, Run run, World w, List<Stop> stops, int t) {
         int sum = 0, i = 0;
-        while (i < shots.size() && t >= sum + shots.get(i).ticks()) sum += shots.get(i++).ticks();
-        if (i >= shots.size()) return;
-        Shot sh = shots.get(i);
+        while (i < stops.size() && t >= sum + stops.get(i).ticks()) sum += stops.get(i++).ticks();
+        if (i >= stops.size()) return;
+        Stop s = stops.get(i);
         int k = t - sum;
-        boolean cut = i != shot[0];
-        Location ear = p.getLocation();
-        if (cut) {
-            shot[0] = i;
-            boolean last = i == shots.size() - 1;
-            Object reward = last ? (plugin.data(p).lobbyTutorial ? "" : Lang.t(p, "tut.reward", REWARD)) : "";
-            if (sh.fresh()) {
-                p.showTitle(Title.title(Text.mm(Lang.t(p, "tut." + sh.key() + ".title")), Text.mm(Lang.t(p, "tut." + sh.key() + ".sub")),
-                        Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(sh.ticks() * 50L - 700), Duration.ofMillis(400))));
-                p.playSound(ear, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.45f, 1.2f);
-                p.playSound(ear, Sound.ITEM_TOTEM_USE, 0.3f, 1.4f);
-            } else {
-                p.showTitle(Title.title(Text.mm(Lang.t(p, "tut." + sh.key() + ".title")), Text.mm(Lang.t(p, "tut." + sh.key() + ".sub", reward)),
-                        Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(sh.ticks() * 50L - 800), Duration.ofMillis(300))));
-                p.playSound(ear, Sound.ITEM_TRIDENT_RIPTIDE_1, 0.22f, 1.5f);
-                p.playSound(ear, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.6f, 1.0f + i * 0.06f);
-            }
-            Location look = sh.look().toLocation(w);
-            p.spawnParticle(Particle.END_ROD, look, 30, 0.8, 0.9, 0.8, 0.04);
-            p.spawnParticle(Particle.FIREWORK, look, 12, 0.5, 0.6, 0.5, 0.06);
+        boolean cut = i != run.stop && !(s.glide() && run.stop == i - 1);
+        run.stop = i;
+        // the texts come with a cut, or halfway through a glide
+        int says = s.glide() ? GLIDE / 2 : 0;
+        if (k >= says && run.told != i) {
+            run.told = i;
+            say(p, run, w, s, i, stops.size());
         }
-        // a slow drift with a soft start and stop, and a gentle rise in the middle of each move
-        double f = k / (double) sh.ticks();
-        f = f * f * f * (f * (f * 6 - 15) + 10);
-        Vector at = sh.from().clone().add(sh.to().clone().subtract(sh.from()).multiply(f)).add(v(0, Math.sin(f * Math.PI) * 0.6, 0));
-        rig.frame(p, loc(w, at, sh.look()), cut);
+        // the second line halfway through what is left; the title stays
+        if (s.two() && k == says + (s.ticks() - says) / 2) {
+            p.sendTitlePart(TitlePart.SUBTITLE, Text.mm(Lang.t(p, "tut." + s.key() + ".sub2")));
+            p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.35f, 1.7f);
+        }
+        if (run.told == i && (k - says) % BAR_EVERY == 0 && k < s.ticks() - 10) p.sendActionBar(Text.mm(Lang.t(p, "tut." + s.key() + ".tip")));
+
+        Vector[] cam = camera(stops, i, k);
+        rig.frame(p, loc(w, cam[0], cam[1]), cut);
 
         // a little sparkle at what is shown; the new game gets a whole show
-        Location look = sh.look().toLocation(w);
-        if (sh.fresh()) {
+        Location ear = p.getLocation(), look = s.look().toLocation(w).add(0, 2, 0);
+        if (s.fresh()) {
+            look.add(0, 1, 0);
             double a = k * 0.35;
-            for (int s = 0; s < 3; s++) {
-                double ang = a + s * Math.PI * 2 / 3;
+            for (int q = 0; q < 3; q++) {
+                double ang = a + q * Math.PI * 2 / 3;
                 Location o = look.clone().add(Math.cos(ang) * 1.3, -1.2 + (k % 40) / 15.0, Math.sin(ang) * 1.3);
                 p.spawnParticle(Particle.SOUL_FIRE_FLAME, o, 1, 0, 0, 0, 0);
             }
             if (k % 6 == 0) p.spawnParticle(Particle.TOTEM_OF_UNDYING, look, 8, 0.6, 0.8, 0.6, 0.25);
-            if (k == 30 || k == 55) {
+            if (k == 30 || k == 55 || k == 90) {
                 p.spawnParticle(Particle.FIREWORK, look.clone().add(0, 2, 0), 40, 0.2, 0.2, 0.2, 0.2);
                 p.playSound(ear, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 0.4f, 1.2f);
             }
         } else if (k % 8 == 0) p.spawnParticle(Particle.WAX_ON, look, 4, 0.9, 0.7, 0.9, 0.5);
+    }
+
+    /** A stop's name and first line, its number in the bar and a sound. */
+    private void say(Player p, Run run, World w, Stop s, int i, int of) {
+        // the last stop says what watching to the end brings (when there is still something to get)
+        boolean reward = i == of - 1 && !plugin.data(p).lobbyTutorial;
+        String sub = reward ? Lang.t(p, "tut.reward", REWARD) : Lang.t(p, "tut." + s.key() + ".sub");
+        int shown = s.ticks() - (s.glide() ? GLIDE / 2 : 0);
+        p.showTitle(Title.title(Text.mm(Lang.t(p, "tut." + s.key() + ".title")), Text.mm(sub),
+                Title.Times.times(Duration.ofMillis(s.glide() ? 150 : 300), Duration.ofMillis(shown * 50L - 500), Duration.ofMillis(300))));
+        run.bar.name(Text.mm(Lang.t(p, "tut.bar.stop", i + 1, of)));
+        Location ear = p.getLocation(), look = s.look().toLocation(w).add(0, 2, 0);
+        if (s.fresh()) {
+            p.playSound(ear, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.45f, 1.2f);
+            p.playSound(ear, Sound.ITEM_TOTEM_USE, 0.3f, 1.4f);
+        } else {
+            if (!s.glide()) p.playSound(ear, Sound.ITEM_TRIDENT_RIPTIDE_1, 0.22f, 1.5f);
+            p.playSound(ear, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.6f, 1.0f + (i % 8) * 0.08f);
+        }
+        p.spawnParticle(Particle.END_ROD, look, s.glide() ? 10 : 30, 0.8, 0.9, 0.8, 0.04);
+        if (!s.glide()) p.spawnParticle(Particle.FIREWORK, look, 12, 0.5, 0.6, 0.5, 0.06);
+    }
+
+    /** The board on the right is out of the way during the tour (its lines keep being updated). */
+    private static void sidebar(Player p, boolean on) {
+        Objective o = p.getScoreboard().getObjective("rl");
+        if (o != null) o.setDisplaySlot(on ? DisplaySlot.SIDEBAR : null);
     }
 
     private static void title(Player p, String key, int fadeIn, int stayTicks) {
@@ -473,6 +538,8 @@ public final class LobbyTutorial implements Listener {
         p.setGameMode(GameMode.ADVENTURE);
         if (!p.isOnline()) return;
         if (run.bar != null) p.hideBossBar(run.bar);
+        sidebar(p, true);
+        p.sendActionBar(Component.empty());
         p.stopSound("rlgmng:" + MUSIC, SoundCategory.RECORDS);
         p.stopSound(Sound.ITEM_ELYTRA_FLYING);
         p.clearTitle();
@@ -492,6 +559,8 @@ public final class LobbyTutorial implements Listener {
                     Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(500))));
             Sfx.play(p, Sfx.ACHIEVEMENT, 0.6f, 1.3f);
         } else Lang.msg(p, d.lobbyTutorial ? "tut.skipped.done" : "tut.skipped", REWARD);
+        // where to go now, to click on
+        if (finished) Lang.msg(p, "tut.next");
     }
 
     // ---------------------------------------------------------------- the offer after joining
