@@ -152,9 +152,9 @@ public final class Leaderboards implements org.bukkit.event.Listener {
         }
     }
 
-    // ---------------------------------------------------------------- the hub: TOP room in the castle
+    // ---------------------------------------------------------------- the hub: the Hall of Fame at the south end of the plaza
 
-    /** A board in the castle: the name is in the lang file, the value is shown under the statue (any language). */
+    /** A board in the hall: the name is in the lang file, the value is shown under the statue (any language). */
     private record HubBoard(String key, Material hand, boolean ascending, ToLongFunction<PlayerData> metric, java.util.function.Function<PlayerData, String> value) {}
 
     private static final List<HubBoard> HUB = List.of(
@@ -171,8 +171,11 @@ public final class Leaderboards implements org.bukkit.event.Listener {
             new HubBoard("lb.fish", Material.FISHING_ROD, false, d -> d.bestFishCm, d -> "<aqua>" + d.bestFishCm + " cm"),
             new HubBoard("lb.party", Material.MUSIC_DISC_CAT, false, d -> d.partyRounds, d -> "<light_purple>" + d.partyRounds));
 
-    /** The five coloured pillars under the TOP letters (hub-local x, z, standing height): 1st in the middle. */
-    private static final double[][] POD = {{90, 20, 104}, {90, 18, 103}, {90, 22, 103}, {89, 16, 102}, {89, 24, 102}};
+    /** The podium under the TOP letters (hub-local x, z, standing height): 1st in the middle, 2nd on its left as seen from the door. */
+    private static final double[][] POD = {{0, HubPlaza.POD_Z, HubPlaza.HALL_FLOOR + 3}, {3, HubPlaza.POD_Z, HubPlaza.HALL_FLOOR + 2}, {-3, HubPlaza.POD_Z, HubPlaza.HALL_FLOOR + 2},
+            {6, HubPlaza.POD_Z, HubPlaza.HALL_FLOOR + 1}, {-6, HubPlaza.POD_Z, HubPlaza.HALL_FLOOR + 1}};
+    /** Where the board's name and the arrows are, in front of the podium. */
+    private static final int HUB_SIGN_Z = HubPlaza.POD_Z - 3;
     private static final String[] HUB_PLACE = {"<gold><bold>#1", "<#c0c0c0><bold>#2", "<#cd7f32><bold>#3", "<gray><bold>#4", "<gray><bold>#5"};
     private static final String HUB_TAG = "rl_lb_hub";
 
@@ -187,13 +190,12 @@ public final class Leaderboards implements org.bukkit.event.Listener {
     }
 
     public Location hubFameSpot() {
-        return hub(85, 101, 20, -90f);
+        return hub(0, HubPlaza.HALL_FLOOR, HubPlaza.HALL_Z + 4, 0f);
     }
 
-    private void spawnHub() {
+    void spawnHub() {
         World w = w();
         for (Entity e : w.getEntities()) if (e.getScoreboardTags().contains(HUB_TAG) || e.getScoreboardTags().contains(TAG)) e.remove();
-        for (int cx = (Hub.HX + 80) >> 4; cx <= (Hub.HX + 96) >> 4; cx++) for (int cz = (Hub.HZ + 8) >> 4; cz <= (Hub.HZ + 32) >> 4; cz++) w.addPluginChunkTicket(cx, cz, plugin);
         hubStatues = new Mannequin[HUB.size()][5];
         hubShown = new String[HUB.size()][5];
         hubTitles.clear();
@@ -202,7 +204,7 @@ public final class Leaderboards implements org.bukkit.event.Listener {
         for (HubBoard b : HUB) {
             Map<Language, TextDisplay> m = new EnumMap<>(Language.class);
             for (Language l : Language.values()) {
-                TextDisplay td = w.spawn(hub(87, 102.9, 20, 90f), TextDisplay.class, d -> {
+                TextDisplay td = w.spawn(hub(0, HubPlaza.HALL_FLOOR + 0.9, HUB_SIGN_Z, 180f), TextDisplay.class, d -> {
                     d.text(Text.mm("<gold>◀  " + Lang.t(l, b.key()) + "  <gold>▶\n" + Lang.t(l, "lb.hub.hint")));
                     d.setBillboard(Display.Billboard.VERTICAL);
                     d.setShadowed(true);
@@ -219,7 +221,7 @@ public final class Leaderboards implements org.bukkit.event.Listener {
         }
         // the two arrows: big arrow items you click (left = previous, right = next)
         for (int dir : new int[]{-1, 1}) {
-            Location at = hub(87, 102.1, 20 + dir * 3, 90f);
+            Location at = hub(-dir * 3, HubPlaza.HALL_FLOOR + 1.1, HUB_SIGN_Z, 180f);
             w.spawn(at, org.bukkit.entity.ItemDisplay.class, d -> {
                 d.setItemStack(new ItemStack(Material.SPECTRAL_ARROW));
                 d.setBillboard(Display.Billboard.VERTICAL);
@@ -276,7 +278,7 @@ public final class Leaderboards implements org.bukkit.event.Listener {
         }
         if (m == null || !m.isValid()) {
             double[] s = POD[place];
-            m = w().spawn(hub(s[0], s[2], s[1], 90f), Mannequin.class, e -> {
+            m = w().spawn(hub(s[0], s[2], s[1], 180f), Mannequin.class, e -> {
                 e.setImmovable(true);
                 e.setAI(false);
                 e.setSilent(true);
@@ -287,7 +289,7 @@ public final class Leaderboards implements org.bukkit.event.Listener {
                 e.setVisibleByDefault(false);
                 e.addScoreboardTag(HUB_TAG);
                 var scale = e.getAttribute(Attribute.SCALE);
-                if (scale != null) scale.setBaseValue(place == 0 ? 0.9 : 0.8);
+                if (scale != null) scale.setBaseValue(place == 0 ? 1.2 : 1);
                 e.getEquipment().setItemInMainHand(new ItemStack(b.hand()));
                 if (place == 0) e.getEquipment().setHelmet(new ItemStack(Material.GOLDEN_HELMET));
             });

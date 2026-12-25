@@ -73,7 +73,7 @@ public final class Npcs implements Listener {
         liveLabels.clear();
 
         // positions moved in game with /redline npc <id> win over the built-in ones
-        var moved = plugin.getConfig().getConfigurationSection("lobby.npc-spots");
+        var moved = plugin.getConfig().getConfigurationSection(Hub.npcSpots());
         if (moved != null) for (String id : moved.getKeys(false)) {
             String[] v = moved.getString(id, "").split(",");
             if (v.length == 4) LobbyBuilder.SPOTS.put(id, new double[]{Double.parseDouble(v[0]), Double.parseDouble(v[2]), Double.parseDouble(v[3]), Double.parseDouble(v[1])});
@@ -180,8 +180,10 @@ public final class Npcs implements Listener {
                 m.setInvisible(true);
                 bubbleBall(at);
             }
-            boolean main = d.skin.equals("npc:survivor") || d.skin.equals("npc:bubble") || d.skin.equals("npc:tycoon");
-            label(at.clone().add(0, 2.35, 0), main ? 1.4f : 1f, d.label);
+            // the Redline Originals on their stages are twice as big as the others
+            boolean stage = Hub.stage(d.x, d.z), main = d.skin.equals("npc:survivor") || d.skin.equals("npc:bubble") || d.skin.equals("npc:tycoon");
+            if (stage && m.getAttribute(org.bukkit.attribute.Attribute.SCALE) != null) m.getAttribute(org.bukkit.attribute.Attribute.SCALE).setBaseValue(2);
+            label(at.clone().add(0, stage ? 4.5 : 2.35, 0), stage ? 2f : main ? 1.4f : 1f, d.label);
         }
         monument(w);
         for (Player p : Bukkit.getOnlinePlayers()) plugin.lobby().applyHolograms(p);
@@ -192,13 +194,14 @@ public final class Npcs implements Listener {
     private boolean ballBobs;
 
     private void bubbleBall(Location at) {
-        ballAt = at.clone().add(0, 1.15, 0);
+        float size = Hub.stage(at.getX(), at.getZ()) ? 3f : 1.5f;
+        ballAt = at.clone().add(0, size * 0.77, 0);
         // item displays draw models turned 180 degrees, so this keeps her face towards the players
         ballAt.setYaw(at.getYaw() + 180f);
         ball = at.getWorld().spawn(ballAt, org.bukkit.entity.ItemDisplay.class, d -> {
             d.setItemStack(Bubble.bodyItem());
             d.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.NONE);
-            d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(1.5f, 1.5f, 1.5f), new AxisAngle4f()));
+            d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(size, size, size), new AxisAngle4f()));
             d.setTeleportDuration(2);
             d.setPersistent(false);
             d.addScoreboardTag(TAG);
@@ -300,7 +303,7 @@ public final class Npcs implements Listener {
         spinHomes.clear();
         Location c = plugin.lobby().crateBlock();
         boolean hub = Hub.on();
-        crate(w, c.clone().add(0.5, hub ? 1.6 : 4.5, 0.5), Material.CHEST, hub ? 2.4f : 4.5f, Color.fromRGB(255, 170, 40), hub ? 3f : 6f);
+        crate(w, c.clone().add(0.5, hub ? 1.7 : 4.5, 0.5), Material.CHEST, hub ? 2.4f : 4.5f, Color.fromRGB(255, 170, 40), hub ? 3f : 6f);
         label(c.clone().add(0.5, hub ? 4.3 : 9.3, 0.5), 1.6f, l -> Lang.t(l, "holo.crate", Text.fmt(plugin.crates().price(false))));
     }
 

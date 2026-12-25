@@ -36,7 +36,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * The lobby's cinematic tour (voluntary). It opens with the player flying in on a little plane whose engine gives
  * up over the hub - a cartoon nose-dive and a crash on the plaza ("welcome!") - and then the camera glides quickly
  * over the hub: the main games (the newest one, Roguelike Tower, with its own fanfare), the minigames, the worlds,
- * quests, the crate, the pirate ship, VIP and back to the spawn. Calm music plays under it all (CC0, OpenGameArt).
+ * the crate, quests, VIP, the Hall of Fame, the lake and back to the spawn. Calm music plays under it all (CC0, OpenGameArt).
  * The plane, the wreck and every particle and sound are only for the one watching. Offered in a window right after
  * joining (until it is watched or turned down for good), at the guide NPC and with /tutorial; watching it to the
  * end pays 1000 coins once. Sneaking skips it.
@@ -50,7 +50,7 @@ public final class LobbyTutorial implements Listener {
 
     /** The plane's part: cruise, the engine gives up, the dive, the crash and a moment to look at the wreck. */
     private static final int SPUTTER = 62, DIVE = 110, CRASH = 150, INTRO = 200;
-    /** How high above the plaza the plane flies in: well above the castle, its towers and the logo on the gate; it only drops almost straight down onto the plaza. */
+    /** How high above the plaza the plane flies in: well above the gate and its towers; it only drops almost straight down onto the plaza. */
     private static final double CRUISE = 60;
 
     /**
@@ -91,9 +91,9 @@ public final class LobbyTutorial implements Listener {
         return v(s[0], s.length >= 4 ? s[3] : fallbackY, s[1]);
     }
 
-    /** A shot around a spot: the camera from and to these offsets, looking a little above it. */
-    private static Shot around(Vector s, double[] from, double[] to, int ticks, String key, boolean fresh) {
-        return new Shot(s.clone().add(v(from[0], from[1], from[2])), s.clone().add(v(to[0], to[1], to[2])), s.clone().add(v(0, 1.3, 0)), ticks, key, fresh);
+    /** A shot of a stage: from the plaza (south of it), gliding from one side to the other. */
+    private static Shot stage(Vector s, double from, double to, int ticks, String key, boolean fresh) {
+        return new Shot(s.clone().add(v(from, 3, 11)), s.clone().add(v(to, 2, 8.5)), s.clone().add(v(0, 2.8, 0)), ticks, key, fresh);
     }
 
     /** The tour after the crash: the hub's places (or, in the old island layout, round the spawn). */
@@ -101,33 +101,31 @@ public final class LobbyTutorial implements Listener {
         List<Shot> l = new ArrayList<>();
         int y = LobbyBuilder.Y;
         if (Hub.on()) {
-            double x = Hub.HX, z = Hub.HZ;
-            int pf = y + 2;
-            // the three main games and the newest one, each on its own pedestal (wherever they stand now)
-            Vector dis = spot("dis", pf), bub = spot("bubble", pf), fac = spot("tycoon", pf), tow = spot("tower", pf);
-            if (dis != null) l.add(around(dis, new double[]{5.5, 2.5, -5}, new double[]{5, 2, 5}, 75, "dis", false));
-            if (bub != null) l.add(around(bub, new double[]{7, 2.5, -3}, new double[]{6, 1.8, 4}, 70, "bub", false));
-            if (fac != null) l.add(around(fac, new double[]{-4, 2.5, 6}, new double[]{4, 1.8, 5.5}, 70, "factory", false));
-            // (from the plaza side: east of it are the gate and the logo on it)
-            if (tow != null) l.add(around(tow, new double[]{-6, 5, -9}, new double[]{-1.5, 1.8, -4.5}, 95, "tower", true));
-            // the minigame platforms in one sweep, the worlds of their own, the other minigames
-            l.add(new Shot(v(x + 57, y + 6, z + 5), v(x + 57, y + 6, z + 35), v(x + 47, y + 3, z + 20), 90, "2", false));
-            l.add(new Shot(v(x + 54, y + 5, z + 19), v(x + 63, y + 4, z + 16), v(x + 58.5, y + 3, z + 9.5), 70, "3", false));
-            l.add(new Shot(v(x + 54, y + 5, z + 21), v(x + 63, y + 4, z + 25), v(x + 58.5, y + 3, z + 31.5), 70, "4", false));
-            // quests and parties, wherever they stand now (they can be moved in game)
+            double x = Hub.HX + 0.5, z = Hub.HZ;
+            // the Redline Originals on their stages, from the plaza (wherever their characters stand now)
+            Vector dis = spot("dis", y + 4), bub = spot("bubble", y + 4), fac = spot("tycoon", y + 4), tow = spot("tower", y + 4), spy = spot("spy", y + 4);
+            if (dis != null) l.add(stage(dis, -4, 3, 75, "dis", false));
+            if (bub != null) l.add(stage(bub, 4, -2, 70, "bub", false));
+            if (fac != null) l.add(stage(fac, -4, 2, 70, "factory", false));
+            if (spy != null) l.add(stage(spy, 3, -4, 70, "spy", false));
+            if (tow != null) l.add(stage(tow, 5, 2, 95, "tower", true));
+            // along both arcades
+            l.add(new Shot(v(x - 13, y + 5, z - 9), v(x - 13, y + 4, z + 20), v(x - 29, y + 4.5, z + 7), 90, "2", false));
+            l.add(new Shot(v(x + 13, y + 5, z + 20), v(x + 13, y + 4, z - 9), v(x + 29, y + 4.5, z + 7), 80, "3", false));
+            // the crate, the stalls and the Hall of Fame in the south
+            l.add(new Shot(v(x, y + 8, z + 28), v(x, y + 3.5, z + 34), v(x, y + 3, z + HubPlaza.CRATE_Z), 65, "6", false));
             double[] qs = LobbyBuilder.SPOTS.get("quests"), pt = LobbyBuilder.SPOTS.get("party");
             if (qs != null && pt != null) {
                 double qx = (qs[0] + pt[0]) / 2, qz = (qs[1] + pt[1]) / 2;
-                l.add(new Shot(v(qx - 9, y + 4, qz - 4), v(qx - 6, y + 3.5, qz + 4), v(qx, y + 2.5, qz), 70, "5", false));
+                l.add(new Shot(v(qx - 9, y + 4, qz - 5), v(qx - 7, y + 3.5, qz + 4), v(qx, y + 2.5, qz), 70, "5", false));
             }
-            l.add(new Shot(v(x + 61, y + 7, z + 45), v(x + 57, y + 4, z + 42), v(x + 51.5, y + 2, z + 38.5), 65, "6", false));
-            l.add(new Shot(v(x - 36, Hub.SHIP_DECK + 12, z + 28), v(x - 46, Hub.SHIP_DECK + 6, z + 33), v(x - 57.5, Hub.SHIP_DECK + 1, z + 42.5), 75, "7", false));
             double[] vs = LobbyBuilder.SPOTS.get("vip");
-            if (vs != null) l.add(new Shot(v(vs[0] - 7, y + 4, vs[1] + 5), v(vs[0] - 4, y + 3, vs[1] + 3), v(vs[0], y + 2.5, vs[1]), 65, "vip", false));
-            // high over the castle gate, then down to the spawn
-            l.add(new Shot(v(x + 70, y + 36, z + 20), v(x + 64, y + 26, z + 20), v(x + 52, y, z + 20), 70, "8", false));
-            Location sp = Hub.spawn(plugin.lobby().spawn().getWorld());
-            l.add(new Shot(v(sp.getX() + 8, y + 7, sp.getZ() + 4), v(sp.getX() + 1, y + 2.6, sp.getZ()), v(sp.getX() - 12, y + 2, sp.getZ()), 100, "9", false));
+            if (vs != null) l.add(new Shot(v(vs[0] + 7, y + 4, vs[1] + 4), v(vs[0] + 4, y + 3, vs[1] + 2), v(vs[0], y + 2.5, vs[1]), 65, "vip", false));
+            l.add(new Shot(v(x, y + 5, z + HubPlaza.HALL_Z + 3.5), v(x, y + 5.5, z + HubPlaza.HALL_Z + 6), v(x, y + 6, z + HubPlaza.POD_Z), 65, "4", false));
+            l.add(new Shot(v(x + 66, y + 12, z + 32), v(x + 55, y + 6, z + 34), v(x + 42, y + 1, z + 37), 75, "7", false));
+            // high over the whole plaza, then down to the spawn
+            l.add(new Shot(v(x + 34, y + 50, z + 72), v(x + 14, y + 36, z + 52), v(x, y + 6, z - 8), 80, "8", false));
+            l.add(new Shot(v(x, y + 12, z + HubPlaza.SPAWN_Z + 9), v(x, y + 3.7, z + HubPlaza.SPAWN_Z + 1), v(x, y + 12, z + HubPlaza.GATE_Z), 100, "9", false));
         } else {
             Location sp = plugin.lobby().spawn();
             double x = sp.getX(), z = sp.getZ();
@@ -320,7 +318,7 @@ public final class LobbyTutorial implements Listener {
             Vector c = at.clone().add(from.clone().multiply(9)).add(v(0, 2.6, 0)).add(side.clone().multiply(3.2));
             cam = loc(w, c, at.clone().subtract(from.clone().multiply(5)));
         } else {
-            // high over the open plaza between the golden pillar and the spawn, clear of every NPC and platform
+            // over the open plaza in front of the spawn, clear of everyone
             Vector ground = crash.clone().subtract(b.clone().multiply(7)).add(side.clone().multiply(3)).add(v(0, 6, 0));
             if (t < CRASH) cam = loc(w, ground, at);
             else {

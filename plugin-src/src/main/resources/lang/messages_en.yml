@@ -74,6 +74,12 @@ holo.gate.soon: "<gray><i>Coming soon"
 holo.gate.play: "<yellow><i>Walk through to play!"
 holo.gate.ttt: "<white>Find the murderer"
 holo.gate.survival: "<white>Build, mine & explore"
+holo.sign.games: "<white><bold>MINIGAMES"
+holo.sign.worlds: "<white><bold>WORLDS\n& BUILDING"
+holo.sign.shop: "<gold><bold>SHOPS"
+holo.sign.community: "<aqua><bold>COMMUNITY"
+holo.sign.fame: "<gold><bold>HALL OF FAME"
+holo.sign.lake: "<aqua><bold>TO THE LAKE"
 holo.crate: "<gradient:#ffd36a:#ff7a1a><bold>MYSTERY CRATE</bold></gradient>\n<gray>Right-click to unbox\n<gray>a lobby cosmetic\n<gold>{0} coins"
 holo.fishing: "<aqua><bold>FISHING POND</bold>\n<gray>Walk up to the water to grab a rod\n<gray>Every catch pays <gold>coins</gold>!"
 
@@ -1532,13 +1538,13 @@ help.head.vip: "VIP & VIP+"
 help.head.worlds: "REDLINE FACTORY"
 help.intro: "<white>Welcome to <red><bold>RLGMNG</bold></red><gray>.eu</gray>, the minigame network!\n<gray>Pick a topic. Come back any time with <white>/help</white>."
 help.page.commands: "<red>▸</red> <white>/help</white> <gray>guide · </gray><white>/rules</white> <gray>rules</gray>\n<red>▸</red> <white>/lobby</white> <gray>back to the hub · </gray><white>/afk</white> <gray>to the AFK dungeon</gray>\n<red>▸</red> <white>/lang</white><gray>, </gray><white>/flag</white> <gray>language and flag</gray>\n<red>▸</red> <white>/party</white><gray>, </gray><white>/pc</white> <gray>party · </gray><white>/quests</white> <gray>quests · </gray><white>/nabidka</white> <gray>daily offer</gray>\n<red>▸</red> <white>/level</white> <gray>levels · </gray><white>/boost</white> <gray>boosts · </gray><white>/vip</white> <gray>VIP</gray>\n<red>▸</red> <white>/wardrobe</white> <gray>wardrobe (in the lobby)</gray>\n<red>▸</red> <white>/coins</white><gray>, </gray><white>/pay</white><gray>, </gray><white>/baltop</white> <gray>coins</gray>\n<red>▸</red> <white>/discord</white><gray>, </gray><white>/link</white> <gray>Discord</gray>\n<red>▸</red> <white>/vote</white> <gray>vote, free crate · </gray><white>/skin</white> <gray>skin (VIP), </gray><white>/skin reset</white> <gray>your own</gray>\n<red>▸</red> <white>/bug</white><gray>, </gray><white>/report</white> <gray>reporting</gray>\n<red>▸</red> <white>/duel <player></white> <gray>challenge to a duel</gray>"
-help.page.crates: "<red>▸</red> <gray>The Mystery Crate in the south of the courtyard, for coins, win cosmetics.\n<red>▸</red> <gold>Daily offer</gold> <gray>(</gray><white>/nabidka</white><gray>), 6 items a day to buy straight away.\n<red>▸</red> <gray>Rarities: <gray>Common</gray>, <aqua>Rare</aqua>, <light_purple>Epic</light_purple>, <gold>Legendary</gold>, <#ff2a45><bold>RELIC</bold></#ff2a45>.\n<red>▸</red> <gray>Hats, trails, boots, capes, wings, morphs, gadgets, <light_purple>music</light_purple>, <aqua>cages</aqua>, <gold>victory sounds and animations</gold>.\n<red>▸</red> <gray>Now and then <green>VIP</green> (up to 3 months), <gold>VIP+ for a month</gold> or <light_purple>a x2 boost</light_purple>!\n<red>▸</red> <gray>Free crates also drop in games, VIPs are luckier.\n<red>▸</red> <gray>Every <red>vote</red> on CraftList gives a free crate too: <white>/vote</white> <gray>(every 2 h).\n<red>▸</red> <gray>A duplicate = some coins back.\n<red>▸</red> <white>/wardrobe</white><gray>: the wardrobe (lobby only)"
+help.page.crates: "<red>▸</red> <gray>The Mystery Crate under the dome behind the spawn, for coins, win cosmetics.\n<red>▸</red> <gold>Daily offer</gold> <gray>(</gray><white>/nabidka</white><gray>), 6 items a day to buy straight away.\n<red>▸</red> <gray>Rarities: <gray>Common</gray>, <aqua>Rare</aqua>, <light_purple>Epic</light_purple>, <gold>Legendary</gold>, <#ff2a45><bold>RELIC</bold></#ff2a45>.\n<red>▸</red> <gray>Hats, trails, boots, capes, wings, morphs, gadgets, <light_purple>music</light_purple>, <aqua>cages</aqua>, <gold>victory sounds and animations</gold>.\n<red>▸</red> <gray>Now and then <green>VIP</green> (up to 3 months), <gold>VIP+ for a month</gold> or <light_purple>a x2 boost</light_purple>!\n<red>▸</red> <gray>Free crates also drop in games, VIPs are luckier.\n<red>▸</red> <gray>Every <red>vote</red> on CraftList gives a free crate too: <white>/vote</white> <gray>(every 2 h).\n<red>▸</red> <gray>A duplicate = some coins back.\n<red>▸</red> <white>/wardrobe</white><gray>: the wardrobe (lobby only)"
 help.page.discord: "<red>▸</red> <gray>Type <white>/link</white> to get a 6-digit code.\n<red>▸</red> <gray>On our Discord enter <white>/link <code></white>.\n<red>▸</red> <gray>You get <gold>500 coins</gold> (once), a role for your rank and your in-game name.\n<red>▸</red> <gray>On Discord you can then use <white>/stats</white>, <white>/top</white> and <white>/online</white>.\n<red>▸</red> <white>/discord unlink</white><gray>: unlink"
 help.page.duels: "<red>▸</red> <gray>1v1 fights in 12 modes: <white>Classic, Sumo, Boxing, Combo, Gapple, Archer, Pot PvP, Mini UHC, Netherite, Mace, Spleef, Bow Spleef</white>.\n<red>▸</red> <gray>Pick your combat: <white>1.7</white> (no attack cooldown) or <white>modern</white>.\n<red>▸</red> <gold>Ranked</gold><gray>: play for a rank from <white>WOOD</white> to <light_purple>MASTER</light_purple>, the first 10 games are placements.\n<red>▸</red> <white>Join anything</white><gray>: matches you with whoever is waiting.\n<red>▸</red> <white>/duel <player></white><gray>: challenge a friend (from the lobby)."
 help.page.games: "<gold><bold>★ Redline Originals, our hand-made games</bold></gold>\n<red>▸</red> <light_purple>Bubbles</light_purple><gray>: survival with a talking ball that helps you. Mostly. <white>/bubbles</white>\n<red>▸</red> <dark_red>Disasters</dark_red><gray>: survive the disaster, up to 32 players, when you die you watch from the lobby above.\n<red>▸</red> <red>Redline Factory</red><gray>: build your own factory in a city with others.\n<red>▸</red> <aqua>Find the Spy</aqua><gray>: the police hunt spies in a crowd, the spies do tasks and must not give themselves away.\n\n<gold><bold>More games</bold></gold>\n<red>▸</red> <yellow>BedWars</yellow><gray>: protect your bed, break the others. Solos (8 players), Duos (4×2), Quads (4×4). VIPs can swap the shopkeeper for another mob: <white>/bw npc</white><gray>.\n<red>▸</red> <light_purple>Pillars</light_purple><gray>: your island has a heart that sends you weapons, blocks and tricks. Break your rivals' hearts before the map falls apart.\n<red>▸</red> <aqua>Speed Builders</aqua><gray>: memorise the build and copy it exactly, the Guardian eliminates the worst.\n<red>▸</red> <red>Murder Mystery</red><gray>, <light_purple>Build Battle</light_purple><gray>, <light_purple>Block Party</light_purple><gray>, <gold>Party Games</gold><gray>, <green>Parkour</green>\n\n<white>Game lobby:</white>\n<red>▸</red> <gray>NPCs on the stage: team/kit pick, <white>map vote</white>, your stats and the TOP 5.\n<red>▸</red> <gray>The gold plate = <yellow>endless parkour</yellow>, 1 coin per jump (up to 150 a day).\n<red>▸</red> <gray>Games are joined only from the lobby (compass, NPCs)."
 help.page.progress: "<red>▸</red> <green>Level</green><gray>: grows as you play minigames, every level pays a reward (</gray><white>/level</white><gray>, the head in your inventory, key E).\n<red>▸</red> <gradient:#ff3b3b:#ffb03b>Prestige</gradient><gray>: from level 100 back to 1: a star by your name, +20 % level coins and a prize.\n<red>▸</red> <yellow>Quests</yellow><gray>: 3 daily and 1 weekly (</gray><white>/quests</white><gray>), coins, XP and a boost.\n<red>▸</red> <gold>Coins</gold><gray>: one balance for the whole server: games, quests, parkour, fishing, jobs.\n<red>▸</red> <gray>Daily reward: <gold>the sunflower in your hotbar</gold>, more for a streak.\n<red>▸</red> <gray>x2 coin and XP boosts: <white>/boost</white> (the bottle in your hotbar).\n<red>▸</red> <red>Voting</red><gray>: every 2 hours on CraftList, each vote gives a <gold>free crate</gold> (</gray><white>/vote</white><gray>, the NPC at spawn, the compass).\n<red>▸</red> <white>/coins</white><gray>, </gray><white>/pay</white><gray>, </gray><white>/baltop</white>"
 help.page.skyblock: "<gray>You start on a tiny island in the void and grow it.\n\n<red>▸</red> <white>/is</white><gray>: island menu (home, members, reset)\n<red>▸</red> <white>/is invite <player></white><gray>: play together\n<red>▸</red> <white>/is visit <player></white><gray>: visit a friend\n<red>▸</red> <white>/is level</white><gray>, </gray><white>/is top</white><gray>: the best islands\n<red>▸</red> <white>/shop</white><gray>: sell what you grow"
-help.page.start: "<gold>★ Redline Originals:</gold> <light_purple>Bubbles</light_purple><gray>, </gray><dark_red>Disasters</dark_red><gray>, </gray><red>Redline Factory</red> <gray>and</gray> <aqua>Find the Spy</aqua><gray>.\n<red>▸</red> <gray>You're in the <white>hub</white>, a castle with a courtyard, a pirate ship and game platforms.\n<red>▸</red> <gold>Compass</gold> <gray>(slot 1) has every minigame and world in one place; your inventory (E) has your profile, settings, party and the guide.\n<red>▸</red> <gray>Click an <white>NPC</white> on a platform to jump straight into a game.\n<red>▸</red> <gray>In the lobby you get <aqua>speed</aqua> and <aqua>jump boost</aqua> to get around fast.\n<red>▸</red> <gray>The courier at spawn gives a <gold>daily reward</gold>, the <red>Vote</red> NPC a free crate per vote, the castle holds the <white>Hall of Fame</white>.\n<red>▸</red> <gray>The Esc menu has a <white>Discord and VIP</white> link.\n<red>▸</red> <gray>Language: <white>/lang</white> · flag by your name: <white>/flag</white>"
+help.page.start: "<gold>★ Redline Originals:</gold> <light_purple>Bubbles</light_purple><gray>, </gray><dark_red>Disasters</dark_red><gray>, </gray><red>Redline Factory</red> <gray>and</gray> <aqua>Find the Spy</aqua><gray>.\n<red>▸</red> <gray>You're in the <white>lobby</white>: the <gold>Redline Originals</gold> in front of you, <white>minigames</white> on the left, <white>worlds and building</white> and the way to the lake on the right, the crate, shops and the Hall of Fame behind you.\n<red>▸</red> <gold>Compass</gold> <gray>(slot 1) has every minigame and world in one place; your inventory (E) has your profile, settings, party and the guide.\n<red>▸</red> <gray>Click an <white>NPC</white> on a platform to jump straight into a game.\n<red>▸</red> <gray>In the lobby you get <aqua>speed</aqua> and <aqua>jump boost</aqua> to get around fast.\n<red>▸</red> <gray>The courier at spawn gives a <gold>daily reward</gold>, the <red>Vote</red> NPC a free crate per vote, the <white>Hall of Fame</white> is in the south.\n<red>▸</red> <gray>The Esc menu has a <white>Discord and VIP</white> link.\n<red>▸</red> <gray>Language: <white>/lang</white> · flag by your name: <white>/flag</white>"
 help.page.support: "<red>▸</red> <gray>Found a bug? <white>/bugreport <description></white>, sends the team a picture too.\n<red>▸</red> <gray>Someone breaking the rules? <white>/report <player></white>.\n<red>▸</red> <gray>Useful reports often get a <gold>reward</gold>.\n<red>▸</red> <gray>Staff wear their rank: <aqua>Helper</aqua>, <dark_green>Moderator</dark_green>, <red>Admin</red>.\n<red>▸</red> <gray>The server is in <gold><bold>BETA</bold></gold>, thanks for your patience!"
 help.page.survival: "<gray>A world of its own with a separate inventory, everything is remembered.\n\n<red>▸</red> <white>/sethome</white><gray>, </gray><white>/home</white><gray>, </gray><white>/homes</white><gray>: homes\n<red>▸</red> <white>/warp</white><gray>: warps · </gray><white>/rtp</white><gray>: random place\n<red>▸</red> <white>/tpa <player></white><gray>, </gray><white>/tpaccept</white><gray>: teleports\n<red>▸</red> <white>/res</white><gray>: land claims · </gray><white>/jobs</white><gray>: jobs\n<red>▸</red> <white>/market</white><gray>: player market · </gray><white>/shop</white><gray>: server shop\n<red>▸</red> <white>/spawn</white><gray>: survival spawn · </gray><white>/lobby</white><gray>: back to the hub"
 help.page.worlds: "<gold><bold>Redline Factory</bold></gold>\n<red>▸</red> <gray>Build a factory: droppers make ore, belts carry it to your vault.\n<red>▸</red> <gray>Buy better droppers and faster belts, then <white>rebirth</white> for a bonus."
@@ -2943,10 +2949,6 @@ rf.tut.8.title: "<red><bold>The tablet and the turbo"
 
 rf.tut.8.sub: "<gray>Quests and research are in the tablet. The button by the belt doubles output for 30 s"
 
-
-
-
-
 npc.tutorial: "TOUR"
 
 npc.tutorial.sub: "<gray>I'll show you the whole lobby <gold>(+{0} coins)"
@@ -2977,15 +2979,15 @@ tut.1.sub: "<gray>Let us show you everything there is"
 
 tut.2.title: "<red><bold>Minigames"
 
-tut.2.sub: "<gray>BedWars, Murder Mystery, Pillars and more: click an NPC and play"
+tut.2.sub: "<gray>BedWars, Duels, Murder Mystery, Pillars, Block Party and Party Games: click an NPC and play"
 
-tut.3.title: "<green><bold>Worlds of their own"
+tut.3.title: "<green><bold>Worlds and building"
 
-tut.3.sub: "<gray>Survival and Skyblock"
+tut.3.sub: "<gray>Survival, Skyblock, Build Battle, Speed Builders and parkour"
 
-tut.4.title: "<light_purple><bold>More fun"
+tut.4.title: "<gold><bold>Hall of Fame"
 
-tut.4.sub: "<gray>Block Party, Duels, Parkour and Party Games"
+tut.4.sub: "<gray>The best players of the server. The arrows switch the board"
 
 tut.5.title: "<yellow><bold>Quests and party"
 
@@ -2995,7 +2997,7 @@ tut.6.title: "<gold><bold>Mystery Crate"
 
 tut.6.sub: "<gray>Crates with cosmetics, hats, effects, cages and more"
 
-tut.7.title: "<aqua><bold>The pirate ship"
+tut.7.title: "<aqua><bold>The lake"
 
 tut.7.sub: "<gray>Fishing, catch rare fish and sell them"
 
@@ -4072,6 +4074,7 @@ rf.a.week.lore: "Finish in the top three of the weekly contest."
 rf.a.story: "The end of the story"
 rf.a.story.lore: "Finish all 10 chapters with Ada."
 rf.a.rebirth25: "Legend of industry"
+
 rf.a.rebirth25.lore: "Do 25 rebirths."
 
 rf.raid.window: "<red><bold>⏱ RAID STARTED</bold><gray>: you have <white>3 minutes</white>. You may hack again if you get interrupted. Then a 10 min pause."
@@ -5035,7 +5038,9 @@ vip.perk.disleap.lore: "<gray>A long jump forward, others\n<gray>buy it for one 
 menu.dis.name: "<dark_red><bold>☄ DISASTERS</bold> <gold>★ REDLINE ORIGINAL"
 npc.dis: "DISASTERS"
 npc.main: "<gold>★ <bold>REDLINE ORIGINAL</bold> ★"
-tut.dis.sub: "<gray>35 disasters, 10 maps, skills and gear. Click the NPC on the golden pillar and survive!"
+tut.dis.sub: "<gray>35 disasters, 10 maps, skills and gear. Click the NPC by the volcano and survive!"
+tut.spy.sub: "<gray>One of you is a spy. Can you tell who?"
+tut.spy.title: "<aqua><bold>🔍 Find the Spy: Redline Original"
 tut.dis.title: "<dark_red><bold>☄ Disasters: Redline Original"
 tut.vip.sub: "<gray>More coins, island styles, leap and balloon in Disasters"
 tut.vip.title: "<gold><bold>VIP and VIP+"

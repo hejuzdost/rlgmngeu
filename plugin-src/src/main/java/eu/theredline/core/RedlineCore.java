@@ -832,7 +832,7 @@ public final class RedlineCore extends JavaPlugin {
                     }
                     org.bukkit.Location l = pp.getLocation();
                     float yaw = Math.round(l.getYaw() / 45f) * 45f;
-                    getConfig().set("lobby.npc-spots." + id, String.format(java.util.Locale.ROOT, "%.1f,%.1f,%.1f,%.0f",
+                    getConfig().set(Hub.npcSpots() + "." + id, String.format(java.util.Locale.ROOT, "%.1f,%.1f,%.1f,%.0f",
                             l.getBlockX() + 0.5, (double) l.getBlockY(), l.getBlockZ() + 0.5, yaw));
                     saveConfig();
                     npcs.spawnAll();

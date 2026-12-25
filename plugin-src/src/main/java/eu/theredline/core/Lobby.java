@@ -75,7 +75,7 @@ public final class Lobby implements Listener {
 
     /** Centre of the Mystery Crate monument (floor level). */
     public Location crateBlock() {
-        return new Location(world(), LobbyBuilder.CRATE[0], LobbyBuilder.Y + (Hub.on() ? 1 : 2), LobbyBuilder.CRATE[1]);
+        return new Location(world(), LobbyBuilder.CRATE[0], LobbyBuilder.Y + 2, LobbyBuilder.CRATE[1]);
     }
 
     /** Solid ground at x,z on the lobby islands (the spawn if there is none). */
@@ -103,7 +103,7 @@ public final class Lobby implements Listener {
     /** Close enough to the pond to get a fishing rod. */
     public boolean nearPond(Player p) {
         Location l = p.getLocation();
-        int lo = Hub.on() ? Hub.SHIP_DECK - 2 : 97, hi = Hub.on() ? Hub.SHIP_DECK + 8 : 107;
+        int lo = Hub.on() ? Hub.LAKE_Y - 6 : 97, hi = Hub.on() ? Hub.LAKE_Y + 8 : 107;
         if (!isLobby(l.getWorld()) || l.getY() < lo || l.getY() > hi) return false;
         double dx = l.getX() - LobbyBuilder.POND[0], dz = l.getZ() - LobbyBuilder.POND[1];
         return dx * dx + dz * dz <= POND_RADIUS * POND_RADIUS;
@@ -119,7 +119,11 @@ public final class Lobby implements Listener {
         // the old floating-island lobby is gone; it is only built when the hub is switched off
         if (!Hub.on()) LobbyBuilder.ensure(plugin, world());
         if (Hub.on()) {
-            Hub.ensure(plugin, world());
+            // everything that stands or hangs on it is put up again once it is laid
+            Hub.ensure(plugin, world(), () -> {
+                setupWorld();
+                plugin.leaderboards().spawnHub();
+            });
             Location s = Hub.spawn(world());
             world().setSpawnLocation(s);
         }
@@ -163,17 +167,15 @@ public final class Lobby implements Listener {
         for (Entity e : world().getEntities()) if (e.getScoreboardTags().contains(HOLO_TAG)) e.remove();
         langHolos.clear();
         World w = world();
-        Location title = Hub.on() ? Hub.bannerTop(w, 0.9) : new Location(w, 0.5, LobbyBuilder.Y + 12.4, LobbyBuilder.BOARD_Z - 0.6);
-        Location sub = Hub.on() ? Hub.bannerTop(w, 0.2) : new Location(w, 0.5, LobbyBuilder.Y + 11.5, LobbyBuilder.BOARD_Z - 0.6);
-        label(title, 3f, null, l -> Text.BRAND);
+        if (!Hub.on()) label(new Location(w, 0.5, LobbyBuilder.Y + 12.4, LobbyBuilder.BOARD_Z - 0.6), 3f, null, l -> Text.BRAND);
         for (Language l : Language.values()) {
-            label(sub, 1.2f, l, x -> Lang.t(x, "holo.subtitle"));
-            label(new Location(w, LobbyBuilder.POND[0] + 0.5, Hub.on() ? Hub.SHIP_DECK + 4.4 : LobbyBuilder.Y + 4.4, LobbyBuilder.POND[1] + 0.5), 1f, l, x -> Lang.t(x, "holo.fishing"));
+            if (!Hub.on()) label(new Location(w, 0.5, LobbyBuilder.Y + 11.5, LobbyBuilder.BOARD_Z - 0.6), 1.2f, l, x -> Lang.t(x, "holo.subtitle"));
+            label(new Location(w, LobbyBuilder.POND[0] + 0.5, LobbyBuilder.Y + 4.4, LobbyBuilder.POND[1] + 0.5), 1f, l, x -> Lang.t(x, "holo.fishing"));
         }
         spawnInfo.clear();
         if (Hub.on()) {
-            // the R-in-a-shield crest above the gate, where the map's fox used to lie
-            w.spawn(Hub.crestSpot(w), org.bukkit.entity.ItemDisplay.class, d -> {
+            // the R-in-a-shield crest on the gable of the gate (item models show their front to the entity's back)
+            w.spawn(Hub.loc(w, 0.5, HubPlaza.CREST_Y, HubPlaza.GATE_Z + 1.12, 180f), org.bukkit.entity.ItemDisplay.class, d -> {
                 ItemStack it = new ItemStack(Material.PAPER);
                 var meta = it.getItemMeta();
                 meta.setItemModel(new org.bukkit.NamespacedKey("rlgmng", "crest"));
@@ -185,12 +187,22 @@ public final class Lobby implements Listener {
                 d.setViewRange(4f);
                 d.setPersistent(false);
                 d.addScoreboardTag(HOLO_TAG);
-                d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(8f, 8f, 8f), new AxisAngle4f()));
+                d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(11f, 11f, 11f), new AxisAngle4f()));
             });
-            // high above the stage, over the pillar: who is online and the running coin event
-            Location at = new Location(w, Hub.HX + 46.5, LobbyBuilder.Y + 9, Hub.HZ + 20.5);
+            // the names of the parts of the plaza, flat on its walls
             for (Language l : Language.values()) {
-                label(at, 2f, l, x -> spawnInfoText(x));
+                sign(Hub.loc(w, -24.9, LobbyBuilder.Y + 9.7, 7.5, -90f), 4.5f, l, "holo.sign.games");
+                sign(Hub.loc(w, 25.9, LobbyBuilder.Y + 9.2, 7.5, 90f), 3.4f, l, "holo.sign.worlds");
+                sign(Hub.loc(w, -HubPlaza.SIGN_X + 1.1, HubPlaza.SIGN_Y, HubPlaza.SIGN_Z + 0.5, -90f), 4f, l, "holo.sign.shop");
+                sign(Hub.loc(w, HubPlaza.SIGN_X - 0.1, HubPlaza.SIGN_Y, HubPlaza.SIGN_Z + 0.5, 90f), 4f, l, "holo.sign.community");
+                sign(Hub.loc(w, 0.5, LobbyBuilder.Y + 14.05, HubPlaza.HALL_Z - 1.1, 180f), 3.4f, l, "holo.sign.fame");
+                sign(Hub.loc(w, 25.9, LobbyBuilder.Y + 7.05, HubPlaza.BAY[5] + 0.5, 90f), 2f, l, "holo.sign.lake");
+            }
+            // on the board left of the spawn's view: the server, who is online and the running coin event
+            Location at = Hub.loc(w, 0.5 - HubPlaza.BOARD_X, LobbyBuilder.Y + 1.55, HubPlaza.BOARD_Z + 1.06, 0f);
+            for (Language l : Language.values()) {
+                label(at, 1.25f, l, x -> spawnInfoText(x));
+                ((TextDisplay) langHolos.get(l).get(langHolos.get(l).size() - 1)).setBillboard(Display.Billboard.FIXED);
                 spawnInfo.put(l, (TextDisplay) langHolos.get(l).get(langHolos.get(l).size() - 1));
             }
             if (spawnInfoTask == null) spawnInfoTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> spawnInfo.forEach((l, td) -> {
@@ -210,7 +222,9 @@ public final class Lobby implements Listener {
         double boost = plugin.boost();
         String event = boost > 1 ? Lang.t(l, "holo.spawn.boost", boost == Math.floor(boost) ? String.valueOf((long) boost) : String.valueOf(boost))
                 : Lang.t(l, "holo.spawn.noevent");
-        return Lang.t(l, "holo.spawn.online", Bukkit.getOnlinePlayers().size(), Motd.maxShown(Bukkit.getOnlinePlayers().size())) + "\n" + event;
+        String brand = Hub.on() ? Text.BRAND + "\n" : "";
+        int online = Bukkit.getOnlinePlayers().size();
+        return brand + Lang.t(l, "holo.spawn.online", online, Motd.maxShown(online)) + "\n" + event;
     }
 
     /** Register a sign that only players reading {@code lang} should see. */
@@ -231,6 +245,15 @@ public final class Lobby implements Listener {
             if (lang != null) d.setVisibleByDefault(false);
         });
         if (lang != null) langHolos.computeIfAbsent(lang, k -> new ArrayList<>()).add(td);
+    }
+
+    /** A sign lying flat on a wall, read from the side it faces. */
+    private void sign(Location at, float scale, Language lang, String key) {
+        label(at, scale, lang, l -> Lang.t(l, key));
+        TextDisplay td = (TextDisplay) langHolos.get(lang).get(langHolos.get(lang).size() - 1);
+        td.setBillboard(Display.Billboard.FIXED);
+        td.setBrightness(new Display.Brightness(15, 15));
+        td.setViewRange(2f);
     }
 
     /** Show this player the signs in their language and hide the others. */
@@ -576,7 +599,7 @@ public final class Lobby implements Listener {
         }, 20L * 40);
     }
 
-    /** Falling off the hub (into the sea or over the edge into the void) brings you back to the spawn. */
+    /** Falling off the plaza into the void brings you back to the spawn. */
     @EventHandler(ignoreCancelled = true)
     public void onFallOut(org.bukkit.event.player.PlayerMoveEvent e) {
         if (!Hub.on() || e.getTo().getY() > 40 || e.getTo().getBlockY() == e.getFrom().getBlockY()) return;

@@ -43,7 +43,7 @@ public final class Christmas {
     /** Trees and snowmen (x, z, radius): LobbyDecor keeps its furniture away from them. */
     public static final int[][] SPOTS = {{-12, -12, 4}, {12, -12, 4}, {12, 4, 2}, {-12, 4, 2}};
     private int design;
-    /** "hub" or "islands": the decorations of one layout are put back before the other is decorated. */
+    /** "plaza", "hub" (the lobby before it) or "islands": the decorations of one layout are put back before the other is decorated. */
     private String layout = "islands";
 
     private final RedlineCore plugin;
@@ -95,7 +95,7 @@ public final class Christmas {
             Bukkit.getScheduler().runTaskLater(plugin, () -> { if (on()) enable(); }, 100L);
             return;
         }
-        String want = Hub.on() ? "hub" : "islands";
+        String want = Hub.on() ? "plaza" : "islands";
         if (!original.isEmpty() && (design != DESIGN || !layout.equals(want))) restore();
         if (original.isEmpty()) {
             long t = System.currentTimeMillis();
@@ -149,7 +149,7 @@ public final class Christmas {
         y.set("lobby-version", LobbyBuilder.VERSION);
         y.set("design", DESIGN);
         design = DESIGN;
-        layout = Hub.on() ? "hub" : "islands";
+        layout = Hub.on() ? "plaza" : "islands";
         y.set("layout", layout);
         List<String> lines = new ArrayList<>();
         original.forEach((k, v) -> lines.add(k + " " + v));
@@ -172,7 +172,8 @@ public final class Christmas {
 
     private void build() {
         if (Hub.on()) {
-            snowCover(Hub.HX - 184, Hub.HZ - 203, Hub.HX + 184, Hub.HZ + 203);
+            snowCover(Hub.HX - 112, Hub.HZ - 92, Hub.HX + 112, Hub.HZ + 112);
+            for (int s : new int[]{-1, 1}) tree(Hub.HX + s * TREE_X, Hub.HZ + TREE_Z);
             return;
         }
         snowCover();
@@ -180,9 +181,11 @@ public final class Christmas {
         tree(12, -12);
     }
 
+    /** The two trees behind the spawn, at the start of the south court. */
+    private static final int TREE_X = 14, TREE_Z = 24;
+
     private boolean hubReady() {
-        Integer v = w().getPersistentDataContainer().get(new org.bukkit.NamespacedKey(plugin, "hub_version"), org.bukkit.persistence.PersistentDataType.INTEGER);
-        return v != null && v == Hub.VERSION;
+        return Hub.ready(plugin, w());
     }
 
     /** A thin layer of snow on every grassy or leafy top across the spawn islands. */
@@ -190,7 +193,7 @@ public final class Christmas {
         snowCover(-REACH, -REACH, REACH, REACH);
     }
 
-    /** A layer of snow on grass, leaves and (in the hub) sand and the castle stone. */
+    /** A layer of snow on grass, leaves and (in the hub) sand, rocks and the red roofs; the paving stays swept. */
     private void snowCover(int x0, int z0, int x1, int z1) {
         World w = w();
         boolean hub = Hub.on();
@@ -200,8 +203,8 @@ public final class Christmas {
             Block top = w.getBlockAt(x, y, z);
             String n = top.getType().name();
             boolean soft = n.equals("GRASS_BLOCK") || n.equals("PODZOL") || n.equals("MOSS_BLOCK") || n.endsWith("_LEAVES") || n.equals("COARSE_DIRT")
-                    || hub && (n.equals("SAND") || n.equals("DIRT") || n.equals("STONE") || n.equals("ANDESITE") || n.equals("COBBLESTONE") || n.equals("POLISHED_ANDESITE")
-                    || n.equals("STONE_BRICKS") || n.equals("CRACKED_STONE_BRICKS") || n.equals("GRAVEL"));
+                    || hub && (n.equals("SAND") || !HubPlaza.paved(x - Hub.HX, z - Hub.HZ) && y < Y + 12 && (n.equals("STONE") || n.equals("ANDESITE") || n.equals("COBBLESTONE") || n.equals("MOSSY_COBBLESTONE"))
+                    || y > Y + 6 && (n.equals("POLISHED_CINNABAR") || n.equals("QUARTZ_BRICKS")));
             if (soft && w.getBlockAt(x, y + 1, z).getType().isAir()) put(x, y + 1, z, "snow[layers=1]");
         }
     }
@@ -282,7 +285,7 @@ public final class Christmas {
         World w = w();
         if (Hub.on()) {
             hubModels();
-            greeting(Hub.bannerTop(w, 2.0), Display.Billboard.CENTER);
+            greeting(Hub.loc(w, 0.5, Y + 16.9, HubPlaza.GATE_Z + 2.1, 0f), Display.Billboard.FIXED, 5f);
             return;
         }
         // the lamp posts around the plaza, as LobbyBuilder places them
@@ -316,19 +319,19 @@ public final class Christmas {
         }
         models();
         // the greeting above the RLGMNG.eu title over the logo board
-        greeting(new Location(w, 0.5, LobbyBuilder.Y + 13.6, LobbyBuilder.BOARD_Z - 0.6), Display.Billboard.FIXED);
+        greeting(new Location(w, 0.5, LobbyBuilder.Y + 13.6, LobbyBuilder.BOARD_Z - 0.6), Display.Billboard.FIXED, 1.8f);
     }
 
     /** One sign per language; each player sees the one in theirs. */
-    private void greeting(Location at, Display.Billboard billboard) {
+    private void greeting(Location at, Display.Billboard billboard, float scale) {
         for (Lang.Language l : Lang.Language.values()) {
-            TextDisplay td = greeting(at, billboard, Lang.t(l, "xmas.greeting"));
+            TextDisplay td = greeting(at, billboard, scale, Lang.t(l, "xmas.greeting"));
             plugin.lobby().addLangHolo(l, td);
         }
         for (org.bukkit.entity.Player p : org.bukkit.Bukkit.getOnlinePlayers()) plugin.lobby().applyHolograms(p);
     }
 
-    private TextDisplay greeting(Location at, Display.Billboard billboard, String text) {
+    private TextDisplay greeting(Location at, Display.Billboard billboard, float scale, String text) {
         return at.getWorld().spawn(at, TextDisplay.class, t -> {
             t.text(Text.mm("<gradient:#ff2a2a:#ffffff:#2ee05a><bold>" + text + "</bold></gradient>"));
             t.setVisibleByDefault(false);
@@ -336,7 +339,8 @@ public final class Christmas {
             t.setRotation(0, 0);
             t.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             t.setShadowed(true);
-            t.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(1.8f, 1.8f, 1.8f), new AxisAngle4f()));
+            t.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(scale, scale, scale), new AxisAngle4f()));
+            t.setViewRange(2f);
             t.setPersistent(false);
             t.addScoreboardTag(TAG);
         });
@@ -374,7 +378,7 @@ public final class Christmas {
         return (float) Math.toDegrees(Math.atan2(-fx, fz));
     }
 
-    /** In the hub: presents and a reindeer round the Mystery Crate, snowmen at the plaza corners. */
+    /** On the plaza: the trees' stars and presents, more presents and a reindeer round the Mystery Crate, snowmen by the stages, candy canes by the hall. */
     private void hubModels() {
         String[] colours = {"red", "green", "blue", "gold"};
         Random r = new Random(25);
@@ -382,13 +386,19 @@ public final class Christmas {
         for (int i = 0; i < 5; i++) {
             double a = Math.toRadians(200 + i * 40);
             double x = cx + Math.cos(a) * 2.4, z = cz + Math.sin(a) * 2.4;
-            model("xmas_present_" + colours[i % colours.length], x, groundTop((int) Math.floor(x), (int) Math.floor(z)), z, r.nextInt(360), 0.8f + r.nextFloat() * 0.3f, false);
+            model("xmas_present_" + colours[i % colours.length], x, Y + 1, z, r.nextInt(360), 0.8f + r.nextFloat() * 0.3f, false);
         }
-        model("xmas_reindeer", cx - 3.2, groundTop((int) Math.floor(cx - 3.2), (int) Math.floor(cz)), cz - 0.5, yaw(1, 0), 1.3f, false);
-        for (double[] s : new double[][]{{Hub.HX + 53.5, Hub.HZ + 13.5}, {Hub.HX + 53.5, Hub.HZ + 27.5}})
-            model("xmas_snowman", s[0], groundTop((int) Math.floor(s[0]), (int) Math.floor(s[1])), s[1], yaw(1, 0), 1.6f, false);
-        model("xmas_candycane", Hub.HX + 66.5, groundTop(Hub.HX + 66, Hub.HZ + 18), Hub.HZ + 18.5, 90f, 1.3f, false);
-        model("xmas_candycane", Hub.HX + 66.5, groundTop(Hub.HX + 66, Hub.HZ + 22), Hub.HZ + 22.5, 90f, 1.3f, false);
+        model("xmas_reindeer", cx + 0.2, Y + 1, cz + 3.4, yaw(1, 0), 1.3f, false);
+        for (int s : new int[]{-1, 1}) {
+            model("xmas_snowman", Hub.HX + 0.5 + s * 17, Y + 1, Hub.HZ - 5.5, yaw(-s, 1.4), 1.8f, false);
+            model("xmas_candycane", Hub.HX + 0.5 + s * 5, Y + 1, Hub.HZ + HubPlaza.HALL_Z - 5.5, s < 0 ? 180f : 0f, 1.6f, false);
+            int tx = Hub.HX + s * TREE_X, tz = Hub.HZ + TREE_Z;
+            model("xmas_star", tx + 0.5, Y + 1 + 19.6, tz + 0.5, 0f, 1.6f, true);
+            for (int i = 0; i < 6; i++) {
+                double a = Math.toRadians(20 + i * 60 + r.nextInt(20));
+                model("xmas_present_" + colours[(i + (s > 0 ? 1 : 0)) % colours.length], tx + 0.5 + Math.cos(a) * 2.1, Y + 1, tz + 0.5 + Math.sin(a) * 2.1, r.nextInt(360), 0.7f + r.nextFloat() * 0.35f, false);
+            }
+        }
     }
 
     private void models() {

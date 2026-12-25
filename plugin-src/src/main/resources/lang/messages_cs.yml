@@ -74,6 +74,12 @@ holo.gate.soon: "<gray><i>Již brzy"
 holo.gate.play: "<yellow><i>Projdi branou a jdeš hrát!"
 holo.gate.ttt: "<white>Najdi vraha"
 holo.gate.survival: "<white>Stav, těž a objevuj"
+holo.sign.games: "<white><bold>MINIHRY"
+holo.sign.worlds: "<white><bold>SVĚTY\nA STAVĚNÍ"
+holo.sign.shop: "<gold><bold>OBCHOD"
+holo.sign.community: "<aqua><bold>KOMUNITA"
+holo.sign.fame: "<gold><bold>SÍŇ SLÁVY"
+holo.sign.lake: "<aqua><bold>K JEZERU"
 holo.crate: "<gradient:#ffd36a:#ff7a1a><bold>TAJEMNÁ BEDNA</bold></gradient>\n<gray>Klikni pravým a otevři ji\n<gray>Padá z ní kosmetika do lobby\n<gold>{0} coinů"
 holo.fishing: "<aqua><bold>RYBNÍK</bold>\n<gray>Vezmi si prut a nahoď\n<gray>Každý úlovek vynese <gold>coiny</gold>!"
 
@@ -1532,13 +1538,13 @@ help.head.vip: "VIP A VIP+"
 help.head.worlds: "REDLINE FACTORY"
 help.intro: "<white>Vítej na <red><bold>RLGMNG</bold></red><gray>.eu</gray>, síti miniher!\n<gray>Vyber si téma. Zpátky se kdykoli dostaneš přes <white>/help</white>."
 help.page.commands: "<red>▸</red> <white>/help</white> <gray>návod · </gray><white>/pravidla</white> <gray>pravidla</gray>\n<red>▸</red> <white>/lobby</white> <gray>zpět do hubu · </gray><white>/afk</white> <gray>do AFK kobky</gray>\n<red>▸</red> <white>/lang</white><gray>, </gray><white>/vlajka</white> <gray>jazyk a vlajka</gray>\n<red>▸</red> <white>/party</white><gray>, </gray><white>/pc</white> <gray>parta · </gray><white>/ukoly</white> <gray>úkoly · </gray><white>/nabidka</white> <gray>denní nabídka</gray>\n<red>▸</red> <white>/level</white> <gray>levely · </gray><white>/boost</white> <gray>boosty · </gray><white>/vip</white> <gray>VIP</gray>\n<red>▸</red> <white>/wardrobe</white> <gray>šatník (v lobby)</gray>\n<red>▸</red> <white>/coins</white><gray>, </gray><white>/pay</white><gray>, </gray><white>/baltop</white> <gray>coiny</gray>\n<red>▸</red> <white>/discord</white><gray>, </gray><white>/link</white> <gray>Discord</gray>\n<red>▸</red> <white>/vote</white> <gray>hlasování, bedna zdarma · </gray><white>/skin</white> <gray>skin (VIP), </gray><white>/skin reset</white> <gray>původní</gray>\n<red>▸</red> <white>/chyba</white><gray>, </gray><white>/report</white> <gray>nahlášení</gray>\n<red>▸</red> <white>/duel <hráč></white> <gray>výzva k duelu</gray>"
-help.page.crates: "<red>▸</red> <gray>Tajemná bedna na jihu nádvoří: za coiny, padá z ní kosmetika.\n<red>▸</red> <gold>Denní nabídka</gold> <gray>(</gray><white>/nabidka</white><gray>): 6 věcí denně k přímé koupi.\n<red>▸</red> <gray>Rarity: <gray>Běžné</gray>, <aqua>Vzácné</aqua>, <light_purple>Epické</light_purple>, <gold>Legendární</gold>, <#ff2a45><bold>RELIKVIE</bold></#ff2a45>.\n<red>▸</red> <gray>Klobouky, stopy, boty, pláště, křídla, proměny, gadgety, <light_purple>hudba</light_purple>, <aqua>klece</aqua>, <gold>vítězné zvuky a animace</gold>.\n<red>▸</red> <gray>Občas i <green>VIP</green> (až na 3 měsíce), <gold>VIP+ na měsíc</gold> nebo <light_purple>boost x2</light_purple>!\n<red>▸</red> <gray>Bedny zdarma padají i ze her, VIP mají víc štěstí.\n<red>▸</red> <gray>Bednu zdarma dostaneš i za každý <red>hlas</red> na CraftListu: <white>/vote</white> <gray>(každé 2 h).\n<red>▸</red> <gray>Za duplikát dostaneš část coinů zpět.\n<red>▸</red> <white>/wardrobe</white><gray>: šatník (jen v lobby)"
+help.page.crates: "<red>▸</red> <gray>Tajemná bedna pod kupolí za spawnem: za coiny, padá z ní kosmetika.\n<red>▸</red> <gold>Denní nabídka</gold> <gray>(</gray><white>/nabidka</white><gray>): 6 věcí denně k přímé koupi.\n<red>▸</red> <gray>Rarity: <gray>Běžné</gray>, <aqua>Vzácné</aqua>, <light_purple>Epické</light_purple>, <gold>Legendární</gold>, <#ff2a45><bold>RELIKVIE</bold></#ff2a45>.\n<red>▸</red> <gray>Klobouky, stopy, boty, pláště, křídla, proměny, gadgety, <light_purple>hudba</light_purple>, <aqua>klece</aqua>, <gold>vítězné zvuky a animace</gold>.\n<red>▸</red> <gray>Občas i <green>VIP</green> (až na 3 měsíce), <gold>VIP+ na měsíc</gold> nebo <light_purple>boost x2</light_purple>!\n<red>▸</red> <gray>Bedny zdarma padají i ze her, VIP mají víc štěstí.\n<red>▸</red> <gray>Bednu zdarma dostaneš i za každý <red>hlas</red> na CraftListu: <white>/vote</white> <gray>(každé 2 h).\n<red>▸</red> <gray>Za duplikát dostaneš část coinů zpět.\n<red>▸</red> <white>/wardrobe</white><gray>: šatník (jen v lobby)"
 help.page.discord: "<red>▸</red> <gray>Napiš <white>/link</white> a máš 6místný kód.\n<red>▸</red> <gray>Na našem Discordu napiš <white>/link <kód></white>.\n<red>▸</red> <gray>Dostaneš <gold>500 coinů</gold> (jednou), roli podle ranku a jméno ze hry.\n<red>▸</red> <gray>Na Discordu pak jede <white>/stats</white>, <white>/top</white> a <white>/online</white>.\n<red>▸</red> <white>/discord unlink</white><gray>: odpojení"
 help.page.duels: "<red>▸</red> <gray>1v1 ve 12 módech: <white>Classic, Sumo, Boxing, Combo, Gapple, Archer, Pot PvP, Mini UHC, Netherite, Mace, Spleef, Bow Spleef</white>.\n<red>▸</red> <gray>Combat si vybereš: <white>1.7</white> (bez čekání mezi údery) nebo <white>nový</white>.\n<red>▸</red> <gold>Ranked</gold><gray>: hraješ o rank od <white>WOOD</white> po <light_purple>MASTER</light_purple>, prvních 10 her je kvalifikace.\n<red>▸</red> <white>Připojit kamkoli</white><gray>: hned tě spojí s někým, kdo čeká.\n<red>▸</red> <white>/duel <hráč></white><gray>: vyzvi kámoše (jen z lobby)."
 help.page.games: "<gold><bold>★ Redline Originals, naše ručně vyrobené hry</bold></gold>\n<red>▸</red> <light_purple>Bublina</light_purple><gray>: survival s mluvící koulí, která ti pomáhá. Většinou. <white>/bublina</white>\n<red>▸</red> <dark_red>Katastrofy</dark_red><gray>: přežij katastrofu, až 32 hráčů, po smrti koukáš z lobby nad mapou.\n<red>▸</red> <red>Redline Factory</red><gray>: postav si vlastní továrnu ve městě s ostatními.\n<red>▸</red> <aqua>Find the Spy</aqua><gray>: policie hledá špiony v davu lidí, špioni plní úkoly a nesmí se prozradit.\n\n<gold><bold>Další hry</bold></gold>\n<red>▸</red> <yellow>BedWars</yellow><gray>: chraň postel a rozbij ostatní. Solos (8 hráčů), Duos (4×2), Quads (4×4). VIP si změní obchodníka na jiného moba: <white>/bw npc</white><gray>.\n<red>▸</red> <light_purple>Pillars</light_purple><gray>: tvůj ostrov má srdce, které ti posílá zbraně, bloky a triky. Rozbij ho soupeřům, než se mapa rozpadne.\n<red>▸</red> <aqua>Speed Builders</aqua><gray>: zapamatuj si stavbu a postav ji přesně, Guardian vyřadí nejhorší.\n<red>▸</red> <red>Murder Mystery</red><gray>, <light_purple>Build Battle</light_purple><gray>, <light_purple>Block Party</light_purple><gray>, <gold>Party Games</gold><gray>, <green>Parkour</green>\n\n<white>Herní lobby:</white>\n<red>▸</red> <gray>NPC na pódiu: výběr týmu a kitu, <white>hlasování o mapě</white>, tvoje staty a TOP 5.\n<red>▸</red> <gray>Zlatá deska spustí <yellow>nekonečný parkour</yellow>, 1 coin za skok (max 150 denně).\n<red>▸</red> <gray>Do her se dostaneš jen z lobby (kompas, NPC)."
 help.page.progress: "<red>▸</red> <green>Level</green><gray>: roste hraním miniher, za každý je odměna (</gray><white>/level</white><gray>, hlava v inventáři, klávesa E).\n<red>▸</red> <gradient:#ff3b3b:#ffb03b>Prestiž</gradient><gray>: od levelu 100 zpět na 1, hvězda u jména, +20 % coinů za levely a odměna.\n<red>▸</red> <yellow>Úkoly</yellow><gray>: 3 denní a 1 týdenní (</gray><white>/ukoly</white><gray>), coiny, XP a boost.\n<red>▸</red> <gold>Coiny</gold><gray>: jedny pro celý server, ze her, úkolů, parkouru, rybaření i jobů.\n<red>▸</red> <gray>Denní odměna: <gold>slunečnice v inventáři</gold>, za sérii dní víc.\n<red>▸</red> <gray>Boosty x2 na coiny i XP: <white>/boost</white> (lahvička v inventáři).\n<red>▸</red> <red>Hlasování</red><gray>: každé 2 hodiny na CraftListu, za hlas <gold>bedna zdarma</gold> (</gray><white>/vote</white><gray>, NPC u spawnu, kompas).\n<red>▸</red> <white>/coins</white><gray>, </gray><white>/pay</white><gray>, </gray><white>/baltop</white>"
 help.page.skyblock: "<gray>Začínáš na malém ostrůvku v prázdnotě a rozšiřuješ ho.\n\n<red>▸</red> <white>/is</white><gray>: menu ostrova (domov, členové, reset)\n<red>▸</red> <white>/is invite <hráč></white><gray>: hrajte spolu\n<red>▸</red> <white>/is visit <hráč></white><gray>: návštěva kámoše\n<red>▸</red> <white>/is level</white><gray>, </gray><white>/is top</white><gray>: nejlepší ostrovy\n<red>▸</red> <white>/shop</white><gray>: prodej, co vypěstuješ"
-help.page.start: "<gold>★ Redline Originals:</gold> <light_purple>Bublina</light_purple><gray>, </gray><dark_red>Katastrofy</dark_red><gray>, </gray><red>Redline Factory</red> <gray>a</gray> <aqua>Find the Spy</aqua><gray>.\n<red>▸</red> <gray>Jsi v <white>hubu</white>: hrad s nádvořím, pirátskou lodí a platformami her.\n<red>▸</red> <gold>Kompas</gold> <gray>(1. slot) má všechny minihry a světy na jednom místě, v inventáři (E) máš profil, nastavení, partu a návod.\n<red>▸</red> <gray>Klikni na <white>NPC</white> na platformě a jdeš rovnou hrát.\n<red>▸</red> <gray>V lobby máš <aqua>rychlost</aqua> a <aqua>vyšší skok</aqua>, ať jsi všude hned.\n<red>▸</red> <gray>Kurýr u spawnu dává <gold>denní odměnu</gold>, NPC <red>Hlasuj</red> bednu zdarma za hlas, v hradě je <white>Síň slávy</white>.\n<red>▸</red> <gray>V menu na Esc najdeš odkaz <white>Discord a VIP</white>.\n<red>▸</red> <gray>Jazyk: <white>/lang</white> · vlajka u jména: <white>/vlajka</white>"
+help.page.start: "<gold>★ Redline Originals:</gold> <light_purple>Bublina</light_purple><gray>, </gray><dark_red>Katastrofy</dark_red><gray>, </gray><red>Redline Factory</red> <gray>a</gray> <aqua>Find the Spy</aqua><gray>.\n<red>▸</red> <gray>Jsi v <white>lobby</white>: před sebou máš <gold>Redline Originals</gold>, vlevo <white>minihry</white>, vpravo <white>světy a stavění</white> a cestu k jezeru, za zády bednu, obchody a Síň slávy.\n<red>▸</red> <gold>Kompas</gold> <gray>(1. slot) má všechny minihry a světy na jednom místě, v inventáři (E) máš profil, nastavení, partu a návod.\n<red>▸</red> <gray>Klikni na <white>NPC</white> na platformě a jdeš rovnou hrát.\n<red>▸</red> <gray>V lobby máš <aqua>rychlost</aqua> a <aqua>vyšší skok</aqua>, ať jsi všude hned.\n<red>▸</red> <gray>Kurýr u spawnu dává <gold>denní odměnu</gold>, NPC <red>Hlasuj</red> bednu zdarma za hlas, na jihu je <white>Síň slávy</white>.\n<red>▸</red> <gray>V menu na Esc najdeš odkaz <white>Discord a VIP</white>.\n<red>▸</red> <gray>Jazyk: <white>/lang</white> · vlajka u jména: <white>/vlajka</white>"
 help.page.support: "<red>▸</red> <gray>Našel jsi chybu? <white>/chyba <popis></white> pošle týmu i obrázek místa.\n<red>▸</red> <gray>Někdo porušuje pravidla? <white>/report <hráč></white>.\n<red>▸</red> <gray>Za užitečná hlášení bývá <gold>odměna</gold>.\n<red>▸</red> <gray>Tým poznáš podle ranku: <aqua>Helper</aqua>, <dark_green>Moderátor</dark_green>, <red>Admin</red>.\n<red>▸</red> <gray>Server je v <gold><bold>BETA</bold></gold> verzi, díky za trpělivost!"
 help.page.survival: "<gray>Vlastní svět s odděleným inventářem, všechno se ti pamatuje.\n\n<red>▸</red> <white>/sethome</white><gray>, </gray><white>/home</white><gray>, </gray><white>/homes</white><gray>: domovy\n<red>▸</red> <white>/warp</white><gray>: warpy · </gray><white>/rtp</white><gray>: náhodné místo\n<red>▸</red> <white>/tpa <hráč></white><gray>, </gray><white>/tpaccept</white><gray>: teleporty\n<red>▸</red> <white>/res</white><gray>: ochrana pozemku · </gray><white>/jobs</white><gray>: práce\n<red>▸</red> <white>/market</white><gray>: obchod s hráči · </gray><white>/shop</white><gray>: obchod serveru\n<red>▸</red> <white>/spawn</white><gray>: spawn survivalu · </gray><white>/lobby</white><gray>: zpět do hubu"
 help.page.worlds: "<gold><bold>Redline Factory</bold></gold>\n<red>▸</red> <gray>Postav si továrnu: droppery vyrábí rudu, pás ji veze do trezoru.\n<red>▸</red> <gray>Kupuj lepší droppery a rychlejší pásy, pak dej <white>rebirth</white> pro bonus."
@@ -2943,10 +2949,6 @@ rf.tut.8.title: "<red><bold>Tablet a turbo"
 
 rf.tut.8.sub: "<gray>V tabletu jsou úkoly a výzkum. Tlačítko u pásu na 30 s zdvojnásobí výrobu"
 
-
-
-
-
 npc.tutorial: "PROHLÍDKA"
 
 npc.tutorial.sub: "<gray>Ukážu ti celé lobby <gold>(+{0} coinů)"
@@ -2977,15 +2979,15 @@ tut.1.sub: "<gray>Ukážeme ti, co tu všechno najdeš"
 
 tut.2.title: "<red><bold>Minihry"
 
-tut.2.sub: "<gray>BedWars, Murder Mystery, Pillars a další: klikni na NPC a hraj"
+tut.2.sub: "<gray>BedWars, Duels, Murder Mystery, Pillars, Block Party a Party Games: klikni na NPC a hraj"
 
-tut.3.title: "<green><bold>Vlastní světy"
+tut.3.title: "<green><bold>Světy a stavění"
 
-tut.3.sub: "<gray>Survival a Skyblock"
+tut.3.sub: "<gray>Survival, Skyblock, Build Battle, Speed Builders a parkour"
 
-tut.4.title: "<light_purple><bold>Další zábava"
+tut.4.title: "<gold><bold>Síň slávy"
 
-tut.4.sub: "<gray>Block Party, Duels, Parkour a Party Games"
+tut.4.sub: "<gray>Nejlepší hráči serveru. Šipkami si přepneš žebříček"
 
 tut.5.title: "<yellow><bold>Úkoly a parta"
 
@@ -2995,7 +2997,7 @@ tut.6.title: "<gold><bold>Mystery Crate"
 
 tut.6.sub: "<gray>Bedny s kosmetikou: klobouky, efekty, klece a další"
 
-tut.7.title: "<aqua><bold>Pirátská loď"
+tut.7.title: "<aqua><bold>Jezero"
 
 tut.7.sub: "<gray>Rybaření: chytej vzácné ryby a vydělávej"
 
@@ -4072,6 +4074,7 @@ rf.a.week.lore: "Skonči v týdenní soutěži do třetího místa."
 rf.a.story: "Konec příběhu"
 rf.a.story.lore: "Dokonči všech 10 kapitol s Adou."
 rf.a.rebirth25: "Legenda průmyslu"
+
 rf.a.rebirth25.lore: "Udělej 25 rebirthů."
 
 rf.raid.window: "<red><bold>⏱ RAID ZAČAL</bold><gray>. Máš <white>3 minuty</white> a hackovat můžeš znovu, i když tě přeruší. Pak je 10 min pauza."
@@ -5035,7 +5038,9 @@ vip.perk.disleap.lore: "<gray>Skok daleko dopředu, ostatní\n<gray>si ho kupuj�
 menu.dis.name: "<dark_red><bold>☄ KATASTROFY</bold> <gold>★ REDLINE ORIGINAL"
 npc.dis: "KATASTROFY"
 npc.main: "<gold>★ <bold>REDLINE ORIGINAL</bold> ★"
-tut.dis.sub: "<gray>35 katastrof, 10 map, skilly a vybavení. Klikni na NPC na zlatém pilíři a přežij!"
+tut.dis.sub: "<gray>35 katastrof, 10 map, skilly a vybavení. Klikni na NPC u sopky a přežij!"
+tut.spy.sub: "<gray>Jeden z vás je špion. Poznáš, kdo to je?"
+tut.spy.title: "<aqua><bold>🔍 Find the Spy: Redline Original"
 tut.dis.title: "<dark_red><bold>☄ Katastrofy: Redline Original"
 tut.vip.sub: "<gray>Víc coinů, styly ostrovů, v Katastrofách leap a balónek"
 tut.vip.title: "<gold><bold>VIP a VIP+"

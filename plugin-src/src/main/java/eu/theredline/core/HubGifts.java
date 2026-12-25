@@ -33,7 +33,7 @@ import java.util.List;
  * 20 presents hidden around the hub. Walking into one finds it (50 coins, once per player); all of them pay
  * 1000 coins more. Each player only sees the presents they haven't found yet, and a few sparkles give the
  * ones close by away. The spots come from hub/gifts.txt (an automatic search for covered, reachable corners)
- * and can be moved by an admin with /darky set &lt;n&gt; (saved in hub-gifts.yml).
+ * and can be moved by an admin with /darky set &lt;n&gt; (saved in plaza-gifts.yml).
  */
 public final class HubGifts implements Listener {
     public static final int EACH = 50, ALL = 1000;
@@ -52,7 +52,7 @@ public final class HubGifts implements Listener {
 
     public HubGifts(RedlineCore plugin) {
         this.plugin = plugin;
-        this.file = new File(plugin.getDataFolder(), "hub-gifts.yml");
+        this.file = new File(plugin.getDataFolder(), "plaza-gifts.yml");
     }
 
     private World world() {
@@ -95,7 +95,7 @@ public final class HubGifts implements Listener {
         try {
             y.save(file);
         } catch (IOException e) {
-            plugin.getLogger().warning("Could not save hub-gifts.yml: " + e.getMessage());
+            plugin.getLogger().warning("Could not save plaza-gifts.yml: " + e.getMessage());
         }
     }
 

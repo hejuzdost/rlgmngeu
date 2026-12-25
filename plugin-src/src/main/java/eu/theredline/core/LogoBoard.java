@@ -21,8 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The big RLGMNG logo on the spawn: the picture (images/logo_board.png, 896x512) is cut into
- * 7x4 maps shown in invisible, fixed glow item frames on the wall north of the fountain.
+ * The pictures on the spawn: the RLGMNG logo (images/logo_board.png, 896x512) cut into 7x4 maps over the door of the
+ * Hall of Fame, and four 9x3 banners (VIP, Premium, Discord, party) on the arcades. All in invisible, fixed glow frames.
  * Map ids are kept in config.yml so the same maps are reused after every restart.
  */
 public final class LogoBoard {
@@ -55,26 +55,22 @@ public final class LogoBoard {
 
     public void start() {
         Bukkit.getScheduler().runTaskLater(plugin, this::hang, 80L);
-        // the hub's two wooden boards by the gate (spruce faces at x HX+67, y 102-105) get the banners, hung in the air above them (over the NPCs and their names)
+        // the bands over the two arcades: two banners on each, the arcade's name between them
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!Hub.on()) return;
-            banner("banner-vip", "images/banner_vip.png", Hub.HZ + 7, true);
-            banner("banner-discord", "images/banner_discord.png", Hub.HZ + 25, true);
-            // two more at the same height on the other side of the plaza, behind the game NPCs, looking east at the spawn
-            banner("banner-premium", "images/banner_premium.png", Hub.HZ + 25, false);
-            banner("banner-party", "images/banner_party.png", Hub.HZ + 7, false);
+            banner("banner-vip", "images/banner_vip.png", Hub.HZ - 6, false);
+            banner("banner-premium", "images/banner_premium.png", Hub.HZ + 12, false);
+            banner("banner-discord", "images/banner_discord.png", Hub.HZ - 6, true);
+            banner("banner-party", "images/banner_party.png", Hub.HZ + 12, true);
         }, 90L);
     }
 
-    /** A 9 x 3 maps banner (1152 x 384) in glow frames on the face of a hub board, looking west at the plaza. */
-    private void banner(String key, String file, int z0, boolean gate) {
-        final int cols = 9, rows = 3, top = 109;
+    /** A 9 x 3 maps banner (1152 x 384) in glow frames on the band of the eastern (looking west) or western arcade (looking east). */
+    private void banner(String key, String file, int z0, boolean east) {
+        final int cols = 9, rows = 3, top = 111;
         World w = plugin.lobby().world();
-        // by the gate (looking west) or behind the game NPCs (looking east); in front of anything built there:
-        // a step towards the plaza until every frame has air to hang in
-        int x = gate ? Hub.HX + 66 : Hub.HX + 43, step = gate ? -1 : 1;
-        for (int tries = 0; tries < 5 && !clear(w, x, top, rows, z0, cols); tries++) x += step;
-        BlockFace face = gate ? BlockFace.WEST : BlockFace.EAST;
+        int x = Hub.HX + (east ? 25 : -25);
+        BlockFace face = east ? BlockFace.WEST : BlockFace.EAST;
         BufferedImage img;
         try (InputStream in = plugin.getResource(file)) {
             if (in == null) return;
@@ -106,8 +102,8 @@ public final class LogoBoard {
             MapMeta meta = (MapMeta) map.getItemMeta();
             meta.setMapView(v);
             map.setItemMeta(meta);
-            // seen from the plaza its left edge is north by the gate (column 0 at the smallest z) and south on the other side
-            int z = gate ? z0 + col : z0 + cols - 1 - col;
+            // seen from the plaza its left edge is north in the east (column 0 at the smallest z) and south in the west
+            int z = east ? z0 + col : z0 + cols - 1 - col;
             w.spawn(new Location(w, x, top - row, z), GlowItemFrame.class, f -> {
                 f.setFacingDirection(face, true);
                 f.setItem(map, false);
@@ -122,13 +118,6 @@ public final class LogoBoard {
             plugin.getConfig().set(key + ".maps", ids);
             plugin.saveConfig();
         }
-    }
-
-    private static boolean clear(World w, int x, int top, int rows, int z0, int cols) {
-        for (int row = 0; row < rows; row++)
-            for (int col = 0; col < cols; col++)
-                if (w.getBlockAt(x, top - row, z0 + col).getType().isSolid()) return false;
-        return true;
     }
 
     private void hang() {
@@ -166,7 +155,9 @@ public final class LogoBoard {
         }
         boolean hub = Hub.on();
         int z = LobbyBuilder.BOARD_Z;
-        Location centre = hub ? new Location(w, Hub.BANNER_X, Hub.BANNER_Y_TOP - 1, Hub.BANNER_Z0 + 3) : new Location(w, 0, LobbyBuilder.BOARD_Y0 + 2, z);
+        // in the hub: on the pediment of the Hall of Fame, looking north
+        int hubTop = HubPlaza.LOGO_TOP, hubZ = Hub.HZ + HubPlaza.HALL_Z - 1;
+        Location centre = hub ? new Location(w, Hub.HX, hubTop - 1, hubZ) : new Location(w, 0, LobbyBuilder.BOARD_Y0 + 2, z);
         w.addPluginChunkTicket(centre.getBlockX() >> 4, centre.getBlockZ() >> 4, plugin);
         w.addPluginChunkTicket((centre.getBlockX() + 8) >> 4, (centre.getBlockZ() + 8) >> 4, plugin);
         w.addPluginChunkTicket((centre.getBlockX() - 8) >> 4, (centre.getBlockZ() - 8) >> 4, plugin);
@@ -178,11 +169,11 @@ public final class LogoBoard {
             MapMeta meta = (MapMeta) map.getItemMeta();
             meta.setMapView(views.get(i));
             map.setItemMeta(meta);
-            // the hub banner faces west (columns run north to south), the island board faces south
-            Location at = hub ? new Location(w, Hub.BANNER_X, Hub.BANNER_Y_TOP - row, Hub.BANNER_Z0 + col)
+            // read looking south its left edge is in the east; the island board faces south
+            Location at = hub ? new Location(w, Hub.HX + 3 - col, hubTop - row, hubZ)
                     : new Location(w, LobbyBuilder.BOARD_X0 + col, LobbyBuilder.BOARD_Y0 + ROWS - 1 - row, z);
             w.spawn(at, GlowItemFrame.class, f -> {
-                f.setFacingDirection(hub ? BlockFace.WEST : BlockFace.SOUTH, true);
+                f.setFacingDirection(hub ? BlockFace.NORTH : BlockFace.SOUTH, true);
                 f.setItem(map, false);
                 f.setVisible(false);
                 f.setFixed(true);
