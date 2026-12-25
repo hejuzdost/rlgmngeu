@@ -77,7 +77,13 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
             {"Japanese Garden", "Japonská zahrada"}, {"Wizard Tower", "Kouzelnická věž"}, {"Airplane", "Letadlo"},
             {"Christmas Tree", "Vánoční stromek"}, {"Shark", "Žralok"}, {"Birthday Cake", "Narozeninový dort"},
             {"Bridge", "Most"}, {"Jungle", "Džungle"}, {"Musical Instrument", "Hudební nástroj"}, {"Spider", "Pavouk"},
-            {"Superhero", "Superhrdina"}};
+            {"Superhero", "Superhrdina"}, {"Hamburger", "Hamburger"}, {"Owl", "Sova"}, {"Submarine", "Ponorka"}, {"Mermaid", "Mořská panna"},
+            {"Unicorn", "Jednorožec"}, {"Roller Coaster", "Horská dráha"}, {"Ferris Wheel", "Ruské kolo"}, {"Penguin", "Tučňák"},
+            {"Knight", "Rytíř"}, {"Alien", "Mimozemšťan"}, {"Playground", "Dětské hřiště"}, {"Waterfall", "Vodopád"}, {"Cat", "Kočka"},
+            {"Elephant", "Slon"}, {"Butterfly", "Motýl"}, {"Game Console", "Herní konzole"}, {"Campsite", "Kempování"}, {"Desert Island", "Pustý ostrov"},
+            {"Skyscraper", "Mrakodrap"}, {"Ancient Egypt", "Starověký Egypt"}, {"Viking Village", "Vikingská vesnice"}, {"Steam Engine", "Parní stroj"},
+            {"Treasure Chest", "Truhla s pokladem"}, {"Football Stadium", "Fotbalový stadion"}, {"Pizza", "Pizza"}, {"Snail", "Šnek"},
+            {"Santa's Sleigh", "Santovy saně"}, {"Fire Station", "Hasičská stanice"}};
 
     /** The six marks for a build, worst to best, with their points. */
     private static final Material[] MARK_ICON = {Material.RED_TERRACOTTA, Material.PINK_TERRACOTTA, Material.YELLOW_TERRACOTTA,
@@ -100,7 +106,7 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
     private final java.util.Set<Integer> usedPlots = new java.util.HashSet<>();
     private final List<Integer> themeChoices = new ArrayList<>();
     private final Map<UUID, Integer> themeVotes = new HashMap<>();
-    private int theme = -1;
+    private int theme = -1, startedWith;
     /** Plots still to be judged, the one being judged now, and the marks given to it. */
     private final List<UUID> judgeOrder = new ArrayList<>();
     private UUID judged;
@@ -233,11 +239,24 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
 
     private void second() {
         queue.removeIf(u -> Bukkit.getPlayer(u) == null);
+        // everybody else has gone home: no building for nobody, the last one has won
+        if ((phase == Phase.THEME || phase == Phase.BUILD) && startedWith > 1 && players.size() == 1) {
+            if (theme < 0) theme = themeChoices.get(0);
+            score.clear();
+            score.put(players.keySet().iterator().next(), 0);
+            for (Player p : online()) {
+                p.closeInventory();
+                p.setGameMode(GameMode.ADVENTURE);
+                p.setAllowFlight(true);
+                Lang.msg(p, "bb.alone");
+            }
+            results();
+        }
         switch (phase) {
             case IDLE -> {
                 if (queue.size() >= min()) {
                     phase = Phase.COUNTDOWN;
-                    countdown = 60;
+                    countdown = WAIT;
                     for (Player p : queued()) Lang.msg(p, "ttt.enough", countdown);
                 }
             }
@@ -272,7 +291,11 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
                     }
                 if (countdown <= 0) startJudging();
             }
-            case JUDGE -> { if (--countdown <= 0) nextJudge(); }
+            case JUDGE -> {
+                // everybody has given their mark: on to the next build
+                if (countdown > 2 && judges().count() <= marks.size()) countdown = 2;
+                if (--countdown <= 0) nextJudge();
+            }
             case RESULTS -> { if (--countdown <= 0) finish(); }
         }
         if (phase != Phase.IDLE && phase != Phase.COUNTDOWN) {
@@ -332,6 +355,7 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
         themeChoices.addAll(all.subList(0, 5));
         Collections.shuffle(ps, rnd);
         phase = Phase.THEME;
+        startedWith = ps.size();
         countdown = THEME_SECONDS;
         for (int i = 0; i < ps.size(); i++) {
             Player p = ps.get(i);
@@ -343,7 +367,7 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
                 BbMap.style(world, i, style);
                 styledPlots.add(i);
             }
-            names.put(p.getUniqueId(), p.getName());
+            names.put(p.getUniqueId(), eu.theredline.core.Disguise.shown(p));
             p.closeInventory();
             plugin.cosmetics().stopMorph(p);
             p.teleport(BbMap.spawn(world, i));
@@ -423,11 +447,18 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
         nextJudge();
     }
 
+    /** Those who mark the build being judged: everyone but its builder. */
+    private java.util.stream.Stream<Player> judges() {
+        return online().stream().filter(p -> !p.getUniqueId().equals(judged));
+    }
+
     /** Scores the build just judged and moves everyone to the next one (or to the results). */
     private void nextJudge() {
         if (judged != null) {
             int sum = 0;
             for (int m : marks.values()) sum += m;
+            // who didn't vote counts as the middle: else everybody but them would be short of their points
+            sum += 3 * (int) judges().filter(p -> !marks.containsKey(p.getUniqueId())).count();
             score.put(judged, sum);
         }
         marks.clear();
@@ -481,6 +512,9 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
         List<UUID> ranking = new ArrayList<>(score.keySet());
         ranking.sort((a, b) -> score.getOrDefault(b, 0) - score.getOrDefault(a, 0));
         UUID winner = ranking.isEmpty() ? null : ranking.get(0);
+        // the same points: they share the win (with two players that happens all the time)
+        int best = winner == null ? 0 : score.get(winner);
+        List<UUID> winners = ranking.stream().filter(u -> score.get(u) == best).toList();
         if (winner != null) {
             int plot = players.getOrDefault(winner, 0);
             for (Player p : online()) p.teleport(BbMap.viewpoint(world, plot));
@@ -493,11 +527,12 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
                 UUID u = ranking.get(i);
                 Text.msg(p, Lang.t(p, "bb.results.line", i + 1, names.getOrDefault(u, "?"), score.getOrDefault(u, 0)));
             }
-            int place = ranking.indexOf(p.getUniqueId()) + 1;
+            int mine = score.getOrDefault(p.getUniqueId(), -1);
+            int place = mine < 0 ? 0 : 1 + (int) ranking.stream().filter(u -> score.get(u) > mine).count();
             if (place > 3) Lang.msg(p, "bb.results.you", place, score.getOrDefault(p.getUniqueId(), 0));
             Text.msg(p, "<dark_gray>-----------------------------------");
-            boolean won = p.getUniqueId().equals(winner);
-            String w = winner == null ? "?" : names.getOrDefault(winner, "?");
+            boolean won = winners.contains(p.getUniqueId());
+            String w = winner == null ? "?" : String.join(", ", winners.stream().map(u -> names.getOrDefault(u, "?")).toList());
             p.showTitle(Title.title(Text.mm(won ? Lang.t(p, "bw.victory") : Lang.t(p, "bb.results.over")), Text.mm(Lang.t(p, "bb.results.winner", w)),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(5), Duration.ofMillis(800))));
             if (won) { eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.VICTORY); plugin.victory().winner(p, "bb", mode(), () -> countdown = 1); }

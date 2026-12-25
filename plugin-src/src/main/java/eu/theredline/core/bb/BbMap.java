@@ -24,7 +24,7 @@ import java.util.Random;
 public final class BbMap {
     public static final String WORLD = "bb_isles";
     public static final String NAME = "Builder's Isles";
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     public static final int PLOTS = 16, Y = 64, HALF = 10, HEIGHT = 30, SPACING = 48;
 
     private final World w;
@@ -64,10 +64,18 @@ public final class BbMap {
         boolean crashed = w.getPersistentDataContainer().has(dirty, PersistentDataType.BYTE);
         if (built == null || built != VERSION) {
             long t = System.currentTimeMillis();
-            new BbMap(w).build();
             w.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, VERSION);
-            w.save();
-            plugin.getLogger().info("Built the Build Battle map " + NAME + " in " + (System.currentTimeMillis() - t) + " ms");
+            BbMap m = new BbMap(w);
+            java.util.List<Runnable> jobs = new java.util.ArrayList<>();
+            for (int i = 0; i < PLOTS; i++) {
+                int plot = i;
+                jobs.add(() -> m.build(plot));
+            }
+            jobs.add(() -> BbScene.draw(m::put));
+            eu.theredline.core.Worlds.spread(plugin, jobs, id == 1, () -> {
+                w.save();
+                plugin.getLogger().info("Built the Build Battle map " + NAME + " in " + (System.currentTimeMillis() - t) + " ms");
+            });
         } else if (crashed) {
             BbMap m = new BbMap(w);
             for (int i = 0; i < PLOTS; i++) m.resetPlot(i);
@@ -124,38 +132,36 @@ public final class BbMap {
         w.getBlockAt(x, y, z).setBlockData(data(s), false);
     }
 
-    private void build() {
-        for (int i = 0; i < PLOTS; i++) {
-            int[] c = plot(i);
-            Random rnd = new Random(500 + i);
-            int r = HALF + 1;
-            // the island under the plot
-            double p1 = rnd.nextDouble() * 6.3;
-            for (int dx = -r - 3; dx <= r + 3; dx++) for (int dz = -r - 3; dz <= r + 3; dz++) {
-                double d = Math.sqrt(dx * dx + dz * dz), a = Math.atan2(dz, dx);
-                double edge = r + 2.5 + 0.8 * Math.sin(3 * a + p1);
-                boolean square = Math.abs(dx) <= r && Math.abs(dz) <= r;
-                if (!square && d > edge) continue;
-                int depth = 2 + (int) Math.round(Math.max(0, edge - d) * 0.9 + rnd.nextDouble() * 2);
-                for (int k = 1; k <= depth; k++) put(c[0] + dx, Y - k, c[1] + dz, k <= 2 ? "dirt" : rnd.nextInt(8) == 0 ? "andesite" : "stone");
-                if (!square) put(c[0] + dx, Y, c[1] + dz, "grass_block");
-                if (!square && rnd.nextInt(6) == 0) put(c[0] + dx, Y + 1, c[1] + dz, rnd.nextInt(4) == 0 ? "poppy" : "short_grass");
-            }
-            // the quartz rim with lanterns on the corners
-            for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
-                if (Math.abs(dx) != r && Math.abs(dz) != r) continue;
-                put(c[0] + dx, Y, c[1] + dz, (dx + dz) % 4 == 0 ? "chiseled_quartz_block" : "smooth_quartz");
-            }
-            for (int[] k : new int[][]{{r, r}, {r, -r}, {-r, r}, {-r, -r}}) put(c[0] + k[0], Y + 1, c[1] + k[1], "lantern");
-            // invisible walls and ceiling one block outside the rim
-            int b = r + 1;
-            for (int dx = -b; dx <= b; dx++) for (int dz = -b; dz <= b; dz++) {
-                boolean wall = Math.abs(dx) == b || Math.abs(dz) == b;
-                if (wall) for (int y = Y - 2; y <= Y + HEIGHT + 1; y++) put(c[0] + dx, y, c[1] + dz, "barrier");
-                put(c[0] + dx, Y + HEIGHT + 1, c[1] + dz, "barrier");
-            }
-            resetPlot(i);
+    private void build(int i) {
+        int[] c = plot(i);
+        Random rnd = new Random(500 + i);
+        int r = HALF + 1;
+        // the island under the plot
+        double p1 = rnd.nextDouble() * 6.3;
+        for (int dx = -r - 3; dx <= r + 3; dx++) for (int dz = -r - 3; dz <= r + 3; dz++) {
+            double d = Math.sqrt(dx * dx + dz * dz), a = Math.atan2(dz, dx);
+            double edge = r + 2.5 + 0.8 * Math.sin(3 * a + p1);
+            boolean square = Math.abs(dx) <= r && Math.abs(dz) <= r;
+            if (!square && d > edge) continue;
+            int depth = 2 + (int) Math.round(Math.max(0, edge - d) * 0.9 + rnd.nextDouble() * 2);
+            for (int k = 1; k <= depth; k++) put(c[0] + dx, Y - k, c[1] + dz, k <= 2 ? "dirt" : rnd.nextInt(8) == 0 ? "andesite" : "stone");
+            if (!square) put(c[0] + dx, Y, c[1] + dz, "grass_block");
+            if (!square && rnd.nextInt(6) == 0) put(c[0] + dx, Y + 1, c[1] + dz, rnd.nextInt(4) == 0 ? "poppy" : "short_grass");
         }
+        // the quartz rim with lanterns on the corners
+        for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            if (Math.abs(dx) != r && Math.abs(dz) != r) continue;
+            put(c[0] + dx, Y, c[1] + dz, (dx + dz) % 4 == 0 ? "chiseled_quartz_block" : "smooth_quartz");
+        }
+        for (int[] k : new int[][]{{r, r}, {r, -r}, {-r, r}, {-r, -r}}) put(c[0] + k[0], Y + 1, c[1] + k[1], "lantern");
+        // invisible walls and ceiling one block outside the rim
+        int b = r + 1;
+        for (int dx = -b; dx <= b; dx++) for (int dz = -b; dz <= b; dz++) {
+            boolean wall = Math.abs(dx) == b || Math.abs(dz) == b;
+            if (wall) for (int y = Y - 2; y <= Y + HEIGHT + 1; y++) put(c[0] + dx, y, c[1] + dz, "barrier");
+            put(c[0] + dx, Y + HEIGHT + 1, c[1] + dz, "barrier");
+        }
+        resetPlot(i);
     }
 
     /** The island round plot i in a player's style. The floor, the walls and the build space stay as they are. */
