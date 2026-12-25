@@ -137,6 +137,14 @@ public final class Sfx {
             FILES.put("win." + w, List.of("ws_" + w));
     }
 
+    /** Ticks between two beats of a win sound: the lights and the dancing of the victory show follow it. */
+    static double beat(String winSound) {
+        return 1200.0 / BPM.getOrDefault(winSound, 128.0);
+    }
+
+    /** Beats a minute of the win sounds that have a beat. */
+    private static final Map<String, Double> BPM = Map.of();
+
     /** A sound at a place in the world, heard by everyone near (the mono ones come from there). */
     public static void at(org.bukkit.Location l, String sound, float volume, float pitch) {
         l.getWorld().playSound(l, "rlgmng:" + sound, SoundCategory.BLOCKS, volume, pitch);

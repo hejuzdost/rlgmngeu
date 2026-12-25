@@ -105,17 +105,22 @@ final class VictoryRig {
 
     // ---------------------------------------------------------------- what the choreography asks for
 
-    /** Head and body lean, both arms (forward, sideways: raised arms are about -170), both legs (negative = forward). */
+    /** Head and body lean, both arms (forward: raised is about -170; sideways: left minus and right plus = away from the body), both legs (negative = forward). */
     void pose(double headX, double bodyX, double lArmX, double lArmZ, double rArmX, double rArmZ, double lLegX, double rLegX) {
         java.util.Arrays.fill(tgt, 0);
         tgt[HEAD] = headX;
         tgt[BODY] = bodyX;
         tgt[LARM] = lArmX;
-        tgt[LARM + 2] = lArmZ;
+        tgt[LARM + 2] = sideways(lArmX, lArmZ);
         tgt[RARM] = rArmX;
-        tgt[RARM + 2] = rArmZ;
+        tgt[RARM + 2] = sideways(rArmX, rArmZ);
         tgt[LLEG] = lLegX;
         tgt[RLEG] = rLegX;
+    }
+
+    /** Above the shoulder the same turn goes the other way: without this, raised arms would cross in front of the face. */
+    private static double sideways(double x, double z) {
+        return Math.abs(x) > 90 ? -z : z;
     }
 
     /** One joint exactly (after pose). */
@@ -149,10 +154,15 @@ final class VictoryRig {
         return l;
     }
 
-    /** Where it stands right now. */
-    Location location() {
-        return position(0);
-    }
+    // where it is right now (blocks from its stage), which way it looks, how far it leans forward
+    double x() { return x; }
+    double y() { return y; }
+    double z() { return z; }
+    double yaw() { return yaw; }
+    double lean() { return cur[BODY]; }
+    // where it is going
+    double wantX() { return tx; }
+    double wantZ() { return tz; }
 
     private static EulerAngle angle(double[] a, int at) {
         return new EulerAngle(Math.toRadians(a[at]), Math.toRadians(a[at + 1]), Math.toRadians(a[at + 2]));
