@@ -1501,6 +1501,73 @@ public final class FactoryModels {
         return m;
     }
 
+    /** The town hall's clock: a white face in a gold ring, 40 units wide; the hands are models of their own. */
+    private static Model clock() {
+        Model m = new Model();
+        m.cyl('z', 8, 8, 6, 7, 20, BRASS);
+        m.b(-9.6, -9.6, 7, 25.6, 25.6, 7.6, WHITEP).paint("south", (im, w, h) -> {
+            double c = (w - 1) / 2.0, k = w / 70.0;
+            for (int x = 0; x < w; x++) for (int y = 0; y < h; y++) {
+                double q = Math.hypot(x - c, y - c) / k;
+                px(im, x, y, q > 35 ? 0x3A2F1C : q > 33 ? 0xC99A2E : q > 32 ? 0x3A3A3E : mix(0xFFFDF4, 0xEFE6CF, q / 34));
+            }
+            for (int i = 0; i < 60; i++) {
+                double a = Math.PI * i / 30;
+                boolean hour = i % 5 == 0, quarter = i % 15 == 0;
+                for (double q = hour ? quarter ? 23 : 25 : 29.5; q <= 31; q += 0.5) for (double s = hour ? quarter ? -1.6 : -0.9 : 0; s <= (hour ? quarter ? 1.6 : 0.9 : 0); s += 0.5)
+                    px(im, (int) Math.round(c + (Math.sin(a) * q + Math.cos(a) * s) * k), (int) Math.round(c - (Math.cos(a) * q - Math.sin(a) * s) * k), hour ? 0x26262A : 0x8A8478);
+            }
+        }).lit();
+        for (double[] s : new double[][]{{-12, -12, -8, -8}, {24, -12, 28, -8}, {-12, 24, -8, 28}, {24, 24, 28, 28}}) m.b(s[0], s[1], 5.6, s[2], s[3], 6.4, BRASS);
+        return m;
+    }
+
+    /** A clock's hand of this length, turning round the model's middle. */
+    private static Model hand(double len, double w) {
+        Model m = new Model();
+        m.b(8 - w / 2, 5, 7.8, 8 + w / 2, 8 + len, 8.2, BLACKP);
+        m.b(8 - w * 0.9, 8 + len * 0.62, 7.75, 8 + w * 0.9, 8 + len * 0.82, 8.25, BLACKP);
+        m.cyl('z', 8, 8, 7.6, 8.5, 1.5, BRASS);
+        return m;
+    }
+
+    /** The gold coin in the bank's gable, 32 units wide. */
+    private static Model bankCoin() {
+        Model m = new Model();
+        m.cyl('z', 8, 8, 6, 8, 16, metal(0xC9922A));
+        m.cyl('z', 8, 8, 8, 8.6, 14.4, metal(0xF2C64C));
+        Mat sign = metal(0xB27A1C);
+        for (double y : new double[]{0, 6.8, 13.6}) m.b(2.6, y, 8.5, 13.4, y + 2.4, 9.6, sign);
+        m.b(2.6, 9.2, 8.5, 5, 13.6, 9.6, sign);
+        m.b(11, 2.4, 8.5, 13.4, 6.8, 9.6, sign);
+        m.b(6.9, -2.2, 8.5, 9.1, 18.2, 9.3, sign);
+        return m;
+    }
+
+    /** The round vault door in the bank, 48 units wide: a steel ring, bolts, a big wheel in brass. */
+    private static Model vaultDoor() {
+        Model m = new Model();
+        m.cyl('z', 8, 8, 2, 4, 22, DARK);
+        m.cyl('z', 8, 8, 4, 6, 19.5, STEEL);
+        m.cyl('z', 8, 8, 6, 7.4, 15.5, LIGHT);
+        m.cyl('z', 8, 8, 7.4, 8.4, 11, IRON);
+        for (int i = 0; i < 8; i++) {
+            double a = Math.PI * i / 4 + Math.PI / 8, x = 8 + Math.cos(a) * 17.6, y = 8 + Math.sin(a) * 17.6;
+            m.cyl('z', x, y, 6, 7.2, 1.4, BRASS);
+        }
+        for (double a : new double[]{0, 45, -45}) m.b(-0.4, 7.2, 9.6, 16.4, 8.8, 10.8, BRASS).rot('z', a, 8, 8, 10);
+        m.b(7.2, -0.4, 9.55, 8.8, 16.4, 10.75, BRASS);
+        m.cyl('z', 8, 8, 8.4, 12, 2.6, metal(0xF2C64C));
+        // the hinges and the keypad
+        m.b(-15.5, 15, 4, -9, 20, 7, IRON);
+        m.b(-15.5, -4, 4, -9, 1, 7, IRON);
+        m.b(20, 3, 6, 24.5, 13, 7.6, BLACKP).paint("south", (im, w, h) -> {
+            rect(im, 1, 1, w - 2, 4, 0x3BE36A);
+            for (int x = 1; x < w - 1; x += 3) for (int y = 7; y < h - 2; y += 3) rect(im, x, y, 2, 2, 0xD0D4DA);
+        }).lit();
+        return m;
+    }
+
     /** The turbo: a pillar with a big red button under a yellow frame, a dial and two flames' worth of pipes. */
     private static Model turbo() {
         Model m = new Model();
@@ -1741,6 +1808,11 @@ public final class FactoryModels {
         m.put("rf_bill", bill());
         m.put("rf_atm", atm());
         m.put("rf_turbo", turbo());
+        m.put("rf_clock", clock());
+        m.put("rf_clock_h", hand(9.5, 1.5));
+        m.put("rf_clock_m", hand(15, 1));
+        m.put("rf_bank_coin", bankCoin());
+        m.put("rf_vaultdoor", vaultDoor());
         m.put("rf_pistol", pistol());
         m.put("rf_rifle", rifle());
         m.put("rf_smg", smg());

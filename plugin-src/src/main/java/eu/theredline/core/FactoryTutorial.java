@@ -31,7 +31,7 @@ final class FactoryTutorial implements Listener {
     record Shot(boolean plaza, double[] from, double[] to, double[] look, int ticks) {}
 
     private static final List<Shot> SHOTS = List.of(
-            new Shot(true, new double[]{0, 32, 80}, new double[]{0, 24, 30}, new double[]{0, 4, -60}, 90),
+            new Shot(true, new double[]{34, 34, 74}, new double[]{12, 24, 30}, new double[]{0, 4, -60}, 90),
             // over the town's roofs down onto the street in front of the gate
             new Shot(false, new double[]{30, 26, 110}, new double[]{48, 9, 103}, new double[]{48, 6, 95}, 80),
             new Shot(false, new double[]{30, 8, 52}, new double[]{19, 5, 49}, new double[]{15, 1, 43}, 90),

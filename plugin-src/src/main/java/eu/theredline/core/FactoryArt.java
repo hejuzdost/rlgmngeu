@@ -91,7 +91,15 @@ public final class FactoryArt {
             new Block("rf_bsign_12", "sign_back", "metal_top", "metal_bottom", "bsign_12", "sign_back"),
             new Block("rf_bsign_13", "sign_back", "metal_top", "metal_bottom", "bsign_13", "sign_back"),
             new Block("rf_bsign_14", "sign_back", "metal_top", "metal_bottom", "bsign_14", "sign_back"),
-            new Block("rf_bsign_15", "sign_back", "metal_top", "metal_bottom", "bsign_15", "sign_back"));
+            new Block("rf_bsign_15", "sign_back", "metal_top", "metal_bottom", "bsign_15", "sign_back"),
+            // the same sign read from the north, the square's setts
+            northSign(0), northSign(1), northSign(2), northSign(3), northSign(4), northSign(5), northSign(6), northSign(7),
+            northSign(8), northSign(9), northSign(10), northSign(11), northSign(12), northSign(13), northSign(14), northSign(15),
+            b("rf_cobble", "cobble"));
+
+    private static Block northSign(int i) {
+        return new Block("rf_bsignn_" + i, "sign_back", "metal_top", "metal_bottom", "sign_back", "bsign_" + i);
+    }
 
     private static Block b(String id, String all) {
         return new Block(id, all, all, all, null, null);
@@ -104,7 +112,10 @@ public final class FactoryArt {
 
     static {
         for (int c = 0; c < 8; c++) GLOW.add("rf_neon_c" + c);
-        for (int i = 0; i < 16; i++) GLOW.add("rf_bsign_" + i);
+        for (int i = 0; i < 16; i++) {
+            GLOW.add("rf_bsign_" + i);
+            GLOW.add("rf_bsignn_" + i);
+        }
     }
 
     /** Block model json per block id (assets/rlgmng/models/block/factory/). */
@@ -850,6 +861,22 @@ public final class FactoryArt {
         return im;
     }
 
+    /** Granite setts, laid in rows shifted by half a stone, every stone in its own grey. */
+    private static BufferedImage cobble() {
+        BufferedImage im = img(16, 16);
+        rect(im, 0, 0, 16, 16, 0x6E6A66);
+        int[] tone = {0xA39D96, 0x958F89, 0xAEA79E, 0x8C8782, 0x9F968C, 0xB2ACA5};
+        for (int row = 0; row < 4; row++) for (int k = 0; k < 4; k++) {
+            int c = tone[(row * 7 + k * 5 + row * k) % 6];
+            for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) {
+                double l = y == 0 || x == 0 ? 1.08 : y == 2 || x == 2 ? 0.9 : 1;
+                px(im, (k * 4 + x + row % 2 * 2) % 16, row * 4 + y, scale(c, l));
+            }
+        }
+        noise(im, 0.03, 41);
+        return im;
+    }
+
     // ---------------------------------------------------------------- model textures
 
     private static List<BufferedImage> core() {
@@ -996,6 +1023,7 @@ public final class FactoryArt {
         m.put("curb", curb());
         m.put("dark_tile", darkTile());
         m.put("plaza", plaza());
+        m.put("cobble", cobble());
         // the models' animated faces, then every model's own picture
         m.put("core", strip(core()));
         for (int k = 0; k < 4; k += 3) m.put("upg_emit_" + k, strip(upgEmit(k)));

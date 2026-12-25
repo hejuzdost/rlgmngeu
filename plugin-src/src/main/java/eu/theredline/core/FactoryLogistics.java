@@ -48,8 +48,8 @@ import java.util.UUID;
  */
 final class FactoryLogistics implements Listener {
     /** The bank on the plaza (district-relative): the building, the pad players deposit on, where the truck unloads. */
-    static final int[] BANK = {18, 13, 34, 22}, BANK_PAD = {25, 17};
-    static final double[] BANK_DOCK = {26.5, 6.5};
+    static final int[] BANK = {FactoryBank.X1, FactoryBank.Z1, FactoryBank.X2, FactoryBank.Z2}, BANK_PAD = {25, 21};
+    static final double[] BANK_DOCK = {26.0, 6.5};
     static final int TRUCK_HP = 80, PROTECTION = 15 * 60;
     private static final double SPEED = 0.45;
 
@@ -147,7 +147,7 @@ final class FactoryLogistics implements Listener {
     boolean onBankPad(Location l) {
         int d = Tycoon.districtOf(l);
         int x = l.getBlockX() - d * Tycoon.DISTRICT, z = l.getBlockZ();
-        return l.getBlockY() == Tycoon.Y + 1 && x >= BANK_PAD[0] && x <= BANK_PAD[0] + 1 && z >= BANK_PAD[1] && z <= BANK_PAD[1] + 1;
+        return l.getBlockY() == Tycoon.Y + FactoryBank.FLOOR + 1 && x >= BANK_PAD[0] && x <= BANK_PAD[0] + 1 && z >= BANK_PAD[1] && z <= BANK_PAD[1] + 1;
     }
 
     void deposit(Player p) {

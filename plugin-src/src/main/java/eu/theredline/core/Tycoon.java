@@ -73,7 +73,7 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class Tycoon implements Listener {
     public static final String WORLD = "rl_factory";
-    static final int Y = 64, PLOT = 96, DISTRICT = 520, AFK_MS = 5 * 60_000, PER_DISTRICT = 8, MAP_VERSION = 6;
+    static final int Y = 64, PLOT = 96, DISTRICT = 520, AFK_MS = 5 * 60_000, PER_DISTRICT = 8, MAP_VERSION = 7;
     static final int[] PX = {-210, -102, 6, 114}, PZ = {-96, -204};
     static final String TAG = "rl_factory";
     static final int TIERS = 10;
@@ -763,14 +763,24 @@ public final class Tycoon implements Listener {
 
     // ---------------------------------------------------------------- the district: streets, plaza
 
-    /** District-relative: plaza centre at (0, 36), spawn at (0, 40). */
+    /** District-relative: plaza centre at (0, 36), spawn at (0, 54). */
     Location spawn(int d) {
-        return new Location(world, d * DISTRICT + 0.5, Y + 1, 45.5, 180f, 0f);
+        return new Location(world, d * DISTRICT + 0.5, Y + 1, 54.5, 180f, 0f);
     }
 
     private void buildDistrict(int d) {
         clearDistrict(d);
         Build b = new Build(d * DISTRICT, 0);
+        streets(b);
+        b.place();
+        Build town = new Build(d * DISTRICT, 0);
+        FactoryTown.build(town, d);
+        town.place();
+        for (int i = 0; i < PER_DISTRICT; i++) freePlot(new Site(d, i));
+    }
+
+    /** The district's ground: lawns, streets with their lamps, trees along the edges. The town comes on top of it. */
+    void streets(Build b) {
         // the ground: lawns round everything, the boulevard, the back street, alleys between the plots
         for (int x = -232; x <= 231; x++) for (int z = -216; z <= 80; z++) {
             String g;
@@ -783,30 +793,15 @@ public final class Tycoon implements Listener {
             b.set(x, 0, z, g);
             b.set(x, -1, z, "dirt");
         }
-        // the REDLINE board closing the plaza
-        for (int x = -12; x <= 11; x++) {
-            b.set(x, 1, 62, "rf_beam");
-            b.box(x, 2, 62, x, 7, 62, "rf_wall_dark");
-            b.set(x, 8, 62, "rf_neon_red");
-        }
-        for (int i = 0; i < 4; i++) b.set(-2 + i, 5, 62, "rf_signn_" + (4 - i));
         // street lamps along the boulevard and the back street, trees along the district's edges
         for (int x = -222; x <= 222; x += 18) for (int z : new int[]{1, 10, -107, -98}) {
-            b.box(x, 1, z, x, 3, z, "rf_beam");
-            b.set(x, 4, z, "rf_lamp");
-            b.set(x, 5, z, "light[level=15]");
+            FactoryTown.lamp(b, x, z);
         }
         for (int x = -228; x <= 228; x += 12) {
-            tree(b, x, 76);
+            // behind the square stand houses
+            if (Math.abs(x) > 50) tree(b, x, 76);
             tree(b, x, -212);
         }
-        b.place();
-        Build town = new Build(d * DISTRICT, 0);
-        // the bank after the town: the plaza's paving would cover its floor and the deposit pad
-        FactoryTown.build(town, d);
-        bank(town);
-        town.place();
-        for (int i = 0; i < PER_DISTRICT; i++) freePlot(new Site(d, i));
     }
 
     /** Everything above the ground outside the plots goes before a district is (re)built. */
@@ -817,7 +812,7 @@ public final class Tycoon implements Listener {
             work.add(() -> {
                 for (int x = from; x < Math.min(from + 4, 232); x++) for (int z = -216; z <= 80; z++) {
                     if (inPlot(x, z)) continue;
-                    for (int dy = 1; dy <= 26; dy++) {
+                    for (int dy = 1; dy <= (z > 11 && Math.abs(x) < 50 ? 52 : 26); dy++) {
                         org.bukkit.block.Block bl = world.getBlockAt(x0 + x, Y + dy, z);
                         if (!bl.getType().isAir()) bl.setType(Material.AIR, false);
                     }
@@ -830,65 +825,6 @@ public final class Tycoon implements Listener {
     static boolean inPlot(int x, int z) {
         for (int px : PX) for (int pz : PZ) if (x >= px && x < px + PLOT && z >= pz && z < pz + PLOT) return true;
         return false;
-    }
-
-    /** The bank on the plaza: the truck unloads at its back (the boulevard), players deposit at the pad in front. */
-    private void bank(Build b) {
-        int[] k = FactoryLogistics.BANK;
-        int x1 = k[0], z1 = k[1], x2 = k[2], z2 = k[3], top = 9;
-        // inside: a marble floor, a red carpet from the door to the counter
-        for (int x = x1 + 1; x < x2; x++) for (int z = z1 + 1; z < z2; z++)
-            b.set(x, 0, z, z <= 15 ? "rf_dark_tile" : x >= 25 && x <= 26 ? "rf_carpet" : (x + z) % 2 == 0 ? "smooth_quartz" : "polished_diorite");
-        for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) {
-            boolean edge = x == x1 || x == x2 || z == z1 || z == z2;
-            if (!edge) continue;
-            boolean corner = (x == x1 || x == x2) && (z == z1 || z == z2);
-            boolean front = z == z2, door = front && x >= 24 && x <= 27;
-            for (int dy = 1; dy <= top; dy++) {
-                String m;
-                if (door && dy <= 4) m = "air";
-                else if (corner || front && (x == 23 || x == 28) && dy <= 5) m = "rf_beam";
-                else if (front && dy >= 6 && dy <= 7 && x >= 22 && x <= 29) m = "rf_bsign_" + ((7 - dy) * 8 + (x - 22));
-                else if (dy == 1) m = "rf_vault_wall";
-                else if (dy == 5 || dy == top) m = "rf_wall_dark";
-                else if (dy >= 2 && dy <= 4 && (front ? x <= 21 || x >= 30 : (x == x1 || x == x2) ? z % 2 == 0 : x % 2 == 0)) m = "rf_window_lit";
-                else m = "rf_concrete";
-                b.set(x, dy, z, m);
-            }
-        }
-        // the roof with a cornice and a gold glowing edge
-        b.box(x1, top + 1, z1, x2, top + 1, z2, "rf_roof");
-        for (int x = x1 - 1; x <= x2 + 1; x++) for (int z = z1 - 1; z <= z2 + 1; z++) {
-            if (x != x1 - 1 && x != x2 + 1 && z != z1 - 1 && z != z2 + 1) continue;
-            b.set(x, top, z, "rf_wall_dark");
-            b.set(x, top + 1, z, "rf_neon_c3");
-        }
-        // the portico: four columns and a beam in front of the door
-        for (int x : new int[]{19, 22, 29, 32}) {
-            b.box(x, 1, z2 + 1, x, 4, z2 + 1, "quartz_pillar[axis=y]");
-            b.set(x, 5, z2 + 1, "chiseled_quartz_block");
-        }
-        b.box(x1, 5, z2 + 1, x2, 5, z2 + 1, "smooth_quartz");
-        b.box(x1, 5, z2 + 2, x2, 5, z2 + 2, "rf_neon_c3");
-        // the counter: a desk with glass, three open windows (x 21, 25-26, 31), tellers behind (models)
-        for (int x = x1 + 1; x < x2; x++) {
-            boolean window = x == 21 || x == 25 || x == 26 || x == 31;
-            b.set(x, 1, 16, "rf_wall_dark");
-            if (!window) b.box(x, 2, 16, x, 3, 16, "glass_pane[east=true,west=true]");
-            b.set(x, 4, 16, "rf_wall_dark");
-        }
-        b.box(x1 + 1, 1, 14, x1 + 1, 2, 14, "gold_block").box(x2 - 1, 1, 14, x2 - 1, 2, 14, "gold_block");
-        b.box(x1 + 2, 1, 14, x1 + 2, 1, 14, "gold_block").box(x2 - 2, 1, 14, x2 - 2, 1, 14, "gold_block");
-        // benches to wait on, plants, lanterns under the ceiling
-        b.box(x1 + 1, 1, 18, x1 + 1, 1, 20, "spruce_stairs[facing=west,half=bottom,shape=straight]");
-        b.box(x2 - 1, 1, 18, x2 - 1, 1, 20, "spruce_stairs[facing=east,half=bottom,shape=straight]");
-        for (int[] p : new int[][]{{x1 + 1, z2 - 1}, {x2 - 1, z2 - 1}, {x1 + 1, 17}, {x2 - 1, 17}}) b.set(p[0], 1, p[1], "potted_flowering_azalea_bush");
-        for (int x : new int[]{21, 26, 31}) for (int z : new int[]{15, 19}) b.set(x, top, z, "lantern[hanging=true]");
-        for (int x = 20; x <= 32; x += 4) b.set(x, 6, 19, "light[level=15]");
-        int[] pad = FactoryLogistics.BANK_PAD;
-        b.box(pad[0], 0, pad[1], pad[0] + 1, 0, pad[1] + 1, "rf_pad_collect");
-        // the truck dock behind, on the boulevard side
-        b.box(23, 0, 11, 30, 0, 11, "rf_hazard");
     }
 
     private void tree(Build b, int x, int z) {
@@ -945,13 +881,13 @@ public final class Tycoon implements Listener {
     /** Leaderboards, the info board, the free plots' signs (not saved; spawned again whenever the district wakes). */
     private void districtDisplays(int d) {
         double x0 = d * DISTRICT;
-        sign(new Location(world, x0 + 0.5, Y + 10.2, 62.0), 2.2f, "<red><bold>REDLINE FACTORY", 0, null);
+        sign(new Location(world, x0, Y + 9.4, 13.5), 2.4f, "<red><bold>REDLINE FACTORY", 0, null);
         menus.boards(d);
         plaza.spawn(d);
         int[] k = FactoryLogistics.BANK;
-        sign(new Location(world, x0 + (k[0] + k[2]) / 2.0 + 0.5, Y + 12.8, (k[1] + k[3]) / 2.0 + 0.5), 2.0f, "<gold><bold>🏦 BANKA · BANK", 0, null);
-        sign(new Location(world, x0 + 26.0, Y + 4.0, k[3] + 2.3), 0.8f, Lang.t(Lang.Language.CS, "rf.bank.enter") + "\n<gray>" + Lang.t(Lang.Language.EN, "rf.bank.enter"), 0, null);
-        sign(new Location(world, x0 + FactoryLogistics.BANK_PAD[0] + 1, Y + 3.2, FactoryLogistics.BANK_PAD[1] + 1),
+        sign(new Location(world, x0 + (k[0] + k[2]) / 2.0 + 0.5, Y + 25.5, 20.0), 2.4f, "<gold><bold>🏦 BANKA · BANK", 0, null);
+        sign(new Location(world, x0 + 26.0, Y + 7.2, k[3] + 1.6), 0.8f, Lang.t(Lang.Language.CS, "rf.bank.enter") + "\n<gray>" + Lang.t(Lang.Language.EN, "rf.bank.enter"), 0, null);
+        sign(new Location(world, x0 + FactoryLogistics.BANK_PAD[0] + 1, Y + FactoryBank.FLOOR + 3.2, FactoryLogistics.BANK_PAD[1] + 1),
                 0.9f, Lang.t(Lang.Language.CS, "rf.bank.pad") + "\n" + Lang.t(Lang.Language.EN, "rf.bank.pad"), 0, null);
         String[] stallNames = {"rf.stall.1", "rf.stall.2", "rf.stall.3"};
         for (int i = 0; i < FactoryPlaza.STALLS.length; i++) {

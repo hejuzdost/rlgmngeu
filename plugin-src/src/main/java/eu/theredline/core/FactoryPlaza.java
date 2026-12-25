@@ -22,7 +22,41 @@ final class FactoryPlaza {
     private final Tycoon ty;
     private final List<Mover> movers = new ArrayList<>();
     private final List<ItemDisplay> spinners = new ArrayList<>();
+    /** The town hall's hands: display and whether it is the minute hand. */
+    private final java.util.Map<ItemDisplay, Boolean> hands = new java.util.HashMap<>();
     private long tick;
+
+    /** A model that just stands there (district-local x/z, y the middle of the model, yaw as in {@link #display}). */
+    record Prop(String model, double x, double y, double z, float scale, float yaw) {}
+
+    /** The town's fixed models: tellers, the vault door, the coin over the bank, the sellers, the statue, the clocks. */
+    static List<Prop> props() {
+        List<Prop> out = new ArrayList<>();
+        double in = Tycoon.Y + FactoryBank.FLOOR + 1;
+        // the bank: tellers behind their windows, cash on the counter, the vault, the gold coin in the gable
+        for (double x : new double[]{17.5, 21.5, 30.5, 34.5}) out.add(new Prop("rf_robot_c3", x, in + 0.7, 17.9, 1.4f, 180f));
+        for (double x : new double[]{16.5, 31.5}) out.add(new Prop("rf_cash", x, in + 0.35, 17.4, 0.7f, 180f));
+        out.add(new Prop("rf_vaultdoor", 26, in + 2.1, 15.62, 1.5f, 180f));
+        out.add(new Prop("rf_bank_coin", 26, Tycoon.Y + 15.2, 29.2, 1.7f, 180f));
+        // the market: wares on the counters (they turn, see spawn), a seller behind each
+        for (int i = 0; i < 3; i++) {
+            out.add(new Prop("rf_robot_c" + i * 2, STALLS[i][0] + 2.5, Tycoon.Y + 1.7, STALLS[i][1] + 1.4, 1.4f, 180f));
+            out.add(new Prop("rf_robot_c" + (i * 2 + 1), STALLS2[i][0] + 2.5, Tycoon.Y + 1.7, STALLS2[i][1] + 1.6, 1.4f, 0f));
+        }
+        // the statue on the west way looks at the fountain
+        out.add(new Prop("rf_robot_c3", FactoryTown.SX + 0.5, Tycoon.Y + 4 + 1.75, FactoryTown.SZ + 0.5, 3.5f, 90f));
+        // the clock on the tower's four sides
+        double y = Tycoon.Y + FactoryTown.CLOCK_Y + 0.5, z1 = FactoryTown.TOWER_Z, cz = z1 + 4, o = 0.05;
+        for (String m : new String[]{"rf_clock", "rf_clock_h", "rf_clock_m"}) {
+            float s = 2.2f;
+            double k = m.endsWith("_h") ? o + 0.12 : m.endsWith("_m") ? o + 0.22 : o + 0.02;
+            out.add(new Prop(m, 0, y, z1 - k, s, 0f));
+            out.add(new Prop(m, 0, y, z1 + 8 + k, s, 180f));
+            out.add(new Prop(m, -4 - k, y, cz, s, -90f));
+            out.add(new Prop(m, 4 + k, y, cz, s, 90f));
+        }
+        return out;
+    }
 
     /** Something moving along a loop or a line: cars (x from a to b on a lane, wrapping) or walkers (a circle). */
     private static final class Mover {
@@ -58,6 +92,34 @@ final class FactoryPlaza {
             d.setGlowing(glow);
             d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(scale, scale, scale), new AxisAngle4f()));
         });
+    }
+
+    /** The town hall's clock shows the time of the factory world; its hands glide to where they will be in two seconds. */
+    private void clock() {
+        long t = ty.world.getTime() + 6000 + 40;
+        hands.keySet().removeIf(d -> !d.isValid());
+        hands.forEach((d, minute) -> {
+            float a = (float) (minute ? t % 1000 / 1000.0 * Math.PI * 2 : t % 12000 / 12000.0 * Math.PI * 2);
+            Vector3f s = d.getTransformation().getScale();
+            d.setInterpolationDelay(0);
+            d.setInterpolationDuration(40);
+            d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(a, 0, 0, 1), s, new AxisAngle4f()));
+        });
+    }
+
+    /** The shops' names on the boards over their windows. */
+    private void shopSigns(int d) {
+        double x0 = d * Tycoon.DISTRICT;
+        for (FactoryHouses.Lot l : FactoryHouses.lots(d)) {
+            FactoryHouses.F f = new FactoryHouses.F(null, l.x(), l.z(), l.front());
+            double u = (l.w() - 1) / 2.0, x = (f.wx(0, 0) + f.wx(l.w() - 1, 0)) / 2.0 + 0.5, z = (f.wz(0, 0) + f.wz(l.w() - 1, 0)) / 2.0 + 0.5, k = 0.56;
+            float yaw = switch (l.front()) { case "south" -> 0f; case "west" -> 90f; case "north" -> 180f; default -> -90f; };
+            switch (l.front()) { case "south" -> z += k; case "north" -> z -= k; case "west" -> x -= k; default -> x += k; }
+            org.bukkit.entity.TextDisplay t = ty.sign(new Location(ty.world, x0 + x, Tycoon.Y + 5.08, z), 1.5f,
+                    Lang.t(Lang.Language.CS, l.shop().key()) + " <gray>· " + Lang.t(Lang.Language.EN, l.shop().key()), 1, null);
+            t.setBillboard(Display.Billboard.FIXED);
+            t.setRotation(yaw, 0f);
+        }
     }
 
     void spawn(int d) {
@@ -100,7 +162,7 @@ final class FactoryPlaza {
             movers.add(m);
         }
         // people walking up and down the avenues (outside the court)
-        double[][] walks = {{-0.5, 13, -0.5, 21}, {1.5, 51, 1.5, 61}, {-39, 35.5, -15, 35.5}, {14, 38.5, 38, 38.5}, {-39, 38.5, -15, 38.5}, {14, 35.5, 38, 35.5}};
+        double[][] walks = {{-1.5, 13, -1.5, 25}, {2.5, 26, 2.5, 13}, {-33, 39.5, -15, 39.5}, {15, 38.5, 34, 38.5}, {-33, 21.5, -18, 21.5}, {15, 34.5, 34, 34.5}, {-9, 57.5, -33, 57.5}, {9, 57.5, 34, 57.5}};
         for (int i = 0; i < walks.length; i++) {
             Mover m = new Mover();
             m.line = walks[i];
@@ -111,24 +173,22 @@ final class FactoryPlaza {
             m.x0 = x0;
             movers.add(m);
         }
-        // the bank's tellers behind their windows, money on the counter
-        for (double tx : new double[]{21.5, 26.0, 31.5}) {
-            ItemDisplay teller = display(new Location(ty.world, x0 + tx, y + 1 + 0.7, 14.9), "rf_robot_c3", 1.4f, false);
-            teller.setRotation(180f, 0f);
+        for (Prop p : props()) {
+            ItemDisplay e = display(new Location(ty.world, x0 + p.x, p.y, p.z, p.yaw, 0f), p.model, p.scale, false);
+            if (p.model.startsWith("rf_clock_")) hands.put(e, p.model.endsWith("_m"));
         }
-        for (double cx : new double[]{23.5, 28.5}) display(new Location(ty.world, x0 + cx, y + 2 + 0.25, 16.5), "rf_cash", 0.5f, false);
-        // the stalls: their wares on the counter, a seller robot behind it
+        clock();
+        shopSigns(d);
+        // the stalls' wares turn on the counter
         String[] wares = {"rf_cash", "rf_prod_7", "rf_prod_8"};
         int[][] stalls = FactoryPlaza.STALLS;
         for (int i = 0; i < stalls.length; i++) {
             spinners.add(display(new Location(ty.world, x0 + stalls[i][0] + 2.5, y + 2 + 0.45, stalls[i][1] + 2.5), wares[i], 0.9f, false));
-            ItemDisplay seller = display(new Location(ty.world, x0 + stalls[i][0] + 2.5, y + 1 + 0.7, stalls[i][1] + 1.2, 180f, 0f), "rf_robot_c" + (i * 2), 1.4f, false);
-            seller.setRotation(0f + 180f, 0f);
         }
     }
 
-    /** The stalls (district-relative corner; 5 x 3, counter to the south). */
-    static final int[][] STALLS = {{-38, 15}, {-31, 15}, {-24, 15}};
+    /** The stalls (district-relative corner; 5 x 3): three with the counter to the south, three opposite. */
+    static final int[][] STALLS = {{-34, 15}, {-27, 15}, {-20, 15}}, STALLS2 = {{-34, 25}, {-27, 25}, {-20, 25}};
 
     /** Must this car wait? Somebody on the road in front of it (5 seconds at most), or the next car close ahead. */
     private boolean blocked(Mover m) {
@@ -158,6 +218,7 @@ final class FactoryPlaza {
             m.d.remove();
             return true;
         });
+        hands.keySet().removeIf(d -> Tycoon.districtOf(d.getLocation()) == district);
         spinners.removeIf(d -> {
             if (Tycoon.districtOf(d.getLocation()) != district) return false;
             d.remove();
@@ -199,6 +260,7 @@ final class FactoryPlaza {
                 if (wrapped) m.d.setTeleportDuration(2);
             }
         }
+        if (tick % 40 == 0) clock();
         if (tick % 40 == 0) for (ItemDisplay d : spinners) {
             if (!d.isValid()) continue;
             Transformation t = d.getTransformation();

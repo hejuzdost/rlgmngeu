@@ -429,8 +429,8 @@ final class FactoryMenus implements Listener {
 
     private void refresh() {
         boards.keySet().removeIf(t -> !t.isValid());
-        String[] keys = {"rf.top.rebirths", "rf.top.week", "rf.top.likes"};
-        List<Comparator<Tycoon.Profile>> by = List.of(BY_REBIRTHS, byWeek(), BY_LIKES);
+        String[] keys = {"rf.top.week", "rf.top.rebirths", "rf.top.lifetime", "rf.top.likes"};
+        List<Comparator<Tycoon.Profile>> by = List.of(byWeek(), BY_REBIRTHS, BY_LIFETIME, BY_LIKES);
         String[] medal = {"<gold>", "<#d0d0d8>", "<#cd7f32>", "<gray>", "<gray>"};
         for (Map.Entry<TextDisplay, Integer> b : boards.entrySet()) {
             int i = b.getValue();
@@ -438,11 +438,11 @@ final class FactoryMenus implements Listener {
             List<Tycoon.Profile> list = ty.ranked(by.get(i));
             for (int k = 0; k < Math.min(5, list.size()); k++) {
                 Tycoon.Profile o = list.get(k);
-                if (i == 1 && ty.madeThisWeek(o) == 0) break;
-                String v = i == 0 ? o.rebirths + " ⟳" : i == 1 ? ty.madeThisWeek(o) + " ⚙" : o.likes + " ❤";
+                if (i == 0 && ty.madeThisWeek(o) == 0) break;
+                String v = i == 0 ? ty.madeThisWeek(o) + " ⚙" : i == 1 ? o.rebirths + " ⟳" : i == 2 ? Tycoon.money(o.lifetime) : o.likes + " ❤";
                 sb.append("\n").append(medal[k]).append(k + 1).append(". <white>").append(o.name).append(" <dark_gray>· <yellow>").append(v);
             }
-            if (i == 1) sb.append("\n\n<gray>").append(Lang.t(Lang.Language.CS, "rf.top.week.board")).append("\n<dark_gray>").append(Lang.t(Lang.Language.EN, "rf.top.week.board"));
+            if (i == 0) sb.append("\n\n<gray>").append(Lang.t(Lang.Language.CS, "rf.top.week.board")).append("\n<dark_gray>").append(Lang.t(Lang.Language.EN, "rf.top.week.board"));
             b.getKey().text(Text.mm(sb.toString()));
         }
     }
@@ -453,12 +453,13 @@ final class FactoryMenus implements Listener {
 
     /** The three leaderboards on the plaza, refreshed every minute (in Czech and English, one line each). */
     void boards(int d) {
-        double x0 = d * Tycoon.DISTRICT, step = 22;
-        for (int i = 0; i < 3; i++) boards.put(ty.sign(new Location(ty.world, x0 + (i - 1) * step + 0.5, Tycoon.Y + 4.5, 56.5), 1.1f, "", 140, null), i);
+        double x0 = d * Tycoon.DISTRICT;
+        for (int i = 0; i < FactoryTown.BOARDS.length; i++)
+            boards.put(ty.sign(new Location(ty.world, x0 + FactoryTown.BOARDS[i] + 0.5, Tycoon.Y + 2.9, FactoryTown.BOARD_Z - 1.2), 1.0f, "", 140, null), i);
         refresh();
         // how to play, next to the spawn
-        ty.sign(new Location(ty.world, x0 + 9.5, Tycoon.Y + 3.2, 44.5), 0.9f, Lang.t(Lang.Language.CS, "rf.info"), 140, null);
-        ty.sign(new Location(ty.world, x0 - 8.5, Tycoon.Y + 3.2, 44.5), 0.9f, Lang.t(Lang.Language.EN, "rf.info"), 140, null);
+        ty.sign(new Location(ty.world, x0 + 10.5, Tycoon.Y + 2.6, 44.6), 0.9f, Lang.t(Lang.Language.CS, "rf.info"), 140, null);
+        ty.sign(new Location(ty.world, x0 - 8.5, Tycoon.Y + 2.6, 44.6), 0.9f, Lang.t(Lang.Language.EN, "rf.info"), 140, null);
     }
 
     static int seedRandom(String s) {
