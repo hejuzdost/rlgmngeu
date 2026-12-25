@@ -68,8 +68,8 @@ final class TowerBuild {
         GAUNTLET,
         /** A chasm with a path of platforms over it. */
         PARKOUR,
-        /** The colours' pedestals and the runes. */
-        PUZZLE,
+        /** The three riddles' halls ({@link TowerPuzzle}). */
+        CRYSTALS, RUNES, MIRRORS,
         /** A quiet shrine: altar, chests, candles. */
         SHRINE,
         // three fighting rooms and a boss hall for every phase
@@ -110,14 +110,14 @@ final class TowerBuild {
         final List<int[]> arrowSlits = new ArrayList<>();
         final List<int[]> path = new ArrayList<>();
         final List<int[]> chests = new ArrayList<>();
-        /** Where a rune of the puzzle may stand (x, z). */
-        final List<int[]> runeSpots = new ArrayList<>();
         /** Where a hidden chest may stand (x, z, which way it faces). */
         final List<int[]> nooks = new ArrayList<>();
         /** Hidden chests to loot once the room is clear: x, y, z, kind (0 chest, 1 barrel, 2 a rare vault). */
         final List<int[]> stashes = new ArrayList<>();
         /** Spots where the room's ambience (drips, embers, motes) comes from. */
         final List<int[]> ambience = new ArrayList<>();
+        /** The models standing and floating about ({@link TowerProps}). */
+        final List<TowerProps.Prop> props = new ArrayList<>();
         int[] checkpoint, altar, finish;
         /** Where the boss (or the mini-boss) stands when the party comes in. */
         int[] boss = {MID, 1, 12};
@@ -185,6 +185,7 @@ final class TowerBuild {
         Plan pl = new Plan(theme, layout);
         TowerHalls.draw(pl, r);
         stash(pl, r);
+        TowerProps.dress(pl);
         spawnPoints(pl);
         return pl;
     }

@@ -48,7 +48,9 @@ final class TowerHalls {
             case THRONE_ROOM -> throneRoom(a);
             case GAUNTLET -> gauntlet(a);
             case PARKOUR -> parkour(a, r);
-            case PUZZLE -> puzzle(a);
+            case CRYSTALS -> crystals(a);
+            case RUNES -> runes(a);
+            case MIRRORS -> mirrors(a);
             case SHRINE -> shrine(a);
         }
         a.finish();
@@ -834,39 +836,83 @@ final class TowerHalls {
         a.pl.ambience.add(new int[]{M, -3, M});
     }
 
-    /** The hall of the riddle: four pedestals of colour before the gate, eight rune stones between the columns. */
-    private static void puzzle(TowerArch a) {
-        frame(a, Floor.CHECK);
+    // the riddles' halls: aisles behind columns on both sides, the riddle in the open middle, the floor leading to it
+
+    private static void riddle(TowerArch a, Floor f) {
+        frame(a, f);
         for (int z : new int[]{8, 14, 20}) a.column(8, z);
-        String[] colour = {"red_concrete", "lime_concrete", "light_blue_concrete", "yellow_concrete"};
-        int[] xs = {M - 9, M - 5, M + 5, M + 9};
-        for (int i = 0; i < 4; i++) {
-            for (int dx = -1; dx <= 1; dx++) a.set(xs[i] + dx, 1, 7, dx == 0 ? a.st.base() : stair(a.st.stairs(), dx < 0 ? "east" : "west", false));
-            a.set(xs[i], 1, 8, stair(a.st.stairs(), "north", false));
-            a.set(xs[i], 1, 6, a.st.base());
-            a.set(xs[i], 2, 6, a.st.base());
-            a.set(xs[i], 3, 6, a.st.cap());
-            a.set(xs[i], 2, 7, colour[i]);
-            a.set(xs[i], 3, 7, "redstone_lamp");
-            a.pl.chests.add(new int[]{xs[i], 2, 7, i});
-        }
-        // where the runes may stand: on a foot, away from the way in
-        for (int[] t : new int[][]{{4, 11}, {4, 17}, {13, 14}, {14, M}}) {
-            a.pl.runeSpots.add(new int[]{t[0], t[1]});
-            a.pl.runeSpots.add(new int[]{L - t[0], t[1]});
-            if (t[1] != M) {
-                a.pl.runeSpots.add(new int[]{t[0], L - t[1]});
-                a.pl.runeSpots.add(new int[]{L - t[0], L - t[1]});
-            }
-        }
-        for (int x = M - 4; x <= M + 4; x++) for (int z = M - 4; z <= M + 4; z++) {
-            int d = Math.max(Math.abs(x - M), Math.abs(z - M));
-            a.set(x, 0, z, d == 4 ? a.st.joint() : (x + z) % 2 == 0 ? a.st.accent() : a.st.floor());
-        }
-        a.set(M, 0, M, a.st.glow());
-        a.chandelier(14, 14, 4);
+        for (int z : new int[]{8, 14, 20, 26}) a.arch(8, z, z + 6, 9);
         a.qnook(3, 8, 3);
+        a.qnook(3, 14, 3);
         cornerNooks(a);
+    }
+
+    /** A line of floor stones from the middle to (x, z). */
+    private static void ray(TowerArch a, int x, int z, String d) {
+        int n = Math.max(Math.abs(x - M), Math.abs(z - M));
+        for (int i = 3; i < n; i++) a.set(M + Math.round((x - M) * i / (float) n), 0, M + Math.round((z - M) * i / (float) n), d);
+    }
+
+    /** A round inlay in the floor. */
+    private static void disc(TowerArch a, double r, String d, String rim) {
+        for (int x = M - (int) r - 1; x <= M + r + 1; x++)
+            for (int z = M - (int) r - 1; z <= M + r + 1; z++) {
+                double q = Math.hypot(x - M, z - M);
+                if (q <= r + 0.3) a.set(x, 0, z, q > r - 0.7 ? rim : d);
+            }
+    }
+
+    /** The singing crystals: four over their pedestals in a half circle, whoever plays stands in the round in front of them. */
+    private static void crystals(TowerArch a) {
+        riddle(a, Floor.GRID);
+        disc(a, 11, a.st.floor(), a.st.joint());
+        int[][] at = {{12, 16}, {16, 12}, {24, 12}, {28, 16}};
+        for (int[] c : at) ray(a, c[0], c[1], a.st.accent());
+        disc(a, 3, a.st.accent(), a.st.cap());
+        a.set(M, 0, M, a.st.glow());
+        for (int i = 0; i < 4; i++) {
+            int x = at[i][0], z = at[i][1];
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) a.set(x + dx, 0, z + dz, a.st.joint());
+            a.set(x, 1, z, a.st.cap());
+            a.set(x - 1, 1, z, stair(a.st.stairs(), "east", false));
+            a.set(x + 1, 1, z, stair(a.st.stairs(), "west", false));
+            a.set(x, 1, z - 1, stair(a.st.stairs(), "south", false));
+            a.set(x, 1, z + 1, stair(a.st.stairs(), "north", false));
+            a.pl.chests.add(new int[]{x, 1, z, i});
+        }
+        a.post(13, 7);
+    }
+
+    /** The forgotten runes: six stones in a ring looking at the middle, where the wanted rune floats over a low stone. */
+    private static void runes(TowerArch a) {
+        riddle(a, Floor.GRID);
+        disc(a, 11, a.st.floor(), a.st.joint());
+        int[][] at = {{13, 14}, {27, 14}, {29, M}, {27, 26}, {13, 26}, {11, M}};
+        for (int i = 0; i < 6; i++) {
+            ray(a, at[i][0], at[i][1], a.st.accent());
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) a.set(at[i][0] + dx, 0, at[i][1] + dz, dx == 0 && dz == 0 ? a.st.cap() : a.st.joint());
+            a.pl.chests.add(new int[]{at[i][0], 1, at[i][1], i});
+        }
+        disc(a, 2, a.st.accent(), a.st.accent());
+        a.set(M, 0, M, a.st.glow());
+        a.dais(M, M, M, M, 1, a.st.cap());
+        a.post(13, 7);
+    }
+
+    /** The hall of mirrors: the lanes the light may run along are laid in the floor, the mirrors stand where they cross. */
+    private static void mirrors(TowerArch a) {
+        riddle(a, Floor.GRID);
+        for (int x = 10; x <= L - 10; x++) for (int z = TowerPuzzle.TO_Z - 2; z <= TowerPuzzle.FROM_Z + 2; z++) a.set(x, 0, z, a.st.floor());
+        for (int l : TowerPuzzle.LANE) {
+            for (int z = TowerPuzzle.TO_Z; z <= TowerPuzzle.FROM_Z; z++) a.set(l, 0, z, a.st.joint());
+            for (int x = 10; x <= L - 10; x++) a.set(x, 0, l, a.st.joint());
+        }
+        int n = 0;
+        for (int z : TowerPuzzle.LANE)
+            for (int x : TowerPuzzle.LANE) {
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) a.set(x + dx, 0, z + dz, dx == 0 && dz == 0 ? a.st.cap() : a.st.accent());
+                a.pl.chests.add(new int[]{x, 1, z, n++});
+            }
     }
 
     /** The shrine: a round floor under one light, columns round it, the altar in the middle, three places for chests. */
@@ -877,13 +923,8 @@ final class TowerHalls {
         a.pillar(15, 6);
         a.dais(M - 2, M - 2, M + 2, M + 2, 1, a.st.accent());
         a.set(M, 2, M, a.st.cap());
-        a.set(M, 3, M, switch (a.theme) {
-            case RUINS -> "enchanting_table";
-            case CRYPT -> "conduit";
-            case FORGE -> "anvil[facing=north]";
-            case ASTRAL -> "lodestone";
-            case CROWN -> "respawn_anchor[charges=4]";
-        });
+        // (what stands on it is a model and depends on what the room is for: TowerGame)
+        a.set(M, 3, M, "barrier");
         a.pl.altar = new int[]{M, 3, M};
         a.q(M - 2, 2, M - 2, candles(4));
         for (int[] c : new int[][]{{M - 8, M}, {M, M - 8}, {M + 8, M}}) {

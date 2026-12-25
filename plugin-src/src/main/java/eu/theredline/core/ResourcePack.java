@@ -383,6 +383,13 @@ public final class ResourcePack implements Listener {
                         "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"rlgmng:item/" + piece.getKey() + "\"}}");
                 put(z, "assets/rlgmng/models/item/" + piece.getKey() + ".json", piece.getValue());
             }
+            // Roguelike Tower: chests, riddles, furniture (each with a painted texture of its own)
+            for (var piece : TowerModels.all().entrySet()) {
+                put(z, "assets/rlgmng/items/" + piece.getKey() + ".json",
+                        "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"rlgmng:item/tower/" + piece.getKey() + "\"}}");
+                put(z, "assets/rlgmng/models/item/tower/" + piece.getKey() + ".json", TowerModels.json(piece.getKey(), piece.getValue()));
+                put(z, "assets/rlgmng/textures/item/tower/" + piece.getKey() + ".png", png(piece.getValue().texture));
+            }
             // boots, capes and wings: the worn look (equipment layer) and a flat menu icon
             for (var wear : WearArt.textures().entrySet()) {
                 String id = wear.getKey(), layer = wear.getValue().getKey();

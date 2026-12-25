@@ -102,7 +102,7 @@ public final class TowerGame implements Listener {
 
     enum State { BUILDING, PLAY, CHOOSE, READY, ENDED }
 
-    record Spec(Kind kind, Layout layout, Theme theme, long seed, Event event, boolean simon) {
+    record Spec(Kind kind, Layout layout, Theme theme, long seed, Event event, TowerPuzzle.Type puzzle) {
     }
 
     static final class Hero {
@@ -155,17 +155,16 @@ public final class TowerGame implements Listener {
         /** The trap corridor's turn (which grates burn). */
         int trapTurn;
         boolean ambush, waysShown;
-        // puzzles
-        int[] simon;
-        int simonPos;
-        long simonShowUntil;
+        /** The riddle of the room, if it has one. */
+        TowerPuzzle puzzle;
+        /** The models standing about, the chests with their lids, the chest of the curse. */
+        final TowerProps.View view = new TowerProps.View(TowerFoe.TAG + "_mark");
+        final List<TowerProps.ChestView> prizes = new ArrayList<>();
+        TowerProps.ChestView curse;
         /** Hidden chests already looted, as "x,y,z:player". */
         final Set<String> looted = new HashSet<>();
-        /** The gold outlines of the hidden chests ("x,y,z"). */
-        final Map<String, Entity> marks = new HashMap<>();
-        /** Find-the-runes puzzle: where the runes are and which are lit. */
-        List<int[]> runes;
-        boolean[] runeLit;
+        /** The hidden chests as they are seen ("x,y,z"). */
+        final Map<String, TowerProps.ChestView> marks = new HashMap<>();
         /** What stands written over the two ways up, over the chests and the merchant himself: gone with the room. */
         final List<Entity> signs = new ArrayList<>();
         Entity merchant;
@@ -348,6 +347,8 @@ public final class TowerGame implements Listener {
         world.setGameRule(org.bukkit.GameRules.SPAWN_MONSTERS, false);
         world.setGameRule(org.bukkit.GameRules.SPAWN_MOBS, false);
         world.setGameRule(org.bukkit.GameRules.SHOW_DEATH_MESSAGES, false);
+        // a death in the tower is a real one: the hero falls and the death screen says how the run went
+        world.setGameRule(org.bukkit.GameRules.IMMEDIATE_RESPAWN, false);
         queue = new TowerBuild.Queue(plugin, world);
         data.load();
         spawn = new TowerSpawn(plugin, this, world);
@@ -770,11 +771,12 @@ public final class TowerGame implements Listener {
         int pos = (floor - 1) % PHASE_LEN + 1, part = (floor - 1) / PHASE_LEN;
         Theme theme = Theme.values()[part % PHASES];
         Kind kind = kinds[way];
+        TowerPuzzle.Type puzzle = TowerPuzzle.Type.values()[new Random(r.seed * 131L + floor * 8191L).nextInt(3)];
         Layout layout = switch (kind) {
             case BOSS -> TowerBuild.bossArena(theme);
             case TRAP -> Layout.GAUNTLET;
             case PARKOUR -> Layout.PARKOUR;
-            case PUZZLE -> Layout.PUZZLE;
+            case PUZZLE -> puzzle.layout;
             case REWARD, EVENT -> Layout.SHRINE;
             default -> {
                 // the phase's three halls in an order of their own; the fourth fight goes where nobody has been yet
@@ -784,8 +786,8 @@ public final class TowerGame implements Listener {
             }
         };
         Event ev = Event.values()[rnd.nextInt(Event.values().length)];
-        boolean simon = rnd.nextBoolean();
-        return new Spec(kind, layout, theme, rnd.nextLong(), ev, simon);
+        rnd.nextBoolean();
+        return new Spec(kind, layout, theme, rnd.nextLong(), ev, puzzle);
     }
 
     /** Plans and places the next floor's room in the run's free cell; when it stands, the party goes in. */
@@ -796,25 +798,21 @@ public final class TowerGame implements Listener {
         Plan plan = TowerBuild.plan(spec.theme(), spec.layout(), spec.seed());
         // the shared rooms get what this one is about
         switch (spec.kind()) {
-            case PUZZLE -> {
-                // the runes puzzle has no use for the colours' pedestals
-                if (!spec.simon()) for (int[] c : plan.chests)
-                    for (int x = -1; x <= 1; x++) for (int y = 1; y <= 3; y++) for (int z = 6; z <= 8; z++) plan.set(c[0] + x, y, z, Material.AIR);
-            }
+            case PUZZLE -> TowerPuzzle.prepare(spec.puzzle(), plan, r.phase(), spec.seed());
             case REWARD -> {
-                String[] face = {"east", "south", "west"};
-                for (int i = 0; i < plan.chests.size(); i++) {
-                    int[] c = plan.chests.get(i);
-                    plan.set(c[0], c[1], c[2], TowerBuild.bd("chest[facing=" + face[i % 3] + "]"));
-                }
-                if (plan.altar != null) plan.set(plan.altar[0], plan.altar[1], plan.altar[2], spec.theme().runeOn);
+                // (the chests are models over invisible blocks, the phase's sign turns over the altar)
+                for (int[] c : plan.chests) plan.set(c[0], c[1], c[2], TowerBuild.bd("barrier"));
+                plan.set(plan.altar[0], plan.altar[1], plan.altar[2], Material.AIR);
+                plan.props.add(TowerProps.Prop.spin(TowerProps.emblem(spec.theme()), plan.altar[0] + 0.5, plan.altar[1] + 0.9, plan.altar[2] + 0.5, 1.5f, 1.2, 0.12));
             }
             case EVENT -> {
-                if (plan.altar != null) switch (spec.event()) {
-                    case CURSED -> plan.set(plan.altar[0], plan.altar[1], plan.altar[2], TowerBuild.bd("ender_chest[facing=south]"));
-                    case FOUNTAIN -> plan.set(plan.altar[0], plan.altar[1], plan.altar[2], TowerBuild.bd("water_cauldron[level=3]"));
+                double x = plan.altar[0] + 0.5, y = plan.altar[1], z = plan.altar[2] + 0.5;
+                switch (spec.event()) {
+                    case ALTAR -> plan.props.add(TowerProps.Prop.floor("tw_chalice", x, y, z, 0, 1.5f));
+                    case FOUNTAIN -> plan.props.add(TowerProps.Prop.floor("tw_basin", x, y, z, 0, 1.5f));
                     case MERCHANT -> plan.set(plan.altar[0], plan.altar[1], plan.altar[2], Material.AIR);
                     default -> {
+                        // the cursed chest opens: enterRoom sets it up
                     }
                 }
             }
@@ -870,6 +868,8 @@ public final class TowerGame implements Listener {
         boolean newPhase = r.pos() == 1 || r.floor == r.startFloor;
         for (Player p : r.online()) {
             Hero h = r.heroes.get(p.getUniqueId());
+            // still on the death screen
+            if (p.isDead()) p.spigot().respawn();
             if (h.dead) {
                 // a fallen party member comes back for the next floor, with half health
                 h.dead = false;
@@ -899,7 +899,8 @@ public final class TowerGame implements Listener {
         }
         r.state = State.PLAY;
         room.lastSpawn = tick;
-        markStashes(r);
+        furnish(r);
+        if (newPhase) for (Player p : r.online()) p.sendMessage(Text.mm("  " + s.theme().color + "<italic>" + tr(p, storyCs(s.theme()), storyEn(s.theme()))));
         if (r.floor == r.startFloor && r.startFloor > 1) for (Player p : r.online())
             say(p, "Výtah: za přeskočené fáze máš <white>" + r.heroes.get(p.getUniqueId()).pending() + " vylepšení<gray> k výběru <dark_gray>(kniha v hotbaru)<gray>.",
                     "The lift: <white>" + r.heroes.get(p.getUniqueId()).pending() + " upgrades<gray> for the skipped phases are waiting <dark_gray>(the book in your hotbar)<gray>.");
@@ -921,27 +922,27 @@ public final class TowerGame implements Listener {
                 room.nextArrows = tick + 40;
             }
             case PUZZLE -> {
-                if (s.simon()) {
-                    Random pr = new Random(s.seed());
-                    room.simon = new int[Math.min(6, 3 + r.phase() / 2 + r.ascension())];
-                    for (int k = 0; k < room.simon.length; k++) room.simon[k] = pr.nextInt(4);
-                    later(r, 60, () -> showSimon(r));
-                } else placeRunes(r);
+                room.puzzle = TowerPuzzle.make(s.puzzle(), world, room.at(0, 0, 0), room.plan, r.phase(), s.seed(), riddleHost(r, room), TowerFoe.TAG + "_mark");
+                room.puzzle.start();
             }
             case PARKOUR -> {
             }
             case REWARD -> {
                 openGate(r);
                 String[][] what = {{"<green><bold>Léčení", "<green><bold>Healing"}, {"<gold><bold>Poklad", "<gold><bold>Treasure"}, {"<aqua><bold>Vzácné vylepšení", "<aqua><bold>Rare upgrade"}};
+                TowerModels.Chest[] look = {TowerModels.Chest.HEAL, TowerModels.Chest.LEGENDARY, TowerModels.Chest.ARCANE};
+                float[] faces = {-90, 0, 90};
                 String[][] more = {{"plné zdraví a štít", "full health and a shield"}, {"coiny a střepy", "coins and shards"}, {"výběr ze tří", "a pick of three"}};
                 for (int k = 0; k < room.plan.chests.size() && k < 3; k++) {
                     int[] c = room.plan.chests.get(k);
                     int en = readsCzech(r) ? 0 : 1;
-                    room.signs.add(sign(room.at(c[0] + 0.5, c[1] + 1.5, c[2] + 0.5), what[k][en] + "\n<reset><gray>" + more[k][en], 0.8f));
+                    room.prizes.add(new TowerProps.ChestView(world, room.at(c), look[k], faces[k], 1.3f, TowerFoe.TAG + "_mark"));
+                    room.signs.add(sign(room.at(c[0] + 0.5, c[1] + 1.9, c[2] + 0.5), what[k][en] + "\n<reset><gray>" + more[k][en], 0.8f));
                 }
             }
             case EVENT -> {
                 openGate(r);
+                if (s.event() == Event.CURSED) room.curse = new TowerProps.ChestView(world, room.at(room.plan.altar), TowerModels.Chest.CURSED, 0, 1.5f, TowerFoe.TAG + "_mark");
                 if (s.event() == Event.MERCHANT && room.plan.altar != null) {
                     Location at = room.at(room.plan.altar);
                     at.setYaw(0);
@@ -956,7 +957,7 @@ public final class TowerGame implements Listener {
                     });
                     room.signs.add(room.merchant);
                 }
-                if (room.plan.altar != null) room.signs.add(sign(room.at(room.plan.altar[0] + 0.5, room.plan.altar[1] + (s.event() == Event.MERCHANT ? 2.3 : 1.4), room.plan.altar[2] + 0.5),
+                if (room.plan.altar != null) room.signs.add(sign(room.at(room.plan.altar[0] + 0.5, room.plan.altar[1] + (s.event() == Event.MERCHANT ? 2.3 : 2.1), room.plan.altar[2] + 0.5),
                         "<gold><bold>" + kindName(readsCzech(r), s) + "\n<reset><gray>" + (readsCzech(r) ? "klikni" : "click"), 0.9f));
             }
         }
@@ -992,7 +993,9 @@ public final class TowerGame implements Listener {
             int x = w == 0 ? TowerBuild.LEFT : TowerBuild.RIGHT;
             room.signs.add(sign(room.at(x + 0.5, 1.9, -6.3), "<gradient:#ff3b3b:#ffb03b><bold>" + kindName(c, s) + "</bold></gradient>\n<gray>" + wayText(c, s), 0.75f));
             Material icon = icon(s);
-            room.signs.add(world.spawn(room.at(x + 0.5, 3.6, -6.3), org.bukkit.entity.ItemDisplay.class, d -> {
+            String model = wayModel(s);
+            if (model != null) room.view.add(world, room.at(0, 0, 0), TowerProps.Prop.spin(model, x + 0.5, 3.75, -6.3, model.endsWith("_shut") ? 0.8f : 0.7f, 2, 0.06));
+            else room.signs.add(world.spawn(room.at(x + 0.5, 3.6, -6.3), org.bukkit.entity.ItemDisplay.class, d -> {
                 d.setItemStack(new ItemStack(icon));
                 d.setBillboard(org.bukkit.entity.Display.Billboard.VERTICAL);
                 d.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.GUI);
@@ -1007,6 +1010,55 @@ public final class TowerGame implements Listener {
             say(p, "Za bránou se cesta dělí: <white>vlevo " + kindName(true, a) + "<gray>, <white>vpravo " + kindName(true, b) + "<gray>. Vyber si.",
                     "Behind the gate the way parts: <white>left " + kindName(false, a) + "<gray>, <white>right " + kindName(false, b) + "<gray>. Choose.");
         }
+    }
+
+    /** The model turning over a way up (null: a plain item says it better). */
+    private static String wayModel(Spec s) {
+        return switch (s.kind()) {
+            case WAVE, ELITE -> "tw_swords";
+            case MINIBOSS, BOSS -> "tw_bones";
+            case PUZZLE -> s.puzzle().model;
+            case REWARD -> "tw_chest_legendary_shut";
+            case EVENT -> switch (s.event()) {
+                case ALTAR -> "tw_chalice";
+                case CURSED -> "tw_chest_cursed_shut";
+                case FOUNTAIN -> "tw_basin";
+                case MERCHANT -> null;
+            };
+            default -> null;
+        };
+    }
+
+    /** What the tower remembers about a phase, said when one comes into it. */
+    private static String storyCs(Theme t) {
+        return switch (t) {
+            case RUINS -> "Zdi citadely si pamatují poslední obléhání. Posádka odtud nikdy neodešla.";
+            case CRYPT -> "Voda přišla přes noc. Mrtví od té doby nemají kde spát.";
+            case FORGE -> "Výheň nikdy nevyhasla. Někdo tu pořád kove.";
+            case ASTRAL -> "Hvězdáři hledali, kde věž končí. Našli jen další hvězdy.";
+            case CROWN -> "Poslední síně. Koruna čeká na toho, kdo sem dojde živý.";
+        };
+    }
+
+    private static String storyEn(Theme t) {
+        return switch (t) {
+            case RUINS -> "The citadel's walls remember the last siege. The garrison never left.";
+            case CRYPT -> "The water came overnight. The dead have had nowhere to sleep since.";
+            case FORGE -> "The furnace never went out. Somebody is still at the anvil.";
+            case ASTRAL -> "The stargazers looked for the end of the tower. They only found more stars.";
+            case CROWN -> "The last halls. The crown waits for whoever gets here alive.";
+        };
+    }
+
+    /** What a boss says when it steps out. */
+    private static String[] bark(Theme t, boolean boss) {
+        return switch (t) {
+            case RUINS -> boss ? new String[]{"Třicet let držím tuhle bránu. Neprojdeš ani ty.", "Thirty years I have held this gate. You won't pass it either."} : new String[]{"Stát! Kdo tam? ...Vlastně je to jedno.", "Halt! Who goes there? ...Never mind."};
+            case CRYPT -> boss ? new String[]{"Slyšíš tu vodu? Volá tě jménem.", "Do you hear the water? It is calling your name."} : new String[]{"Jámu už pro tebe mám.", "I have a hole ready for you."};
+            case FORGE -> boss ? new String[]{"Dobrá ocel se pozná v ohni. Ukaž, z čeho jsi!", "Fire tells good steel from bad. Show me what you are made of!"} : new String[]{"Mistr si nepřeje být rušen!", "The master is not to be disturbed!"};
+            case ASTRAL -> boss ? new String[]{"Tvoje hvězda dnes zhasne. Spočítal jsem to.", "Your star goes out tonight. I have done the sums."} : new String[]{"Který z nás dvou je ten pravý?", "Which of us two is the real one?"};
+            case CROWN -> boss ? new String[]{"Taky jsem kdysi jen stoupal. Teď jsem vrchol já.", "I was a climber once. Now I am the top."} : new String[]{"Za korunu!", "For the crown!"};
+        };
     }
 
     private static Material icon(Spec s) {
@@ -1038,7 +1090,7 @@ public final class TowerGame implements Listener {
             case MINIBOSS -> c ? "těžký souboj" : "a hard duel";
             case BOSS -> c ? "strážce fáze" : "the keeper of the phase";
             case TRAP, PARKOUR -> c ? "bez boje · střepy a vylepšení" : "no fight · shards and an upgrade";
-            case PUZZLE -> c ? "bez boje · střepy a vylepšení" : "no fight · shards and an upgrade";
+            case PUZZLE -> c ? "hádanka · střepy a vylepšení" : "a riddle · shards and an upgrade";
             case REWARD -> c ? "klid · 1 ze 3 truhel" : "quiet · 1 of 3 chests";
             case EVENT -> switch (s.event()) {
                 case ALTAR -> c ? "klid · srdce za epické vylepšení" : "quiet · hearts for an epic upgrade";
@@ -1061,7 +1113,7 @@ public final class TowerGame implements Listener {
             case BOSS -> (c ? "Boss: " : "Boss: ") + (c ? TowerFoe.boss(s.theme()).cs() : TowerFoe.boss(s.theme()).en());
             case TRAP -> c ? "Chodba pastí" : "Trap corridor";
             case PARKOUR -> c ? "Propast" : "The chasm";
-            case PUZZLE -> c ? "Hádanka" : "Puzzle";
+            case PUZZLE -> c ? s.puzzle().cs : s.puzzle().en;
             case SURVIVAL -> c ? "Přežij!" : "Survive!";
             case REWARD -> c ? "Pokladnice" : "Treasury";
             case EVENT -> switch (s.event()) {
@@ -1079,7 +1131,11 @@ public final class TowerGame implements Listener {
             case MINIBOSS, BOSS -> "Sleduj zemi: každý útok bosse se předem ukáže.";
             case TRAP -> "Projdi chodbou k desce na konci. Rošt, který se rozsvítí oranžově, za chvíli vzplane - druhá půlka je bezpečná.";
             case PARKOUR -> "Přeskákej propast k severnímu břehu. Zlatý blok je checkpoint.";
-            case PUZZLE -> s.simon() ? "Zapamatuj si pořadí barev a pak na ně klikej ve stejném pořadí." : "Najdi v místnosti 5 zhaslých run (jiskří) a klikni na každou, ať se rozzáří.";
+            case PUZZLE -> switch (s.puzzle()) {
+                case CRYSTALS -> "Krystaly zahrají melodii. Zahraj ji po nich klikáním ve stejném pořadí.";
+                case RUNES -> "Zapamatuj si, který kámen nese kterou runu. Pak hledej tu, kterou ukáže střed.";
+                case MIRRORS -> "Klikáním otáčej zrcadla, až světlo dojde do lampy u brány.";
+            };
             case SURVIVAL -> "Vydrž, dokud nedoběhne čas.";
             case REWARD -> "Vyber si jednu truhlu a pokračuj severní branou.";
             case EVENT -> "Klikni doprostřed místnosti, nebo pokračuj severní branou.";
@@ -1092,7 +1148,11 @@ public final class TowerGame implements Listener {
             case MINIBOSS, BOSS -> "Watch the ground: every boss attack shows itself first.";
             case TRAP -> "Get down the corridor to the plate at its end. A grate that glows orange is about to burn - the other half is safe.";
             case PARKOUR -> "Jump across the chasm to the north ledge. The gold block is a checkpoint.";
-            case PUZZLE -> s.simon() ? "Remember the order of the colours, then click them in the same order." : "Find the 5 dark runes in the room (they sparkle) and click each to light it.";
+            case PUZZLE -> switch (s.puzzle()) {
+                case CRYSTALS -> "The crystals play a tune. Click them in the same order to play it back.";
+                case RUNES -> "Remember which stone carries which rune. Then find the one the middle shows.";
+                case MIRRORS -> "Click the mirrors to turn them until the light gets into the lamp by the gate.";
+            };
             case SURVIVAL -> "Hold out until the time runs out.";
             case REWARD -> "Pick one chest and go on through the north gate.";
             case EVENT -> "Click what stands in the middle, or go on through the north gate.";
@@ -1317,6 +1377,8 @@ public final class TowerGame implements Listener {
                     Text.mm(tr(p, boss ? "<gray>Strážce této fáze" : "<gray>Silný protivník", boss ? "<gray>Keeper of this phase" : "<gray>A strong opponent")),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(500))));
             p.playSound(p.getLocation(), boss ? Sound.ENTITY_WITHER_SPAWN : Sound.ENTITY_RAVAGER_ROAR, 0.6f, 1f);
+            String[] say = bark(r.theme(), boss);
+            p.sendMessage(Text.mm("  " + r.theme().color + "<bold>" + (cs(p) ? def.cs() : def.en()) + "</bold><dark_gray>: <white><italic>" + tr(p, "„" + say[0] + "“", "\"" + say[1] + "\"")));
         }
         if (!boss || phase < 1) return;
         // bosses come with guards from the second phase on
@@ -1402,6 +1464,8 @@ public final class TowerGame implements Listener {
             if (r.state == State.ENDED || r.room == null) continue;
             Room room = r.room;
             List<Player> alive = r.alive();
+            room.view.tick(tick);
+            if (room.puzzle != null) room.puzzle.tick(tick);
             // the fighters' bodies: every tick, like Duels
             for (TowerFoe f : new ArrayList<>(room.foes)) {
                 if (f.bot == null) continue;
@@ -1933,107 +1997,40 @@ public final class TowerGame implements Listener {
 
     // ================================================================ puzzles
 
-    /** Five runes on the places the room has for them, the same for the same seed, no two side by side. */
-    private void placeRunes(Run r) {
-        Room room = r.room;
-        List<int[]> spots = new ArrayList<>(room.plan.runeSpots);
-        Collections.shuffle(spots, new Random(room.spec.seed()));
-        List<int[]> picked = new ArrayList<>();
-        for (int apart = 7; apart >= 0 && picked.size() < 5; apart -= 3)
-            for (int[] sp : spots) {
-                if (picked.size() >= 5) break;
-                boolean far = true;
-                for (int[] o : picked) if (Math.hypot(o[0] - sp[0], o[2] - sp[1]) < Math.max(1, apart)) far = false;
-                if (far) picked.add(new int[]{sp[0], 1, sp[1]});
+    /** What a riddle may ask of the game. */
+    private TowerPuzzle.Host riddleHost(Run r, Room room) {
+        return new TowerPuzzle.Host() {
+            @Override
+            public void solved(Player by) {
+                if (by != null) data.of(by).puzzles++;
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (r.room == room) clear(r);
+                }, 12L);
             }
-        room.runes = picked;
-        room.runeLit = new boolean[picked.size()];
-        Map<Long, BlockData> placed = r.placed.get(r.cell);
-        BlockData off = room.spec.theme().runeOff.createBlockData();
-        for (int[] t : picked) {
-            Block b = world.getBlockAt(room.ox + t[0], room.oy + t[1], room.oz + t[2]);
-            b.setBlockData(off, false);
-            // remembered with the room, so it is taken down with it
-            if (placed != null) placed.put(TowerBuild.key(b.getX(), b.getY(), b.getZ()), off);
-        }
-    }
 
-    private void showSimon(Run r) {
-        Room room = r.room;
-        room.simonPos = 0;
-        room.simonShowUntil = tick + room.simon.length * 16L + 10;
-        for (Player p : r.online()) p.sendActionBar(Text.mm(tr(p, "<yellow>Dívej se...", "<yellow>Watch...")));
-        for (int k = 0; k < room.simon.length; k++) {
-            int c = room.simon[k];
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (r.room != room) return;
-                flash(room, c);
-            }, 10L + k * 16L);
-        }
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (r.room == room) for (Player p : r.online()) p.sendActionBar(Text.mm(tr(p, "<green>Teď ty! Klikej na barvy.", "<green>Your turn! Click the colours.")));
-        }, room.simonShowUntil - tick);
-    }
-
-    private static final float[] SIMON_PITCH = {0.7f, 0.95f, 1.2f, 1.5f};
-
-    private void flash(Room room, int c) {
-        int[] s = null;
-        for (int[] x : room.plan.chests) if (x[3] == c) s = x;
-        if (s == null) return;
-        Block lamp = world.getBlockAt(room.ox + s[0], room.oy + s[1] + 1, room.oz + s[2]);
-        BlockData on = Material.REDSTONE_LAMP.createBlockData();
-        ((Lightable) on).setLit(true);
-        lamp.setBlockData(on, false);
-        world.playSound(lamp.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, SIMON_PITCH[c]);
-        world.spawnParticle(Particle.END_ROD, lamp.getLocation().add(0.5, 0.5, 1.2), 8, 0.2, 0.2, 0.1, 0.01);
-        Bukkit.getScheduler().runTaskLater(plugin, () -> lamp.setBlockData(Material.REDSTONE_LAMP.createBlockData(), false), 10L);
-    }
-
-    private void puzzleClick(Player p, Run r, Block b) {
-        Room room = r.room;
-        int lx = b.getX() - room.ox, ly = b.getY() - room.oy, lz = b.getZ() - room.oz;
-        if (room.spec.simon()) {
-            if (room.simon == null || tick < room.simonShowUntil) return;
-            for (int[] s : room.plan.chests) {
-                // anywhere on the pedestal
-                if (s[0] != lx || Math.abs(s[2] - lz) > 1 || ly < 1 || ly > 3) continue;
-                flash(room, s[3]);
-                if (room.simon[room.simonPos] == s[3]) {
-                    room.simonPos++;
-                    if (room.simonPos >= room.simon.length) {
-                        data.of(p).puzzles++;
-                        clear(r);
-                    }
-                } else {
-                    // a mistake: guards come and the sequence plays again
-                    for (Player o : r.online()) say(o, "<red>Špatně! Hádanka přivolala stráže.", "<red>Wrong! The puzzle called the guards.");
-                    world.playSound(b.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
-                    EntityType[] mobs = TowerFoe.mobs(r.theme());
-                    for (int[] sp : spawnSpots(r, 2)) addFoe(r, TowerFoe.mob(world, room.at(sp), mobs[r.rnd.nextInt(mobs.length)], Rank.NORMAL, r.phase(), r.floor, r.ascension()));
-                    room.simonShowUntil = tick + 1000;
-                    later(r, 40, () -> showSimon(r));
-                }
-                return;
+            @Override
+            public void guards(int n) {
+                EntityType[] mobs = TowerFoe.mobs(r.theme());
+                for (int[] sp : spawnSpots(r, n)) addFoe(r, TowerFoe.mob(world, room.at(sp), mobs[r.rnd.nextInt(mobs.length)], Rank.NORMAL, r.phase(), r.floor, r.ascension()));
             }
-        } else if (room.runes != null) {
-            for (int i = 0; i < room.runes.size(); i++) {
-                int[] t = room.runes.get(i);
-                if (t[0] != lx || t[1] != ly || t[2] != lz || room.runeLit[i]) continue;
-                room.runeLit[i] = true;
-                b.setType(room.spec.theme().runeOn, false);
-                world.spawnParticle(Particle.TOTEM_OF_UNDYING, b.getLocation().add(0.5, 1, 0.5), 20, 0.3, 0.4, 0.3, 0.2);
-                world.playSound(b.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 0.8f + 0.15f * i);
-                int lit = 0;
-                for (boolean v : room.runeLit) if (v) lit++;
-                for (Player o : r.online()) o.sendActionBar(Text.mm(tr(o, "<aqua>Runy: " + lit + "/" + room.runes.size(), "<aqua>Runes: " + lit + "/" + room.runes.size())));
-                if (lit == room.runes.size()) {
-                    data.of(p).puzzles++;
-                    clear(r);
-                }
-                return;
+
+            @Override
+            public List<Player> players() {
+                return r.online();
             }
-        }
+
+            @Override
+            public void later(long ticks, Runnable job) {
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (r.state == State.PLAY && r.room == room && room.puzzle != null && !room.puzzle.done) job.run();
+                }, ticks);
+            }
+
+            @Override
+            public boolean czech() {
+                return readsCzech(r);
+            }
+        };
     }
 
     // ================================================================ a cleared floor
@@ -3011,9 +3008,9 @@ public final class TowerGame implements Listener {
             });
         }
         if (p.getHealth() + p.getAbsorptionAmount() - e.getFinalDamage() > 0) return;
-        // a deadly blow
-        e.setCancelled(true);
+        // a deadly blow: something may still save the hero, else it kills (onPlayerDeath goes on from there)
         if (h.lv(Up.SECOND) > 0 && !h.secondUsed) {
+            e.setCancelled(true);
             h.secondUsed = true;
             p.setHealth(Math.min(maxHealth(p), 4));
             h.invulnUntil = tick + 40;
@@ -3022,6 +3019,7 @@ public final class TowerGame implements Listener {
             return;
         }
         if (h.lv(Up.PHOENIX) > 0 && !h.phoenixUsed) {
+            e.setCancelled(true);
             h.phoenixUsed = true;
             p.setHealth(maxHealth(p));
             h.invulnUntil = tick + 60;
@@ -3030,50 +3028,46 @@ public final class TowerGame implements Listener {
             world.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 1f, 0.8f);
             Bukkit.getScheduler().runTask(plugin, () -> splash(r, p, p.getLocation(), 5, 10, false));
             for (Player o : r.online()) say(o, "<gold>" + p.getName() + " vstal(a) z popela jako Fénix!", "<gold>" + p.getName() + " rose from the ashes like a Phoenix!");
-            return;
         }
-        Bukkit.getScheduler().runTask(plugin, () -> died(r, p));
     }
 
+    /** A hero really died (the death screen is up): the party fights on without them, or the run is over. */
     private void died(Run r, Player p) {
         Hero h = r.heroes.get(p.getUniqueId());
         if (h == null || h.dead || r.state == State.ENDED) return;
         h.dead = true;
         world.spawnParticle(Particle.LARGE_SMOKE, p.getLocation().add(0, 1, 0), 30, 0.3, 0.6, 0.3, 0.03);
-        world.playSound(p.getLocation(), Sound.ENTITY_PLAYER_DEATH, 1f, 0.9f);
+        world.spawnParticle(Particle.SOUL, p.getLocation().add(0, 0.6, 0), 14, 0.3, 0.4, 0.3, 0.04);
         data.of(p).deaths++;
         if (!r.alive().isEmpty()) {
-            // the party fights on: the fallen one watches and comes back on the next floor
-            p.setGameMode(GameMode.SPECTATOR);
-            p.setHealth(maxHealth(p));
-            for (Player o : r.online()) say(o, "<red>" + p.getName() + " padl(a)! <gray>Vrátí se na dalším patře.", "<red>" + p.getName() + " fell! <gray>They come back on the next floor.");
+            // the fallen one watches (onRespawn) and comes back on the next floor
+            for (Player o : r.online()) if (!o.equals(p)) say(o, "<red>" + p.getName() + " padl(a)! <gray>Vrátí se na dalším patře.", "<red>" + p.getName() + " fell! <gray>They come back on the next floor.");
+            respawnSoon(p, 50L);
             if (r.state == State.CHOOSE) {
                 h.chose = true;
-                allChose(r);
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (r.state == State.CHOOSE) allChose(r);
+                });
             }
             return;
         }
         // the whole party is down: the run is over
-        for (Player o : r.online()) {
-            o.showTitle(Title.title(Text.mm("<red><bold>" + PackIcons.title(tr(o, "KONEC RUNU", "RUN OVER"))), Text.mm(tr(o, "<gray>Dosažené patro: <white>", "<gray>Floor reached: <white>") + r.floor),
-                    Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(800))));
-            Sfx.play(o, Sfx.OUT, 0.8f, 0.8f);
-        }
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            List<UUID> all = new ArrayList<>(r.members);
-            for (UUID u : all) endHero(r, u, "death", 0.75);
-            // and then they really die: the death screen's moment, and back to the spawn when they respawn
-            for (UUID u : all) {
-                Player x = Bukkit.getPlayer(u);
-                if (x == null || !x.isOnline() || !isTower(x.getWorld()) || x.isDead()) continue;
-                if (x.getGameMode() == GameMode.SPECTATOR) x.setGameMode(GameMode.ADVENTURE);
-                dying.add(u);
-                x.setHealth(0);
-            }
-        }, 30L);
+        for (Player o : r.online()) Sfx.play(o, Sfx.OUT, 0.8f, 0.8f);
+        respawnSoon(p, 160L);
+        // (not inside the blow itself: the foes are taken away with the room)
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            for (UUID u : new ArrayList<>(r.members)) endHero(r, u, "death", 0.75);
+        });
     }
 
-private void ensureShield(Player p) {
+    /** Whoever doesn't click the death screen away gets up on their own after a while. */
+    private void respawnSoon(Player p, long ticks) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline() && p.isDead() && isTower(p.getWorld())) p.spigot().respawn();
+        }, ticks);
+    }
+
+    private void ensureShield(Player p) {
         if (!p.isOnline() || !inRun(p)) return;
         PlayerInventory inv = p.getInventory();
         if (inv.getItemInOffHand().getType() == Material.SHIELD || inv.contains(Material.SHIELD)) return;
@@ -3094,8 +3088,8 @@ private void ensureShield(Player p) {
         });
     }
 
-    /** Players killed at the end of their run (their death is quiet, nothing drops). */
-    private final Set<UUID> dying = new HashSet<>();
+    /** What the last run paid, for the title after the respawn: coins, shards. */
+    private final Map<UUID, long[]> lastPay = new HashMap<>();
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlayerDeath(org.bukkit.event.entity.PlayerDeathEvent e) {
@@ -3106,25 +3100,50 @@ private void ensureShield(Player p) {
         e.setDroppedExp(0);
         e.setKeepInventory(true);
         e.setKeepLevel(true);
-        if (inRun(p)) {
-            // a death we didn't cause (shouldn't happen): it ends their run properly
-            Run r = byPlayer.get(p.getUniqueId());
-            endHero(r, p.getUniqueId(), "death", 0.75);
-        }
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r == null) return;
+        boolean last = r.alive().stream().allMatch(p::equals);
+        String time = Text.mmss((int) ((System.currentTimeMillis() - r.startMs) / 1000));
+        // only the one who died reads it, on their death screen
+        e.setShowDeathMessages(true);
+        e.deathScreenMessageOverride(Text.mm(last
+                ? tr(p, "<gray>Věž tě porazila na patře <white>" + r.floor + "<gray> po <white>" + time, "<gray>The tower beat you on floor <white>" + r.floor + "<gray> after <white>" + time)
+                : tr(p, "<gray>Tvoje parta bojuje dál. Vrátíš se na dalším patře.", "<gray>Your party fights on. You come back on the next floor.")));
+        died(r, p);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onRespawn(org.bukkit.event.player.PlayerRespawnEvent e) {
         Player p = e.getPlayer();
-        boolean ours = dying.remove(p.getUniqueId()) || isTower(p.getWorld());
-        if (!ours) return;
+        if (!isTower(p.getWorld())) return;
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r != null && r.room != null) {
+            // the party is still in there: watch it
+            Location in = entrance(r.room, 0).add(0, 2, 0);
+            e.setRespawnLocation(in);
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                Hero h = r.heroes.get(p.getUniqueId());
+                if (!p.isOnline() || byPlayer.get(p.getUniqueId()) != r || h == null || !h.dead) return;
+                p.setGameMode(GameMode.SPECTATOR);
+                p.showTitle(Title.title(Text.mm("<red><bold>" + PackIcons.title(tr(p, "PADL JSI", "YOU FELL"))), Text.mm(tr(p, "<gray>Sleduješ partu, vrátíš se na dalším patře.", "<gray>You are watching your party until the next floor.")),
+                        Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(600))));
+            });
+            return;
+        }
         e.setRespawnLocation(spawn.arrival());
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!p.isOnline() || !isTower(p.getWorld()) || inRun(p)) return;
             toSpawn(p);
-            p.showTitle(Title.title(Text.mm("<red><bold>" + PackIcons.title(tr(p, "PADL JSI", "YOU FELL"))), Text.mm(tr(p, "<gray>Věž počká. Zkus to znovu!", "<gray>The tower will wait. Try again!")),
-                    Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(600))));
+            runOver(p);
         }, 2L);
+    }
+
+    /** Back at the spawn after the last blow: what the run brought. */
+    private void runOver(Player p) {
+        long[] pay = lastPay.remove(p.getUniqueId());
+        p.showTitle(Title.title(Text.mm("<red><bold>" + PackIcons.title(tr(p, "KONEC RUNU", "RUN OVER"))),
+                Text.mm(pay == null ? tr(p, "<gray>Věž počká. Zkus to znovu!", "<gray>The tower will wait. Try again!") : "<gold>+" + pay[0] + " ⛁ <dark_gray>· <aqua>+" + pay[1] + " ⬢"),
+                Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2600), Duration.ofMillis(600))));
     }
 
     @EventHandler
@@ -3255,13 +3274,17 @@ private void ensureShield(Player p) {
         Room room = r.room;
         Material m = b.getType();
         if (m == Material.CHEST || m.isInteractable() && m != Material.ANVIL) e.setCancelled(true);
-        if (r.state == State.PLAY && room.spec.kind() == Kind.PUZZLE) {
-            puzzleClick(p, r, b);
-            return;
-        }
         int lx = b.getX() - room.ox, ly = b.getY() - room.oy, lz = b.getZ() - room.oz;
         Hero h = r.heroes.get(p.getUniqueId());
         if (h == null || h.dead) return;
+        if (r.state == State.PLAY && room.puzzle != null) {
+            int thing = room.puzzle.hit(lx, ly, lz);
+            if (thing >= 0) {
+                e.setCancelled(true);
+                room.puzzle.click(p, thing);
+                return;
+            }
+        }
         for (int[] st : room.plan.stashes)
             if (st[0] == lx && st[1] == ly && st[2] == lz) {
                 e.setCancelled(true);
@@ -3302,11 +3325,13 @@ private void ensureShield(Player p) {
         long done = r.online().stream().filter(o -> room.looted.contains(spot + ":" + o.getUniqueId())).count();
         // the lid opens: for good once everyone has looted it, else it shuts again
         boolean all = done >= r.alive().size();
-        if (room.marks.get(spot) instanceof org.bukkit.entity.ItemDisplay d && d.isValid()) {
-            d.setItemStack(chestModel(st[3], true));
-            if (!all) Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (d.isValid()) d.setItemStack(chestModel(st[3], false));
-            }, 30L);
+        TowerProps.ChestView view = room.marks.get(spot);
+        if (view != null) {
+            view.open();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (all) view.empty();
+                else view.close();
+            }, all ? 12L : 34L);
         }
         int phase = r.phase();
         double mult = 1 + 0.5 * r.ascension();
@@ -3342,36 +3367,44 @@ private void ensureShield(Player p) {
         world.spawnParticle(st[3] == 2 ? Particle.TOTEM_OF_UNDYING : Particle.WAX_ON, at, st[3] == 2 ? 40 : 18, 0.3, 0.3, 0.3, 0.3);
         p.playSound(at, st[3] == 2 ? Sound.BLOCK_VAULT_OPEN_SHUTTER : st[3] == 1 ? Sound.BLOCK_ENDER_CHEST_OPEN : Sound.BLOCK_CHEST_OPEN, 1f, 1f);
         p.playSound(at, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.4f);
+        popup(b.getLocation().add(0.5, 1.1, 0.5), "<gold><bold>+" + coins + " ⛁" + (shards > 0 ? "  <aqua>+" + shards + " ⬢" : ""), 6);
         p.sendActionBar(Text.mm("<gold>" + what + "<gold>! +" + coins + " ⛁" + (shards > 0 ? " <aqua>+" + shards + " ⬢" : "") + (arrows > 0 ? tr(p, " <white>+" + arrows + " šípů", " <white>+" + arrows + " arrows") : "")));
     }
 
-/** Each hidden chest is a model (basic, rare, legendary) on its invisible block: no glow, it has to be found. */
-    private void markStashes(Run r) {
+    /** Words that rise out of something and fade. */
+    private void popup(Location at, String text, int delay) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!(sign(at, text, 1f) instanceof org.bukkit.entity.TextDisplay d)) return;
+            d.setBackgroundColor(org.bukkit.Color.fromARGB(0, 0, 0, 0));
+            d.setShadowed(true);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!d.isValid()) return;
+                d.setInterpolationDelay(0);
+                d.setInterpolationDuration(24);
+                d.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(0, 1.2f, 0), new org.joml.Quaternionf(), new org.joml.Vector3f(1.2f, 1.2f, 1.2f), new org.joml.Quaternionf()));
+            }, 2L);
+            Bukkit.getScheduler().runTaskLater(plugin, d::remove, 36L);
+        }, delay);
+    }
+
+    /** The room's furniture and its hidden chests (basic, rare, legendary; no glow: they have to be found). */
+    private void furnish(Run r) {
         Room room = r.room;
+        for (TowerProps.Prop p : room.plan.props) room.view.add(world, room.at(0, 0, 0), p);
         for (int[] st : room.plan.stashes) {
-            float yaw = st.length > 4 ? st[4] * 90f : 0f;
-            org.bukkit.entity.ItemDisplay d = world.spawn(room.at(st[0] + 0.5, st[1] + 0.5, st[2] + 0.5), org.bukkit.entity.ItemDisplay.class, x -> {
-                x.setRotation(yaw + 180f, 0f);
-                x.setItemStack(chestModel(st[3], false));
-                x.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.NONE);
-                x.setPersistent(false);
-                x.addScoreboardTag(TowerFoe.TAG + "_mark");
-            });
-            room.marks.put(st[0] + "," + st[1] + "," + st[2], d);
+            TowerModels.Chest kind = st[3] == 2 ? TowerModels.Chest.LEGENDARY : st[3] == 1 ? TowerModels.Chest.RARE : TowerModels.Chest.BASIC;
+            room.marks.put(st[0] + "," + st[1] + "," + st[2], new TowerProps.ChestView(world, room.at(st), kind, st.length > 4 ? st[4] * 90f : 0f, 1f, TowerFoe.TAG + "_mark"));
         }
     }
 
-    private static ItemStack chestModel(int kind, boolean open) {
-        ItemStack it = new ItemStack(Material.PAPER);
-        var meta = it.getItemMeta();
-        meta.setItemModel(new org.bukkit.NamespacedKey("rlgmng", (kind == 2 ? "tw_chest_legendary" : kind == 1 ? "tw_chest_rare" : "tw_chest_basic") + (open ? "_open" : "")));
-        it.setItemMeta(meta);
-        return it;
-    }
-
     private void unmark(Room room) {
-        for (Entity e : room.marks.values()) if (e.isValid()) e.remove();
+        for (TowerProps.ChestView c : room.marks.values()) c.remove();
         room.marks.clear();
+        for (TowerProps.ChestView c : room.prizes) c.remove();
+        room.prizes.clear();
+        if (room.curse != null) room.curse.remove();
+        if (room.puzzle != null) room.puzzle.remove();
+        room.view.remove();
         for (Entity e : room.signs) if (e.isValid()) e.remove();
         room.signs.clear();
     }
@@ -3383,6 +3416,16 @@ private void ensureShield(Player p) {
         }
         h.claimed = true;
         Location at = r.room.at(r.room.plan.chests.get(i));
+        if (i < r.room.prizes.size()) {
+            TowerProps.ChestView view = r.room.prizes.get(i);
+            view.open();
+            // it stays open once everybody has picked
+            boolean all = r.alive().stream().allMatch(o -> r.heroes.get(o.getUniqueId()).claimed);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (all) view.empty();
+                else view.close();
+            }, all ? 14L : 40L);
+        }
         world.playSound(at, Sound.BLOCK_CHEST_OPEN, 1f, 1f);
         world.spawnParticle(Particle.WAX_ON, at.clone().add(0, 1, 0), 20, 0.3, 0.3, 0.3, 0.5);
         switch (i) {
@@ -3460,6 +3503,10 @@ private void ensureShield(Player p) {
                 p.closeInventory();
                 if (room.ambush || h.claimed) return;
                 for (Hero o : r.heroes.values()) o.claimed = true;
+                if (room.curse != null) {
+                    room.curse.open();
+                    room.curse.empty();
+                }
                 boolean lucky = new Random(room.spec.seed() ^ 0x5DEECE66DL).nextBoolean();
                 if (lucky) {
                     world.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
@@ -3798,11 +3845,13 @@ private void ensureShield(Player p) {
                                 + (factor < 1 ? " <dark_gray>(75%)" : "") + (full < amount ? " <dark_gray>(daily limit)" : "") + (place > 0 ? "<gray>. You are <gold>#" + place + "<gray> today!" : "."));
                 if (r.mode == Mode.DAILY && !r.ranked && r.heroes.size() == 1)
                     say(p, "<dark_gray>(Tento run nebyl na žebříčku.)", "<dark_gray>(This run was not ranked.)");
-                // after a death the respawn takes them to the spawn (onRespawn)
-                if (!why.equals("death")) Bukkit.getScheduler().runTask(plugin, () -> {
+                lastPay.put(u, new long[]{paid, shardsPaid});
+                // whoever lies dead gets to the spawn by respawning (onRespawn), the others (watching, leaving) now
+                if (!p.isDead()) Bukkit.getScheduler().runTask(plugin, () -> {
                     if (!p.isOnline() || !isTower(p.getWorld()) || inRun(p)) return;
                     p.teleport(spawn.arrival());
                     toSpawn(p);
+                    if (why.equals("death")) runOver(p);
                 });
             } else clearStats(p);
             plugin.discord().gameLog("🗼 **" + p.getName() + "** `[Roguelike Tower]` " + (r.mode == Mode.DAILY ? "denní" : "volný") + " run: patro " + reached + ", " + Text.mmss((int) (ms / 1000))
@@ -3913,11 +3962,6 @@ private void ensureShield(Player p) {
     private void ambience(Run r) {
         Room room = r.room;
         if (room == null) return;
-        if (room.runes != null && tick % 10 == 0)
-            for (int i = 0; i < room.runes.size(); i++) if (!room.runeLit[i]) {
-                int[] t = room.runes.get(i);
-                world.spawnParticle(Particle.END_ROD, room.at(t[0] + 0.5, t[1] + 1.2, t[2] + 0.5), 3, 0.2, 0.4, 0.2, 0.01);
-            }
         if (room.plan.ambience.isEmpty()) return;
         int[] s = room.plan.ambience.get(r.rnd.nextInt(room.plan.ambience.size()));
         Location at = room.at(s[0] + 0.5, s[1] + 0.5, s[2] + 0.5);
