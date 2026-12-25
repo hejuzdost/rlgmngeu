@@ -416,6 +416,9 @@ public final class ResourcePack implements Listener {
                 put(z, "assets/rlgmng/textures/block/factory/" + tex.getKey() + ".png", png(tex.getValue()));
             for (var anim : FactoryArt.animations().entrySet())
                 put(z, "assets/rlgmng/textures/block/factory/" + anim.getKey() + ".png.mcmeta", anim.getValue());
+            // Pillars: weapons, gadgets, lucky blocks, hearts and icons
+            for (var f : eu.theredline.core.pl.PlModels.files().entrySet())
+                put(z, f.getKey(), f.getValue() instanceof BufferedImage img ? png(img) : f.getValue().toString().getBytes(StandardCharsets.UTF_8));
             // Find the Spy: police uniform, prisoner jumpsuit, handcuffs
             for (var f : eu.theredline.core.spy.SpyArt.files().entrySet())
                 put(z, f.getKey(), f.getValue() instanceof BufferedImage img ? png(img) : f.getValue().toString().getBytes(StandardCharsets.UTF_8));

@@ -1,11 +1,15 @@
 package eu.theredline.core.pl;
 
+import eu.theredline.core.Disguise;
+import eu.theredline.core.Items;
 import eu.theredline.core.Lang;
+import eu.theredline.core.MapVote;
 import eu.theredline.core.Menu;
-import eu.theredline.core.PlayerData;
+import eu.theredline.core.PackArt;
 import eu.theredline.core.RedlineCore;
-import eu.theredline.core.Sidebar;
+import eu.theredline.core.Sfx;
 import eu.theredline.core.Text;
+import eu.theredline.core.Vip;
 import eu.theredline.core.ttt.VoidGenerator;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
@@ -16,24 +20,29 @@ import org.bukkit.GameRules;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
 import org.bukkit.WorldCreator;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.command.CommandSender;
-import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.TNTPrimed;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
-import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockFormEvent;
@@ -44,24 +53,33 @@ import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityRegainHealthEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.event.player.PlayerToggleFlightEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.potion.PotionType;
+import org.bukkit.util.Transformation;
+import org.bukkit.util.Vector;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.time.Duration;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import eu.theredline.core.Items;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -74,79 +92,126 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
+import static eu.theredline.core.pl.PlGear.t;
+
 /**
- * Pillars ("Item Chaos"): up to 12 players, each on top of a one-block pillar high above the void.
- * Everyone gets something every 5 seconds, mostly blocks to build with; weapons and armour are rare. Falling
- * means death, the last one standing wins. After 3 minutes the border closes in on the middle.
- * Five maps (PlMaps): Void Spires, Magma Peaks, Frozen Spires, Sky Garden and Crystal Depths.
+ * Pillars, our own take on it. Everyone has an island with a heart high above the void. The heart sends a delivery every
+ * few seconds, and the player says what it brings next: things to build with, to fight with or to play tricks with (F).
+ * Sparks (from deliveries, the well in the middle, lucky blocks and beaten rivals) make the heart stronger, and while it
+ * is whole it saves its owner from one fall - so rivals come to break it. In the end the map itself falls apart from the
+ * edge to the middle, and the last one standing wins.
+ * The maps are in {@link PlMaps}, weapons and gadgets in {@link PlGear} and {@link PlPowers}, the loot in {@link PlLoot},
+ * what a player earns for good in {@link PlData}.
  */
-public final class Pillars implements Listener, eu.theredline.core.Arena {
+public final class Pillars implements eu.theredline.core.Arena {
     public enum Phase { IDLE, COUNTDOWN, CAGE, PLAYING, ENDING }
 
-    /** The maps: name, world, pillar block, accent band, the block players stand on (null = the pillar's), the light in the spire, time of day. See PlMaps. */
+    /** The maps: name, world, icon in the vote, time of day. See PlMaps. */
     public enum Theme {
-        VOID("Void Spires", "pillars_void", "bedrock", "polished_blackstone", null, "sea_lantern", 6000),
-        MAGMA("Magma Peaks", "pillars_magma", "basalt[axis=y]", "magma_block", null, "shroomlight", 13000),
-        ICE("Frozen Spires", "pillars_ice", "packed_ice", "blue_ice", "snow_block", "sea_lantern", 23000),
-        SKY("Sky Garden", "pillars_sky", "stripped_oak_log[axis=y]", "moss_block", "grass_block", "glowstone", 1000),
-        CRYSTAL("Crystal Depths", "pillars_crystal", "calcite", "amethyst_block", null, "pearlescent_froglight", 18000);
+        VOID("Void Spires", "pillars_isle_void", Material.CRYING_OBSIDIAN, 18000),
+        MAGMA("Magma Peaks", "pillars_isle_magma", Material.MAGMA_BLOCK, 13000),
+        ICE("Frozen Spires", "pillars_isle_ice", Material.BLUE_ICE, 23000),
+        SKY("Sky Garden", "pillars_isle_sky", Material.FLOWERING_AZALEA_LEAVES, 1000),
+        CRYSTAL("Crystal Depths", "pillars_isle_crystal", Material.AMETHYST_CLUSTER, 18000),
+        CANDY("Candy Land", "pillars_isle_candy", Material.CAKE, 4000),
+        SAKURA("Sakura Shrine", "pillars_isle_sakura", Material.CHERRY_LEAVES, 12000),
+        NEON("Neon City", "pillars_isle_neon", Material.SEA_LANTERN, 18000);
 
-        public final String name, world, pillar, accent, cap, light;
+        public final String name, world;
+        final Material icon;
         final long time;
 
-        Theme(String name, String world, String pillar, String accent, String cap, String light, long time) {
+        Theme(String name, String world, Material icon, long time) {
             this.name = name;
             this.world = world;
-            this.pillar = pillar;
-            this.accent = accent;
-            this.cap = cap;
-            this.light = light;
+            this.icon = icon;
             this.time = time;
         }
     }
 
-    /** One per round, shown on the sidebar. Only a vote brings one in: without it the round is NONE, the classic game. */
-    public enum Modifier { NONE, RAPID_ITEMS, BETTER_LOOT, HIGH_JUMP, DOUBLE_JUMP, SPEED, MOON_GRAVITY, LUCKY_BLOCKS }
+    public static final int Y = 64, VOID_Y = Y - 30, EDGE = 31, BUILD_TOP = Y + 20, VERSION = 1;
+    private static final int CAGE_SECONDS = 5, SOFT = 6000;
+    /** When the map starts to fall apart (s), how long until only the middle is left, and the end. */
+    private static final int COLLAPSE = 210, COLLAPSE_TURBO = 150, TO_MIDDLE = 90, TO_LAST = 60, OVERTIME = 180;
+    /** Sparks for the next heart level, ticks between deliveries on each level. */
+    private static final int[] COST = {4, 8, 14, 20}, PERIOD = {200, 180, 160, 140, 120};
+    private static final int BROKEN_PERIOD = 220, EXPRESS = 5, WELL_MAX = 6;
 
-    /** Every 45 seconds of a round with a modifier one of these happens to everyone still alive. The classic game has none. */
-    private enum Event { PUNCH_BOW, LUCKY_DROP, TNT_RAIN, SWAP, SNOWBALL_STORM, LEVITATION, PEARL_PARTY, GOLDEN_HOUR }
+    /** One player in the round. */
+    static final class Fighter {
+        final UUID id;
+        final int spot;
+        final String color;
+        boolean alive = true, paid;
+        int kills, knocks, hearts, lucky, sparks, level = 1, batHits, deliveries, outAt = -1;
+        /** The heart still saves its owner; false once broken or when the collapse began. */
+        boolean heart = true, broken;
+        double heartHp = 15;
+        int heartHitAt = -10_000, heartCalledAt = -10_000, clickedAt = -100;
+        int wait, period;
+        PlLoot.Focus focus = PlLoot.Focus.FIGHT;
+        String flash = "";
+        int flashUntil;
+        UUID lastHit;
+        long lastHitAt, safeUntil, softUntil;
+        PlGear lastGear;
+        ItemDisplay heartLook, pedestal;
+        TextDisplay label;
 
-    private static final int EVENT_EVERY = 45;
-    private Modifier modifier = Modifier.NONE;
-    /** VIP votes for the next round's modifier (VIP+ counts twice). */
-    private final Map<UUID, Modifier> modVotes = new HashMap<>();
+        Fighter(UUID id, int spot) {
+            this.id = id;
+            this.spot = spot;
+            this.color = PlLoot.COLOR[spot];
+        }
 
-    public static final int Y = 64, PILLARS = 12, RADIUS = 13, VOID_Y = Y - 55, BOTTOM = Y - 45, BUILD_TOP = Y + 20, VERSION = 1;
-    private static final int CAGE_SECONDS = 3, ITEM_EVERY = 5, SHRINK_AT = 180, SHRINK_SECONDS = 60, END_AT = 360;
-    private static final int BORDER = RADIUS * 2 + 24, BORDER_END = 7;
+        int heartMax() {
+            return 12 + 3 * level;
+        }
+    }
+
+    private record Luck(PlLoot.Lucky kind, ItemDisplay look, int islet) {}
 
     private final RedlineCore plugin;
     private final int id;
-    private final Random rnd = new Random();
+    final Random rnd = new Random();
     private final Map<Theme, World> worlds = new EnumMap<>(Theme.class);
     private Theme theme = Theme.VOID;
     private int mapIndex;
     private World world;
     private Phase phase = Phase.IDLE;
-    private int countdown, elapsed, endTimer;
+    private int countdown, elapsed, endTimer, now, started;
 
     private final LinkedHashSet<UUID> queue = new LinkedHashSet<>();
-    /** Everyone in the round (the dead watch as spectators) -> their pillar. */
-    private final Map<UUID, Integer> players = new LinkedHashMap<>();
-    private final Set<UUID> alive = new HashSet<>();
-    private final Map<UUID, Integer> kills = new HashMap<>();
-    private final Map<UUID, UUID> lastHit = new HashMap<>();
-    private final Map<UUID, Long> lastHitAt = new HashMap<>();
-    /** Players just let out of their cage: the drop onto the pillar doesn't hurt (until they land, at most a few seconds). */
-    private final Map<UUID, Long> softLanding = new HashMap<>();
+    /** Everyone in the round (the dead watch as spectators). */
+    private final Map<UUID, Fighter> players = new LinkedHashMap<>();
+    /** The blocks changed in this round and what was there before. */
     private final Map<Long, BlockData> original = new HashMap<>();
+    /** The blocks put there by players: only these can be broken. With the tick it was placed (for the fading bridges). */
+    private final Map<Long, Integer> placed = new LinkedHashMap<>();
+    private final Map<Long, Luck> lucky = new HashMap<>();
+    private final Map<Long, Fighter> hearts = new HashMap<>();
+    private final int[] isletAt = new int[PlMaps.ISLETS];
+    private final Set<Entity> props = new HashSet<>();
+    private final PlPowers powers = new PlPowers(this);
+    private PlModifier modifier = PlModifier.NONE;
+    /** Votes for the next round's modifier, and the three everybody may choose from. */
+    private final Map<UUID, PlModifier> modVotes = new HashMap<>();
+    private List<PlModifier> offer = List.of();
     private final Map<Lang.Language, BossBar> queueBars = new EnumMap<>(Lang.Language.class);
-    private final eu.theredline.core.MapVote votes = new eu.theredline.core.MapVote();
-    /** What each player got lately: it doesn't come again so soon. */
-    private final Map<UUID, java.util.ArrayDeque<Material>> recent = new HashMap<>();
-    /** Lucky blocks standing in the arena now (their keys): breaking one rolls what happens. */
-    private final Set<Long> lucky = new HashSet<>();
-    private static final Material LUCKY = Material.YELLOW_GLAZED_TERRACOTTA;
+    private final MapVote votes = new MapVote();
+    /** The well in the middle. */
+    private ItemDisplay nexus;
+    private TextDisplay wellText;
+    private int well, wellNext;
+    /** The columns still standing, the furthest first (x, z), and how far each is with a bit of chance. */
+    private List<int[]> columns = List.of();
+    private double[] reach = {};
+    private int column;
+    private boolean collapsing;
+    private double wind;
+    /** The skill that is doing damage right now (null: an ordinary hit). */
+    private boolean skill;
+    private PlGear skillGear;
 
     public Pillars(RedlineCore plugin, int id) {
         this.plugin = plugin;
@@ -160,17 +225,25 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     }
 
     public void start() {
-        for (Theme t : Theme.values()) worlds.put(t, load(t));
-        plugin.getLogger().info("Pillars loot: " + BLOCKS.size() + " blocks, " + SHAPES.size() + " shapes, " + EVERYTHING.size() + " other items");
+        PlData.get(plugin);
+        newOffer();
+        if (id == 1) for (Theme t : Theme.values()) worlds.put(t, load(t));
+        // a server opened while people play: the first map now, the others one by one so nobody feels it
+        else for (Theme t : Theme.values()) if (t != Theme.VOID) Bukkit.getScheduler().runTaskLater(plugin, () -> worlds.computeIfAbsent(t, this::load), 60L * t.ordinal());
         useMap(0);
         Bukkit.getScheduler().runTaskTimer(plugin, this::second, 20L, 20L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
     private void useMap(int index) {
         mapIndex = index;
         theme = Theme.values()[Math.floorMod(index, Theme.values().length)];
-        world = worlds.get(theme);
+        World w = worlds.get(theme);
+        if (w == null) worlds.put(theme, w = load(theme));
+        world = w;
     }
+
+    public World world() { return world; }
 
     // ---------------------------------------------------------------- the maps
 
@@ -192,26 +265,26 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         w.setTime(t.time);
         w.setStorm(false);
         w.setSpawnLocation(0, Y + 10, 0);
+        WorldBorder b = w.getWorldBorder();
+        b.setCenter(0.5, 0.5);
+        b.setSize(EDGE * 2 + 6);
+        b.setWarningDistance(0);
         NamespacedKey key = new NamespacedKey(plugin, "pillars_version");
         Integer built = w.getPersistentDataContainer().get(key, PersistentDataType.INTEGER);
         boolean edited = eu.theredline.core.MapEdits.edited(w.getName());
-        if ((built == null || built != VERSION) && !edited) {
-            build(w, t);
+        if (edited) {
+            // a map changed in the editor: the round reset puts back what is in it now, not the map from code
+            PLANS.computeIfAbsent(t, k -> snapshot(w));
+        } else if (built == null || built != VERSION) {
+            build(w, t, built != null);
             w.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, VERSION);
             w.save();
             plugin.getLogger().info("Built the Pillars map " + t.name + " (#" + id + ")");
+        } else {
+            // the server may have gone down in the middle of a round: anything missing is put back bit by bit
+            sweeps.add(new Sweep(w, t));
         }
-        // a map changed in the editor: the round reset puts back what is in it now, not the map from code
-        if (edited) PLANS.computeIfAbsent(t, k -> snapshot(w));
         return w;
-    }
-
-    static int[] pillar(int i) {
-        return PlMaps.pillar(i);
-    }
-
-    private static void put(World w, int x, int y, int z, String s) {
-        w.getBlockAt(x, y, z).setBlockData(Bukkit.createBlockData(s.contains(":") ? s : "minecraft:" + s), false);
     }
 
     /** Each map's blocks as they must be (built from PlMaps once). */
@@ -220,7 +293,8 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     static Map<Long, BlockData> plan(Theme t) {
         return PLANS.computeIfAbsent(t, k -> {
             Map<Long, BlockData> out = new HashMap<>();
-            PlMaps.of(k).forEach((key, s) -> out.put(key, Bukkit.createBlockData("minecraft:" + s)));
+            Map<String, BlockData> same = new HashMap<>();
+            PlMaps.of(k).forEach((key, s) -> out.put(key, same.computeIfAbsent(s, x -> Bukkit.createBlockData("minecraft:" + x))));
             return out;
         });
     }
@@ -235,37 +309,66 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         return out;
     }
 
-    private static void build(World w, Theme t) {
-        for (int x = -PlMaps.R; x <= PlMaps.R; x++) for (int z = -PlMaps.R; z <= PlMaps.R; z++) for (int y = PlMaps.MIN_Y; y <= PlMaps.MAX_Y; y++) {
+    private static void build(World w, Theme t, boolean clear) {
+        if (clear) for (int x = -PlMaps.R; x <= PlMaps.R; x++) for (int z = -PlMaps.R; z <= PlMaps.R; z++) for (int y = PlMaps.MIN_Y; y <= PlMaps.MAX_Y; y++) {
             Block b = w.getBlockAt(x, y, z);
             if (!b.getType().isAir()) b.setType(Material.AIR, false);
         }
         plan(t).forEach((k, d) -> w.getBlockAt(PlMaps.x(k), PlMaps.y(k), PlMaps.z(k)).setBlockData(d, false));
     }
 
+    /**
+     * After a round the whole map is gone through, a row a tick, and every block that isn't what it must be is put right:
+     * what fell apart in the collapse and whatever got past the record of changes.
+     */
+    private static final class Sweep {
+        final World w;
+        final Theme t;
+        private int x = -PlMaps.R;
+
+        Sweep(World w, Theme t) {
+            this.w = w;
+            this.t = t;
+        }
+
+        boolean step() {
+            if (x > PlMaps.R) return false;
+            Map<Long, BlockData> want = plan(t);
+            for (int z = -PlMaps.R; z <= PlMaps.R; z++) for (int y = PlMaps.MIN_Y; y <= PlMaps.MAX_Y; y++) {
+                BlockData d = want.get(PlMaps.key(x, y, z));
+                Block b = w.getBlockAt(x, y, z);
+                if (d == null) {
+                    if (!b.getType().isAir()) b.setType(Material.AIR, false);
+                } else if (b.getType() != d.getMaterial() || !b.getBlockData().equals(d)) b.setBlockData(d, false);
+            }
+            return ++x <= PlMaps.R;
+        }
+    }
+
+    private final ArrayDeque<Sweep> sweeps = new ArrayDeque<>();
+
+    /** The map about to be played (or left for good) must be whole now, not in a few seconds. */
+    private void sweepNow(World w) {
+        for (Sweep s : List.copyOf(sweeps)) if (s.w.equals(w)) {
+            while (s.step()) ;
+            sweeps.remove(s);
+        }
+    }
+
     // ---------------------------------------------------------------- Arena
 
     public int id() { return id; }
-    public World world() { return world; }
     public int waiting() { return queue.size(); }
     public boolean open() { return phase == Phase.IDLE || phase == Phase.COUNTDOWN; }
     @Override public int startsIn() { return phase == Phase.COUNTDOWN ? countdown : -1; }
-    public int capacity() { return PILLARS; }
+    public int capacity() { return PlMaps.ISLANDS; }
     private int min() { return Math.max(1, plugin.getConfig().getInt("pillars.min-players", 2)); }
     public boolean inQueue(Player p) { return queue.contains(p.getUniqueId()); }
     public boolean isPlaying(Player p) { return !open() && players.containsKey(p.getUniqueId()); }
-    public eu.theredline.core.MapVote votes() { return votes; }
-    public java.util.Collection<UUID> voters() { return queue; }
+    public MapVote votes() { return votes; }
+    public Collection<UUID> voters() { return queue; }
     public String[] mapNames() { return java.util.Arrays.stream(Theme.values()).map(t -> t.name).toArray(String[]::new); }
-    public Material[] mapIcons() {
-        return java.util.Arrays.stream(Theme.values()).map(t -> switch (t) {
-            case VOID -> Material.BEDROCK;
-            case MAGMA -> Material.MAGMA_BLOCK;
-            case ICE -> Material.BLUE_ICE;
-            case SKY -> Material.FLOWERING_AZALEA_LEAVES;
-            case CRYSTAL -> Material.AMETHYST_CLUSTER;
-        }).toArray(Material[]::new);
-    }
+    public Material[] mapIcons() { return java.util.Arrays.stream(Theme.values()).map(t -> t.icon).toArray(Material[]::new); }
 
     public String mapName() {
         if (open()) return Theme.values()[votes.leader(Theme.values().length, mapIndex + 1, queue)].name;
@@ -276,11 +379,17 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         return (open() ? 0 : players.size()) + queue.size();
     }
 
+    private int aliveCount() {
+        int n = 0;
+        for (Fighter f : players.values()) if (f.alive) n++;
+        return n;
+    }
+
     public String statusLine(Player viewer) {
         return switch (phase) {
             case IDLE -> Lang.t(viewer, "ttt.status.idle", queue.size(), min());
             case COUNTDOWN -> Lang.t(viewer, "ttt.status.countdown", countdown);
-            default -> Lang.t(viewer, "ttt.status.ingame", alive.size());
+            default -> Lang.t(viewer, "ttt.status.ingame", aliveCount());
         };
     }
 
@@ -294,6 +403,10 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
 
     private List<Player> online() {
         return players.keySet().stream().map(Bukkit::getPlayer).filter(Objects::nonNull).toList();
+    }
+
+    private List<Player> living() {
+        return online().stream().filter(p -> players.get(p.getUniqueId()).alive).toList();
     }
 
     private List<Player> queued() {
@@ -314,7 +427,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         }
         plugin.leaveQueues(p);
         queue.add(p.getUniqueId());
-        Lang.msg(p, "pl.joined", queue.size(), PILLARS);
+        Lang.msg(p, "pl.joined", queue.size(), capacity());
         if (!open()) Lang.msg(p, "ttt.next");
         p.showBossBar(queueBars.get(Lang.of(p)));
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);
@@ -324,6 +437,7 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
 
     public void leaveQueue(Player p) {
         if (!queue.remove(p.getUniqueId())) return;
+        modVotes.remove(p.getUniqueId());
         queueBars.values().forEach(p::hideBossBar);
         Lang.msg(p, "pl.leftqueue");
         plugin.lobby().giveLobbyItems(p);
@@ -354,7 +468,78 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         });
     }
 
-    // ---------------------------------------------------------------- clock
+    // ---------------------------------------------------------------- the vote about the modifier
+
+    private void newOffer() {
+        List<PlModifier> l = new ArrayList<>(List.of(PlModifier.values()));
+        l.remove(PlModifier.NONE);
+        l.remove(modifier);
+        Collections.shuffle(l, rnd);
+        offer = List.copyOf(l.subList(0, 3));
+    }
+
+    private Map<PlModifier, Integer> tally() {
+        Map<PlModifier, Integer> n = new EnumMap<>(PlModifier.class);
+        modVotes.forEach((u, m) -> {
+            Player p = Bukkit.getPlayer(u);
+            if (p != null && queue.contains(u)) n.merge(m, MapVote.weightOf(p), Integer::sum);
+        });
+        return n;
+    }
+
+    /** Most votes win, a tie is decided at random; nobody voted: a plain round. */
+    private PlModifier voted() {
+        Map<PlModifier, Integer> n = tally();
+        if (n.isEmpty()) return PlModifier.NONE;
+        int best = Collections.max(n.values());
+        List<PlModifier> top = n.entrySet().stream().filter(e -> e.getValue() == best).map(Map.Entry::getKey).toList();
+        return top.get(rnd.nextInt(top.size()));
+    }
+
+    /** The hotbar button in the game lobby. */
+    public ItemStack modifierItem(Player p) {
+        PlModifier mine = modVotes.get(p.getUniqueId());
+        ItemStack it = PlMenus.icon(mine == null ? "pl_mod_carousel" : mine.model(), Lang.t(p, "pl.modvote.item"), Lang.lines(p, "pl.modvote.item.lore", mine == null ? Lang.t(p, "pl.modvote.none") : mine.name(p)));
+        return it;
+    }
+
+    /** Everyone votes for one of the three on offer; VIPs pick from all of them. */
+    public void modifierMenu(Player p) {
+        Menu m = Menu.themed(PackArt.Theme.CRATE, 5, Lang.t(p, "pl.modvote.title"));
+        Map<PlModifier, Integer> n = tally();
+        boolean vip = Vip.tier(p) > 0;
+        int[] top = {11, 13, 15}, low = {28, 29, 30, 31, 32, 33, 34, 39, 41};
+        for (int i = 0; i < 3; i++) choice(m, top[i], p, offer.get(i), n, true);
+        int k = 0;
+        for (PlModifier mod : PlModifier.values()) if (!offer.contains(mod) && k < low.length) choice(m, low[k++], p, mod, n, vip || mod == PlModifier.NONE);
+        m.fill(Material.PURPLE_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    private void choice(Menu m, int slot, Player p, PlModifier mod, Map<PlModifier, Integer> n, boolean may) {
+        List<String> lore = new ArrayList<>(PlGear.wrap(mod.desc(p)));
+        lore.add("");
+        lore.add("<gray>" + t(p, "Hlasy: ", "Votes: ") + "<white>" + n.getOrDefault(mod, 0));
+        lore.add(may ? "<yellow>" + t(p, "Klikni a hlasuj", "Click to vote") : "<gold>" + t(p, "Tenhle můžou vybrat jen VIP", "Only VIPs can pick this one"));
+        ItemStack it = PlMenus.icon(mod.model(), (may ? "<light_purple>" : "<gray>") + "<bold>" + mod.name(p), lore);
+        m.set(slot, modVotes.get(p.getUniqueId()) == mod ? Items.glow(it) : it, e -> {
+            if (!queue.contains(p.getUniqueId())) {
+                p.closeInventory();
+                return;
+            }
+            if (!may) {
+                Lang.msg(p, "pl.modvote.viponly");
+                Sfx.play(p, Sfx.ERROR, 0.7f, 1f);
+                return;
+            }
+            if (modVotes.put(p.getUniqueId(), mod) != mod) for (Player o : queued()) Lang.msg(o, "pl.modvote.voted", Disguise.shown(p), mod.name(o));
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.4f);
+            if ("pl_mod".equals(Items.tag(p.getInventory().getItem(0)))) p.getInventory().setItem(0, Items.tag(modifierItem(p), "pl_mod"));
+            modifierMenu(p);
+        });
+    }
+
+    // ---------------------------------------------------------------- the clock
 
     private void second() {
         queue.removeIf(u -> Bukkit.getPlayer(u) == null);
@@ -371,24 +556,22 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
                     phase = Phase.IDLE;
                     for (Player p : queued()) Lang.msg(p, "ttt.notenough");
                 } else {
-                    if (queue.size() >= PILLARS && countdown > 10) {
+                    if (queue.size() >= capacity() && countdown > 10) {
                         countdown = 10;
                         for (Player p : queued()) Lang.msg(p, "queue.full", countdown);
                     }
                     countdown--;
                     if (countdown <= 5 && countdown > 0) for (Player p : queued()) {
-                        p.showTitle(Title.title(Text.mm("<light_purple>" + countdown), Text.mm(Lang.t(p, "pl.starting")),
-                                Title.Times.times(Duration.ZERO, Duration.ofMillis(1100), Duration.ZERO)));
-                        eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.TICK, 1f, countdown == 1 ? 1.3f : 1f);
+                        title(p, "<light_purple>" + countdown, Lang.t(p, "pl.starting"), 0, 1100, 0);
+                        Sfx.play(p, Sfx.TICK, 1f, countdown == 1 ? 1.3f : 1f);
                     }
                     if (countdown <= 0) startGame();
                 }
             }
             case CAGE -> {
                 if (--countdown <= 0) release();
-                else for (Player p : online()) {
-                    p.showTitle(Title.title(Text.mm("<light_purple><bold>" + countdown), Text.mm(Lang.t(p, "pl.cage")),
-                            Title.Times.times(Duration.ZERO, Duration.ofMillis(1100), Duration.ZERO)));
+                else if (countdown <= 3) for (Player p : online()) {
+                    title(p, "<light_purple><bold>" + countdown, Lang.t(p, "pl.cage"), 0, 1100, 0);
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.2f);
                 }
                 for (Player p : online()) sidebar(p);
@@ -399,563 +582,803 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         updateQueueBar();
     }
 
+    static void title(Player p, String big, String small, int in, int stay, int out) {
+        p.showTitle(Title.title(Text.mm(big), Text.mm(small), Title.Times.times(Duration.ofMillis(in), Duration.ofMillis(stay), Duration.ofMillis(out))));
+    }
+
+    private int collapseAt() {
+        return modifier == PlModifier.TURBO ? COLLAPSE_TURBO : COLLAPSE;
+    }
+
+    /** Everything that happens by the second in a round. */
     private void playing() {
         elapsed++;
-        int every = modifier == Modifier.RAPID_ITEMS ? 1 : ITEM_EVERY;
-        // one thing at a time: a block or a random item, by chance (the start always gives a block)
-        if (elapsed % every == 0) for (Player p : online()) if (alive.contains(p.getUniqueId())) giveItem(p, rnd.nextBoolean());
-        if (modifier != Modifier.NONE && elapsed % EVENT_EVERY == 0 && elapsed < END_AT - 10) event(Event.values()[rnd.nextInt(Event.values().length)]);
-        for (Player p : online()) if (alive.contains(p.getUniqueId())) modifierEffects(p);
-        luckySparkle();
-        // "new item in" bar on the action bar
-        int left = every - elapsed % every;
-        for (Player p : online()) {
-            if (!alive.contains(p.getUniqueId())) continue;
-            StringBuilder bar = new StringBuilder("<green>");
-            for (int i = 0; i < 20; i++) {
-                if (i == (every - left) * 20 / every) bar.append("<dark_gray>");
-                bar.append('|');
-            }
-            p.sendActionBar(Text.mm(Lang.t(p, "pl.nextitem", left) + " " + bar));
+        if (elapsed == collapseAt() - 15) for (Player p : online()) {
+            title(p, "<gold>⚠", "<yellow>" + t(p, "Za 15 sekund se začne mapa rozpadat, běž do středu!", "The map starts to fall apart in 15 seconds, get to the middle!"), 200, 2600, 400);
+            p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 1f, 0.8f);
         }
-        if (elapsed == SHRINK_AT) {
-            world.getWorldBorder().changeSize(BORDER_END, SHRINK_SECONDS * 20L); // ticks, not seconds
-            for (Player p : online()) {
-                p.showTitle(Title.title(Text.mm(Lang.t(p, "pl.border")), Text.mm(Lang.t(p, "pl.border.sub")),
-                        Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(500))));
-                p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.5f, 1.5f);
-            }
-        }
-        if (elapsed >= END_AT) {
-            endGame(null);
+        if (elapsed == collapseAt()) collapse();
+        if (elapsed >= collapseAt() + OVERTIME) {
+            timeUp();
             return;
         }
+        if (elapsed % 60 == 0 && elapsed < collapseAt() && elapsed <= 180) crate();
+        for (int i = 0; i < PlMaps.ISLETS; i++) if (isletAt[i] == elapsed) growLucky(i);
+        well();
+        modifierSecond();
+        for (Fighter f : players.values()) if (f.alive && f.heart && f.heartHp < f.heartMax() && now - f.heartHitAt > 200 && elapsed % 5 == 0) {
+            f.heartHp++;
+            label(f);
+        }
+        lights();
         for (Player p : online()) sidebar(p);
     }
 
-    // ---------------------------------------------------------------- VIP modifier vote
-
-    /** The VIPs' choice: most votes (VIP+ x2), a tie is decided at random; null = nobody voted. */
-    private Modifier votedModifier() {
-        Map<Modifier, Integer> tally = new java.util.EnumMap<>(Modifier.class);
-        modVotes.forEach((u, m) -> {
-            Player p = Bukkit.getPlayer(u);
-            if (p != null && queue.contains(u)) tally.merge(m, Math.max(1, eu.theredline.core.Vip.tier(p)), Integer::sum);
-        });
-        if (tally.isEmpty()) return null;
-        int best = java.util.Collections.max(tally.values());
-        List<Modifier> top = tally.entrySet().stream().filter(e -> e.getValue() == best).map(Map.Entry::getKey).toList();
-        return top.get(rnd.nextInt(top.size()));
+    /** Hearts and the crystal slowly turn and float. */
+    private void lights() {
+        List<ItemDisplay> l = new ArrayList<>();
+        for (Fighter f : players.values()) if (f.heartLook != null) l.add(f.heartLook);
+        if (nexus != null) l.add(nexus);
+        for (ItemDisplay d : l) {
+            if (!d.isValid()) continue;
+            Transformation was = d.getTransformation();
+            d.setInterpolationDelay(0);
+            d.setInterpolationDuration(20);
+            d.setTransformation(new Transformation(new Vector3f(0, elapsed % 2 == 0 ? 0.07f : -0.07f, 0), new Quaternionf().rotateY((float) (elapsed * Math.PI / 5)), was.getScale(), new Quaternionf()));
+        }
     }
 
-    /** The hotbar button in the game lobby. */
-    public ItemStack modifierItem(Player p) {
-        Modifier mine = modVotes.get(p.getUniqueId());
-        return Items.make(Material.NETHER_STAR, Lang.t(p, "pl.modvote.item"), Lang.lines(p, "pl.modvote.item.lore",
-                mine == null ? Lang.t(p, "pl.modvote.none") : Lang.t(p, "pl.mod." + mine.name().toLowerCase())));
-    }
-
-    /** VIPs pick the next round's modifier; everyone can look. */
-    public void modifierMenu(Player p) {
-        eu.theredline.core.Menu m = eu.theredline.core.Menu.themed(eu.theredline.core.PackArt.Theme.CRATE, 3, Lang.t(p, "pl.modvote.title"));
-        Map<Modifier, Integer> tally = new java.util.EnumMap<>(Modifier.class);
-        modVotes.forEach((u, mod) -> {
-            Player o = Bukkit.getPlayer(u);
-            if (o != null) tally.merge(mod, Math.max(1, eu.theredline.core.Vip.tier(o)), Integer::sum);
-        });
-        Material[] icons = {Material.BARRIER, Material.CLOCK, Material.DIAMOND, Material.RABBIT_FOOT, Material.FEATHER, Material.SUGAR, Material.END_STONE, LUCKY};
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 22};
-        Modifier mine = modVotes.get(p.getUniqueId());
-        for (int i = 0; i < Modifier.values().length && i < slots.length; i++) {
-            Modifier mod = Modifier.values()[i];
-            String key = "pl.mod." + mod.name().toLowerCase();
-            ItemStack it = Items.make(i < icons.length ? icons[i] : Material.PAPER, "<light_purple><bold>" + Lang.t(p, key),
-                    Lang.lines(p, "pl.modvote.lore", Lang.t(p, key + ".desc"), tally.getOrDefault(mod, 0)));
-            if (mod == mine) Items.glow(it);
-            m.set(slots[i], it, e -> {
-                if (eu.theredline.core.Vip.tier(p) == 0) {
-                    Lang.msg(p, "pl.modvote.viponly");
-                    eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.ERROR, 0.7f, 1f);
-                    p.closeInventory();
-                    return;
-                }
-                if (!queue.contains(p.getUniqueId())) {
-                    p.closeInventory();
-                    return;
-                }
-                modVotes.put(p.getUniqueId(), mod);
-                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.4f);
-                for (Player o : queued()) Lang.msg(o, "pl.modvote.voted", eu.theredline.core.Disguise.shown(p), Lang.t(o, key));
-                ItemStack hot = p.getInventory().getItem(0);
-                if ("pl_mod".equals(Items.tag(hot))) p.getInventory().setItem(0, Items.tag(modifierItem(p), "pl_mod"));
-                modifierMenu(p);
-            });
-        }
-        m.fill(Material.PURPLE_STAINED_GLASS_PANE);
-        p.openInventory(m.getInventory());
-    }
-
-    // ---------------------------------------------------------------- items
-
-    /**
-     * Every item of the game that makes sense in a fight on pillars, picked once at start. Left out: things
-     * that spawn mobs or bosses (eggs, mob buckets, infested blocks, the wither skull), creative-only blocks,
-     * unbreakable or exploding blocks that would wreck the map (bedrock, end crystals, respawn anchors) and
-     * the elytra (flying away from the fight).
-     */
-    private static final List<Material> EVERYTHING = everything();
-
-    private static List<Material> everything() {
-        java.util.Set<String> exact = java.util.Set.of("AIR", "BEDROCK", "BARRIER", "LIGHT", "JIGSAW", "DEBUG_STICK", "KNOWLEDGE_BOOK", "END_PORTAL_FRAME",
-                "DRAGON_EGG", "ELYTRA", "END_CRYSTAL", "RESPAWN_ANCHOR", "REINFORCED_DEEPSLATE", "WITHER_SKELETON_SKULL", "FROGSPAWN", "TURTLE_EGG",
-                "SNIFFER_EGG", "PETRIFIED_OAK_SLAB", "CREAKING_HEART", "VAULT", "BUDDING_AMETHYST", "FARMLAND", "DIRT_PATH", "BUNDLE", "OMINOUS_BOTTLE",
-                // a second life or a notch apple decides a round on its own
-                "TOTEM_OF_UNDYING", "ENCHANTED_GOLDEN_APPLE",
-                // the lucky block's look: a plain one would look lucky and do nothing
-                "YELLOW_GLAZED_TERRACOTTA");
-        java.util.Set<String> okBuckets = java.util.Set.of("BUCKET", "WATER_BUCKET", "LAVA_BUCKET", "POWDER_SNOW_BUCKET", "MILK_BUCKET");
-        List<Material> out = new ArrayList<>();
-        for (Material m : Material.values()) {
-            String n = m.name();
-            @SuppressWarnings("deprecation") boolean legacy = m.isLegacy();
-            if (legacy || !m.isItem() || m.isAir() || exact.contains(n)) continue;
-            if (n.contains("SPAWN_EGG") || n.contains("COMMAND") || n.startsWith("STRUCTURE_") || n.contains("SPAWNER") || n.startsWith("INFESTED_")
-                    || n.startsWith("TEST_") || n.endsWith("_BUCKET") && !okBuckets.contains(n) || n.endsWith("_BUNDLE") || gear(n)) continue;
-            out.add(m);
-        }
-        return out;
-    }
-
-    /** Weapons and armour: they only come from their own, rare parts of the loot. */
-    private static boolean gear(String n) {
-        return n.endsWith("_SWORD") || n.endsWith("_AXE") || n.endsWith("_SPEAR") || n.endsWith("_HELMET") || n.endsWith("_CHESTPLATE") || n.endsWith("_LEGGINGS") || n.endsWith("_BOOTS")
-                || n.endsWith("_ARMOR") || n.equals("BOW") || n.equals("CROSSBOW") || n.equals("TRIDENT") || n.equals("MACE") || n.equals("SHIELD");
-    }
-
-    /**
-     * Full blocks to build with, hundreds of them so that no two rounds look alike. Left out: what falls, what opens a
-     * menu, ores, what takes ages to break by hand and the blocks of the map, which can't be broken here.
-     */
-    private static final List<Material> BLOCKS = fullBlocks();
-    /** Stairs, slabs, walls and fences. */
-    private static final List<Material> SHAPES = shapes();
-
-    @SuppressWarnings("deprecation")
-    private static List<Material> fullBlocks() {
-        java.util.Set<String> map = java.util.Set.of("BASALT", "MAGMA_BLOCK", "POLISHED_BLACKSTONE", "SEA_LANTERN", "SHROOMLIGHT", "TNT", "PUMPKIN");
-        List<Material> out = new ArrayList<>();
-        for (Material m : EVERYTHING) {
-            String n = m.name();
-            if (!m.isBlock() || !m.isSolid() || !m.isOccluding() || m.hasGravity() || m.isInteractable() || map.contains(n)) continue;
-            if (n.endsWith("_ORE") || n.startsWith("RAW_") || n.contains("SCULK") || n.contains("TRIAL") || n.contains("OBSERVER")) continue;
-            float hard = m.getHardness();
-            if (hard >= 0 && hard <= 5) out.add(m);
-        }
-        return out;
-    }
-
-    private static List<Material> shapes() {
-        List<Material> out = new ArrayList<>();
-        for (Material m : EVERYTHING) {
-            String n = m.name();
-            if (n.endsWith("_STAIRS") || n.endsWith("_SLAB") || n.endsWith("_WALL") || n.endsWith("_FENCE")) out.add(m);
-        }
-        return out;
-    }
-
-    /** Next thing for this player: not something they just got, when there's a choice. */
-    private ItemStack randomItem(Player p) {
-        java.util.ArrayDeque<Material> seen = recent.computeIfAbsent(p.getUniqueId(), k -> new java.util.ArrayDeque<>());
-        ItemStack it = baseItem();
-        for (int i = 0; i < 8 && seen.contains(it.getType()); i++) it = baseItem();
-        seen.addLast(it.getType());
-        while (seen.size() > 15) seen.pollFirst();
-        if (modifier == Modifier.BETTER_LOOT && rnd.nextInt(3) == 0) enchant(it);
-        return it;
-    }
-
-    /** Fitting enchantments: sharpness on blades, protection on armour, power on bows, efficiency on tools. */
-    private void enchant(ItemStack it) {
-        String n = it.getType().name();
-        var meta = it.getItemMeta();
-        if (meta == null) return;
-        int lv = 1 + rnd.nextInt(3);
-        if (n.endsWith("_SWORD") || n.endsWith("_AXE")) { meta.addEnchant(Enchantment.SHARPNESS, lv, true); if (rnd.nextBoolean()) meta.addEnchant(Enchantment.FIRE_ASPECT, 1, true); }
-        else if (n.endsWith("_HELMET") || n.endsWith("_CHESTPLATE") || n.endsWith("_LEGGINGS") || n.endsWith("_BOOTS")) meta.addEnchant(Enchantment.PROTECTION, lv, true);
-        else if (it.getType() == Material.BOW) meta.addEnchant(Enchantment.POWER, lv, true);
-        else if (it.getType() == Material.CROSSBOW) meta.addEnchant(Enchantment.QUICK_CHARGE, lv, true);
-        else if (it.getType() == Material.TRIDENT) meta.addEnchant(Enchantment.LOYALTY, 2, true);
-        else if (it.getType() == Material.FISHING_ROD || it.getType() == Material.SHIELD) meta.addEnchant(Enchantment.UNBREAKING, 3, true);
-        else if (it.getType() == Material.STICK) meta.addEnchant(Enchantment.KNOCKBACK, 2, true);
-        else return;
-        it.setItemMeta(meta);
-    }
-
-    private ItemStack baseItem() {
-        // the loot modifier is about weapons, everything else gets the normal loot
-        if (modifier == Modifier.BETTER_LOOT) return fightingItem();
-        return buildingItem();
-    }
-
-    private Material pick(Material... from) {
-        return from[rnd.nextInt(from.length)];
-    }
-
-    /** The normal loot, out of 1000: mostly blocks, some useful bits, and weapons and armour only once in a long while. */
-    private ItemStack buildingItem() {
-        int roll = rnd.nextInt(1000);
-        if (roll < 570) return new ItemStack(BLOCKS.get(rnd.nextInt(BLOCKS.size())), 16 + 8 * rnd.nextInt(3));
-        if (roll < 650) return new ItemStack(SHAPES.get(rnd.nextInt(SHAPES.size())), 8 + 4 * rnd.nextInt(3));
-        if (roll < 690) {
-            Material m = pick(Material.LADDER, Material.SCAFFOLDING, Material.SLIME_BLOCK, Material.HONEY_BLOCK, Material.COBWEB, Material.VINE);
-            return new ItemStack(m, m == Material.LADDER || m == Material.SCAFFOLDING ? 8 : m == Material.VINE ? 4 : 2);
-        }
-        if (roll < 750) return new ItemStack(pick(Material.WOODEN_PICKAXE, Material.STONE_PICKAXE, Material.WOODEN_SHOVEL, Material.SHEARS, Material.FISHING_ROD, Material.WATER_BUCKET, Material.FLINT_AND_STEEL));
-        if (roll < 800) {
-            Material m = pick(Material.SNOWBALL, Material.EGG, Material.WIND_CHARGE);
-            return new ItemStack(m, m == Material.WIND_CHARGE ? 3 : 8);
-        }
-        if (roll < 850) {
-            Material m = pick(Material.COOKED_BEEF, Material.BREAD, Material.GOLDEN_CARROT, Material.BAKED_POTATO, Material.GOLDEN_APPLE);
-            return new ItemStack(m, m == Material.GOLDEN_APPLE ? 1 : 4);
-        }
-        if (roll < 880) {
-            Material m = pick(Material.ENDER_PEARL, Material.TNT, Material.LAVA_BUCKET, Material.FIRE_CHARGE);
-            return new ItemStack(m, m == Material.TNT ? 2 : 1);
-        }
-        if (roll < 900) return potion();
-        // now and then anything at all: a surprise, but never a weapon
-        if (roll < 960) return new ItemStack(EVERYTHING.get(rnd.nextInt(EVERYTHING.size())));
-        if (roll < 985) {
-            Material m = pick(Material.WOODEN_SWORD, Material.WOODEN_SWORD, Material.STONE_SWORD, Material.STONE_SWORD, Material.STONE_AXE, Material.BOW, Material.CROSSBOW,
-                    Material.SHIELD, Material.STICK, Material.IRON_SWORD, Material.TRIDENT);
-            return m == Material.STICK ? knockbackStick() : new ItemStack(m);
-        }
-        return new ItemStack(pick(Material.LEATHER_HELMET, Material.LEATHER_CHESTPLATE, Material.LEATHER_LEGGINGS, Material.LEATHER_BOOTS,
-                Material.CHAINMAIL_HELMET, Material.CHAINMAIL_CHESTPLATE, Material.CHAINMAIL_LEGGINGS, Material.CHAINMAIL_BOOTS, Material.IRON_CHESTPLATE));
-    }
-
-    private ItemStack potion() {
-        ItemStack potion = new ItemStack(rnd.nextBoolean() ? Material.SPLASH_POTION : Material.POTION);
-        PotionMeta pm = (PotionMeta) potion.getItemMeta();
-        PotionType[] types = {PotionType.SWIFTNESS, PotionType.LEAPING, PotionType.HEALING, PotionType.REGENERATION, PotionType.STRENGTH, PotionType.SLOW_FALLING};
-        pm.setBasePotionType(types[rnd.nextInt(types.length)]);
-        potion.setItemMeta(pm);
-        return potion;
-    }
-
-    /** The famous knockback stick. */
-    private ItemStack knockbackStick() {
-        ItemStack stick = new ItemStack(Material.STICK);
-        var meta = stick.getItemMeta();
-        meta.addEnchant(Enchantment.KNOCKBACK, 2, true);
-        stick.setItemMeta(meta);
-        return stick;
-    }
-
-    /** The loot of a loot modifier: weapons and armour are the point of it. */
-    private ItemStack fightingItem() {
-        int roll = rnd.nextInt(100);
-        // better loot skips most of the plain blocks and food
-        if (modifier == Modifier.BETTER_LOOT && roll < 40) roll = 30 + rnd.nextInt(70);
-        if (roll < 30) {
-            Material[] blocks = {Material.OAK_PLANKS, Material.COBBLESTONE, Material.WHITE_WOOL, Material.SANDSTONE, Material.STONE_BRICKS,
-                    Material.GLASS, Material.END_STONE, Material.TERRACOTTA, Material.SLIME_BLOCK, Material.SCAFFOLDING, Material.LADDER, Material.COBWEB};
-            Material m = blocks[rnd.nextInt(blocks.length)];
-            int n = m == Material.COBWEB || m == Material.SLIME_BLOCK ? 2 : m == Material.SCAFFOLDING || m == Material.LADDER ? 8 : 16;
-            return new ItemStack(m, n);
-        }
-        if (roll < 45) {
-            Material[] weapons = modifier == Modifier.BETTER_LOOT
-                    ? new Material[]{Material.IRON_SWORD, Material.DIAMOND_SWORD, Material.IRON_AXE, Material.BOW, Material.CROSSBOW, Material.TRIDENT, Material.SHIELD}
-                    : new Material[]{Material.WOODEN_SWORD, Material.STONE_SWORD, Material.IRON_SWORD, Material.STONE_AXE, Material.BOW, Material.CROSSBOW, Material.TRIDENT, Material.SHIELD, Material.FISHING_ROD};
-            Material m = weapons[rnd.nextInt(weapons.length)];
-            return new ItemStack(m);
-        }
-        if (roll < 55) {
-            Material[] throwables = {Material.ARROW, Material.SNOWBALL, Material.EGG, Material.WIND_CHARGE};
-            Material m = throwables[rnd.nextInt(throwables.length)];
-            return new ItemStack(m, m == Material.WIND_CHARGE ? 3 : 8);
-        }
-        if (roll < 65) {
-            Material[] armour = modifier == Modifier.BETTER_LOOT
-                    ? new Material[]{Material.DIAMOND_HELMET, Material.IRON_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS, Material.IRON_HELMET}
-                    : new Material[]{Material.CHAINMAIL_HELMET, Material.IRON_CHESTPLATE, Material.CHAINMAIL_LEGGINGS, Material.IRON_BOOTS, Material.LEATHER_CHESTPLATE};
-            return new ItemStack(armour[rnd.nextInt(armour.length)]);
-        }
-        if (roll < 75) {
-            Material[] food = {Material.GOLDEN_APPLE, Material.COOKED_BEEF, Material.BREAD, Material.GOLDEN_CARROT};
-            Material m = food[rnd.nextInt(food.length)];
-            return new ItemStack(m, m == Material.GOLDEN_APPLE ? 1 : 4);
-        }
-        if (roll < 85) {
-            Material[] tricks = {Material.ENDER_PEARL, Material.TNT, Material.FLINT_AND_STEEL, Material.WATER_BUCKET, Material.LAVA_BUCKET, Material.FIRE_CHARGE};
-            Material m = tricks[rnd.nextInt(tricks.length)];
-            return new ItemStack(m, m == Material.TNT ? 2 : 1);
-        }
-        if (roll < 93) return potion();
-        return knockbackStick();
-    }
-
-    /**
-     * Every round of items: always one block and one random thing, one piece each (no stacks of 16 or 32).
-     * The random thing is something other than a plain block when the roll allows it.
-     */
-    /** One thing: a block to build with, or a random item. */
-    private void giveItem(Player p, boolean blockTurn) {
-        if (blockTurn) {
-            ItemStack block = new ItemStack(BLOCKS.get(rnd.nextInt(BLOCKS.size())));
-            if (!p.getInventory().addItem(block).isEmpty()) {
-                p.sendActionBar(Text.mm(Lang.t(p, "pl.full")));
-                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.8f);
-                return;
+    private void tick() {
+        if (!sweeps.isEmpty() && !sweeps.peek().step()) sweeps.poll();
+        if (phase != Phase.PLAYING) return;
+        now++;
+        powers.tick();
+        if (phase != Phase.PLAYING) return;
+        if (collapsing) crumble();
+        if (modifier == PlModifier.FADING) fade();
+        for (Player p : living()) {
+            Fighter f = fighter(p);
+            if (f == null || !f.alive) continue;
+            if (--f.wait <= 0) deliver(p, f, null);
+            if (now % 2 == 0) {
+                p.setExp(Math.max(0f, Math.min(1f, 1f - f.wait / (float) f.period)));
+                p.setLevel(f.sparks);
             }
-            p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6f, 1.4f);
-            return;
+            if (now % 5 == 0) hud(p, f);
+            if (modifier == PlModifier.DOUBLE_JUMP && !p.getAllowFlight() && ((Entity) p).isOnGround()) p.setAllowFlight(true);
+            // out over the scenery round the arena: back towards the middle
+            Location l = p.getLocation();
+            double d = Math.hypot(l.getX() - 0.5, l.getZ() - 0.5);
+            if (d > EDGE + 1 && now % 5 == 0) launch(p, new Vector(-l.getX() / d, 0.1, -l.getZ() / d).multiply(0.7));
+            if (l.getY() < VOID_Y) die(p, true);
+            if (phase != Phase.PLAYING) return;
         }
-        // a lucky block now and then (every other time with the Lucky Blocks modifier)
-        if (rnd.nextInt(modifier == Modifier.LUCKY_BLOCKS ? 2 : 12) == 0) {
-            if (!p.getInventory().addItem(luckyBlock(p)).isEmpty()) {
-                p.sendActionBar(Text.mm(Lang.t(p, "pl.full")));
-                return;
+    }
+
+    /** A short line over the hotbar; the choice of the next delivery comes back after it. */
+    void say(Player p, String s) {
+        Fighter f = fighter(p);
+        if (f == null) return;
+        f.flash = s;
+        f.flashUntil = now + 30;
+        hud(p, f);
+    }
+
+    private void hud(Player p, Fighter f) {
+        StringBuilder sb = new StringBuilder();
+        if (now < f.flashUntil) sb.append(f.flash);
+        else {
+            for (PlLoot.Focus o : PlLoot.Focus.values()) {
+                if (!sb.isEmpty()) sb.append("   ");
+                sb.append(o == f.focus ? o.color + "<bold>" + o.icon + " " + t(p, o.cs, o.en) + "</bold>" : "<dark_gray>" + o.icon + " " + t(p, o.cs, o.en)).append("<reset>");
             }
-            p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1.6f);
-            return;
+            sb.append("   <dark_gray>[<white>F<dark_gray>]");
         }
-        // the point is chance: mostly anything at all from the game (useless things too), now and then the game's own
-        // loot (weapons, tools, potions, the modifiers' specials)
-        ItemStack it = rnd.nextInt(10) < 8 ? new ItemStack(EVERYTHING.get(rnd.nextInt(EVERYTHING.size()))) : randomItem(p);
-        for (int i = 0; i < 6 && (BLOCKS.contains(it.getType()) || SHAPES.contains(it.getType())); i++)
-            it = rnd.nextInt(10) < 8 ? new ItemStack(EVERYTHING.get(rnd.nextInt(EVERYTHING.size()))) : randomItem(p);
-        it.setAmount(1);
-        if (!p.getInventory().addItem(it).isEmpty()) {
-            // a dropped item would only fall off the pillar: tell them to make room instead
-            p.sendActionBar(Text.mm(Lang.t(p, "pl.full")));
+        p.sendActionBar(Text.mm(sb.toString()));
+    }
+
+    // ---------------------------------------------------------------- deliveries
+
+    int level(Fighter f) {
+        return f.broken ? Math.max(1, f.level - 1) : f.level;
+    }
+
+    private void nextWait(Fighter f) {
+        f.period = f.broken ? BROKEN_PERIOD : PERIOD[f.level - 1];
+        if (modifier == PlModifier.TURBO) f.period /= 2;
+        f.wait = f.period;
+    }
+
+    private PlLoot.For to(Player p, Fighter f) {
+        return new PlLoot.For(p, f.spot, PlData.get(plugin).of(p)::stars);
+    }
+
+    /** The heart sends something: wool, a spark and one thing of the kind the player asked for. */
+    private void deliver(Player p, Fighter f, PlGear.Rarity atLeast) {
+        if (atLeast == null) {
+            nextWait(f);
+            f.sparks++;
+            f.deliveries++;
+            PlData.get(plugin).count(p, PlData.Mission.SPARKS, 1);
+            // enough wool is enough, it only fills the inventory
+            if (count(p, PlLoot.WOOL[f.spot]) < 192) p.getInventory().addItem(new ItemStack(PlLoot.WOOL[f.spot], 6));
+        }
+        PlGear.Rarity q = PlLoot.roll(rnd, level(f) + (modifier == PlModifier.ARSENAL ? 2 : 0));
+        if (atLeast != null && q.compareTo(atLeast) < 0) q = atLeast;
+        PlLoot.Drop d;
+        if (atLeast == null && modifier == PlModifier.LUCKY_BLOCKS && f.deliveries % 3 == 0) {
+            PlLoot.Lucky k = switch (q) {
+                case COMMON -> PlLoot.Lucky.COMMON;
+                case RARE, EPIC -> rnd.nextInt(3) == 0 ? PlLoot.Lucky.CURSED : PlLoot.Lucky.SUPER;
+                case LEGENDARY -> PlLoot.Lucky.LEGEND;
+            };
+            d = new PlLoot.Drop(t(p, k.cs, k.en), q, k.item(p));
+        } else d = PlLoot.of(rnd, f.focus, q, to(p, f));
+        receive(p, f, d);
+    }
+
+    private static int count(Player p, Material m) {
+        int n = 0;
+        for (ItemStack it : p.getInventory().getContents()) if (it != null && it.getType() == m) n += it.getAmount();
+        return n;
+    }
+
+    /** Puts a thing in the inventory (armour straight on) and says what it was. */
+    private void receive(Player p, Fighter f, PlLoot.Drop d) {
+        boolean full = false;
+        for (ItemStack it : d.items()) full |= !give(p, it);
+        if (full) {
+            // nothing drops into the void: it turns into a spark
+            f.sparks++;
+            f.flash = Lang.t(p, "pl.full");
+            f.flashUntil = now + 50;
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.8f);
             return;
         }
-        p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6f, 1.4f);
+        PlGear.Rarity q = d.rarity();
+        f.flash = "<white>+ " + q.color + d.name();
+        f.flashUntil = now + 45;
+        if (q == PlGear.Rarity.COMMON) p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6f, 1.4f);
+        else if (q == PlGear.Rarity.RARE) p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.9f, 1.5f);
+        else {
+            PlData.get(plugin).count(p, PlData.Mission.EPICS, 1);
+            title(p, "", q.color + "<bold>" + d.name(), 100, 1300, 300);
+            p.playSound(p.getLocation(), q == PlGear.Rarity.EPIC ? Sound.ENTITY_PLAYER_LEVELUP : Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1.4f);
+            world.spawnParticle(q == PlGear.Rarity.EPIC ? Particle.WITCH : Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1.2, 0), 25, 0.4, 0.6, 0.4, 0.2);
+        }
+        hud(p, f);
     }
 
-    // ---------------------------------------------------------------- lucky blocks
-
-    /** The lucky block to place: yellow, glowing in the hand; breaking it (one hit) rolls a surprise, good or bad. */
-    private ItemStack luckyBlock(Player p) {
-        ItemStack it = Items.make(LUCKY, Lang.t(p, "pl.lucky.item"), Lang.lines(p, "pl.lucky.item.lore"));
-        Items.glow(it);
-        return Items.tag(it, "pl_lucky");
+    /** False when it didn't fit. */
+    private boolean give(Player p, ItemStack it) {
+        int s = PlLoot.slot(it);
+        if (s >= 0) {
+            EquipmentSlot slot = new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}[s];
+            ItemStack worn = p.getInventory().getItem(slot);
+            if (worn == null || worn.isEmpty() || PlLoot.tier(worn.getType()) < PlLoot.tier(it.getType())) {
+                p.getInventory().setItem(slot, it);
+                p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_IRON, 0.8f, 1.1f);
+                return true;
+            }
+        }
+        if (it.getType() == Material.SHIELD && p.getInventory().getItemInOffHand().isEmpty()) {
+            p.getInventory().setItemInOffHand(it);
+            return true;
+        }
+        return p.getInventory().addItem(it).isEmpty();
     }
 
-    /** Lucky blocks shimmer, so they stand out among the other blocks. */
-    private void luckySparkle() {
-        if (lucky.isEmpty() || world == null) return;
-        for (long k : List.copyOf(lucky)) {
-            Block b = world.getBlockAt((int) (k >>> 38) - 30000, (int) ((k >>> 26) & 0xFFF) - 2048, (int) (k & 0x3FFFFFF) - 30000);
-            if (b.getType() != LUCKY) {
-                lucky.remove(k);
+    /** F: what comes next. Sneaking F: right now, for sparks. */
+    @EventHandler
+    public void onSwap(PlayerSwapHandItemsEvent e) {
+        Player p = e.getPlayer();
+        if (!inArena(p) || !isPlaying(p)) return;
+        e.setCancelled(true);
+        Fighter f = fighter(p);
+        if (!fighting(p)) return;
+        if (p.isSneaking()) {
+            if (f.sparks < EXPRESS) {
+                say(p, "<red>" + t(p, "Zásilka hned stojí ", "An instant delivery costs ") + EXPRESS + t(p, " jisker.", " sparks."));
+                Sfx.play(p, Sfx.ERROR, 0.6f, 1f);
+                return;
+            }
+            f.sparks -= EXPRESS;
+            deliver(p, f, PlGear.Rarity.RARE);
+            return;
+        }
+        f.focus = f.focus.next();
+        f.flashUntil = 0;
+        p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.4f, 1.4f + f.focus.ordinal() * 0.2f);
+        hud(p, f);
+    }
+
+    // ---------------------------------------------------------------- hearts
+
+    ItemDisplay show(Location at, String model, float scale) {
+        ItemDisplay d = world.spawn(at, ItemDisplay.class, x -> {
+            x.setItemStack(PlPowers.model(model));
+            x.setPersistent(false);
+            x.setBrightness(new Display.Brightness(15, 15));
+            x.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(scale, scale, scale), new Quaternionf()));
+        });
+        props.add(d);
+        return d;
+    }
+
+    private TextDisplay text(Location at, String s) {
+        TextDisplay d = world.spawn(at, TextDisplay.class, x -> {
+            x.text(Text.mm(s));
+            x.setPersistent(false);
+            x.setBillboard(Display.Billboard.CENTER);
+            x.setBrightness(new Display.Brightness(15, 15));
+            x.setBackgroundColor(org.bukkit.Color.fromARGB(90, 10, 6, 20));
+        });
+        props.add(d);
+        return d;
+    }
+
+    private Location heartAt(int spot) {
+        int[] c = PlMaps.heart(spot);
+        return new Location(world, c[0] + 0.5, Y + 1.5, c[1] + 0.5);
+    }
+
+    private float heartSize(Fighter f) {
+        return 0.78f + 0.09f * f.level;
+    }
+
+    private void raiseHeart(Player p, Fighter f) {
+        Location at = heartAt(f.spot);
+        for (int dy = 0; dy < 2; dy++) {
+            Block b = at.getBlock().getRelative(0, dy, 0);
+            change(b).setType(Material.BARRIER, false);
+            hearts.put(PlMaps.key(b.getX(), b.getY(), b.getZ()), f);
+        }
+        f.pedestal = show(at, "pl_pedestal", 1f);
+        f.heartLook = show(at.clone().add(0, 0.95, 0), PlModels.heartId(PlData.get(plugin).of(p).heart.name()), heartSize(f));
+        f.label = text(at.clone().add(0, 1.85, 0), "");
+        f.heartHp = f.heartMax();
+        label(f);
+    }
+
+    private void label(Fighter f) {
+        if (f.label == null || !f.label.isValid()) return;
+        Player p = Bukkit.getPlayer(f.id);
+        String name = f.color + (p == null ? "?" : Disguise.shown(p));
+        if (f.broken || !f.heart) {
+            f.label.text(Text.mm(name + "\n<dark_gray>✖"));
+            return;
+        }
+        int full = (int) Math.ceil(f.heartHp / f.heartMax() * 8);
+        f.label.text(Text.mm(name + "\n<yellow>" + "★".repeat(f.level) + "<dark_gray>" + "☆".repeat(5 - f.level) + (f.heartHp < f.heartMax() ? "\n<red>" + "▮".repeat(full) + "<dark_gray>" + "▮".repeat(8 - full) : "")));
+    }
+
+    /** The owner's right click: the next level for sparks, and a delivery at once. */
+    private void upgrade(Player p, Fighter f) {
+        if (now - f.clickedAt < 6) return;
+        f.clickedAt = now;
+        String no = f.broken ? t(p, "Rozbité srdce už vylepšit nejde.", "A broken heart can't be upgraded.") : !f.heart ? t(p, "Srdce už zhasla.", "The hearts have gone out.")
+                : f.level >= 5 ? t(p, "Srdce je na maximu. Jiskry utratíš přes Shift + F.", "The heart is at its best. Spend sparks with Sneak + F.")
+                : f.sparks < COST[f.level - 1] ? t(p, "Na další úroveň potřebuješ ", "The next level costs ") + COST[f.level - 1] + t(p, " jisker, máš ", " sparks, you have ") + f.sparks + "." : null;
+        if (no != null) {
+            Text.msg(p, "<red>" + no);
+            Sfx.play(p, Sfx.ERROR, 0.6f, 1f);
+            return;
+        }
+        f.sparks -= COST[f.level - 1];
+        raise(p, f);
+        PlData.get(plugin).count(p, PlData.Mission.UPGRADES, 1);
+    }
+
+    private void raise(Player p, Fighter f) {
+        f.level++;
+        f.heartHp = f.heartMax();
+        Location at = heartAt(f.spot).add(0, 1, 0);
+        if (f.heartLook != null && f.heartLook.isValid()) {
+            Transformation was = f.heartLook.getTransformation();
+            float s = heartSize(f);
+            f.heartLook.setInterpolationDelay(0);
+            f.heartLook.setInterpolationDuration(6);
+            f.heartLook.setTransformation(new Transformation(was.getTranslation(), was.getLeftRotation(), new Vector3f(s, s, s), was.getRightRotation()));
+        }
+        label(f);
+        world.spawnParticle(Particle.HEART, at, 12, 0.6, 0.6, 0.6, 0);
+        world.spawnParticle(Particle.END_ROD, at, 25, 0.2, 0.2, 0.2, 0.12);
+        world.playSound(at, Sound.BLOCK_BEACON_POWER_SELECT, 1f, 1f + f.level * 0.15f);
+        title(p, "<red>❤ <yellow>" + "★".repeat(f.level) + "<dark_gray>" + "☆".repeat(5 - f.level), "<gray>" + t(p, "Zásilky každých ", "Deliveries every ") + "<white>" + PERIOD[f.level - 1] / (modifier == PlModifier.TURBO ? 40 : 20) + " s<gray>, " + t(p, "vzácnější věci", "rarer things"), 100, 1700, 300);
+        f.wait = Math.min(f.wait, 10);
+    }
+
+    /** A rival's hit on a heart. */
+    private void strikeHeart(Player p, Fighter own) {
+        Fighter by = fighter(p);
+        if (by == null || own.broken || now - by.clickedAt < 5) return;
+        by.clickedAt = now;
+        if (!own.heart) {
+            say(p, "<gray>" + t(p, "Srdce už zhasla.", "The hearts have gone out."));
+            return;
+        }
+        PlGear g = PlGear.of(p.getInventory().getItemInMainHand());
+        damageHeart(p, own, g == PlGear.HAMMER || g == PlGear.HEARTBLADE ? 2 : 1);
+    }
+
+    private void damageHeart(Player p, Fighter own, int n) {
+        if (own.broken || !own.heart || !own.alive) return;
+        say(p, "<red>❤ <white>" + Math.max(0, (int) Math.ceil(own.heartHp - n)) + "<gray>/" + own.heartMax());
+        powers.uncloak(p);
+        fighter(p).safeUntil = 0;
+        own.heartHp -= n;
+        own.heartHitAt = now;
+        Location at = heartAt(own.spot).add(0, 1, 0);
+        world.playSound(at, Sound.BLOCK_AMETHYST_BLOCK_HIT, 1f, 0.7f + (float) (own.heartHp / own.heartMax()) * 0.8f);
+        world.spawnParticle(Particle.BLOCK, at, 12, 0.3, 0.3, 0.3, 0, Material.REDSTONE_BLOCK.createBlockData());
+        Player owner = Bukkit.getPlayer(own.id);
+        if (owner != null && now - own.heartCalledAt > 80) {
+            own.heartCalledAt = now;
+            title(owner, "<red>❤", "<red>" + t(owner, "Někdo ti rozbíjí srdce!", "Someone is breaking your heart!"), 0, 1400, 300);
+            owner.playSound(owner.getLocation(), Sound.BLOCK_BELL_USE, 1f, 1.5f);
+        }
+        if (own.heartHp > 0) {
+            label(own);
+            return;
+        }
+        shatter(own);
+        Fighter by = fighter(p);
+        by.hearts++;
+        by.sparks += 5;
+        PlData.get(plugin).count(p, PlData.Mission.HEARTS, 1);
+        PlData.get(plugin).count(p, PlData.Mission.SPARKS, 5);
+        Sfx.play(p, Sfx.KILL);
+        for (Player o : online()) o.sendMessage(Text.mm("<red>❤ <white>" + Disguise.shown(p) + "</white> <gray>" + t(o, "rozbil srdce hráče", "broke the heart of") + " <white>" + (owner == null ? "?" : Disguise.shown(owner))));
+        if (owner != null) title(owner, "<red><bold>" + t(owner, "SRDCE ROZBITO", "HEART BROKEN"), "<gray>" + t(owner, "Další pád je poslední!", "The next fall is the last one!"), 100, 2400, 400);
+    }
+
+    private void shatter(Fighter f) {
+        f.heart = false;
+        f.broken = true;
+        Location at = heartAt(f.spot).add(0, 1, 0);
+        if (f.heartLook != null && f.heartLook.isValid()) f.heartLook.setItemStack(PlPowers.model("pl_heart_broken"));
+        label(f);
+        world.playSound(at, Sound.BLOCK_GLASS_BREAK, 1.2f, 0.6f);
+        world.playSound(at, Sound.ENTITY_WITHER_BREAK_BLOCK, 0.4f, 1.6f);
+        world.spawnParticle(Particle.BLOCK, at, 60, 0.4, 0.5, 0.4, 0, Material.REDSTONE_BLOCK.createBlockData());
+    }
+
+    void blastHearts(Location at, double r, Player by, int n) {
+        for (Fighter f : List.copyOf(players.values())) if (!f.id.equals(by.getUniqueId()) && f.heartLook != null && heartAt(f.spot).add(0, 0.5, 0).distanceSquared(at) < r * r) damageHeart(by, f, n);
+    }
+
+    // ---------------------------------------------------------------- the well and the lucky blocks
+
+    private void well() {
+        if (nexus == null || !nexus.isValid()) return;
+        if (well < WELL_MAX && elapsed >= wellNext) {
+            well++;
+            wellNext = elapsed + 8;
+        }
+        if (well > 0) for (Player p : living()) {
+            Location l = p.getLocation();
+            if (Math.abs(l.getX() - 0.5) > 2.4 || Math.abs(l.getZ() - 0.5) > 2.4 || l.getY() < Y || l.getY() > Y + 4) continue;
+            Fighter f = fighter(p);
+            f.sparks += well;
+            PlData.get(plugin).count(p, PlData.Mission.SPARKS, well);
+            f.flash = "<yellow>✦ " + well + " " + t(p, "jisker ze studny", "sparks from the well");
+            f.flashUntil = now + 40;
+            world.playSound(l, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.2f);
+            world.spawnParticle(Particle.WAX_ON, new Location(world, 0.5, Y + 3, 0.5), 25, 0.5, 0.6, 0.5, 1);
+            well = 0;
+            wellNext = elapsed + 8;
+            break;
+        }
+        wellText.text(Text.mm("<yellow>✦ <white>" + well + "<gray>/" + WELL_MAX));
+        if (well > 0) world.spawnParticle(Particle.END_ROD, new Location(world, 0.5, Y + 3, 0.5), well, 0.4, 0.5, 0.4, 0.02);
+    }
+
+    private void growLucky(int i) {
+        int[] c = PlMaps.islet(i);
+        Block b = world.getBlockAt(c[0], Y + 1, c[1]);
+        if (!b.getType().isAir() || !b.getRelative(0, -1, 0).getType().isSolid()) {
+            // someone built there or the islet is gone: another try later
+            isletAt[i] = elapsed + 15;
+            return;
+        }
+        int roll = rnd.nextInt(100);
+        putLucky(b, roll < 8 ? PlLoot.Lucky.CURSED : roll < 28 ? PlLoot.Lucky.SUPER : PlLoot.Lucky.COMMON, i);
+    }
+
+    private void putLucky(Block b, PlLoot.Lucky kind, int islet) {
+        change(b).setType(Material.BARRIER, false);
+        Location at = b.getLocation().add(0.5, 0.5, 0.5);
+        lucky.put(PlMaps.key(b.getX(), b.getY(), b.getZ()), new Luck(kind, show(at, kind.model, 1f), islet));
+        world.playSound(at, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 0.8f, 1.4f);
+        world.spawnParticle(Particle.WAX_ON, at, 10, 0.5, 0.5, 0.5, 0.5);
+    }
+
+    /** A crate on a parachute brings a legendary lucky block to the middle. */
+    private void crate() {
+        for (int i = 0; i < 20; i++) {
+            double a = rnd.nextDouble() * Math.PI * 2;
+            Block b = world.getBlockAt((int) Math.round(Math.cos(a) * 4), Y + 1, (int) Math.round(Math.sin(a) * 4));
+            if (!b.getType().isAir() || !b.getRelative(0, -1, 0).getType().isSolid()) continue;
+            Location land = b.getLocation().add(0.5, 0.5, 0.5);
+            ItemDisplay d = show(land.clone().add(0, 28, 0), "pl_crate", 1f);
+            d.setTeleportDuration(4);
+            for (Player p : online()) {
+                Text.msg(p, "<gold>" + t(p, "Doprostřed padá bedna s legendárním lucky blockem!", "A crate with a legendary lucky block is coming down in the middle!"));
+                p.playSound(p.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.8f, 0.7f);
+            }
+            drop(d, land, b, 28);
+            return;
+        }
+    }
+
+    private void drop(ItemDisplay d, Location land, Block b, double high) {
+        if (!d.isValid()) return;
+        if (high > 0) {
+            d.teleport(land.clone().add(0, high, 0));
+            world.spawnParticle(Particle.CAMPFIRE_SIGNAL_SMOKE, d.getLocation(), 0, 0, 0.05, 0, 1);
+            powers.later(4, () -> drop(d, land, b, high - 1.1));
+            return;
+        }
+        d.remove();
+        world.playSound(land, Sound.BLOCK_WOOD_BREAK, 1f, 0.8f);
+        world.spawnParticle(Particle.BLOCK, land, 40, 0.5, 0.4, 0.5, 0, Material.OAK_PLANKS.createBlockData());
+        if (b.getType().isAir() && b.getRelative(0, -1, 0).getType().isSolid()) putLucky(b, PlLoot.Lucky.LEGEND, -1);
+    }
+
+    private void open(Player p, Block b, Luck l) {
+        lucky.remove(PlMaps.key(b.getX(), b.getY(), b.getZ()));
+        l.look.remove();
+        change(b).setType(Material.AIR, false);
+        if (l.islet >= 0) isletAt[l.islet] = elapsed + (modifier == PlModifier.LUCKY_BLOCKS ? 20 : 40);
+        Fighter f = fighter(p);
+        f.lucky++;
+        f.sparks++;
+        PlData.get(plugin).count(p, PlData.Mission.LUCKY, 1);
+        PlData.get(plugin).count(p, PlData.Mission.SPARKS, 1);
+        Location at = b.getLocation().add(0.5, 0.5, 0.5);
+        world.spawnParticle(Particle.BLOCK, at, 30, 0.3, 0.3, 0.3, 0, Material.GOLD_BLOCK.createBlockData());
+        world.playSound(at, Sound.ENTITY_ITEM_BREAK, 0.8f, 1.3f);
+        if (rnd.nextInt(100) < l.kind.bad) {
+            String what = unlucky(p, f, at);
+            // the cursed one means it
+            if (l.kind == PlLoot.Lucky.CURSED && fighting(p)) what += " + " + unlucky(p, f, at);
+            if (!fighting(p)) return;
+            title(p, Lang.t(p, "pl.lucky.bad"), "<gray>" + what, 100, 1700, 300);
+            world.spawnParticle(Particle.ANGRY_VILLAGER, at, 8, 0.4, 0.4, 0.4, 0);
+            world.spawnParticle(Particle.LARGE_SMOKE, at, 15, 0.3, 0.3, 0.3, 0.02);
+            world.playSound(at, Sound.ENTITY_VILLAGER_NO, 1f, 0.8f);
+            return;
+        }
+        PlGear.Rarity q = switch (l.kind) {
+            case COMMON -> PlLoot.roll(rnd, 3);
+            case SUPER -> rnd.nextInt(100) < 35 ? PlGear.Rarity.RARE : rnd.nextInt(100) < 75 ? PlGear.Rarity.EPIC : PlGear.Rarity.LEGENDARY;
+            case LEGEND, CURSED -> PlGear.Rarity.LEGENDARY;
+        };
+        int roll = rnd.nextInt(100);
+        boolean big = l.kind == PlLoot.Lucky.LEGEND || l.kind == PlLoot.Lucky.CURSED;
+        String what;
+        if (roll < 12 && f.heart && f.level < 5) {
+            raise(p, f);
+            what = "<red>❤ " + t(p, "Úroveň srdce zdarma", "A free heart level");
+        } else if (roll < 26 && !big) {
+            int n = 3 + q.ordinal() * 3;
+            f.sparks += n;
+            PlData.get(plugin).count(p, PlData.Mission.SPARKS, n);
+            what = "<yellow>✦ " + n + " " + t(p, "jisker", "sparks");
+        } else {
+            // in the fight a weapon is the best present
+            PlLoot.Focus focus = big || roll < 62 ? PlLoot.Focus.FIGHT : roll < 82 ? PlLoot.Focus.TRICK : PlLoot.Focus.BUILD;
+            PlLoot.Drop d = PlLoot.of(rnd, focus, q, to(p, f));
+            receive(p, f, d);
+            what = q.color + d.name();
+        }
+        title(p, Lang.t(p, "pl.lucky.good"), what, 100, 1700, 300);
+        world.spawnParticle(Particle.TOTEM_OF_UNDYING, at, big ? 90 : 40, 0.4, 0.5, 0.4, 0.35);
+        world.playSound(at, big ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.4f);
+    }
+
+    /** One bit of bad luck; says what it was. */
+    private String unlucky(Player p, Fighter f, Location at) {
+        switch (rnd.nextInt(9)) {
+            case 0 -> {
+                world.spawn(at, TNTPrimed.class, x -> x.setFuseTicks(40));
+                return t(p, "Uteč, TNT!", "Run, TNT!");
+            }
+            case 1 -> {
+                world.strikeLightningEffect(p.getLocation());
+                p.damage(4);
+                return t(p, "Trefil tě blesk", "Struck by lightning");
+            }
+            case 2 -> {
+                p.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, 50, 2, true, true));
+                return t(p, "Letíš do nebe", "Up you go");
+            }
+            case 3 -> {
+                Block feet = p.getLocation().getBlock();
+                if (feet.getType().isAir()) place(feet, Material.COBWEB.createBlockData());
+                return t(p, "Zamotal ses do pavučiny", "Caught in a cobweb");
+            }
+            case 4 -> {
+                Location top = p.getLocation().add(0, 7, 0);
+                world.spawn(top, FallingBlock.class, fb -> {
+                    fb.setBlockData(Material.ANVIL.createBlockData());
+                    fb.setHurtEntities(true);
+                    fb.setDamagePerBlock(1f);
+                    fb.setMaxDamage(6);
+                    fb.setDropItem(false);
+                    fb.setCancelDrop(true);
+                });
+                return t(p, "Pozor na hlavu!", "Mind your head!");
+            }
+            case 5 -> {
+                p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 60, 0, true, true));
+                p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 140, 0, true, true));
+                return t(p, "Točí se ti hlava", "Your head is spinning");
+            }
+            case 6 -> {
+                boolean giant = rnd.nextBoolean();
+                attribute(p, Attribute.SCALE, "pl_size", giant ? 0.8 : -0.45, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
+                powers.later(240, () -> attribute(p, Attribute.SCALE, "pl_size", 0, null));
+                return giant ? t(p, "Na 12 sekund je z tebe obr, trefí tě každý", "A giant for 12 seconds, hard to miss") : t(p, "Na 12 sekund jsi trpaslík", "A dwarf for 12 seconds");
+            }
+            case 7 -> {
+                int n = (f.sparks + 1) / 2;
+                f.sparks -= n;
+                return t(p, "Přišel jsi o jiskry: ", "Sparks lost: ") + n;
+            }
+            default -> {
+                List<Player> o = rivals(p);
+                if (o.isEmpty()) return t(p, "Nic v něm nebylo", "It was empty");
+                Player with = o.get(rnd.nextInt(o.size()));
+                Location a = p.getLocation(), b = with.getLocation();
+                if (b.getY() < Y - 6) return t(p, "Nic v něm nebylo", "It was empty");
+                p.teleport(b);
+                with.teleport(a);
+                p.setFallDistance(0);
+                with.setFallDistance(0);
+                title(with, "", "<light_purple>" + t(with, "Lucky block tě s někým prohodil!", "A lucky block swapped you with someone!"), 100, 1500, 300);
+                for (Location l : new Location[]{a, b}) world.playSound(l, Sound.ENTITY_ENDERMAN_TELEPORT, 0.8f, 1f);
+                return t(p, "Prohodil sis místo s hráčem ", "You traded places with ") + Disguise.shown(with);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- the collapse
+
+    /** From now on the map falls apart from the edge; hearts go out, so every fall is the last. */
+    private void collapse() {
+        collapsing = true;
+        List<int[]> all = new ArrayList<>();
+        Map<int[], Double> far = new HashMap<>();
+        for (int x = -EDGE - 1; x <= EDGE + 1; x++) for (int z = -EDGE - 1; z <= EDGE + 1; z++) {
+            double d = Math.hypot(x, z);
+            // the last stones in the middle stay for good
+            if (d > EDGE + 1.5 || d < 2.4) continue;
+            int[] c = {x, z};
+            all.add(c);
+            far.put(c, Math.max(2.5, d + rnd.nextDouble(-1.1, 1.1)));
+        }
+        all.sort(Comparator.comparingDouble((int[] c) -> far.get(c)).reversed());
+        columns = all;
+        reach = all.stream().mapToDouble(far::get).toArray();
+        column = 0;
+        for (Fighter f : players.values()) {
+            f.heart = false;
+            label(f);
+        }
+        for (Player p : online()) {
+            title(p, Lang.t(p, "pl.border"), Lang.t(p, "pl.border.sub"), 200, 3000, 500);
+            p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.5f, 1.5f);
+        }
+    }
+
+    /** How far from the middle the map still stands. */
+    private double edge() {
+        double s = elapsed - collapseAt() + now % 20 / 20.0;
+        return s < TO_MIDDLE ? EDGE - (EDGE - 6.8) * s / TO_MIDDLE : s < TO_MIDDLE + 25 ? 6.8 : Math.max(2.4, 6.8 - 4.4 * (s - TO_MIDDLE - 25) / TO_LAST);
+    }
+
+    private void crumble() {
+        double edge = edge();
+        int n = 0;
+        while (column < columns.size() && reach[column] > edge && n++ < 60) {
+            int[] c = columns.get(column++);
+            Block top = null;
+            for (int y = BUILD_TOP + 2; y >= VOID_Y; y--) {
+                Block b = world.getBlockAt(c[0], y, c[1]);
+                if (b.getType().isAir()) continue;
+                long k = PlMaps.key(c[0], y, c[1]);
+                Luck l = lucky.remove(k);
+                if (l != null) l.look.remove();
+                if (hearts.remove(k) instanceof Fighter f && f.heartLook != null) {
+                    f.heartLook.remove();
+                    f.pedestal.remove();
+                    f.label.remove();
+                    f.heartLook = null;
+                }
+                if (top == null && b.getType() != Material.BARRIER) top = b;
+                BlockData was = b.getBlockData();
+                boolean falls = b == top && column % 4 == 0;
+                change(b).setType(Material.AIR, false);
+                placed.remove(k);
+                if (falls) {
+                    FallingBlock fb = world.spawn(b.getLocation().add(0.5, 0, 0.5), FallingBlock.class, x -> {
+                        x.setBlockData(was);
+                        x.setDropItem(false);
+                        x.setCancelDrop(true);
+                        x.setHurtEntities(false);
+                        x.setPersistent(false);
+                    });
+                    props.add(fb);
+                    powers.later(45, () -> { fb.remove(); props.remove(fb); });
+                }
+            }
+            if (top != null && column % 6 == 0) world.playSound(top.getLocation(), Sound.BLOCK_GRAVEL_BREAK, 1f, 0.6f);
+        }
+        // what goes next smokes and trembles
+        if (now % 4 == 0) for (int i = 0; i < 6; i++) {
+            int k = column + rnd.nextInt(45);
+            if (k >= columns.size() || reach[k] < edge - 2.2) continue;
+            int[] c = columns.get(k);
+            Block b = world.getHighestBlockAt(c[0], c[1]);
+            if (b.getY() > VOID_Y) world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, c[0] + 0.5, b.getY() + 1.1, c[1] + 0.5, 0, 0, 0.05, 0, 0.6);
+        }
+    }
+
+    // ---------------------------------------------------------------- modifiers
+
+    void attribute(Player p, Attribute what, String name, double by, AttributeModifier.Operation op) {
+        var a = p.getAttribute(what);
+        if (a == null) return;
+        NamespacedKey key = new NamespacedKey("rlgmng", name);
+        a.removeModifier(key);
+        // (transient: never saved with the player, so nothing can stay on them after the round)
+        if (op != null) a.addTransientModifier(new AttributeModifier(key, by, op));
+    }
+
+    private void modify(Player p) {
+        switch (modifier) {
+            case MOON_GRAVITY -> {
+                attribute(p, Attribute.GRAVITY, "pl_mod", -0.6, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
+                attribute(p, Attribute.JUMP_STRENGTH, "pl_mod", 0.05, AttributeModifier.Operation.ADD_NUMBER);
+                attribute(p, Attribute.SAFE_FALL_DISTANCE, "pl_mod", 12, AttributeModifier.Operation.ADD_NUMBER);
+            }
+            case GLASS_CANNON -> attribute(p, Attribute.MAX_HEALTH, "pl_mod", -10, AttributeModifier.Operation.ADD_NUMBER);
+            case DOUBLE_JUMP -> attribute(p, Attribute.SAFE_FALL_DISTANCE, "pl_mod", 3, AttributeModifier.Operation.ADD_NUMBER);
+            default -> {}
+        }
+    }
+
+    /** Takes everything the round did to a player off them. */
+    private void unmodify(Player p) {
+        for (Attribute a : new Attribute[]{Attribute.GRAVITY, Attribute.JUMP_STRENGTH, Attribute.SAFE_FALL_DISTANCE, Attribute.MAX_HEALTH}) attribute(p, a, "pl_mod", 0, null);
+        attribute(p, Attribute.SCALE, "pl_size", 0, null);
+        p.setGlowing(false);
+        powers.uncloak(p);
+    }
+
+    private void modifierSecond() {
+        switch (modifier) {
+            case WIND_STORM -> {
+                int s = elapsed % 25;
+                if (elapsed < 20) return;
+                if (s == 21) {
+                    wind = rnd.nextDouble() * Math.PI * 2;
+                    for (Player p : online()) title(p, "<aqua>" + arrow(p), "<white>" + t(p, "Blíží se poryv, schovej se za blok!", "A gust is coming, hide behind a block!"), 100, 3200, 200);
+                }
+                if (s >= 21) for (Player p : living()) {
+                    p.playSound(p.getLocation(), Sound.ITEM_ELYTRA_FLYING, 0.25f, 1.2f + (s - 21) * 0.15f);
+                    p.spawnParticle(Particle.CLOUD, p.getLocation().add(-Math.cos(wind) * 5, 2, -Math.sin(wind) * 5), 0, Math.cos(wind), 0, Math.sin(wind), 0.8);
+                }
+                if (s == 0) for (Player p : living()) {
+                    p.stopSound(Sound.ITEM_ELYTRA_FLYING);
+                    for (int i = 0; i < 12; i++)
+                        p.spawnParticle(Particle.CLOUD, p.getLocation().add(-Math.cos(wind) * 4 + rnd.nextDouble(-2, 2), rnd.nextDouble(0.2, 2.5), -Math.sin(wind) * 4 + rnd.nextDouble(-2, 2)), 0, Math.cos(wind), 0, Math.sin(wind), 1.1);
+                    p.playSound(p.getLocation(), Sound.ENTITY_BREEZE_WIND_BURST, 1f, 0.8f);
+                    if (sheltered(p) || fighter(p).safeUntil > System.currentTimeMillis()) continue;
+                    double k = p.isSneaking() ? 0.65 : 1.3;
+                    launch(p, new Vector(Math.cos(wind) * k, 0.34, Math.sin(wind) * k));
+                }
+            }
+            case CAROUSEL -> {
+                int s = elapsed % 40;
+                if (s >= 37) for (Player p : living()) {
+                    title(p, "<light_purple>" + (40 - s), "<white>" + t(p, "Všichni si vymění místa", "Everyone trades places"), 0, 1100, 0);
+                    p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 0.8f + (s - 37) * 0.3f);
+                }
+                if (s == 0) {
+                    // whoever is falling right now falls on
+                    List<Player> l = new ArrayList<>(living().stream().filter(p -> p.getLocation().getY() > Y - 3).toList());
+                    if (l.size() < 2) return;
+                    Collections.shuffle(l, rnd);
+                    List<Location> at = new ArrayList<>(l.stream().map(Player::getLocation).toList());
+                    Collections.rotate(at, 1);
+                    for (int i = 0; i < l.size(); i++) {
+                        l.get(i).teleport(at.get(i));
+                        l.get(i).setFallDistance(0);
+                        l.get(i).playSound(at.get(i), Sound.ENTITY_ENDERMAN_TELEPORT, 0.8f, 1.2f);
+                    }
+                }
+            }
+            case BOUNTY -> {
+                Player lead = leader();
+                for (Player p : living()) p.setGlowing(p.equals(lead));
+            }
+            default -> {}
+        }
+    }
+
+    /** Who has beaten the most rivals so far; nobody before the first one falls. */
+    private Player leader() {
+        return living().stream().filter(p -> fighter(p).kills + fighter(p).knocks > 0)
+                .max(Comparator.comparingInt((Player p) -> fighter(p).kills * 2 + fighter(p).knocks).thenComparingInt(p -> fighter(p).hearts).thenComparingInt(p -> fighter(p).level)).orElse(null);
+    }
+
+    /** Which way the wind blows, as the player looks. */
+    private String arrow(Player p) {
+        double to = Math.toDegrees(wind) - 90 - p.getLocation().getYaw();
+        return new String[]{"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"}[Math.floorMod((int) Math.round(to / 45), 8)];
+    }
+
+    private boolean sheltered(Player p) {
+        Vector from = new Vector(-Math.cos(wind), 0, -Math.sin(wind));
+        return world.rayTraceBlocks(p.getLocation().add(0, 0.5, 0), from, 3.5, org.bukkit.FluidCollisionMode.NEVER, true) != null
+                || world.rayTraceBlocks(p.getEyeLocation(), from, 3.5, org.bukkit.FluidCollisionMode.NEVER, true) != null;
+    }
+
+    private void fade() {
+        // (the oldest are first)
+        var it = placed.entrySet().iterator();
+        List<Block> gone = new ArrayList<>();
+        while (it.hasNext()) {
+            var e = it.next();
+            int age = now - e.getValue();
+            if (age < 180) break;
+            Block b = world.getBlockAt(PlMaps.x(e.getKey()), PlMaps.y(e.getKey()), PlMaps.z(e.getKey()));
+            if (age < 240) {
+                if (now % 15 == 0) world.spawnParticle(Particle.WHITE_ASH, b.getLocation().add(0.5, 1.1, 0.5), 6, 0.3, 0.1, 0.3, 0);
                 continue;
             }
-            world.spawnParticle(org.bukkit.Particle.WAX_ON, b.getLocation().add(0.5, 0.5, 0.5), 6, 0.4, 0.4, 0.4, 0.5);
+            it.remove();
+            gone.add(b);
         }
-    }
-
-    /** What a broken lucky block does: about two in three good, the rest a (mostly funny) trap. */
-    private void openLucky(Player p, Location at) {
-        int roll = rnd.nextInt(100);
-        String what;
-        boolean good = true;
-        if (roll < 12) {
-            Material[] gear = {Material.DIAMOND_SWORD, Material.IRON_SWORD, Material.DIAMOND_CHESTPLATE, Material.IRON_CHESTPLATE, Material.DIAMOND_HELMET, Material.IRON_LEGGINGS, Material.DIAMOND_BOOTS, Material.IRON_AXE};
-            ItemStack it = new ItemStack(gear[rnd.nextInt(gear.length)]);
-            enchant(it);
-            give(p, it);
-            what = "gear";
-        } else if (roll < 20) {
-            ItemStack bow = new ItemStack(Material.BOW);
-            enchant(bow);
-            give(p, bow, new ItemStack(Material.ARROW, 8));
-            what = "bow";
-        } else if (roll < 28) {
-            give(p, new ItemStack(Material.GOLDEN_APPLE, 2));
-            what = "apples";
-        } else if (roll < 35) {
-            give(p, new ItemStack(Material.ENDER_PEARL, 2));
-            what = "pearls";
-        } else if (roll < 41) {
-            give(p, knockbackStick());
-            what = "stick";
-        } else if (roll < 48) {
-            give(p, new ItemStack(BLOCKS.get(rnd.nextInt(BLOCKS.size())), 24), new ItemStack(Material.LADDER, 6));
-            what = "blocks";
-        } else if (roll < 54) {
-            give(p, potion(), potion());
-            what = "potions";
-        } else if (roll < 60) {
-            give(p, new ItemStack(Material.WIND_CHARGE, 4));
-            what = "wind";
-        } else if (roll < 65) {
-            give(p, new ItemStack(Material.TNT, 3), new ItemStack(Material.FLINT_AND_STEEL));
-            what = "tnt_gift";
-        } else if (roll < 70) {
-            // three random things from the whole game: maybe treasure, maybe a flower pot
-            for (int i = 0; i < 3; i++) give(p, new ItemStack(EVERYTHING.get(rnd.nextInt(EVERYTHING.size()))));
-            what = "junk";
-        } else {
-            good = false;
-            int bad = rnd.nextInt(6);
-            switch (bad) {
-                case 0 -> {
-                    world.spawn(at, TNTPrimed.class, t -> t.setFuseTicks(40));
-                    what = "tnt";
-                }
-                case 1 -> {
-                    world.strikeLightningEffect(p.getLocation());
-                    p.damage(4);
-                    what = "lightning";
-                }
-                case 2 -> {
-                    p.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, 50, 1, true, true));
-                    what = "levitation";
-                }
-                case 3 -> {
-                    Block feet = p.getLocation().getBlock();
-                    if (feet.getType().isAir()) {
-                        change(feet);
-                        feet.setType(Material.COBWEB, false);
-                    }
-                    what = "web";
-                }
-                case 4 -> {
-                    Location top = p.getLocation().add(0, 6, 0);
-                    if (top.getBlock().getType().isAir()) world.spawn(top, org.bukkit.entity.FallingBlock.class, fb -> {
-                        fb.setBlockData(Material.ANVIL.createBlockData());
-                        fb.setHurtEntities(true);
-                        fb.setDamagePerBlock(1f);
-                        fb.setMaxDamage(6);
-                        fb.setDropItem(false);
-                    });
-                    what = "anvil";
-                }
-                default -> {
-                    p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 60, 0, true, true));
-                    p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 120, 0, true, true));
-                    what = "dizzy";
-                }
-            }
+        for (Block b : gone) {
+            world.spawnParticle(Particle.POOF, b.getLocation().add(0.5, 0.5, 0.5), 3, 0.2, 0.2, 0.2, 0.01);
+            change(b).setType(Material.AIR, false);
         }
-        p.showTitle(Title.title(Text.mm(Lang.t(p, good ? "pl.lucky.good" : "pl.lucky.bad")), Text.mm(Lang.t(p, "pl.lucky." + what)),
-                Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1500), Duration.ofMillis(300))));
-        if (good) {
-            world.spawnParticle(org.bukkit.Particle.TOTEM_OF_UNDYING, at, 40, 0.4, 0.5, 0.4, 0.3);
-            world.playSound(at, Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.4f);
-        } else {
-            world.spawnParticle(org.bukkit.Particle.ANGRY_VILLAGER, at, 8, 0.4, 0.4, 0.4, 0);
-            world.spawnParticle(org.bukkit.Particle.LARGE_SMOKE, at, 15, 0.3, 0.3, 0.3, 0.02);
-            world.playSound(at, Sound.ENTITY_VILLAGER_NO, 1f, 0.8f);
-        }
-    }
-
-    /** Into the inventory; what doesn't fit drops at the player's feet (they just broke the block next to them). */
-    private void give(Player p, ItemStack... items) {
-        for (ItemStack left : p.getInventory().addItem(items).values()) p.getWorld().dropItem(p.getLocation(), left);
-    }
-
-    // ---------------------------------------------------------------- modifiers and events
-
-    /** Refreshed every second, so they last the whole round. */
-    private void modifierEffects(Player p) {
-        PotionEffectType type = switch (modifier) {
-            case HIGH_JUMP, MOON_GRAVITY -> PotionEffectType.JUMP_BOOST;
-            case SPEED -> PotionEffectType.SPEED;
-            default -> null;
-        };
-        if (type != null) p.addPotionEffect(new PotionEffect(type, 60, modifier == Modifier.SPEED ? 1 : 2, true, false));
-        if (modifier == Modifier.MOON_GRAVITY) p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 60, 0, true, false));
-        if (modifier == Modifier.DOUBLE_JUMP && p.getGameMode() == GameMode.SURVIVAL && ((org.bukkit.entity.Entity) p).isOnGround()) p.setAllowFlight(true);
+        if (!gone.isEmpty()) world.playSound(gone.get(0).getLocation(), Sound.BLOCK_CANDLE_EXTINGUISH, 0.8f, 0.8f);
     }
 
     @EventHandler
-    public void onDoubleJump(org.bukkit.event.player.PlayerToggleFlightEvent e) {
+    public void onDoubleJump(PlayerToggleFlightEvent e) {
         Player p = e.getPlayer();
-        if (!inArena(p) || !fighting(p) || modifier != Modifier.DOUBLE_JUMP || p.getGameMode() != GameMode.SURVIVAL) return;
+        if (!inArena(p) || !fighting(p) || modifier != PlModifier.DOUBLE_JUMP || p.getGameMode() != GameMode.SURVIVAL) return;
         e.setCancelled(true);
         p.setFlying(false);
         p.setAllowFlight(false);
-        p.setVelocity(p.getLocation().getDirection().setY(0).normalize().multiply(0.6).setY(0.85));
-        p.setFallDistance(0);
+        Vector v = p.getLocation().getDirection().setY(0);
+        launch(p, (v.lengthSquared() < 1.0E-4 ? new Vector() : v.normalize().multiply(0.6)).setY(0.85));
         p.playSound(p.getLocation(), Sound.ENTITY_BAT_TAKEOFF, 0.6f, 1.4f);
-        world.spawnParticle(org.bukkit.Particle.CLOUD, p.getLocation(), 10, 0.3, 0.1, 0.3, 0.02);
+        world.spawnParticle(Particle.CLOUD, p.getLocation(), 10, 0.3, 0.1, 0.3, 0.02);
     }
 
-    private void event(Event ev) {
-        List<Player> living = online().stream().filter(p -> alive.contains(p.getUniqueId())).toList();
-        for (Player p : online()) {
-            p.showTitle(Title.title(Text.mm("<gold><bold>" + Lang.t(p, "pl.ev." + ev.name().toLowerCase())), Text.mm(Lang.t(p, "pl.ev." + ev.name().toLowerCase() + ".desc")),
-                    Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2200), Duration.ofMillis(400))));
-            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.8f);
-        }
-        switch (ev) {
-            case PUNCH_BOW -> {
-                for (Player p : living) {
-                    ItemStack bow = new ItemStack(Material.BOW);
-                    var meta = bow.getItemMeta();
-                    meta.addEnchant(Enchantment.PUNCH, 2, true);
-                    meta.addEnchant(Enchantment.INFINITY, 1, true);
-                    meta.displayName(Text.mm("<!italic>" + Lang.t(p, "pl.punchbow")));
-                    bow.setItemMeta(meta);
-                    p.getInventory().addItem(eu.theredline.core.Items.tag(bow, "pl_punch"), new ItemStack(Material.ARROW));
-                }
-                // taken away again after five seconds
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    for (Player p : online()) for (ItemStack it : p.getInventory().getContents())
-                        if (it != null && "pl_punch".equals(eu.theredline.core.Items.tag(it))) p.getInventory().remove(it);
-                }, 100L);
-            }
-            case LUCKY_DROP -> {
-                for (Player p : living) {
-                    Material[] lucky = {Material.DIAMOND_SWORD, Material.DIAMOND_CHESTPLATE, Material.GOLDEN_APPLE, Material.ENDER_PEARL, Material.BOW, Material.IRON_AXE};
-                    ItemStack it = new ItemStack(lucky[rnd.nextInt(lucky.length)], 1);
-                    enchant(it);
-                    p.getInventory().addItem(it);
-                }
-            }
-            case TNT_RAIN -> {
-                for (Player p : living) for (int i = 0; i < 2; i++) {
-                    Location at = p.getLocation().add(rnd.nextDouble(-2, 2), 7 + i * 2, rnd.nextDouble(-2, 2));
-                    world.spawn(at, TNTPrimed.class, t -> t.setFuseTicks(50));
-                }
-            }
-            case SWAP -> {
-                List<Location> spots = new ArrayList<>(living.stream().map(Player::getLocation).toList());
-                Collections.rotate(spots, 1 + (living.size() > 2 ? rnd.nextInt(living.size() - 1) : 0));
-                for (int i = 0; i < living.size(); i++) {
-                    living.get(i).teleport(spots.get(i));
-                    living.get(i).setFallDistance(0);
-                }
-            }
-            case SNOWBALL_STORM -> { for (Player p : living) p.getInventory().addItem(new ItemStack(Material.SNOWBALL, 16)); }
-            case LEVITATION -> { for (Player p : living) p.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, 50, 0, true, true)); }
-            case PEARL_PARTY -> { for (Player p : living) p.getInventory().addItem(new ItemStack(Material.ENDER_PEARL, 3)); }
-            case GOLDEN_HOUR -> {
-                for (Player p : living) {
-                    p.getInventory().addItem(new ItemStack(Material.GOLDEN_APPLE, 2));
-                    p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 100, 1, true, true));
-                }
-            }
-        }
+    @EventHandler(ignoreCancelled = true)
+    public void onRegain(EntityRegainHealthEvent e) {
+        if (modifier == PlModifier.VAMPIRE && e.getEntity() instanceof Player p && inArena(p) && fighting(p)
+                && (e.getRegainReason() == EntityRegainHealthEvent.RegainReason.SATIATED || e.getRegainReason() == EntityRegainHealthEvent.RegainReason.REGEN)) e.setCancelled(true);
     }
 
-    // ---------------------------------------------------------------- round
+    // ---------------------------------------------------------------- the round
 
     private Location top(int i) {
-        int[] c = pillar(i);
+        int[] c = PlMaps.pillar(i);
         float yaw = (float) Math.toDegrees(Math.atan2(c[0], -c[1]));
         return new Location(world, c[0] + 0.5, Y + 1, c[1] + 0.5, yaw, 0);
     }
 
-    /** The cage floats above the pillar top with a floor; when it opens the players drop onto their pillar. */
+    /** The cage floats above the island with a floor; when it opens the players drop onto their island. */
     private List<int[]> cage(int i) {
-        int[] c = pillar(i);
+        int[] c = PlMaps.pillar(i);
         int b = Y + eu.theredline.core.Cages.LIFT;
         List<int[]> l = new ArrayList<>();
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
@@ -971,128 +1394,213 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     }
 
     private void startGame() {
-        List<Player> ps = new ArrayList<>(queued().stream().sorted(eu.theredline.core.Vip.QUEUE).limit(PILLARS).toList());
+        List<Player> ps = new ArrayList<>(queued().stream().sorted(Vip.QUEUE).limit(capacity()).toList());
         if (ps.isEmpty()) {
             phase = Phase.IDLE;
             return;
         }
-        resetMap();
+        modifier = voted();
+        if (plugin.getConfig().isString("pillars.force-modifier")) {
+            try { modifier = PlModifier.valueOf(plugin.getConfig().getString("pillars.force-modifier").toUpperCase()); } catch (IllegalArgumentException ignored) {}
+        }
+        modVotes.clear();
+        newOffer();
         useMap(votes.winner(Theme.values().length, mapIndex + 1, queue));
         votes.clear();
-        resetBorder();
-        Modifier voted = votedModifier();
-        modVotes.clear();
-        modifier = voted != null ? voted : Modifier.NONE;
-        recent.clear();
-        if (plugin.getConfig().isString("pillars.force-modifier")) {
-            try { modifier = Modifier.valueOf(plugin.getConfig().getString("pillars.force-modifier").toUpperCase()); } catch (IllegalArgumentException ignored) {}
-        }
-        players.clear();
-        alive.clear();
-        kills.clear();
-        lastHit.clear();
+        sweepNow(world);
+        clearRound();
         Collections.shuffle(ps);
         // spread the players out when only a few play
         List<Integer> spots = new ArrayList<>();
         int step = ps.size() <= 3 ? 4 : ps.size() <= 6 ? 2 : 1;
-        for (int i = 0; i < PILLARS; i += step) spots.add(i);
-        for (int i = 0; i < PILLARS && spots.size() < ps.size(); i++) if (!spots.contains(i)) spots.add(i);
+        for (int i = 0; i < capacity(); i += step) spots.add(i);
         phase = Phase.CAGE;
         countdown = CAGE_SECONDS;
-        elapsed = 0;
+        elapsed = now = 0;
+        started = ps.size();
         for (int i = 0; i < ps.size(); i++) {
             Player p = ps.get(i);
-            int spot = spots.get(i);
+            Fighter f = new Fighter(p.getUniqueId(), spots.get(i));
             queue.remove(p.getUniqueId());
             queueBars.values().forEach(p::hideBossBar);
-            players.put(p.getUniqueId(), spot);
-            alive.add(p.getUniqueId());
-            eu.theredline.core.Cages.build(plugin, p, cage(spot), (c, m) -> change(world.getBlockAt(c[0], c[1], c[2])).setType(m, false));
+            players.put(f.id, f);
+            eu.theredline.core.Cages.build(plugin, p, cage(f.spot), (c, m) -> change(world.getBlockAt(c[0], c[1], c[2])).setType(m, false));
             p.closeInventory();
             plugin.cosmetics().stopMorph(p);
-            p.teleport(cageTop(spot));
+            p.teleport(cageTop(f.spot));
             p.getInventory().clear();
             p.setGameMode(GameMode.ADVENTURE);
             // nobody flies or is invulnerable in a round (lobby flight, a win celebration)
             p.setAllowFlight(false);
             p.setFlying(false);
             p.setInvulnerable(false);
-            heal(p);
-            p.showTitle(Title.title(Text.mm("<light_purple>" + eu.theredline.core.PackIcons.title("PILLARS")), Text.mm("<gray>" + theme.name),
-                    Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(800))));
-            Lang.msg(p, "pl.howto");
-            if (modifier != Modifier.NONE) Lang.msg(p, "pl.modifier.msg", Lang.t(p, "pl.mod." + modifier.name().toLowerCase()), Lang.t(p, "pl.mod." + modifier.name().toLowerCase() + ".desc"));
+            refresh(p);
+            raiseHeart(p, f);
+            title(p, "<light_purple>" + eu.theredline.core.PackIcons.title("PILLARS"), "<gray>" + theme.name, 300, 3000, 500);
+            for (String line : Lang.lines(p, "pl.howto")) Text.msg(p, line);
+            if (modifier != PlModifier.NONE) Lang.msg(p, "pl.modifier.msg", modifier.name(p), modifier.desc(p));
         }
+        nexus = show(new Location(world, 0.5, Y + 2.5, 0.5), "pl_nexus", 1f);
+        wellText = text(new Location(world, 0.5, Y + 4.1, 0.5), "<yellow>✦ <white>0<gray>/" + WELL_MAX);
+        well = 0;
+        wellNext = 10;
+        // half of the islets from the start, the rest soon after
+        for (int i = 0; i < isletAt.length; i++) isletAt[i] = i % 2 == 0 ? 4 : 22;
     }
 
     private void release() {
         phase = Phase.PLAYING;
         for (Player p : online()) eu.theredline.core.Cages.release(p);
-        for (int spot : new HashSet<>(players.values()))
-            for (int[] c : cage(spot)) change(world.getBlockAt(c[0], c[1], c[2])).setType(Material.AIR, false);
-        for (Player p : online()) {
-            if (!alive.contains(p.getUniqueId())) continue;
+        for (Fighter f : players.values()) for (int[] c : cage(f.spot)) change(world.getBlockAt(c[0], c[1], c[2])).setType(Material.AIR, false);
+        for (Player p : living()) {
+            Fighter f = fighter(p);
             p.setGameMode(GameMode.SURVIVAL);
             p.setFallDistance(0);
-            softLanding.put(p.getUniqueId(), System.currentTimeMillis() + 6000);
-            modifierEffects(p);
-            giveItem(p, true);
-            p.showTitle(Title.title(Text.mm("<green><bold>" + Lang.t(p, "mg.go")), Component.empty(),
-                    Title.Times.times(Duration.ZERO, Duration.ofSeconds(1), Duration.ofMillis(500))));
-            eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.GAME_START);
+            f.softUntil = System.currentTimeMillis() + SOFT;
+            modify(p);
+            p.setHealth(maxHealth(p));
+            PlData.Kit kit = PlData.get(plugin).of(p).kit;
+            p.getInventory().addItem(new ItemStack(PlLoot.WOOL[f.spot], 16));
+            for (ItemStack it : kit.items(to(p, f))) give(p, it);
+            if (kit == PlData.Kit.SPARKY) f.sparks += 5;
+            if (modifier == PlModifier.ARSENAL) {
+                List<PlGear> epic = java.util.Arrays.stream(PlGear.values()).filter(g -> g.weapon && g.rarity == PlGear.Rarity.EPIC).toList();
+                receive(p, f, to(p, f).gear(epic.get(rnd.nextInt(epic.size()))));
+            }
+            // the first delivery comes quickly
+            nextWait(f);
+            f.wait = 50;
+            title(p, "<green><bold>" + Lang.t(p, "mg.go"), "<gray>" + t(p, "Klávesa <white>F</white> mění, co ti přijde", "Key <white>F</white> changes what you get"), 0, 2200, 500);
+            Sfx.play(p, Sfx.GAME_START);
         }
     }
 
-    private void heal(Player p) {
+    double maxHealth(Player p) {
         var max = p.getAttribute(Attribute.MAX_HEALTH);
-        p.setHealth(max != null ? max.getValue() : 20);
+        return max != null ? max.getValue() : 20;
+    }
+
+    void heal(Player p, double by) {
+        if (fighting(p)) p.setHealth(Math.min(maxHealth(p), p.getHealth() + by));
+    }
+
+    private void refresh(Player p) {
+        for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
+        p.setHealth(maxHealth(p));
         p.setFoodLevel(20);
         p.setSaturation(5);
         p.setExhaustion(0);
         p.setFireTicks(0);
+        p.setFreezeTicks(0);
         p.setFallDistance(0);
         p.setExp(0);
         p.setLevel(0);
-        for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
     }
 
-    private UUID recentAttacker(Player p) {
-        UUID a = lastHit.get(p.getUniqueId());
-        Long at = lastHitAt.get(p.getUniqueId());
-        return a != null && at != null && System.currentTimeMillis() - at < 12_000 ? a : null;
+    /** Whoever knocked this player down, if it was lately and they still fight. */
+    private Player culprit(Fighter f) {
+        Player k = f.lastHit == null || System.currentTimeMillis() - f.lastHitAt > 12_000 ? null : Bukkit.getPlayer(f.lastHit);
+        return k != null && !f.lastHit.equals(f.id) && fighting(k) ? k : null;
     }
 
     private void die(Player p, boolean fell) {
-        if (!alive.remove(p.getUniqueId())) return;
-        UUID killerId = recentAttacker(p);
-        Player killer = killerId == null ? null : Bukkit.getPlayer(killerId);
+        Fighter f = fighter(p);
+        if (f == null || !f.alive) return;
+        if (phase == Phase.PLAYING && f.heart) saved(p, f, fell);
+        else out(p, f, fell);
+    }
+
+    /** The heart is whole: it breaks instead of its owner, who floats back down on their island. */
+    private void saved(Player p, Fighter f, boolean fell) {
+        Player by = culprit(f);
+        boolean wanted = modifier == PlModifier.BOUNTY && p.equals(leader());
+        shatter(f);
+        powers.uncloak(p);
+        int lost = f.sparks / 2;
+        f.sparks -= lost;
+        int level = f.sparks;
+        refresh(p);
+        p.setLevel(level);
+        f.safeUntil = System.currentTimeMillis() + 5000;
+        f.softUntil = System.currentTimeMillis() + 8000;
+        f.lastHit = null;
+        Location at = top(f.spot).add(0, 5, 0);
+        for (int i = 0; i < 14 && !(at.getBlock().isPassable() && at.getBlock().getRelative(0, 1, 0).isPassable()); i++) at.add(0, 1, 0);
+        p.setVelocity(new Vector());
+        p.teleport(at);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 70, 0, true, false));
+        world.spawnParticle(Particle.TOTEM_OF_UNDYING, at, 50, 0.4, 0.8, 0.4, 0.3);
+        p.playSound(at, Sound.ITEM_TOTEM_USE, 0.6f, 1.2f);
+        title(p, "<red>❤ <white>" + t(p, "Srdce tě zachránilo", "Your heart saved you"), "<gray>" + t(p, "Podruhé už ne. Ztraceno jisker: ", "Not a second time. Sparks lost: ") + "<white>" + lost, 100, 2600, 400);
+        if (by != null) {
+            Fighter k = fighter(by);
+            k.knocks++;
+            reward(by, k, f, 2, wanted);
+        }
+        for (Player o : online()) o.sendMessage(Text.mm("<red>❤ <white>" + Disguise.shown(p) + "</white> <gray>"
+                + (by == null ? t(o, "přišel o srdce, zbývá mu poslední život.", "lost their heart and is on the last life.")
+                : t(o, "přišel o srdce, shodil ho", "lost their heart to") + " <white>" + Disguise.shown(by) + "</white><gray>.")));
+    }
+
+    /** What beating a rival brings: sparks, mastery of the weapon, missions. */
+    private void reward(Player by, Fighter k, Fighter beaten, int sparks, boolean wanted) {
+        k.sparks += sparks;
+        PlData data = PlData.get(plugin);
+        data.count(by, PlData.Mission.KILLS, 1);
+        data.count(by, PlData.Mission.SPARKS, sparks);
+        data.mastered(by, beaten.lastGear);
+        Sfx.play(by, Sfx.KILL);
+        if (wanted) {
+            k.sparks += 6;
+            Text.msg(by, "<gold><bold>" + t(by, "Shodil jsi vůdce!", "You took down the leader!") + "</bold> <yellow>+6 ✦");
+            if (k.heart && k.level < 5) raise(by, k);
+        }
+    }
+
+    private void out(Player p, Fighter f, boolean fell) {
+        Player by = culprit(f);
+        boolean wanted = modifier == PlModifier.BOUNTY && p.equals(leader());
+        f.alive = false;
+        f.outAt = elapsed;
+        f.heart = false;
+        if (!f.broken) shatter(f);
+        unmodify(p);
         p.getInventory().clear();
-        heal(p);
+        p.setAllowFlight(false);
+        refresh(p);
         p.setGameMode(GameMode.SPECTATOR);
         p.teleport(new Location(world, 0.5, Y + 12, 0.5, 0, 60));
-        p.showTitle(Title.title(Text.mm(Lang.t(p, "mg.dead")), Text.mm(Lang.t(p, "ttt.spectating")),
-                Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(800))));
-        if (killer != null && !killer.equals(p) && alive.contains(killer.getUniqueId())) {
-            kills.merge(killer.getUniqueId(), 1, Integer::sum);
-            plugin.gameCoins(killer, 6, Lang.t(killer, "reason.kill"));
-            eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.KILL);
-            eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.COIN, 1f, 1f);
-        } else killer = null;
-        int left = alive.size();
+        title(p, Lang.t(p, "mg.dead"), Lang.t(p, "ttt.spectating"), 200, 3000, 800);
+        if (by != null) {
+            Fighter k = fighter(by);
+            k.kills++;
+            reward(by, k, f, 3, wanted);
+            plugin.gameCoins(by, 6, Lang.t(by, "reason.kill"));
+            Sfx.play(by, Sfx.COIN, 1f, 1f);
+        }
+        int left = aliveCount();
         for (Player o : online()) {
-            String msg = killer != null ? Lang.t(o, fell ? "pl.death.fell.by" : "pl.death.by", eu.theredline.core.Disguise.shown(p), eu.theredline.core.Disguise.shown(killer))
-                    : Lang.t(o, fell ? "pl.death.fell" : "pl.death", eu.theredline.core.Disguise.shown(p));
+            String msg = by != null ? Lang.t(o, fell ? "pl.death.fell.by" : "pl.death.by", Disguise.shown(p), Disguise.shown(by)) : Lang.t(o, fell ? "pl.death.fell" : "pl.death", Disguise.shown(p));
             o.sendMessage(Text.mm(msg + " <dark_gray>(" + Lang.t(o, "mg.left", left) + ")"));
         }
-        lastHit.remove(p.getUniqueId());
         checkWin();
     }
 
     private void checkWin() {
         if (phase != Phase.PLAYING && phase != Phase.CAGE) return;
-        List<UUID> left = alive.stream().filter(u -> Bukkit.getPlayer(u) != null).toList();
-        if (left.size() <= 1 && players.size() > 1) endGame(left.isEmpty() ? null : left.get(0));
+        List<UUID> left = players.values().stream().filter(f -> f.alive && Bukkit.getPlayer(f.id) != null).map(f -> f.id).toList();
+        // (who started counts: when one of two leaves, the other has won)
+        if (left.size() <= 1 && started > 1) endGame(left.isEmpty() ? null : left.get(0));
         else if (left.isEmpty()) endGame(null);
+    }
+
+    /** Nobody fell for too long: whoever did the most wins. */
+    private void timeUp() {
+        Comparator<Player> best = Comparator.comparingInt((Player p) -> fighter(p).kills * 2 + fighter(p).knocks).thenComparingInt(p -> fighter(p).hearts)
+                .thenComparingInt(p -> fighter(p).level).thenComparingDouble(Player::getHealth);
+        List<Player> l = new ArrayList<>(living());
+        l.sort(best.reversed());
+        endGame(l.isEmpty() || l.size() > 1 && best.compare(l.get(0), l.get(1)) == 0 ? null : l.get(0).getUniqueId());
     }
 
     private void endGame(UUID winner) {
@@ -1100,22 +1608,19 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         endTimer = 8;
         Player w = winner == null ? null : Bukkit.getPlayer(winner);
         for (Player p : online()) {
+            Fighter f = fighter(p);
             boolean won = p.getUniqueId().equals(winner);
+            unmodify(p);
+            p.sendActionBar(Component.empty());
             String title = w == null ? Lang.t(p, "bw.draw") : won ? Lang.t(p, "bw.victory") : Lang.t(p, "bw.gameover");
-            String sub = w == null ? "" : Lang.t(p, "mg.winner", w.getName());
-            p.showTitle(Title.title(Text.mm(title), Text.mm(sub), Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(5), Duration.ofMillis(800))));
-            if (won) { eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.VICTORY); plugin.victory().winner(p, "pl", mode(), () -> endTimer = 1); }
+            String sub = w == null ? "" : Lang.t(p, "mg.winner", Disguise.shown(w));
+            title(p, title, sub, 300, 5000, 800);
+            if (won) { Sfx.play(p, Sfx.VICTORY); plugin.victory().winner(p, "pl", mode(), () -> endTimer = 1); }
             else p.playSound(p.getLocation(), Sound.ENTITY_WITHER_DEATH, 0.7f, 1f);
             Text.msg(p, "<dark_gray>-----------------------------------");
             Text.msg(p, title + (sub.isEmpty() ? "" : " <gray>- " + sub));
-            Lang.msg(p, "mg.summary", kills.getOrDefault(p.getUniqueId(), 0));
+            pay(p, f, won);
             Text.msg(p, "<dark_gray>-----------------------------------");
-            eu.theredline.core.PlayerData d = plugin.data(p);
-            d.plGames++;
-            d.plKills += kills.getOrDefault(p.getUniqueId(), 0);
-            if (won) d.plWins++;
-            if (won) plugin.reward(p, "pl-win", 20, 80, 25, Lang.t(p, "reason.victory"));
-            else plugin.gameCoins(p, 15, Lang.t(p, "reason.participation"));
             if (won) {
                 p.setGameMode(GameMode.ADVENTURE);
                 p.setAllowFlight(true);
@@ -1126,193 +1631,416 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         plugin.dataStore().markDirty();
     }
 
+    /** What the round was worth: statistics, coins, experience. Once for everyone, also for who leaves after being knocked out. */
+    private void pay(Player p, Fighter f, boolean won) {
+        if (f.paid) return;
+        f.paid = true;
+        eu.theredline.core.PlayerData d = plugin.data(p);
+        d.plGames++;
+        d.plKills += f.kills;
+        if (won) d.plWins++;
+        plugin.dataStore().markDirty();
+        PlData data = PlData.get(plugin);
+        PlData.Stats s = data.of(p);
+        s.rounds++;
+        s.kills += f.kills + f.knocks;
+        s.hearts += f.hearts;
+        s.lucky += f.lucky;
+        if (won) {
+            s.wins++;
+            s.best = Math.max(s.best, ++s.streak);
+        } else s.streak = 0;
+        int time = Math.min(60, (f.outAt < 0 ? elapsed : f.outAt) / 5);
+        int xp = 20 + time + f.kills * 25 + f.knocks * 12 + f.hearts * 20 + f.lucky * 5 + (won ? 80 : 0);
+        Text.msg(p, "<gray>" + t(p, "Shození: ", "Knocked off: ") + "<white>" + (f.kills + f.knocks) + "  <gray>" + t(p, "Srdce: ", "Hearts: ") + "<white>" + f.hearts + "  <gray>Lucky: <white>" + f.lucky);
+        data.addXp(p, xp);
+        Text.msg(p, "<light_purple>+" + xp + " XP  <gray>" + t(p, "úroveň ", "level ") + "<white>" + s.level() + "  " + PlMenus.xpLine(s));
+        data.count(p, PlData.Mission.ROUNDS, 1);
+        if (won) data.count(p, PlData.Mission.WIN, 1);
+        data.changed();
+        if (won) plugin.reward(p, "pl-win", 20, 80, 25, Lang.t(p, "reason.victory"));
+        else plugin.gameCoins(p, 15, Lang.t(p, "reason.participation"));
+    }
+
     private void finish() {
-        modifier = Modifier.NONE;
         for (Player p : online()) {
             p.setFlying(false);
-            p.setInvulnerable(false);
-            p.setAllowFlight(false);
+            free(p);
             plugin.lobby().sendToLobby(p, true);
         }
-        players.clear();
-        alive.clear();
         resetMap();
+        modifier = PlModifier.NONE;
         phase = Phase.IDLE;
     }
 
-    public void leaveGame(Player p) {
-        if (!players.containsKey(p.getUniqueId())) return;
-        if (alive.contains(p.getUniqueId()) && (phase == Phase.PLAYING || phase == Phase.CAGE)) die(p, true);
-        players.remove(p.getUniqueId());
-        alive.remove(p.getUniqueId());
+    private void free(Player p) {
+        unmodify(p);
         p.setInvulnerable(false);
         p.setAllowFlight(false);
+        p.setExp(0);
+        p.setLevel(0);
+    }
+
+    public void leaveGame(Player p) {
+        Fighter f = players.get(p.getUniqueId());
+        if (f == null) return;
+        if (f.alive && (phase == Phase.PLAYING || phase == Phase.CAGE)) out(p, f, true);
+        else if (phase == Phase.PLAYING) pay(p, f, false);
+        players.remove(p.getUniqueId());
+        free(p);
         plugin.lobby().sendToLobby(p, true);
         checkWin();
     }
 
     public void shutdown() {
         for (Player p : online()) {
-            p.setInvulnerable(false);
             p.setFlying(false);
-            p.setAllowFlight(false);
+            free(p);
             p.teleport(plugin.lobby().spawn());
         }
         resetMap();
+        PlData.get(plugin).save();
     }
 
     // ---------------------------------------------------------------- map reset
 
-    private static long key(int x, int y, int z) {
-        return ((long) (x + 30000) << 38) | ((long) (y + 2048) << 26) | (z + 30000);
-    }
-
-    private Block change(Block b) {
-        original.putIfAbsent(key(b.getX(), b.getY(), b.getZ()), b.getBlockData().clone());
+    Block change(Block b) {
+        original.putIfAbsent(PlMaps.key(b.getX(), b.getY(), b.getZ()), b.getBlockData().clone());
         return b;
     }
 
     private void remember(BlockState before) {
-        original.putIfAbsent(key(before.getX(), before.getY(), before.getZ()), before.getBlockData().clone());
+        original.putIfAbsent(PlMaps.key(before.getX(), before.getY(), before.getZ()), before.getBlockData().clone());
+    }
+
+    /** A block put there by a player or a gadget: it can be broken again. */
+    void place(Block b, BlockData d) {
+        change(b).setBlockData(d, false);
+        built(b);
+    }
+
+    private void built(Block b) {
+        long k = PlMaps.key(b.getX(), b.getY(), b.getZ());
+        placed.remove(k);
+        placed.put(k, now);
+    }
+
+    void unplace(Block b) {
+        if (placed.remove(PlMaps.key(b.getX(), b.getY(), b.getZ())) != null) change(b).setType(Material.AIR, false);
+    }
+
+    boolean canPlace(int x, int y, int z) {
+        double d = Math.hypot(x, z);
+        if (y > BUILD_TOP || y < VOID_Y || d > EDGE || collapsing && d > Math.min(EDGE, edge()) - 0.5 && d > 2.3) return false;
+        // the well stays open to everyone
+        return y <= Y || Math.abs(x) > 1 || Math.abs(z) > 1;
+    }
+
+    void breakPlaced(Location at, double r) {
+        int n = (int) Math.ceil(r);
+        for (int dx = -n; dx <= n; dx++) for (int dy = -n; dy <= n; dy++) for (int dz = -n; dz <= n; dz++) {
+            if (dx * dx + dy * dy + dz * dz > r * r) continue;
+            Block b = at.getBlock().getRelative(dx, dy, dz);
+            if (!placed.containsKey(PlMaps.key(b.getX(), b.getY(), b.getZ()))) continue;
+            world.spawnParticle(Particle.BLOCK, b.getLocation().add(0.5, 0.5, 0.5), 4, 0.3, 0.3, 0.3, 0, b.getBlockData());
+            unplace(b);
+        }
+    }
+
+    private void clearRound() {
+        powers.clear();
+        players.clear();
+        placed.clear();
+        lucky.clear();
+        hearts.clear();
+        columns = List.of();
+        reach = new double[0];
+        column = 0;
+        collapsing = false;
+        nexus = null;
+        wellText = null;
+        for (Entity e : props) e.remove();
+        props.clear();
     }
 
     private void resetMap() {
-        lucky.clear();
-        for (World w : worlds.values()) for (Entity e : w.getEntities())
-            if (e instanceof Item || e instanceof TNTPrimed || e instanceof Projectile || e instanceof org.bukkit.entity.FallingBlock || e instanceof org.bukkit.entity.ExperienceOrb) e.remove();
-        for (var e : original.entrySet()) {
-            long k = e.getKey();
-            world.getBlockAt((int) (k >>> 38) - 30000, (int) ((k >>> 26) & 0xFFF) - 2048, (int) (k & 0x3FFFFFF) - 30000).setBlockData(e.getValue(), false);
-        }
+        clearRound();
+        if (world == null) return;
+        for (Entity e : world.getEntities())
+            if (e instanceof Item || e instanceof TNTPrimed || e instanceof Projectile || e instanceof FallingBlock || e instanceof org.bukkit.entity.ExperienceOrb || e instanceof Display) e.remove();
+        original.forEach((k, d) -> world.getBlockAt(PlMaps.x(k), PlMaps.y(k), PlMaps.z(k)).setBlockData(d, false));
         original.clear();
-        resetBorder();
-        sweep(world, theme);
-    }
-
-    /**
-     * After a round the whole map is gone through, a few rows a tick, and every block that isn't what it must be is
-     * put right: whatever got past the record of changes (fire, pistons, things grown or fallen) can't stay.
-     */
-    private void sweep(World w, Theme t) {
-        // the server is stopping: the recorded changes are undone already, no task may be started now
-        if (!plugin.isEnabled()) return;
-        Map<Long, BlockData> want = plan(t);
-        BlockData air = Material.AIR.createBlockData();
-        int[] x = {-PlMaps.R};
-        new org.bukkit.scheduler.BukkitRunnable() {
-            @Override
-            public void run() {
-                if (phase == Phase.PLAYING || phase == Phase.CAGE || x[0] > PlMaps.R) {
-                    cancel();
-                    return;
-                }
-                for (int n = 0; n < 3 && x[0] <= PlMaps.R; n++, x[0]++) for (int z = -PlMaps.R; z <= PlMaps.R; z++) for (int y = PlMaps.MIN_Y; y <= PlMaps.MAX_Y; y++) {
-                    BlockData d = want.getOrDefault(key(x[0], y, z), air);
-                    Block b = w.getBlockAt(x[0], y, z);
-                    if (!b.getBlockData().matches(d)) b.setBlockData(d, false);
-                }
-            }
-        }.runTaskTimer(plugin, 1L, 1L);
-    }
-
-    private void resetBorder() {
-        WorldBorder b = world.getWorldBorder();
-        b.setCenter(0.5, 0.5);
-        b.setSize(BORDER);
-        // slow and gentle: a player caught outside has time to get back in
-        b.setDamageAmount(0.5);
-        b.setDamageBuffer(2);
-        b.setWarningDistance(6);
+        // (when the server is stopping the recorded changes are undone already)
+        if (plugin.isEnabled() && sweeps.stream().noneMatch(s -> s.w.equals(world))) sweeps.add(new Sweep(world, theme));
     }
 
     // ---------------------------------------------------------------- scoreboard
 
     private void sidebar(Player p) {
+        Fighter f = fighter(p);
         List<String> lines = new ArrayList<>();
         if (phase == Phase.CAGE) lines.add("<white>" + Lang.t(p, "mg.sb.start") + " <green>" + countdown + "s");
-        else if (elapsed < SHRINK_AT) lines.add("<white>" + Lang.t(p, "pl.sb.border") + " <green>" + Text.mmss(SHRINK_AT - elapsed));
-        else lines.add("<white>" + Lang.t(p, "mg.ev.end") + " <green>" + Text.mmss(END_AT - elapsed));
+        else if (elapsed < collapseAt()) lines.add("<white>" + Lang.t(p, "pl.sb.border") + " <green>" + Text.mmss(collapseAt() - elapsed));
+        else lines.add("<white>" + Lang.t(p, "mg.ev.end") + " <red>" + Text.mmss(collapseAt() + OVERTIME - elapsed));
         lines.add(" ");
-        lines.add(Lang.t(p, "mg.sb.alive", alive.size()));
-        lines.add(Lang.t(p, "mg.sb.kills", kills.getOrDefault(p.getUniqueId(), 0)));
-        lines.add(Lang.t(p, "pl.sb.modifier", Lang.t(p, "pl.mod." + modifier.name().toLowerCase())));
+        lines.add(Lang.t(p, "mg.sb.alive", aliveCount()));
+        if (f != null) {
+            lines.add("<white>" + t(p, "Shození: ", "Knocked off: ") + "<green>" + (f.kills + f.knocks));
+            if (f.alive) {
+                lines.add("<white>" + t(p, "Jiskry: ", "Sparks: ") + "<yellow>" + f.sparks + " ✦" + (f.heart && f.level < 5 ? "<gray>/" + COST[f.level - 1] : ""));
+                lines.add("<white>" + t(p, "Srdce: ", "Heart: ") + (f.broken ? "<dark_gray>" + t(p, "rozbité", "broken") : !f.heart ? "<gray>" + t(p, "zhaslé", "gone out") : "<red>" + "★".repeat(f.level) + "<dark_gray>" + "☆".repeat(5 - f.level)));
+            }
+        }
+        if (modifier != PlModifier.NONE) lines.add(Lang.t(p, "pl.sb.modifier", modifier.name(p)));
         eu.theredline.core.Boards.gameBoard(p, theme.name + (id > 1 ? " #" + id : ""), "<light_purple><bold>▲ PILLARS", lines);
     }
 
-    // ---------------------------------------------------------------- rules
+    // ---------------------------------------------------------------- hits
 
     private boolean inArena(Entity e) {
         return world != null && e.getWorld().equals(world);
     }
 
-    private boolean fighting(Player p) {
-        return phase == Phase.PLAYING && alive.contains(p.getUniqueId());
+    Fighter fighter(Player p) {
+        return players.get(p.getUniqueId());
     }
 
-    private static boolean outside(Block b) {
-        return b.getY() > BUILD_TOP || Math.abs(b.getX()) > 40 || Math.abs(b.getZ()) > 40;
+    boolean fighting(Player p) {
+        Fighter f = phase == Phase.PLAYING ? players.get(p.getUniqueId()) : null;
+        return f != null && f.alive;
+    }
+
+    /** Can be hit: in the round and not just saved by their heart. */
+    boolean target(Player p) {
+        return fighting(p) && inArena(p) && fighter(p).safeUntil < System.currentTimeMillis();
+    }
+
+    List<Player> rivals(Player p) {
+        return living().stream().filter(o -> !o.equals(p) && target(o)).toList();
+    }
+
+    void mark(Player by, Player to, PlGear gear) {
+        Fighter f = fighter(to);
+        if (f == null || by.equals(to)) return;
+        f.lastHit = by.getUniqueId();
+        f.lastHitAt = System.currentTimeMillis();
+        f.lastGear = gear;
+    }
+
+    /** Damage from a skill. False when it did nothing or knocked them out, so nothing more should happen to them. */
+    boolean hurt(Player by, Player to, double damage, PlGear gear) {
+        if (!fighting(by) || !target(to)) return false;
+        boolean was = skill;
+        PlGear wasGear = skillGear;
+        skill = true;
+        skillGear = gear;
+        try {
+            to.setNoDamageTicks(0);
+            to.damage(damage, by);
+        } finally {
+            skill = was;
+            skillGear = wasGear;
+        }
+        return target(to);
+    }
+
+    void push(Player by, Player to, Vector v, PlGear gear) {
+        if (!target(to)) return;
+        mark(by, to, gear);
+        launch(to, v);
+    }
+
+    void launch(Player p, Vector v) {
+        plugin.antiCheat().exempt(p, 1500);
+        p.setFallDistance(0);
+        p.setVelocity(v);
+    }
+
+    void recharge(Player p, PlGear gear, int ticks) {
+        for (ItemStack it : p.getInventory().getContents()) if (PlGear.of(it) == gear) {
+            p.setCooldown(it, ticks);
+            return;
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH)
-    public void onPlace(BlockPlaceEvent e) {
-        if (!inArena(e.getPlayer())) return;
+    public void onDamage(EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player p) || !inArena(p)) return;
+        if (!fighting(p) || !target(p)) {
+            e.setCancelled(true);
+            return;
+        }
+        Fighter f = fighter(p);
+        Player by = null;
+        if (e instanceof EntityDamageByEntityEvent ed) {
+            // (what balls do is decided where they land)
+            if (ed.getDamager() instanceof org.bukkit.entity.Snowball || ed.getDamager() instanceof org.bukkit.entity.Egg || ed.getDamager() instanceof org.bukkit.entity.Firework) {
+                e.setCancelled(true);
+                return;
+            }
+            by = ed.getDamager() instanceof Player a ? a : ed.getDamager() instanceof Projectile pr && pr.getShooter() instanceof Player s ? s
+                    : ed.getDamager() instanceof TNTPrimed tnt && tnt.getSource() instanceof Player s ? s : null;
+            if (by != null && !by.equals(p)) {
+                if (!fighting(by)) {
+                    e.setCancelled(true);
+                    return;
+                }
+                fighter(by).safeUntil = 0;
+                powers.uncloak(by);
+                PlGear gear = skill ? skillGear : ed.getDamager() instanceof Player ? PlGear.of(by.getInventory().getItemInMainHand()) : null;
+                mark(by, p, gear);
+                if (!skill && gear != null) e.setDamage(powers.hit(by, p, gear, e.getDamage()));
+                if (modifier == PlModifier.GLASS_CANNON) e.setDamage(e.getDamage() * 1.5);
+            } else by = null;
+        }
+        if (e.getCause() == EntityDamageEvent.DamageCause.FALL && System.currentTimeMillis() < f.softUntil) {
+            f.softUntil = 0;
+            e.setCancelled(true);
+            return;
+        }
+        e.setCancelled(false);
+        double real = Math.min(p.getHealth(), e.getFinalDamage());
+        if (by != null && modifier == PlModifier.VAMPIRE) heal(by, real * 0.4);
+        if (p.getHealth() + p.getAbsorptionAmount() - e.getFinalDamage() <= 0 || p.getHealth() - e.getFinalDamage() <= 0) {
+            e.setCancelled(true);
+            die(p, e.getCause() == EntityDamageEvent.DamageCause.FALL || e.getCause() == EntityDamageEvent.DamageCause.VOID);
+        }
+    }
+
+    /** Our thrown things do their own; a snowball or an egg pushes the one it hits like a light punch. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onThrowHit(ProjectileHitEvent e) {
+        if (!inArena(e.getEntity()) || phase != Phase.PLAYING) return;
+        Player hit = e.getHitEntity() instanceof Player h && target(h) ? h : null;
+        if (powers.landed(e.getEntity(), hit) || hit == null) return;
+        if (!(e.getEntity() instanceof org.bukkit.entity.Snowball || e.getEntity() instanceof org.bukkit.entity.Egg)) return;
+        if (!(e.getEntity().getShooter() instanceof Player s) || s.equals(hit) || !fighting(s)) return;
+        Vector dir = e.getEntity().getVelocity().setY(0);
+        if (dir.lengthSquared() < 1.0E-4) return;
+        push(s, hit, hit.getVelocity().add(dir.normalize().multiply(0.5)).setY(0.36), null);
+        hit.playHurtAnimation(0);
+    }
+
+    // ---------------------------------------------------------------- clicks
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInteract(PlayerInteractEvent e) {
         Player p = e.getPlayer();
-        if (!fighting(p) || outside(e.getBlock())) {
+        if (!inArena(p) || !isPlaying(p)) return;
+        if (!fighting(p)) {
+            e.setCancelled(true);
+            return;
+        }
+        Block b = e.getClickedBlock();
+        Long key = b == null ? null : (Long) PlMaps.key(b.getX(), b.getY(), b.getZ());
+        Fighter f = fighter(p), heart = key == null ? null : hearts.get(key);
+        if (e.getAction() == Action.LEFT_CLICK_BLOCK) {
+            Luck l = lucky.get(key);
+            if (l != null) {
+                e.setCancelled(true);
+                open(p, b, l);
+            } else if (heart != null) {
+                e.setCancelled(true);
+                if (heart != f) strikeHeart(p, heart);
+                else say(p, "<yellow>" + t(p, "Pravým klikem srdce vylepšíš.", "Right-click to upgrade your heart."));
+            } else if (powers.hitTurret(p, b)) e.setCancelled(true);
+            return;
+        }
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK && e.getAction() != Action.RIGHT_CLICK_AIR) return;
+        PlGear gear = PlGear.of(e.getItem());
+        if (heart != null && (heart == f || gear == null)) {
+            e.setCancelled(true);
+            if (e.getHand() != EquipmentSlot.HAND) return;
+            if (heart == f) upgrade(p, f);
+            else say(p, "<red>" + t(p, "Cizí srdce: rozbij ho levým klikem!", "A rival's heart: hit it with the left button!"));
+            return;
+        }
+        if (gear == null) return;
+        e.setCancelled(true);
+        ItemStack it = e.getItem();
+        if (p.hasCooldown(it) || !powers.use(p, gear, b, e.getBlockFace())) return;
+        if (gear.cooldown > 0) p.setCooldown(it, (int) Math.round(gear.cooldown * 20));
+        if (gear.weapon) {
+            f.safeUntil = 0;
+            PlData.get(plugin).count(p, PlData.Mission.ABILITIES, 1);
+            return;
+        }
+        PlData.get(plugin).count(p, PlData.Mission.GADGETS, 1);
+        it.setAmount(it.getAmount() - 1);
+        if (e.getHand() != null) p.getInventory().setItem(e.getHand(), it.getAmount() <= 0 ? null : it);
+    }
+
+    // ---------------------------------------------------------------- rules
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onPlace(BlockPlaceEvent e) {
+        Player p = e.getPlayer();
+        if (!inArena(p)) return;
+        Block b = e.getBlock();
+        if (!fighting(p)) {
             if (p.getGameMode() != GameMode.CREATIVE) e.setCancelled(true);
+            return;
+        }
+        if (!canPlace(b.getX(), b.getY(), b.getZ()) || PlGear.of(e.getItemInHand()) != null) {
+            e.setCancelled(true);
             return;
         }
         e.setCancelled(false);
         if (e instanceof BlockMultiPlaceEvent m) m.getReplacedBlockStates().forEach(this::remember);
         else remember(e.getBlockReplacedState());
-        if ("pl_lucky".equals(Items.tag(e.getItemInHand()))) {
-            Block b = e.getBlock();
-            lucky.add(key(b.getX(), b.getY(), b.getZ()));
-            b.getWorld().playSound(b.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 0.8f, 1.4f);
-        }
+        PlLoot.Lucky l = PlLoot.Lucky.of(e.getItemInHand());
+        if (l != null) putLucky(b, l, -1);
+        else built(b);
     }
 
+    /** Only what players put there can be broken: the islands stay the same for everyone. */
     @EventHandler(priority = EventPriority.HIGH)
     public void onBreak(BlockBreakEvent e) {
-        if (!inArena(e.getPlayer())) return;
         Player p = e.getPlayer();
-        if (p.getGameMode() == GameMode.CREATIVE && !isPlaying(p)) return;
-        // the whole map can be broken for its blocks (wood, stone...): the sweep after the round puts it all back
-        if (!fighting(p)) {
+        if (!inArena(p) || p.getGameMode() == GameMode.CREATIVE && !isPlaying(p)) return;
+        Block b = e.getBlock();
+        if (!fighting(p) || !placed.containsKey(PlMaps.key(b.getX(), b.getY(), b.getZ()))) {
             e.setCancelled(true);
             return;
         }
         e.setCancelled(false);
-        Block b = e.getBlock();
+        e.setExpToDrop(0);
         change(b);
-        if (lucky.remove(key(b.getX(), b.getY(), b.getZ()))) {
-            e.setDropItems(false);
-            Location at = b.getLocation().add(0.5, 0.5, 0.5);
-            Bukkit.getScheduler().runTask(plugin, () -> { if (fighting(p)) openLucky(p, at); });
-        }
+        placed.remove(PlMaps.key(b.getX(), b.getY(), b.getZ()));
+        // the block comes back to whoever broke it instead of falling into the void
+        e.setDropItems(false);
+        if (b.getType().isItem() && b.getType() != Material.COBWEB && b.getType() != Material.LIGHT_BLUE_STAINED_GLASS) p.getInventory().addItem(new ItemStack(b.getType()));
     }
 
-    /** A lucky block breaks with one hit (everyone gets to it fast, also without a tool). */
-    @EventHandler(priority = EventPriority.HIGH)
-    public void onLuckyHit(org.bukkit.event.block.BlockDamageEvent e) {
-        Block b = e.getBlock();
-        if (b.getWorld().equals(world) && fighting(e.getPlayer()) && lucky.contains(key(b.getX(), b.getY(), b.getZ()))) e.setInstaBreak(true);
+    private void onlyPlaced(List<Block> l) {
+        l.removeIf(b -> !placed.containsKey(PlMaps.key(b.getX(), b.getY(), b.getZ())));
+        for (Block b : l) {
+            change(b);
+            placed.remove(PlMaps.key(b.getX(), b.getY(), b.getZ()));
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onExplode(EntityExplodeEvent e) {
         if (!inArena(e.getEntity())) return;
-        e.blockList().forEach(this::change);
+        onlyPlaced(e.blockList());
+        e.setYield(0);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onBlockExplode(BlockExplodeEvent e) {
         if (!e.getBlock().getWorld().equals(world)) return;
-        e.blockList().forEach(this::change);
+        onlyPlaced(e.blockList());
+        e.setYield(0);
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onFlow(BlockFromToEvent e) {
-        if (e.getBlock().getWorld().equals(world)) change(e.getToBlock());
+        Block to = e.getToBlock();
+        if (!to.getWorld().equals(world)) return;
+        // the map's own water stands still, and what players pour doesn't run out over the scenery
+        if (phase != Phase.PLAYING || to.getY() < VOID_Y || Math.hypot(to.getX(), to.getZ()) > EDGE) e.setCancelled(true);
+        else change(to);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -1320,80 +2048,41 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
         if (e.getBlock().getWorld().equals(world)) change(e.getBlock());
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityBlock(EntityChangeBlockEvent e) {
-        if (e.getBlock().getWorld().equals(world)) change(e.getBlock());
+        if (!e.getBlock().getWorld().equals(world)) return;
+        if (e.getEntity() instanceof FallingBlock) e.setCancelled(true);
+        else change(e.getBlock());
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onBucket(PlayerBucketEmptyEvent e) {
         if (!inArena(e.getPlayer())) return;
-        if (!fighting(e.getPlayer())) { e.setCancelled(true); return; }
-        change(e.getBlock());
+        Block b = e.getBlock();
+        if (!fighting(e.getPlayer()) || !canPlace(b.getX(), b.getY(), b.getZ())) e.setCancelled(true);
+        else change(b);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
-    public void onDamage(EntityDamageEvent e) {
-        if (!(e.getEntity() instanceof Player p) || !inArena(p)) return;
-        if (!fighting(p)) {
-            e.setCancelled(true);
-            return;
-        }
-        if (e instanceof EntityDamageByEntityEvent ed) {
-            Player attacker = ed.getDamager() instanceof Player a ? a
-                    : ed.getDamager() instanceof Projectile pr && pr.getShooter() instanceof Player s ? s
-                    : ed.getDamager() instanceof TNTPrimed tnt && tnt.getSource() instanceof Player s ? s : null;
-            if (attacker != null && !attacker.equals(p)) {
-                if (!fighting(attacker)) {
-                    e.setCancelled(true);
-                    return;
-                }
-                lastHit.put(p.getUniqueId(), attacker.getUniqueId());
-                lastHitAt.put(p.getUniqueId(), System.currentTimeMillis());
-            }
-        }
-        if (e.getCause() == EntityDamageEvent.DamageCause.FALL) {
-            Long until = softLanding.remove(p.getUniqueId());
-            if (until != null && System.currentTimeMillis() < until) {
-                e.setCancelled(true);
-                return;
-            }
-        }
-        e.setCancelled(false);
-        if (p.getHealth() - e.getFinalDamage() <= 0) {
-            e.setCancelled(true);
-            die(p, e.getCause() == EntityDamageEvent.DamageCause.FALL || e.getCause() == EntityDamageEvent.DamageCause.VOID);
-        }
-    }
-
-    /** A snowball or an egg pushes the one it hits, like a light punch (vanilla no longer knocks players back with them). */
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onThrowHit(org.bukkit.event.entity.ProjectileHitEvent e) {
-        if (!(e.getEntity() instanceof org.bukkit.entity.Snowball || e.getEntity() instanceof org.bukkit.entity.Egg)) return;
-        if (!(e.getHitEntity() instanceof Player p) || !inArena(p) || !fighting(p)) return;
-        if (!(e.getEntity().getShooter() instanceof Player s) || s.equals(p) || !fighting(s)) return;
-        org.bukkit.util.Vector dir = e.getEntity().getVelocity().setY(0);
-        if (dir.lengthSquared() < 1.0E-4) dir = p.getLocation().toVector().subtract(s.getLocation().toVector()).setY(0);
-        if (dir.lengthSquared() < 1.0E-4) return;
-        double strength = 0.5;
-        p.setVelocity(p.getVelocity().add(dir.normalize().multiply(strength)).setY(0.36));
-        p.playHurtAnimation(0);
-        lastHit.put(p.getUniqueId(), s.getUniqueId());
-        lastHitAt.put(p.getUniqueId(), System.currentTimeMillis());
+    public void onFill(PlayerBucketFillEvent e) {
+        if (!inArena(e.getPlayer())) return;
+        Block b = e.getBlock();
+        // only water a player poured, not the map's
+        if (!fighting(e.getPlayer()) || !original.containsKey(PlMaps.key(b.getX(), b.getY(), b.getZ()))) e.setCancelled(true);
     }
 
     @EventHandler
     public void onMove(PlayerMoveEvent e) {
         Player p = e.getPlayer();
-        if (!inArena(p) || e.getTo().getY() > VOID_Y) return;
+        if (!inArena(p) || e.getTo().getY() > VOID_Y || p.getGameMode() == GameMode.CREATIVE) return;
+        Fighter f = fighter(p);
         if (fighting(p)) die(p, true);
-        else if (phase == Phase.CAGE && players.containsKey(p.getUniqueId())) p.teleport(cageTop(players.get(p.getUniqueId())));
-        else p.teleport(new Location(world, 0.5, Y + 12, 0.5));
+        else if (phase == Phase.CAGE && f != null) p.teleport(cageTop(f.spot));
+        else if (p.getGameMode() != GameMode.SPECTATOR || e.getTo().getY() < VOID_Y - 15) p.teleport(new Location(world, 0.5, Y + 12, 0.5));
     }
 
     @EventHandler
     public void onCraft(CraftItemEvent e) {
-        // crafting is part of the game; only those not playing can't
         if (inArena(e.getWhoClicked()) && !(e.getWhoClicked() instanceof Player p && fighting(p))) e.setCancelled(true);
     }
 
@@ -1406,16 +2095,25 @@ public final class Pillars implements Listener, eu.theredline.core.Arena {
     public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
         queue.remove(p.getUniqueId());
+        modVotes.remove(p.getUniqueId());
         queueBars.values().forEach(p::hideBossBar);
-        if (players.containsKey(p.getUniqueId())) {
-            p.setInvulnerable(false);
-            p.setAllowFlight(false);
-            if (alive.contains(p.getUniqueId()) && (phase == Phase.PLAYING || phase == Phase.CAGE)) {
-                alive.remove(p.getUniqueId());
-                for (Player o : online()) if (!o.equals(p)) Lang.msg(o, "mg.quit", eu.theredline.core.Disguise.shown(p));
+        Fighter f = players.get(p.getUniqueId());
+        if (f == null) return;
+        free(p);
+        for (PotionEffect x : p.getActivePotionEffects()) p.removePotionEffect(x.getType());
+        if (f.alive && (phase == Phase.PLAYING || phase == Phase.CAGE)) {
+            // whoever knocked them off the edge a moment ago still gets it
+            Player by = p.getLocation().getY() < Y - 3 ? culprit(f) : null;
+            f.alive = false;
+            if (by != null) {
+                fighter(by).kills++;
+                reward(by, fighter(by), f, 3, false);
+                plugin.gameCoins(by, 6, Lang.t(by, "reason.kill"));
             }
-            players.remove(p.getUniqueId());
-            Bukkit.getScheduler().runTask(plugin, this::checkWin);
-        }
+            if (!f.broken) shatter(f);
+            for (Player o : online()) if (!o.equals(p)) Lang.msg(o, "mg.quit", Disguise.shown(p));
+        } else if (phase == Phase.PLAYING) pay(p, f, false);
+        players.remove(p.getUniqueId());
+        Bukkit.getScheduler().runTask(plugin, this::checkWin);
     }
 }

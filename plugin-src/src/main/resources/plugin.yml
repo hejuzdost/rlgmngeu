@@ -53,7 +53,7 @@ commands:
   pillars:
     description: Pillars (Item Chaos)
     aliases: [itemchaos, pil]
-    usage: /pillars <join|leave>
+    usage: /pillars <join|leave|menu>
   bb:
     description: Build Battle
     aliases: [buildbattle]

@@ -96,7 +96,10 @@ public final class MapVote {
             return;
         }
         Collection<UUID> voters = a.voters();
-        Menu m = new Menu(3, Lang.t(p, "vote.title"));
+        // up to five maps every other slot, more of them in two rows
+        boolean many = names.length > 5;
+        Menu m = new Menu(many ? 4 : 3, Lang.t(p, "vote.title"));
+        int row = (names.length + 1) / 2;
         Material[] icons = a.mapIcons();
         int start = 13 - names.length + 1;
         for (int i = 0; i < names.length; i++) {
@@ -106,7 +109,8 @@ public final class MapVote {
             var item = Items.make(i < icons.length ? icons[i] : Material.MAP, (mine ? "<green>" : "<yellow>") + "<bold>" + names[i],
                     Lang.lines(p, mine ? "vote.lore.mine" : "vote.lore", c));
             if (c > 0) item.setAmount(Math.min(64, c));
-            m.set(start + i * 2, mine ? Items.glow(item) : item, e -> {
+            int slot = !many ? start + i * 2 : row <= 4 ? (i < row ? 10 : 19) + i % row * 2 : (i < row ? 10 : 19) + i % row;
+            m.set(slot, mine ? Items.glow(item) : item, e -> {
                 v.vote(p, map);
                 Sfx.play(p, Sfx.CLICK);
                 int w = weightOf(p);

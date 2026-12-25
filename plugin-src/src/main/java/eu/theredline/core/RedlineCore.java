@@ -997,6 +997,11 @@ public final class RedlineCore extends JavaPlugin {
                             else pillars.leaveQueue(p);
                         }
                     }
+                    case "menu", "postup", "progress", "kit" -> {
+                        if (!(sender instanceof Player p)) break;
+                        if (pillars.isPlaying(p)) Lang.msg(p, "pl.menu.later");
+                        else eu.theredline.core.pl.PlMenus.open(this, p);
+                    }
                     default -> Lang.msg(sender, "pl.usage");
                 }
                 return true;
