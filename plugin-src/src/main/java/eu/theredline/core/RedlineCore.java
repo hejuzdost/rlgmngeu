@@ -97,6 +97,8 @@ public final class RedlineCore extends JavaPlugin {
     private ServerHealth health;
     private EconomyLog economy;
     private WeeklyStats weekly;
+    private StaffActivity staffActivity;
+    private StaffTeam staffTeam;
     private Watch watch;
 
     public static RedlineCore get() {
@@ -210,6 +212,8 @@ public final class RedlineCore extends JavaPlugin {
         health = new ServerHealth(this);
         economy = new EconomyLog(this);
         weekly = new WeeklyStats(this);
+        staffActivity = new StaffActivity(this);
+        staffTeam = new StaffTeam(this);
         watch = new Watch(this);
         tournaments = new Tournaments(this);
         chatRiddle = new ChatRiddle(this);
@@ -238,6 +242,7 @@ public final class RedlineCore extends JavaPlugin {
         afk.start();
         health.start();
         weekly.start();
+        staffActivity.start();
         watch.start();
         perms.start();
         blockLog.start();
@@ -356,6 +361,7 @@ public final class RedlineCore extends JavaPlugin {
         }
         safely("votes", votes, () -> votes.stop());
         safely("weekly", weekly, () -> weekly.save());
+        safely("staffActivity", staffActivity, () -> staffActivity.save());
         safely("health", health, () -> health.cleanStop());
         safely("cosmetics", cosmetics, () -> cosmetics.removeAllMorphs());
         safely("christmas", christmas, () -> christmas.stop());
@@ -483,6 +489,8 @@ public final class RedlineCore extends JavaPlugin {
     public ServerHealth health() { return health; }
     public EconomyLog economy() { return economy; }
     public WeeklyStats weekly() { return weekly; }
+    public StaffActivity staffActivity() { return staffActivity; }
+    public StaffTeam staffTeam() { return staffTeam; }
     public Watch watch() { return watch; }
     public Tournaments tournaments() { return tournaments; }
     private Tournaments tournaments;

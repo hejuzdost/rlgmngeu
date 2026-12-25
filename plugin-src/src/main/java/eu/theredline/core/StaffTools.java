@@ -97,10 +97,11 @@ public final class StaffTools implements Listener {
         return n == null ? u.toString().substring(0, 8) : n;
     }
 
-    private ItemStack head(UUID u, String name, List<String> lore) {
-        ItemStack head = Items.make(Material.PLAYER_HEAD, name, lore);
+    /** {@code title}: the item's name, with colours. */
+    ItemStack head(UUID u, String title, List<String> lore) {
+        ItemStack head = Items.make(Material.PLAYER_HEAD, title, lore);
         SkullMeta sm = (SkullMeta) head.getItemMeta();
-        Heads.owner(sm, Bukkit.getOfflinePlayer(u));
+        Heads.owner(sm, u, name(u));
         head.setItemMeta(sm);
         return head;
     }
@@ -108,6 +109,51 @@ public final class StaffTools implements Listener {
     private String seen(Player viewer, UUID u, PlayerData d) {
         if (Bukkit.getPlayer(u) != null) return Lang.t(viewer, "staff.profile.online");
         return d.lastSeen == 0 ? "?" : dateFmt.format(new Date(d.lastSeen));
+    }
+
+    // ---------------------------------------------------------------- the last 50 who left
+
+    private static final int OFFLINE = 50;
+
+    /** Who was here last and is not any more, newest first: a click opens the profile, a right click (admins) the ranks. */
+    public void offline(Player p) {
+        if (!can(p, Rank.STAFF)) return;
+        // a name can have an older record under another UUID: the one used last counts
+        Map<String, Map.Entry<UUID, PlayerData>> byName = new java.util.HashMap<>();
+        for (Map.Entry<UUID, PlayerData> e : plugin.dataStore().all().entrySet()) {
+            PlayerData d = e.getValue();
+            if (d.lastSeen == 0 || d.name == null || d.name.isEmpty() || Bukkit.getPlayerExact(d.name) != null) continue;
+            byName.merge(d.name.toLowerCase(java.util.Locale.ROOT), e, (a, b) -> a.getValue().lastSeen >= b.getValue().lastSeen ? a : b);
+        }
+        List<Map.Entry<UUID, PlayerData>> list = byName.values().stream()
+                .sorted(java.util.Comparator.comparingLong((Map.Entry<UUID, PlayerData> e) -> -e.getValue().lastSeen)).limit(OFFLINE).toList();
+        boolean admin = Rank.level(p) >= Rank.ADMINISTRATOR;
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.offline.title", list.size()));
+        for (int i = 0; i < list.size(); i++) {
+            UUID u = list.get(i).getKey();
+            PlayerData d = list.get(i).getValue();
+            Rank rank = Rank.of(d.rank) == Rank.DEFAULT ? Rank.timedVip(d) : Rank.of(d.rank);
+            List<String> lore = new ArrayList<>(Lang.lines(p, "admin.offline.lore", rank.display(p), dateFmt.format(new Date(d.lastSeen)), ago(d.lastSeen),
+                    d.playMinutes / 60 + "h " + d.playMinutes % 60 + "m", Text.fmt(d.coins)));
+            if (plugin.punishments().ban(u) != null) lore.add(Lang.t(p, "admin.offline.banned"));
+            lore.add("");
+            lore.addAll(Lang.lines(p, admin ? "admin.offline.click.admin" : "admin.offline.click"));
+            m.set(i, head(u, "<" + rank.color + ">" + d.name, lore), e -> {
+                if (admin && e.isRightClick()) ranks(p, u, () -> offline(p));
+                else profile(p, u, () -> offline(p));
+            });
+        }
+        if (list.isEmpty()) m.set(22, Items.make(Material.GRAY_DYE, Lang.t(p, "admin.offline.empty")));
+        m.set(51, Items.make(Material.RECOVERY_COMPASS, Lang.t(p, "staff.search.name"), Lang.lines(p, "staff.search.lore")), e -> search(p));
+        m.set(53, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> plugin.admin().open(p));
+        m.fill(Material.GRAY_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    /** "3d 4h", "2h 10m", "5m" since then. */
+    private static String ago(long at) {
+        long min = Math.max(0, System.currentTimeMillis() - at) / 60_000, h = min / 60, d = h / 24;
+        return d > 0 ? d + "d " + h % 24 + "h" : h > 0 ? h + "h " + min % 60 + "m" : min + "m";
     }
 
     // ---------------------------------------------------------------- the profile
@@ -168,10 +214,16 @@ public final class StaffTools implements Listener {
             });
             else m.set(24, Items.make(Material.MILK_BUCKET, Lang.t(p, "admin.unmute")), e -> { plugin.punishments().unmute(p, u, name); profile(p, u, back); });
             m.set(25, Items.make(Material.NAME_TAG, Lang.t(p, "admin.rank"), Lang.lines(p, "admin.rank.lore", rank.display(p))), e -> {
-                if (can(p, Rank.ADMINISTRATOR)) ranks(p, u, back);
+                if (can(p, Rank.ADMINISTRATOR)) ranks(p, u, () -> profile(p, u, back));
             });
             m.set(32, Items.make(Material.GOLD_INGOT, Lang.t(p, "admin.reward"), Lang.lines(p, "admin.reward.lore")),
                     e -> { click(p); plugin.staffRewards().menu(p, u, name, null); });
+            if (Rank.level(p) >= Rank.ADMINISTRATOR) {
+                m.set(33, Items.make(Material.DIAMOND, Lang.t(p, "admin.vip"), Lang.lines(p, "admin.vip.lore", plugin.admin().vipStatus(p, d))),
+                        e -> { click(p); plugin.admin().vip(p, u, () -> profile(p, u, back)); });
+                m.set(34, Items.make(Material.ARMOR_STAND, Lang.t(p, "admin.cos"), Lang.lines(p, "admin.cos.lore", d.owned.size(), Cosmetics.collectible().size())),
+                        e -> { click(p); plugin.admin().cosmetics(p, u, () -> profile(p, u, back)); });
+            }
         }
         m.set(40, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> back.run());
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
@@ -185,8 +237,14 @@ public final class StaffTools implements Listener {
         return false;
     }
 
-    private void ranks(Player p, UUID u, Runnable back) {
+    /** The rank of anyone, online or not ({@code back}: the arrow). */
+    void ranks(Player p, UUID u, Runnable back) {
+        if (!can(p, Rank.ADMINISTRATOR)) return;
         PlayerData d = plugin.dataStore().peek(u);
+        if (d == null) {
+            back.run();
+            return;
+        }
         Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.rankmenu.title", name(u)));
         Rank current = Rank.of(d.rank);
         Rank[] all = Rank.values();
@@ -204,7 +262,7 @@ public final class StaffTools implements Listener {
                 ranks(p, u, back);
             });
         }
-        m.set(22, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> profile(p, u, back));
+        m.set(22, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> back.run());
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }

@@ -31,6 +31,12 @@ public final class Heads {
                 .build();
     }
 
+    /** By a name we already know: asking an offline player for theirs reads their file from the disk each time. */
+    static void owner(SkullMeta sm, java.util.UUID id, String name) {
+        if (Bukkit.getPlayer(id) != null || id.version() == 4) owner(sm, Bukkit.getOfflinePlayer(id));
+        else if (name != null && !name.isBlank() && name.length() <= 16) sm.setPlayerProfile(Bukkit.createProfile(id, name));
+    }
+
     static void owner(SkullMeta sm, OfflinePlayer op) {
         if (op == null) return;
         Player online = op.getPlayer();

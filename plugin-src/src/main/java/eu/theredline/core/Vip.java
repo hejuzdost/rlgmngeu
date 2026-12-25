@@ -720,23 +720,58 @@ public final class Vip implements Listener {
             plugin.getLogger().info(by.getName() + " gave " + label + " for " + days + " days to " + name + " (not joined yet: waits for them)");
             return;
         }
+        addDays(by.getName(), id, tier, days, bought);
+        Lang.msg(by, "cmd.rank.vip.done", d.name, label, days, until(d.vipUntil));
+    }
+
+    /** The same for anyone who has played here: whoever is offline finds it when they come back. */
+    public void addDays(String by, UUID id, Rank tier, int days, boolean bought) {
+        Player online = Bukkit.getPlayer(id);
+        PlayerData d = plugin.dataStore().peek(id);
+        if (online != null) {
+            addDays(by, online, tier, days, bought);
+            return;
+        }
+        if (d == null) return;
         long now = System.currentTimeMillis();
         boolean active = Rank.timedVip(d) != Rank.DEFAULT;
+        if (days < 0 && !active) return;
         long base = active && tier.name().equals(d.vipRank) ? d.vipUntil : now;
+        if (base + days * 86_400_000L <= now) {
+            take(by, id);
+            return;
+        }
         d.vipRank = tier.name();
         d.vipUntil = base + days * 86_400_000L;
         plugin.dataStore().markDirty();
         Rank shown = Rank.of(d.rank);
         plugin.perms().sync(id, shown == Rank.DEFAULT ? Rank.timedVip(d) : shown);
-        String rank = "<" + tier.color + "><bold>" + label + "</bold>";
-        plugin.punishments().staff("staff.vip", l -> new Object[]{by.getName(), d.name, rank, "+" + days, until(d.vipUntil)});
+        String rank = "<" + tier.color + "><bold>" + (tier == Rank.VIP_PLUS ? "VIP+" : "VIP") + "</bold>";
+        plugin.punishments().staff("staff.vip", l -> new Object[]{by, d.name, rank, (days > 0 ? "+" : "") + days, until(d.vipUntil)});
         plugin.discord().sync(d);
+        if (days <= 0) return;
         if (bought) webShop.purchased(d.name, List.of(ShopDelivery.vip(tier, days)));
         else {
             plugin.discord().vip(d.name, tier, days, false);
             for (Player o : Bukkit.getOnlinePlayers()) Lang.msg(o, "vip.announce.gift", d.name, rank, days);
         }
-        Lang.msg(by, "cmd.rank.vip.done", d.name, label, days, until(d.vipUntil));
+    }
+
+    /** Ends the timed VIP now, online or not. */
+    public void take(String by, UUID id) {
+        Player online = Bukkit.getPlayer(id);
+        PlayerData d = plugin.dataStore().peek(id);
+        if (online != null) {
+            take(by, online);
+            return;
+        }
+        if (d == null) return;
+        d.vipUntil = 0;
+        d.vipRank = null;
+        plugin.dataStore().markDirty();
+        plugin.perms().sync(id, Rank.of(d.rank));
+        plugin.discord().sync(d);
+        plugin.punishments().staff("staff.vip.removed", l -> new Object[]{by, d.name});
     }
 
     private void savePending(YamlConfiguration y) {

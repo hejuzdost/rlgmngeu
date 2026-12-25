@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
@@ -79,6 +80,7 @@ public final class AdminMenu {
 
         List<Btn> mod = new ArrayList<>();
         mod.add(new Btn(item(p, Material.PLAYER_HEAD, "admin.players.name", "admin.players.lore"), e -> { click(p); players(p); }));
+        mod.add(new Btn(item(p, Material.SKELETON_SKULL, "admin.offline.name", "admin.offline.name.lore"), e -> { click(p); plugin.staffTools().offline(p); }));
         mod.add(new Btn(item(p, Material.RECOVERY_COMPASS, "staff.search.name", "staff.search.lore"), e -> { click(p); plugin.staffTools().search(p); }));
         mod.add(new Btn(item(p, Material.WRITABLE_BOOK, "admin.reports.name", "admin.reports.lore", plugin.reports().open().size()), e -> { click(p); plugin.reports().list(p); }));
         mod.add(new Btn(item(p, Material.IRON_BARS, "admin.puns.name", "admin.puns.lore",
@@ -127,6 +129,7 @@ public final class AdminMenu {
             rows.add(new Object[]{Material.GOLDEN_SWORD, "admin.sec.games", games});
 
             List<Btn> server = new ArrayList<>();
+            server.add(new Btn(item(p, Material.GOLDEN_HELMET, "admin.team.name", "admin.team.name.lore"), e -> { click(p); plugin.staffTeam().open(p); }));
             server.add(new Btn(item(p, Material.COMMAND_BLOCK, "admin.server.name", "admin.server.lore"), e -> { click(p); if (can(p, Rank.ADMINISTRATOR)) server(p); }));
             rows.add(new Object[]{Material.REDSTONE_TORCH, "admin.sec.server", server});
         }
@@ -146,7 +149,8 @@ public final class AdminMenu {
             int base = (r + 1) * 9;
             m.set(base, Items.make((Material) row[0], Lang.t(p, (String) row[1]), Lang.lines(p, row[1] + ".lore")));
             @SuppressWarnings("unchecked") List<Btn> btns = (List<Btn>) row[2];
-            for (int i = 0; i < btns.size() && i < 7; i++) m.set(base + 2 + i, btns.get(i).item(), btns.get(i).action());
+            int first = base + (btns.size() > 7 ? 1 : 2); // a full row starts right beside its name
+            for (int i = 0; i < btns.size() && i < 8; i++) m.set(first + i, btns.get(i).item(), btns.get(i).action());
         }
         m.set((rows.size() + 1) * 9 + 4, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
@@ -250,6 +254,7 @@ public final class AdminMenu {
                     e -> { click(p); player(p, t); });
         }
         m.set(49, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> open(p));
+        m.set(51, item(p, Material.SKELETON_SKULL, "admin.offline.name", "admin.offline.name.lore"), e -> { click(p); plugin.staffTools().offline(p); });
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
@@ -318,10 +323,10 @@ public final class AdminMenu {
                 if (can(p, Rank.ADMINISTRATOR)) ranks(p, t);
             }));
             acc.add(new Btn(item(p, Material.DIAMOND, "admin.vip", "admin.vip.lore", vipStatus(p, d)), e -> {
-                if (can(p, Rank.ADMINISTRATOR)) vip(p, t);
+                if (can(p, Rank.ADMINISTRATOR)) vip(p, t.getUniqueId(), () -> player(p, t));
             }));
             acc.add(new Btn(item(p, Material.ARMOR_STAND, "admin.cos", "admin.cos.lore", d.owned.size(), Cosmetics.collectible().size()), e -> {
-                if (can(p, Rank.ADMINISTRATOR)) cosmetics(p, t);
+                if (can(p, Rank.ADMINISTRATOR)) cosmetics(p, t.getUniqueId(), () -> player(p, t));
             }));
         }
         // the rows' headers: what the buttons beside them are for (a click on the account one opens the profile)
@@ -367,38 +372,30 @@ public final class AdminMenu {
 
     // ---------------------------------------------------------------- cosmetics
 
-    /** The wardrobe categories, with how much of each the player owns. */
-    private void cosmetics(Player p, Player t) {
-        if (!t.isOnline()) {
-            Lang.msg(p, "staff.offline");
-            players(p);
-            return;
-        }
-        PlayerData d = plugin.data(t);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.cos.title", t.getName()));
+    /** The wardrobe categories, with how much of each the player owns (online or not; {@code back}: the arrow). */
+    void cosmetics(Player p, UUID u, Runnable back) {
+        PlayerData d = plugin.dataStore().peek(u);
+        if (d == null || !can(p, Rank.ADMINISTRATOR)) return;
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.cos.title", d.name));
         for (int i = 0; i < Menus.KINDS.length; i++) {
             Cosmetics.Kind k = Menus.KINDS[i];
             List<Cosmetics.Cosmetic> all = Cosmetics.ofKind(k);
             long owned = all.stream().filter(c -> d.owned.contains(c.id())).count();
             m.set(10 + i, Items.make(Menus.KIND_ICONS[i], Lang.t(p, "wardrobe." + k.name().toLowerCase()), Lang.t(p, "admin.cos.cat", owned, all.size())),
-                    e -> { click(p); cosmeticKind(p, t, k); });
+                    e -> { click(p); cosmeticKind(p, u, k, back); });
         }
-        m.set(22, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> player(p, t));
+        m.set(22, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> back.run());
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
 
     /** Every cosmetic of a kind: click gives it (or takes it away). */
-    private void cosmeticKind(Player p, Player t, Cosmetics.Kind kind) {
-        if (!t.isOnline()) {
-            Lang.msg(p, "staff.offline");
-            players(p);
-            return;
-        }
-        PlayerData d = plugin.data(t);
+    private void cosmeticKind(Player p, UUID u, Cosmetics.Kind kind, Runnable back) {
+        PlayerData d = plugin.dataStore().peek(u);
+        if (d == null) return;
         Language l = Lang.of(p);
         List<Cosmetics.Cosmetic> list = Cosmetics.ofKind(kind);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.cos.title", t.getName()));
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.cos.title", d.name));
         int[] grid = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43};
         for (int i = 0; i < Math.min(list.size(), grid.length); i++) {
             Cosmetics.Cosmetic c = list.get(i);
@@ -410,6 +407,7 @@ public final class AdminMenu {
             it.setItemMeta(meta);
             m.set(grid[i], has ? Items.glow(it) : it, e -> {
                 click(p);
+                Player t = Bukkit.getPlayer(u); // null: offline, they find it in the wardrobe next time
                 if (d.owned.contains(c.id())) {
                     d.owned.remove(c.id());
                     // take it off too, if they were wearing it
@@ -421,17 +419,21 @@ public final class AdminMenu {
                     if (c.id().equals(d.gadget)) d.gadget = null;
                     if (c.id().equals(d.cage)) d.cage = null;
                     if (c.id().equals(d.badge)) d.badge = null;
-                    plugin.punishments().staff("staff.cos.take", lg -> new Object[]{p.getName(), t.getName(), c.coloredName(lg)});
+                    plugin.punishments().staff("staff.cos.take", lg -> new Object[]{p.getName(), d.name, c.coloredName(lg)});
                 } else {
                     d.owned.add(c.id());
-                    Lang.msg(t, "admin.cos.gift", c.coloredName(Lang.of(t)), c.rarity().tag(Lang.of(t)));
-                    Sfx.play(t, Sfx.LEVELUP, 0.7f, 1.4f);
-                    plugin.punishments().staff("staff.cos.give", lg -> new Object[]{p.getName(), t.getName(), c.coloredName(lg)});
+                    if (t != null) {
+                        Lang.msg(t, "admin.cos.gift", c.coloredName(Lang.of(t)), c.rarity().tag(Lang.of(t)));
+                        Sfx.play(t, Sfx.LEVELUP, 0.7f, 1.4f);
+                    }
+                    plugin.punishments().staff("staff.cos.give", lg -> new Object[]{p.getName(), d.name, c.coloredName(lg)});
                 }
                 plugin.dataStore().markDirty();
-                plugin.names().refreshTarget(t);
-                if (plugin.lobby().isLobby(t.getWorld()) && !plugin.busy(t)) plugin.lobby().giveLobbyItems(t);
-                cosmeticKind(p, t, kind);
+                if (t != null) {
+                    plugin.names().refreshTarget(t);
+                    if (plugin.lobby().isLobby(t.getWorld()) && !plugin.busy(t)) plugin.lobby().giveLobbyItems(t);
+                }
+                cosmeticKind(p, u, kind, back);
             });
         }
         m.set(48, Items.make(Material.LIME_DYE, Lang.t(p, "admin.cos.all")), e -> {
@@ -440,13 +442,14 @@ public final class AdminMenu {
             for (Cosmetics.Cosmetic c : list) if (d.owned.add(c.id())) added++;
             plugin.dataStore().markDirty();
             if (added > 0) {
-                Lang.msg(t, "admin.cos.giftall", added, Lang.t(t, "wardrobe." + kind.name().toLowerCase()));
+                Player t = Bukkit.getPlayer(u);
+                if (t != null) Lang.msg(t, "admin.cos.giftall", added, Lang.t(t, "wardrobe." + kind.name().toLowerCase()));
                 int n = added;
-                plugin.punishments().staff("staff.cos.all", lg -> new Object[]{p.getName(), t.getName(), n, Lang.t(lg, "wardrobe." + kind.name().toLowerCase())});
+                plugin.punishments().staff("staff.cos.all", lg -> new Object[]{p.getName(), d.name, n, Lang.t(lg, "wardrobe." + kind.name().toLowerCase())});
             }
-            cosmeticKind(p, t, kind);
+            cosmeticKind(p, u, kind, back);
         });
-        m.set(49, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> cosmetics(p, t));
+        m.set(49, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> cosmetics(p, u, back));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
@@ -457,7 +460,7 @@ public final class AdminMenu {
     private final java.util.Map<java.util.UUID, Rank> vipTier = new java.util.HashMap<>();
     private final java.util.Set<java.util.UUID> vipGift = new java.util.HashSet<>();
 
-    private String vipStatus(Player viewer, PlayerData d) {
+    String vipStatus(Player viewer, PlayerData d) {
         Rank perm = Rank.of(d.rank);
         if (perm != Rank.DEFAULT) return Lang.t(viewer, "admin.vip.perm", "<" + perm.color + ">" + Lang.t(viewer, perm.key()));
         Rank timed = Rank.timedVip(d);
@@ -465,33 +468,31 @@ public final class AdminMenu {
         return Lang.t(viewer, "admin.vip.until", "<" + timed.color + ">" + (timed == Rank.VIP_PLUS ? "VIP+" : "VIP"), Vip.until(d.vipUntil), Vip.left(d.vipUntil));
     }
 
-    private void vip(Player p, Player t) {
-        if (!t.isOnline()) {
-            Lang.msg(p, "staff.offline");
-            players(p);
-            return;
-        }
-        PlayerData d = plugin.data(t);
+    /** Online or not ({@code back}: the arrow). */
+    void vip(Player p, UUID u, Runnable back) {
+        PlayerData d = plugin.dataStore().peek(u);
+        if (d == null || !can(p, Rank.ADMINISTRATOR)) return;
         Rank tier = vipTier.getOrDefault(p.getUniqueId(), Rank.VIP);
         boolean bought = !vipGift.contains(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 5, Lang.t(p, "admin.vip.title", t.getName()));
-        m.set(4, head(p, t, "admin.vip.head", vipStatus(p, d)));
+        Menu m = Menu.themed(PackArt.Theme.ADMIN, 5, Lang.t(p, "admin.vip.title", d.name));
+        Rank shown = Rank.of(d.rank) == Rank.DEFAULT ? Rank.timedVip(d) : Rank.of(d.rank);
+        m.set(4, plugin.staffTools().head(u, "<" + shown.color + ">" + d.name, Lang.lines(p, "admin.vip.head", vipStatus(p, d))));
         // what to give
         for (Rank r : new Rank[]{Rank.VIP, Rank.VIP_PLUS}) {
             ItemStack it = Items.make(r == Rank.VIP ? Material.DIAMOND : Material.NETHERITE_INGOT,
                     "<" + r.color + "><bold>" + (r == Rank.VIP ? "VIP" : "VIP+"), Lang.t(p, r == tier ? "admin.vip.selected" : "admin.vip.select"));
-            m.set(r == Rank.VIP ? 11 : 12, r == tier ? Items.glow(it) : it, e -> { click(p); vipTier.put(p.getUniqueId(), r); vip(p, t); });
+            m.set(r == Rank.VIP ? 11 : 12, r == tier ? Items.glow(it) : it, e -> { click(p); vipTier.put(p.getUniqueId(), r); vip(p, u, back); });
         }
         m.set(14, Items.make(bought ? Material.EMERALD : Material.CAKE, Lang.t(p, bought ? "admin.vip.bought" : "admin.vip.gift"), Lang.t(p, "admin.vip.mode.lore")), e -> {
             click(p);
             if (!vipGift.remove(p.getUniqueId())) vipGift.add(p.getUniqueId());
-            vip(p, t);
+            vip(p, u, back);
         });
         m.set(15, Items.make(Material.BARRIER, Lang.t(p, "admin.vip.remove"), Lang.t(p, "admin.vip.remove.lore")), e -> {
             click(p);
             if (Rank.timedVip(d) == Rank.DEFAULT) return;
-            plugin.vip().take(p.getName(), t);
-            vip(p, t);
+            plugin.vip().take(p.getName(), u);
+            vip(p, u, back);
         });
         // how long: left click adds, right click takes away
         int[] days = {1, 3, 7, 14, 30, 90, 365};
@@ -499,11 +500,11 @@ public final class AdminMenu {
             int n = days[i];
             m.set(28 + i, Items.make(Material.CLOCK, Lang.t(p, "admin.vip.days", n), Lang.lines(p, "admin.vip.days.lore", "<" + tier.color + ">" + (tier == Rank.VIP ? "VIP" : "VIP+"))), e -> {
                 click(p);
-                plugin.vip().addDays(p.getName(), t, tier, e.isRightClick() ? -n : n, bought);
-                vip(p, t);
+                plugin.vip().addDays(p.getName(), u, tier, e.isRightClick() ? -n : n, bought);
+                vip(p, u, back);
             });
         }
-        m.set(40, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> player(p, t));
+        m.set(40, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> back.run());
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }

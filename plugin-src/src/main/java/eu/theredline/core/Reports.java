@@ -41,9 +41,15 @@ public final class Reports implements Listener {
         int id;
         UUID reporter, target;
         String reporterName, targetName, reason, world, handledBy, claimedBy, discordMessage, feedback;
-        long time, lastActive;
+        /** How it ended (a language key) and when; reports closed before this was kept have neither. */
+        String result;
+        long time, lastActive, closed;
         boolean open = true;
         final List<String> logs = new ArrayList<>();
+
+        long closedAt() {
+            return closed > 0 ? closed : lastActive;
+        }
     }
 
     private final RedlineCore plugin;
@@ -81,6 +87,8 @@ public final class Reports implements Listener {
             rp.claimedBy = r.getString("claimed-by");
             rp.discordMessage = r.getString("discord-message");
             rp.feedback = r.getString("feedback");
+            rp.result = r.getString("result");
+            rp.closed = r.getLong("closed");
             rp.logs.addAll(r.getStringList("logs"));
             reports.add(rp);
         }
@@ -104,6 +112,8 @@ public final class Reports implements Listener {
             if (r.claimedBy != null) y.set(k + "claimed-by", r.claimedBy);
             if (r.discordMessage != null) y.set(k + "discord-message", r.discordMessage);
             if (r.feedback != null) y.set(k + "feedback", r.feedback);
+            if (r.result != null) y.set(k + "result", r.result);
+            if (r.closed > 0) y.set(k + "closed", r.closed);
             y.set(k + "logs", r.logs);
         }
         try {
@@ -115,6 +125,11 @@ public final class Reports implements Listener {
 
     public List<Report> open() {
         return reports.stream().filter(r -> r.open).toList();
+    }
+
+    /** The finished ones, as many as are still kept. */
+    List<Report> closed() {
+        return reports.stream().filter(r -> !r.open).toList();
     }
 
     private static void click(Player p) {
@@ -306,6 +321,8 @@ public final class Reports implements Listener {
     void closeBy(String name, Report r, String resultKey) {
         r.open = false;
         r.handledBy = name;
+        r.result = resultKey;
+        r.closed = System.currentTimeMillis();
         if (r.reporter != null && Bukkit.getPlayer(r.reporter) == null) r.feedback = resultKey;
         save();
         plugin.weekly().reportDone(name);
@@ -359,9 +376,7 @@ public final class Reports implements Listener {
         preview.add(Lang.t(p, "report.logs.click"));
         m.set(13, Items.make(Material.KNOWLEDGE_BOOK, Lang.t(p, "report.logs"), preview), e -> {
             p.closeInventory();
-            Text.msg(p, "<gold><bold>Report #" + r.id + "</bold> <gray>- " + r.targetName);
-            if (r.logs.isEmpty()) Lang.msg(p, "report.logs.none");
-            for (String line : r.logs) p.sendMessage(Text.mm("<dark_gray>» " + line));
+            printLogs(p, r);
         });
         m.set(11, Items.make(Material.ENDER_PEARL, Lang.t(p, "report.tp")), e -> {
             if (t == null) {
@@ -404,6 +419,13 @@ public final class Reports implements Listener {
         m.set(22, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> list(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
+    }
+
+    /** What was recorded with the report, into the chat. */
+    void printLogs(Player p, Report r) {
+        Text.msg(p, "<gold><bold>Report #" + r.id + "</bold> <gray>- " + r.targetName);
+        if (r.logs.isEmpty()) Lang.msg(p, "report.logs.none");
+        for (String line : r.logs) p.sendMessage(Text.mm("<dark_gray>» " + line));
     }
 
     private void close(Player p, Report r, String resultKey) {

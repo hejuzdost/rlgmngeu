@@ -84,8 +84,21 @@ public final class WeeklyStats implements Listener {
     }
 
     private void add(String by, int what) {
-        if (by == null || NOT_STAFF.contains(by)) return;
+        if (!isPerson(by)) return;
         staff.computeIfAbsent(by, k -> new int[4])[what]++;
+        plugin.staffActivity().add(by, what == REPORTS ? StaffActivity.REPORTS : what == TICKETS ? StaffActivity.TICKETS : StaffActivity.PUNISH);
+    }
+
+    /** A team member, not the server itself. */
+    static boolean isPerson(String by) {
+        return by != null && !NOT_STAFF.contains(by);
+    }
+
+    /** Name -> punishments, reports, tickets, minutes on duty so far this week. */
+    synchronized Map<String, int[]> thisWeeksStaff() {
+        Map<String, int[]> out = new HashMap<>();
+        if (thisWeek().equals(week)) staff.forEach((k, v) -> out.put(k, v.clone()));
+        return out;
     }
 
     @EventHandler
