@@ -2921,9 +2921,9 @@ rf.tut.skip: "<gray>Přeskočit: <white>Shift"
 
 rf.tut.skipped: "<gray>Tutoriál si můžeš kdykoli pustit znovu u robota za svou bránou."
 
-rf.tut.end.title: "<green><bold>Do práce, řediteli!"
+rf.tut.end.title: "<green><bold>Do práce!"
 
-rf.tut.end.sub: "<gray>Šlápni na zelenou plošinu a kup první stroj"
+rf.tut.end.sub: "<gray>Kup první stroj na zelené plošině"
 
 rf.tut.1.title: "<gradient:#ff3b3b:#ffb03b><bold>REDLINE FACTORY"
 
@@ -2933,21 +2933,21 @@ rf.tut.2.title: "<gold><bold>Tvoje továrna"
 
 rf.tut.2.sub: "<gray>Nad bránou je tvoje jméno a srdíčko, kterým ti ostatní dávají lajky"
 
-rf.tut.3.title: "<green><bold>Zelená plošina = nákup"
+rf.tut.3.title: "<green><bold>Zelená plošina"
 
-rf.tut.3.sub: "<gray>Šlápni na ni a koupíš, co je nad ní, první stroj je zdarma!"
+rf.tut.3.sub: "<gray>Šlápni na ni a koupíš, co je nad ní\n<gray>První stroj je zdarma!"
 
 rf.tut.4.title: "<aqua><bold>Výrobní linka"
 
 rf.tut.4.sub: "<gray>Droppery vyrábí produkty, pás je veze a upgradery jim zvyšují cenu"
 
-rf.tut.5.title: "<gold><bold>Trezor a zlatá plošina"
+rf.tut.5.title: "<gold><bold>Trezor"
 
-rf.tut.5.sub: "<gray>Peníze se hromadí v trezoru. Šlápni na zlatou plošinu a máš je v batohu"
+rf.tut.5.sub: "<gray>Peníze se hromadí v trezoru\n<gray>Na zlaté plošině si je vezmeš do batohu"
 
-rf.tut.6.title: "<yellow><bold>Bankomat u brány"
+rf.tut.6.title: "<yellow><bold>Bankomat"
 
-rf.tut.6.sub: "<gray>Tady peníze uložíš na účet. Teprve z účtu se nakupuje"
+rf.tut.6.sub: "<gray>U brány uložíš peníze na účet. Nakupuje se jen z účtu"
 
 rf.tut.7.title: "<white><bold>Stav dál"
 
@@ -2955,7 +2955,7 @@ rf.tut.7.sub: "<gray>Hala, kancelář, sklad, elektrárna: každá budova přid�
 
 rf.tut.8.title: "<red><bold>Tablet a turbo"
 
-rf.tut.8.sub: "<gray>V tabletu jsou úkoly a výzkum. Tlačítko u pásu na 30 s zdvojnásobí výrobu"
+rf.tut.8.sub: "<gray>V tabletu jsou úkoly a výzkum\n<gray>Tlačítko u pásu: 30 s dvojnásobná výroba"
 
 npc.tutorial: "PROHLÍDKA"
 
@@ -3264,6 +3264,7 @@ tip.tycoon.14: "V noci je noční směna: příjem +25 %, ale zloději hackují 
 tip.tycoon.15: "Při bouřce můžou blesky vyřadit elektrárnu, generátor v hale pak oprav klikáním."
 
 rf.st.chapter: "<gold><bold>Kapitola {0}: {1}"
+rf.st.film: "<yellow>Kapitola {0}"
 
 rf.st.ada: "<aqua><bold>[Ada]</bold></aqua> <white>{0}"
 
@@ -3271,7 +3272,7 @@ rf.st.goals: "<gold>📖 Kapitola {0}: {1}<gray>, úkoly:"
 
 rf.st.goal: "<gray> • <white>{0}"
 
-rf.st.done.title: "<gold><bold>📖 KAPITOLA {0} SPLNĚNA"
+rf.st.done.title: "<gold><bold>Kapitola {0} hotová"
 
 rf.st.done.sub: "<green>+{0}</green> <gray>a</gray> <gold>{1} coinů"
 

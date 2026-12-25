@@ -1,6 +1,7 @@
 package eu.theredline.core;
 
 import net.kyori.adventure.title.Title;
+import net.kyori.adventure.title.TitlePart;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -32,17 +33,21 @@ final class FactoryTutorial implements Listener {
 
     private static final List<Shot> SHOTS = List.of(
             new Shot(true, new double[]{34, 34, 74}, new double[]{12, 24, 30}, new double[]{0, 4, -60}, 90),
-            // over the town's roofs down onto the street in front of the gate
-            new Shot(false, new double[]{30, 26, 110}, new double[]{48, 9, 103}, new double[]{48, 6, 95}, 80),
+            // down along the street to the gate (lower than the town's roofs, in front of them)
+            new Shot(false, new double[]{24, 16, 102}, new double[]{48, 9, 103}, new double[]{48, 6, 95}, 80),
             new Shot(false, new double[]{30, 8, 52}, new double[]{19, 5, 49}, new double[]{15, 1, 43}, 90),
             new Shot(false, new double[]{16, 5, 47}, new double[]{74, 5, 47}, new double[]{45, 2, 39}, 90),
             // the vault and its gold pad, from inside the hall (it used to end in the wall)
             new Shot(false, new double[]{74, 7, 57}, new double[]{81, 3.6, 57}, new double[]{84.5, 1.5, 52}, 90),
             // the cash machine by the gate
             new Shot(false, new double[]{51, 5, 84}, new double[]{47, 3, 87}, new double[]{41, 2, 89}, 90),
-            // along the pads in front of the hall, on the pavement
-            new Shot(false, new double[]{48, 7, 71}, new double[]{74, 7, 70}, new double[]{68, 1, 65}, 85),
-            new Shot(false, new double[]{48, 50, 130}, new double[]{48, 40, 80}, new double[]{48, 0, 40}, 95));
+            // the whole plot from above: all the room to build on, the neighbours' finished factories around
+            new Shot(false, new double[]{48, 50, 130}, new double[]{48, 40, 88}, new double[]{48, 0, 45}, 95),
+            // the turbo's button at the head of the belt
+            new Shot(false, new double[]{20, 5, 50}, new double[]{15, 3.4, 47}, new double[]{11.5, 1.8, 42}, 95));
+
+    /** The widest subtitle and how long one page of it stays: a longer text goes on the next page. */
+    static final int WIDE = 226, PAGE = 50;
 
     private final Tycoon ty;
     private final Map<UUID, Run> running = new HashMap<>();
@@ -100,6 +105,13 @@ final class FactoryTutorial implements Listener {
         p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.7f, 1.3f);
         int[] tick = {0};
         int[] shot = {-1};
+        // the texts in pages that fit the screen; a shot lasts until its last page is read
+        List<List<String>> pages = new ArrayList<>();
+        int[] length = new int[shots.size()];
+        for (int n = 0; n < length.length; n++) {
+            pages.add(pages(captions.get(Math.min(n, captions.size() - 1))[1]));
+            length[n] = Math.max(shots.get(n).ticks(), pages.get(n).size() * PAGE + 10);
+        }
         running.put(p.getUniqueId(), run);
         run.task = Bukkit.getScheduler().runTaskTimer(ty.plugin, () -> {
             if (!p.isOnline() || !ty.isTycoon(p.getWorld())) {
@@ -107,7 +119,7 @@ final class FactoryTutorial implements Listener {
                 return;
             }
             int t = tick[0]++, sum = 0, i = 0;
-            while (i < shots.size() && t >= sum + shots.get(i).ticks()) sum += shots.get(i++).ticks();
+            while (i < shots.size() && t >= sum + length[i]) sum += length[i++];
             if (i >= shots.size()) {
                 stop(p, true);
                 return;
@@ -117,17 +129,73 @@ final class FactoryTutorial implements Listener {
             if (cut) {
                 shot[0] = i;
                 String[] c = captions.get(Math.min(i, captions.size() - 1));
-                p.showTitle(Title.title(Text.mm(c[0]), Text.mm(c[1]),
-                        Title.Times.times(Duration.ofMillis(400), Duration.ofMillis(sh.ticks() * 50L - 900), Duration.ofMillis(400))));
+                p.showTitle(Title.title(Text.mm(c[0]), Text.mm(pages.get(i).getFirst()),
+                        Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(length[i] * 50L - 600), Duration.ofMillis(300))));
                 p.playSound(p.getLocation(), i == 0 ? Sound.BLOCK_NOTE_BLOCK_CHIME : Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.2f + i * 0.05f);
             }
-            double f = (t - sum) / (double) sh.ticks();
+            // the next page of the subtitle, the title stays
+            int each = length[i] / pages.get(i).size(), k = t - sum;
+            if (k > 0 && k % each == 0 && k / each < pages.get(i).size()) p.sendTitlePart(TitlePart.SUBTITLE, Text.mm(pages.get(i).get(k / each)));
+            double f = k / (double) length[i];
             f = f * f * (3 - 2 * f);
             Location a = at(s, sh, sh.from()), b = at(s, sh, sh.to());
             Location cam = a.clone().add(b.clone().subtract(a).toVector().multiply(f));
-            rig.frame(p, facing(cam, at(s, sh, sh.look())), cut);
+            // a little low: the texts are in the middle of the screen, what is shown stands above them
+            Location look = at(s, sh, sh.look());
+            look.subtract(0, cam.distance(look) * LOW, 0);
+            rig.frame(p, facing(cam, look), cut);
             if (t % 20 == 0) p.sendActionBar(Text.mm(Lang.t(p, "rf.tut.skip")));
         }, 1L, 1L);
+    }
+
+    /** How much lower than its subject the camera aims (per block of distance). */
+    static final double LOW = 0.13;
+
+    /** A text (with its colour in front) cut into pages no wider than the screen at the biggest GUI scale; a new line starts a page. */
+    static List<String> pages(String text) {
+        List<String> out = new ArrayList<>();
+        for (String part : text.split("\n")) {
+            int at = 0;
+            while (at < part.length() && part.charAt(at) == '<' && part.indexOf('>', at) > 0) at = part.indexOf('>', at) + 1;
+            String color = part.substring(0, at), words = part.substring(at);
+            // as few pages as possible, about equally long
+            int n = Math.max(1, (width(words) + WIDE - 1) / WIDE);
+            List<String> cut;
+            do cut = wrap(words, Math.min(WIDE, width(words) / n + 24)); while (cut.size() > n++ && n < 9);
+            for (String c : cut) out.add(color + c);
+        }
+        return out;
+    }
+
+    private static List<String> wrap(String words, int max) {
+        List<String> out = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String w : words.split(" ")) {
+            if (!line.isEmpty() && width(line + " " + w) > max) {
+                out.add(line.toString());
+                line.setLength(0);
+            }
+            if (!line.isEmpty()) line.append(' ');
+            line.append(w);
+        }
+        out.add(line.toString());
+        return out;
+    }
+
+    /** The width of a text without tags in the game's font. */
+    static int width(String s) {
+        int w = 0;
+        for (char c : java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).toCharArray()) {
+            if (Character.getType(c) == Character.NON_SPACING_MARK) continue;
+            w += switch (c) {
+                case 'i', '.', ',', ':', '!', '\'', '|', ';' -> 2;
+                case 'l' -> 3;
+                case 'I', 't', ' ', '[', ']' -> 4;
+                case 'f', 'k', '(', ')' -> 5;
+                default -> 6;
+            };
+        }
+        return w;
     }
 
     /** The end (or a skip): the tutorial puts you at your gate, a chapter intro back where you were. */
@@ -144,7 +212,8 @@ final class FactoryTutorial implements Listener {
                 else if (!run.tutorial) p.teleport(run.back);
             }
             if (run.tutorial) {
-                p.showTitle(Title.title(Text.mm(Lang.t(p, "rf.tut.end.title")), Text.mm(Lang.t(p, "rf.tut.end.sub")),
+                // the first machine only for those who don't have it yet (veterans watch it again)
+                p.showTitle(Title.title(Text.mm(Lang.t(p, "rf.tut.end.title")), Text.mm(s != null && s.owner.bought.isEmpty() ? Lang.t(p, "rf.tut.end.sub") : ""),
                         Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(500))));
                 Sfx.play(p, Sfx.ACHIEVEMENT, 0.6f, 1.3f);
                 if (!finished) Lang.msg(p, "rf.tut.skipped");

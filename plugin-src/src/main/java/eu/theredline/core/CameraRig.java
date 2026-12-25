@@ -28,7 +28,7 @@ final class CameraRig {
         if (cut || s == null || !s.isValid() || !s.getWorld().equals(eye.getWorld())) {
             if (p.getSpectatorTarget() != null) p.setSpectatorTarget(null);
             if (s != null) s.remove();
-            p.teleport(eye);
+            p.teleport(under(p, eye));
             s = eye.getWorld().spawn(eye, ArmorStand.class, a -> {
                 a.setMarker(true);
                 a.setInvisible(true);
@@ -46,13 +46,18 @@ final class CameraRig {
         s.teleport(feet(s, eye));
         Integer wait = settling.get(id);
         if (wait != null) {
-            p.teleport(eye);
+            p.teleport(under(p, eye));
             if (wait > 0) settling.put(id, wait - 1);
             else {
                 settling.remove(id);
                 if (p.getGameMode() == GameMode.SPECTATOR) p.setSpectatorTarget(s);
             }
         } else if (p.getGameMode() == GameMode.SPECTATOR && p.getSpectatorTarget() != s) p.setSpectatorTarget(s);
+    }
+
+    /** Where the player stands so that their own eyes are at {@code eye}: without it the picture jumped 1.6 blocks at every cut. */
+    private static Location under(Player p, Location eye) {
+        return eye.clone().subtract(0, p.getEyeHeight(), 0);
     }
 
     /** The stand's position so that its eyes are at {@code eye}. */

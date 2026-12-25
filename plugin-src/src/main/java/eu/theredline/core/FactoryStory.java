@@ -54,7 +54,7 @@ final class FactoryStory {
                     List.of(shot(true, v(-60, 20, 6), v(60, 18, 6), v(0, 2, -48)), shot(false, v(48, 8, 104), v(48, 5, 99), v(48, 3, 95)))),
             // 4 expansion
             new Chapter(List.of(new Goal("office", 1, o -> has(o, "office")), new Goal("warehouse", 1, o -> has(o, "warehouse")), new Goal("truck", 1, o -> has(o, "truck"))),
-                    List.of(shot(false, v(20, 18, 100), v(40, 14, 96), v(30, 4, 80)), shot(false, v(60, 10, 96), v(66, 8, 92), v(70, 3, 81)))),
+                    List.of(shot(false, v(20, 18, 100), v(40, 14, 96), v(30, 4, 80)), shot(false, v(50, 17, 102), v(56, 15, 99), v(74, 4, 82)))),
             // 5 energy
             new Chapter(List.of(new Goal("power2", 1, o -> has(o, "power2")), new Goal("outage", 1, o -> o.stat("outages"))),
                     List.of(shot(false, v(73, 24, 34), v(73, 18, 24), v(73, 2, 8)), shot(false, v(40, 6, 28), v(48, 5, 26), v(48, 2, 19)))),
@@ -69,10 +69,10 @@ final class FactoryStory {
                     List.of(shot(false, v(0, 40, 110), v(10, 50, 100), v(29, 30, 81)), shot(false, v(40, 30, 100), v(36, 46, 95), v(29, 40, 81)))),
             // 9 to space
             new Chapter(List.of(new Goal("rebirth5", 5, o -> Math.min(5, o.rebirths)), new Goal("rocket", 1, o -> o.stat("rockets"))),
-                    List.of(shot(false, v(100, 20, 104), v(95, 14, 99), v(75, 12, 81)), shot(false, v(75, 20, 104), v(75, 60, 99), v(75, 70, 81)))),
+                    List.of(shot(false, v(100, 20, 104), v(95, 14, 99), v(75, 12, 81)), shot(false, v(62, 16, 103), v(88, 32, 101), v(75, 16, 81)))),
             // 10 the singularity
             new Chapter(List.of(new Goal("rebirth10", 10, o -> Math.min(10, o.rebirths)), new Goal("ailab", 1, o -> has(o, "ailab"))),
-                    List.of(shot(false, v(48, 30, 70), v(48, 22, 55), v(48, 12, 39)), shot(false, v(30, 16, 39), v(66, 16, 39), v(48, 14, 39)))));
+                    List.of(shot(false, v(48, 30, 70), v(48, 22, 55), v(48, 12, 39)), shot(false, v(28, 24, 58), v(68, 24, 58), v(48, 15, 39)))));
 
     private final Tycoon ty;
     /** Players whose chapter film is waiting (until they are free: not in a film, a car or a fight). */
@@ -141,7 +141,7 @@ final class FactoryStory {
     void film(Player p, int n) {
         Chapter c = CHAPTERS.get(n - 1);
         List<String[]> captions = new ArrayList<>();
-        captions.add(new String[]{Lang.t(p, "rf.st.chapter", n, Lang.t(p, "rf.st." + n + ".title")), Lang.t(p, "rf.st." + n + ".l1")});
+        captions.add(new String[]{"<gold><bold>" + Lang.t(p, "rf.st." + n + ".title"), Lang.t(p, "rf.st.film", n) + "\n" + Lang.t(p, "rf.st." + n + ".l1")});
         captions.add(new String[]{"<aqua>Ada", Lang.t(p, "rf.st." + n + ".l2")});
         Lang.msg(p, "rf.st.ada", Lang.t(p, "rf.st." + n + ".l1"));
         Lang.msg(p, "rf.st.ada", Lang.t(p, "rf.st." + n + ".l2"));

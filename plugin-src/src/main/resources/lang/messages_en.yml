@@ -2921,9 +2921,9 @@ rf.tut.skip: "<gray>Skip: <white>Shift"
 
 rf.tut.skipped: "<gray>You can watch the tutorial again any time at the robot behind your gate."
 
-rf.tut.end.title: "<green><bold>Get to work, director!"
+rf.tut.end.title: "<green><bold>Get to work!"
 
-rf.tut.end.sub: "<gray>Step on the green pad and buy your first machine"
+rf.tut.end.sub: "<gray>Buy your first machine on the green pad"
 
 rf.tut.1.title: "<gradient:#ff3b3b:#ffb03b><bold>REDLINE FACTORY"
 
@@ -2933,29 +2933,29 @@ rf.tut.2.title: "<gold><bold>Your factory"
 
 rf.tut.2.sub: "<gray>Over the gate are your name and the heart others like it with"
 
-rf.tut.3.title: "<green><bold>Green pad = buy"
+rf.tut.3.title: "<green><bold>Green pad"
 
-rf.tut.3.sub: "<gray>Step on it to buy what is above it, the first machine is free!"
+rf.tut.3.sub: "<gray>Step on it to buy what is above it\n<gray>The first machine is free!"
 
-rf.tut.4.title: "<aqua><bold>The production line"
+rf.tut.4.title: "<aqua><bold>Production line"
 
 rf.tut.4.sub: "<gray>Droppers make products, the belt carries them, upgraders raise their value"
 
-rf.tut.5.title: "<gold><bold>The vault and its gold pad"
+rf.tut.5.title: "<gold><bold>The vault"
 
-rf.tut.5.sub: "<gray>Money piles up in the vault. Step on the gold pad to put it in your backpack"
+rf.tut.5.sub: "<gray>Money piles up in the vault\n<gray>The gold pad puts it in your backpack"
 
-rf.tut.6.title: "<yellow><bold>The cash machine by the gate"
+rf.tut.6.title: "<yellow><bold>Cash machine"
 
-rf.tut.6.sub: "<gray>Deposit your money here. Only what is on the account can be spent"
+rf.tut.6.sub: "<gray>Deposit your money by the gate\n<gray>Only the account pays for things"
 
 rf.tut.7.title: "<white><bold>Keep building"
 
 rf.tut.7.sub: "<gray>Hall, office, warehouse, power plant: every building adds +5 % income"
 
-rf.tut.8.title: "<red><bold>The tablet and the turbo"
+rf.tut.8.title: "<red><bold>Tablet and turbo"
 
-rf.tut.8.sub: "<gray>Quests and research are in the tablet. The button by the belt doubles output for 30 s"
+rf.tut.8.sub: "<gray>Quests and research are in the tablet\n<gray>The button by the belt: double output for 30 s"
 
 npc.tutorial: "TOUR"
 
@@ -3264,6 +3264,7 @@ tip.tycoon.14: "At night there is a night shift: income +25 %, but thieves hack 
 tip.tycoon.15: "In a storm lightning can knock out your power plant, fix the generator in the hall by hitting it."
 
 rf.st.chapter: "<gold><bold>Chapter {0}: {1}"
+rf.st.film: "<yellow>Chapter {0}"
 
 rf.st.ada: "<aqua><bold>[Ada]</bold></aqua> <white>{0}"
 
@@ -3271,7 +3272,7 @@ rf.st.goals: "<gold>📖 Chapter {0}: {1} <gray>goals:"
 
 rf.st.goal: "<gray> • <white>{0}"
 
-rf.st.done.title: "<gold><bold>📖 CHAPTER {0} DONE"
+rf.st.done.title: "<gold><bold>Chapter {0} done"
 
 rf.st.done.sub: "<green>+{0}</green> <gray>and</gray> <gold>{1} coins"
 
