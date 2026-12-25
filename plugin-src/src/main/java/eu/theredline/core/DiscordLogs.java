@@ -54,7 +54,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 final class DiscordLogs extends ListenerAdapter implements Listener {
     /** Commands whose arguments are secret (or private messages): only the command itself is logged. */
     private static final Set<String> SECRET = Set.of("l", "log", "login", "reg", "register", "cp", "changepass", "changepassword", "email", "unreg", "unregister",
-            "totp", "2fa", "authme", "am", "authmereload", "msg", "tell", "w", "m", "r", "reply", "whisper", "pm");
+            "totp", "2fa", "authme", "am", "authmereload", "premium", "msg", "tell", "w", "m", "r", "reply", "whisper", "pm");
     private static final int MAX_WAITING = 400, MESSAGES_PER_FLUSH = 3;
 
     private final DiscordBot bot;
@@ -120,8 +120,14 @@ final class DiscordLogs extends ListenerAdapter implements Listener {
         if (q.size() < MAX_WAITING) q.add(line);
     }
 
+    /** Lines not sent yet (shown by /bot). */
+    int waiting() {
+        return waiting.values().stream().mapToInt(Queue::size).sum();
+    }
+
     private void flush() {
-        if (!bot.ready) return;
+        // no connection: the lines wait here instead of failing one by one
+        if (!bot.connected()) return;
         boolean code = false;
         for (var en : waiting.entrySet()) {
             TextChannel c = bot.channel(en.getKey());
@@ -197,7 +203,9 @@ final class DiscordLogs extends ListenerAdapter implements Listener {
         int colon = cmd.indexOf(':');
         String bare = colon >= 0 ? cmd.substring(colon + 1) : cmd;
         boolean secret = SECRET.contains(bare);
-        log("log-commands", who(e.getPlayer()) + " `/" + clean(cmd, 40) + (secret || parts.length < 2 ? "" : " " + parts[1].replace('`', '\'')) + "`" + (secret ? " *(text skrytý)*" : ""));
+        // inside `…` Discord shows everything as it is: escaping would only add backslashes
+        String shown = (cmd.length() > 40 ? cmd.substring(0, 40) + "…" : cmd).replace('`', '\'');
+        log("log-commands", who(e.getPlayer()) + " `/" + shown + (secret || parts.length < 2 ? "" : " " + parts[1].replace('`', '\'')) + "`" + (secret ? " *(text skrytý)*" : ""));
     }
 
     /** Items are only worth following where they are kept: Survival and Skyblock. */

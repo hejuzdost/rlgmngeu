@@ -89,6 +89,10 @@ final class DiscordFiles {
                     FileUpload u = upload(x);
                     if (u != null) ups.add(u);
                 }
+                if (ups.isEmpty()) {
+                    e.getHook().sendMessage("❌ Soubor **" + f.label() + "** se nepovedlo přečíst.").queue(null, err -> {});
+                    return;
+                }
                 e.getHook().sendMessage("📁 **" + f.label() + "**").addFiles(ups).queue(null,
                         err -> e.getHook().sendMessage("❌ Nepovedlo se poslat: " + err.getMessage()).queue(null, x -> {}));
                 bot.logs.log("log-discord", "📁 <@" + userId + "> si stáhl soubor **" + f.label() + "**");
@@ -120,14 +124,21 @@ final class DiscordFiles {
         try {
             byte[] data = Files.readAllBytes(f.toPath());
             String name = as;
+            // an older log comes packed: the passwords in it have to be masked all the same
+            if (name.endsWith(".log.gz")) {
+                try (var in = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(data))) {
+                    data = in.readAllBytes();
+                }
+                name = name.substring(0, name.length() - 3);
+            }
             boolean text = name.endsWith(".txt") || name.endsWith(".log") || name.endsWith(".yml") || name.endsWith(".yaml");
             if (!text) return FileUpload.fromData(data, name);
-            if (!name.endsWith(".gz")) data = mask(new String(data, StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8);
+            data = mask(new String(data, StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8);
             if (data.length > LIMIT) {
                 // only the end: that's what matters in a log
                 data = Arrays.copyOfRange(data, data.length - LIMIT, data.length);
             }
-            if (!name.endsWith(".gz") && data.length > 2 * 1024 * 1024) {
+            if (data.length > 2 * 1024 * 1024) {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 try (GZIPOutputStream gz = new GZIPOutputStream(out)) {
                     gz.write(data);
@@ -148,7 +159,7 @@ final class DiscordFiles {
 
     /** Nothing typed after /login, /register or /changepassword ever leaves the server. */
     static String mask(String s) {
-        return s.replaceAll("(?i)(/(?:l|log|login|reg|register|changepassword|cp|premium)\\s)\\S.*", "$1***");
+        return s.replaceAll("(?i)(/(?:\\w+:)?(?:l|log|login|reg|register|unreg|unregister|changepassword|changepass|cp|premium|email|totp|2fa|authme|am)\\s)\\S.*", "$1***");
     }
 
 

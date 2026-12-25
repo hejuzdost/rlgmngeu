@@ -48,6 +48,8 @@ final class DiscordGiveaways {
         int winners;
         boolean linkedOnly, ended;
         final Set<String> entrants = Collections.synchronizedSet(new LinkedHashSet<>());
+        /** Everybody drawn so far: a reroll is there to find somebody else. */
+        final Set<String> won = Collections.synchronizedSet(new LinkedHashSet<>());
     }
 
     private final DiscordBot bot;
@@ -74,6 +76,7 @@ final class DiscordGiveaways {
             g.linkedOnly = s.getBoolean(k + ".linked-only");
             g.ended = s.getBoolean(k + ".ended");
             g.entrants.addAll(s.getStringList(k + ".entrants"));
+            g.won.addAll(s.getStringList(k + ".won"));
             all.put(k, g);
         }
     }
@@ -93,6 +96,7 @@ final class DiscordGiveaways {
             y.set(k + "linked-only", g.linkedOnly);
             y.set(k + "ended", g.ended);
             y.set(k + "entrants", new ArrayList<>(g.entrants));
+            y.set(k + "won", new ArrayList<>(g.won));
         }
         try {
             y.save(file);
@@ -106,6 +110,7 @@ final class DiscordGiveaways {
         var m = java.util.regex.Pattern.compile("(\\d+)\\s*([mhdt])").matcher(s.toLowerCase());
         long ms = 0;
         while (m.find()) {
+            if (m.group(1).length() > 6) return 0;
             long n = Long.parseLong(m.group(1));
             ms += switch (m.group(2)) {
                 case "m" -> n * 60_000;
@@ -118,7 +123,7 @@ final class DiscordGiveaways {
     }
 
     private MessageEmbed embed(Giveaway g, List<String> winners) {
-        EmbedBuilder eb = new EmbedBuilder().setColor(g.ended ? DiscordBot.DARK : GOLD).setTitle("🎁 GIVEAWAY: " + g.prize).setFooter(DiscordBot.FOOTER);
+        EmbedBuilder eb = new EmbedBuilder().setColor(g.ended ? DiscordBot.DARK : GOLD).setTitle("🎁 GIVEAWAY: " + (g.prize.length() > 200 ? g.prize.substring(0, 200) + "…" : g.prize)).setFooter(DiscordBot.FOOTER);
         long secs = g.ends / 1000;
         if (!g.ended) eb.setDescription("Klikni na tlačítko a jsi ve hře o **" + g.prize + "**!\n\n⏰ Konec: <t:" + secs + ":R> (<t:" + secs + ":f>)\n🏆 Výherců: **" + g.winners + "**\n"
                 + "👥 Účastníků: **" + g.entrants.size() + "**" + (g.linkedOnly ? "\n🔗 Jen pro hráče s propojeným účtem" : ""));
@@ -159,12 +164,14 @@ final class DiscordGiveaways {
             var l = e.getOption("jen_propojeni");
             g.linkedOnly = l != null && l.getAsBoolean();
             g.channel = c.getId();
+            // sending can take longer than the three seconds Discord waits for an answer
+            e.deferReply(true).queue(null, err -> {});
             c.sendMessage(bot.community.ping("giveaway")).setEmbeds(embed(g, null)).setComponents(button(g))
                     .setAllowedMentions(EnumSet.of(Message.MentionType.ROLE)).queue(m -> {
                         all.put(m.getId(), g);
                         save();
-                        e.reply("✅ Giveaway běží v " + c.getAsMention() + ". (id `" + m.getId() + "`)").setEphemeral(true).queue();
-                    }, err -> e.reply("❌ Nepodařilo se ho poslat.").setEphemeral(true).queue());
+                        e.getHook().sendMessage("✅ Giveaway běží v " + c.getAsMention() + ". (id `" + m.getId() + "`)").setEphemeral(true).queue(null, err -> {});
+                    }, err -> e.getHook().sendMessage("❌ Nepodařilo se ho poslat: " + err.getMessage()).setEphemeral(true).queue(null, x -> {}));
             return;
         }
         String id = e.getOption("id") == null ? null : e.getOption("id").getAsString().trim();
@@ -188,7 +195,12 @@ final class DiscordGiveaways {
             }
             List<String> win = draw(g);
             TextChannel c = bot.jda.getTextChannelById(g.channel);
-            if (c != null) c.sendMessage(win.isEmpty() ? "Nikdo se nezúčastnil." : "🔁 Nové losování **" + g.prize + "**: " + String.join(", ", win.stream().map(w -> "<@" + w + ">").toList()) + " 🎉")
+            save();
+            if (win.isEmpty()) {
+                e.reply("ℹ️ Už není z koho losovat: všichni, kdo se zúčastnili, už byli vylosovaní.").setEphemeral(true).queue(null, err -> {});
+                return;
+            }
+            if (c != null) c.sendMessage("🔁 Nové losování **" + g.prize + "**: " + String.join(", ", win.stream().map(w -> "<@" + w + ">").toList()) + " 🎉")
                     .setAllowedMentions(EnumSet.of(Message.MentionType.USER)).queue();
             e.reply("✅ Vylosováno znovu.").setEphemeral(true).queue();
         }
@@ -202,7 +214,7 @@ final class DiscordGiveaways {
         }
         String u = e.getUser().getId();
         if (g.linkedOnly && bot.linkedPlayer(u) == null) {
-            e.reply("🔗 Tenhle giveaway je jen pro hráče s propojeným účtem, ve hře napiš `/discord link`.").setEphemeral(true).queue();
+            e.reply("🔗 Tenhle giveaway je jen pro hráče s propojeným účtem, ve hře napiš `/link`.").setEphemeral(true).queue();
             return;
         }
         boolean in = g.entrants.add(u);
@@ -214,19 +226,25 @@ final class DiscordGiveaways {
 
     private List<String> draw(Giveaway g) {
         List<String> pool = new ArrayList<>(g.entrants);
-        Collections.shuffle(pool);
-        return pool.subList(0, Math.min(g.winners, pool.size()));
+        pool.removeAll(new ArrayList<>(g.won));
+        Collections.shuffle(pool, new java.security.SecureRandom());
+        List<String> win = new ArrayList<>(pool.subList(0, Math.min(g.winners, pool.size())));
+        g.won.addAll(win);
+        return win;
     }
 
     private void tick() {
+        // one that ran out while the server was off waits for the connection: drawn before it, nobody would hear who won
+        if (!bot.connected()) return;
         long now = System.currentTimeMillis();
         for (var e : all.entrySet()) if (!e.getValue().ended && e.getValue().ends <= now) finish(e.getKey(), e.getValue());
     }
 
-    private void finish(String id, Giveaway g) {
+    private synchronized void finish(String id, Giveaway g) {
+        if (g.ended) return;
         g.ended = true;
-        save();
         List<String> win = draw(g);
+        save();
         TextChannel c = bot.jda == null ? null : bot.jda.getTextChannelById(g.channel);
         if (c == null) return;
         c.editMessageEmbedsById(id, embed(g, win)).setComponents(button(g)).queue(null, err -> {});

@@ -111,6 +111,15 @@ final class DiscordRooms {
             if (v.getMembers().stream().noneMatch(m -> m.getIdLong() == owner)) handOver(v);
         }
         if (s != null) for (String k : s.getKeys(false)) if (!rooms.containsKey(parse(k))) forget(parse(k));
+        // whoever sat down in the creator channel while the bot was away gets a room now
+        VoiceChannel wait = g.getVoiceChannelById(creator);
+        if (wait != null) for (Member m : wait.getMembers()) if (!m.getUser().isBot()) make(m);
+    }
+
+    /** The channel is gone (deleted by hand too). */
+    void gone(long ch) {
+        if (rooms.containsKey(ch)) forget(ch);
+        renames.remove(ch);
     }
 
     private static long parse(String s) {

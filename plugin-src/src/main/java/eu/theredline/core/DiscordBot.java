@@ -191,6 +191,9 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
     /** The server is stopping: the bot's own disconnect is no reason to log in again. */
     private volatile boolean stopping;
     private String token;
+    DiscordVotes votes;
+    DiscordIdeas ideas;
+    private int loginTries, setupTries;
 
     public DiscordBot(RedlineCore plugin) {
         this.plugin = plugin;
@@ -219,6 +222,8 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         admin = new DiscordAdmin(this);
         rooms = new DiscordRooms(this);
         files = new DiscordFiles(this);
+        votes = new DiscordVotes(this);
+        ideas = new DiscordIdeas(this);
         logs.start();
         login();
         Bukkit.getScheduler().runTaskTimer(plugin, this::updateStatus, 20L * 30, 20L * 60);
@@ -237,11 +242,34 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                         .enableCache(net.dv8tion.jda.api.utils.cache.CacheFlag.VOICE_STATE)
                         .setMemberCachePolicy(net.dv8tion.jda.api.utils.MemberCachePolicy.VOICE)
                         .addEventListeners(this, logs, guard).build();
-            } catch (Exception e) {
-                plugin.getLogger().warning("Discord bot could not log in: " + e.getMessage());
+                loginTries = 0;
+            } catch (net.dv8tion.jda.api.exceptions.InvalidTokenException e) {
+                plugin.getLogger().warning("Discord bot could not log in: the token in config.yml (discord.token) is not valid");
                 settled = true;
+            } catch (Exception e) {
+                // no connection at the start (the VPS loses its DNS now and then): try again, not only after the next restart
+                settled = true;
+                long wait = Math.min(300, 30L << Math.min(4, loginTries++));
+                plugin.getLogger().warning("Discord bot could not log in (" + e.getMessage() + "), next try in " + wait + " s");
+                later(this::login, wait);
             }
         });
+    }
+
+    private void later(Runnable what, long seconds) {
+        if (stopping || !plugin.isEnabled()) return;
+        Bukkit.getScheduler().runTaskLaterAsynchronously(plugin, what, 20L * seconds);
+    }
+
+    /** Set up and really connected right now: during an outage nothing is sent, so nothing gets lost or doubled. */
+    boolean connected() {
+        JDA j = jda;
+        return ready && j != null && j.getStatus() == JDA.Status.CONNECTED;
+    }
+
+    /** Discord says the message does not exist (any other error only means "not now"). */
+    static boolean gone(Throwable t) {
+        return t instanceof net.dv8tion.jda.api.exceptions.ErrorResponseException e && e.getErrorResponse() == net.dv8tion.jda.api.requests.ErrorResponse.UNKNOWN_MESSAGE;
     }
 
     /** Discord refused the Message Content Intent: log in again without it. */
@@ -252,7 +280,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
             readsMessages = false;
             plugin.getLogger().warning("Discord: turn on \"Message Content Intent\" for the bot in the Discord developer portal so it can answer in the helper channel. Running without it for now.");
             login();
-        }
+        } else if (e.getCloseCode() != null) plugin.getLogger().warning("Discord bot was disconnected for good: " + e.getCloseCode().getMeaning());
     }
 
     public void shutdown() {
@@ -263,14 +291,23 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         if (j == null) return;
         TextChannel status = channel("status");
         String id = plugin.getConfig().getString("discord.status-message");
-        if (status != null && id != null) {
+        if (status != null && id != null && j.getStatus() == JDA.Status.CONNECTED) {
             try {
-                status.editMessageEmbedsById(id, new EmbedBuilder().setTitle("RLGMNG.eu").setColor(new Color(0x555555))
-                        .setDescription("🔴 **Server je offline**").setTimestamp(Instant.now()).build()).complete();
+                // with a time limit: Discord must never hold up the server's stop (the saves come after this)
+                status.editMessageEmbedsById(id, new EmbedBuilder().setTitle("RLGMNG.eu: stav serveru").setColor(new Color(0x555555))
+                        .setDescription("🔴 **Server je offline**\nRestart trvá obvykle pár minut, pak se tu stav sám změní.").setTimestamp(Instant.now()).build())
+                        .submit().get(4, java.util.concurrent.TimeUnit.SECONDS);
             } catch (Exception ignored) {
             }
         }
         j.shutdown();
+        try {
+            // the last logs are still on their way
+            if (!j.awaitShutdown(5, java.util.concurrent.TimeUnit.SECONDS)) j.shutdownNow();
+        } catch (InterruptedException ex) {
+            j.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Override
@@ -279,7 +316,8 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         new Thread(this::setup, "RLGMNG-Discord-setup").start();
     }
 
-    private void setup() {
+    private synchronized void setup() {
+        if (stopping) return;
         try {
             List<Guild> guilds = jda.getGuilds();
             if (guilds.isEmpty()) {
@@ -300,33 +338,51 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
             }
             commands();
             ready = true;
-            guard.harden();
-            tickets.tidy();
-            posts();
-            try {
-                rooms.setup();
-            } catch (Exception ex) {
-                plugin.getLogger().warning("Discord rooms setup failed: " + ex);
-            }
-            try {
-                files.crashes();
-                files.leftoverBugs();
-            } catch (Exception ex) {
-                plugin.getLogger().warning("Discord: could not check for crash reports: " + ex);
-            }
-            removeOldChangelogs();
-            rightsPosts();
-            commandsPosts();
-            reportLeftovers();
-            plugin.getLogger().info("Discord bot ready in " + guild.getName() + (readsMessages ? "" : " (helper only through /pomoc)"));
+            // players may come in now: the posts below only need the network, nobody has to wait for them
             settled = true;
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                updateStatus();
-                syncAll();
-            });
+            setupTries = 0;
         } catch (Exception ex) {
             plugin.getLogger().warning("Discord bot setup failed (does it have Manage Channels and Manage Roles?): " + ex);
             settled = true;
+            if (++setupTries <= 5) later(this::setup, 60L * setupTries);
+            return;
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            updateStatus();
+            syncAll();
+            missedReports();
+        });
+        // one part that fails doesn't take the others with it
+        step("security", guard::harden);
+        step("tickets", tickets::tidy);
+        step("rooms", rooms::setup);
+        step("posts", this::posts);
+        step("crash reports", files::crashes);
+        step("older bugs", files::leftoverBugs);
+        step("old changelogs", this::removeOldChangelogs);
+        step("rights", this::rightsPosts);
+        step("team commands", this::commandsPosts);
+        step("leftovers", this::reportLeftovers);
+        plugin.getLogger().info("Discord bot ready in " + guild.getName() + (readsMessages ? "" : " (helper only through /pomoc)"));
+    }
+
+    private void step(String what, Runnable part) {
+        if (stopping) return;
+        try {
+            part.run();
+        } catch (Exception ex) {
+            plugin.getLogger().warning("Discord setup, " + what + ": " + ex);
+        }
+    }
+
+    /** Reports that came while the bot was off or had no connection: the team gets them now. */
+    private void missedReports() {
+        for (Reports.Report r : plugin.reports().open()) {
+            if (r.discordMessage != null) continue;
+            report(r.id, r.reporterName, r.targetName, Punishments.reasonText(Lang.Language.CS, r.reason), message -> {
+                r.discordMessage = message;
+                plugin.reports().save();
+            });
         }
     }
 
@@ -407,6 +463,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
             int at = 0;
             while (at < current.size() && !self.canInteract(current.get(at))) at++;
             current.addAll(at, mine);
+            if (current.equals(action.getCurrentOrder())) return;
             for (int i = 0; i < current.size(); i++) action.selectPosition(current.get(i)).moveTo(i);
             action.complete();
         } catch (Exception ex) {
@@ -428,6 +485,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
     /** Colour and hoisting; the team's moderation rights are added (nothing a role already has is taken away). */
     private void style(Role role, Color color, boolean hoisted, EnumSet<Permission> perms) {
         if (!guild.getSelfMember().canInteract(role)) return;
+        if (color.equals(role.getColor()) && role.isHoisted() == hoisted && !role.isMentionable() && role.getPermissions().containsAll(perms)) return;
         try {
             var m = role.getManager().setColor(color).setHoisted(hoisted).setMentionable(false);
             if (!perms.isEmpty() && !role.getPermissions().containsAll(perms)) m = m.setPermissions(union(role.getPermissions(), perms));
@@ -450,6 +508,30 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
     private static final EnumSet<Permission> WRITE = EnumSet.of(Permission.MESSAGE_SEND, Permission.MESSAGE_ADD_REACTION,
             Permission.CREATE_PUBLIC_THREADS, Permission.CREATE_PRIVATE_THREADS, Permission.MESSAGE_SEND_IN_THREADS);
 
+    /** One permission override as Discord keeps it. */
+    private record Over(boolean role, long allow, long deny) {}
+
+    private static Map<Long, Over> overrides(net.dv8tion.jda.api.entities.channel.attribute.IPermissionContainer c) {
+        Map<Long, Over> m = new HashMap<>();
+        for (var o : c.getPermissionOverrides()) m.put(o.getIdLong(), new Over(o.isRoleOverride(), o.getAllowedRaw(), o.getDeniedRaw()));
+        return m;
+    }
+
+    private static void allow(Map<Long, Over> m, long role, Collection<Permission> allow, Collection<Permission> deny) {
+        m.put(role, new Over(true, Permission.getRaw(allow), Permission.getRaw(deny)));
+    }
+
+    /** Only what differs goes into the change. */
+    private static <M extends net.dv8tion.jda.api.managers.channel.attribute.IPermissionContainerManager<?, M>> M change(M m, Map<Long, Over> have, Map<Long, Over> want) {
+        for (var e : want.entrySet()) {
+            Over o = e.getValue();
+            if (o.equals(have.get(e.getKey()))) continue;
+            m = o.role() ? m.putRolePermissionOverride(e.getKey(), o.allow(), o.deny()) : m.putMemberPermissionOverride(e.getKey(), o.allow(), o.deny());
+        }
+        for (Long id : have.keySet()) if (!want.containsKey(id)) m = m.removePermissionOverride(id);
+        return m;
+    }
+
     private Category category(Cat spec) {
         Category cat = null;
         Long saved = savedId("cat." + spec.key());
@@ -462,40 +544,49 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         cats.put(spec.key(), cat.getIdLong());
         long everyone = guild.getPublicRole().getIdLong();
         Long linked = roles.get(LINKED);
-        var m = cat.getManager().setName(spec.name()).putMemberPermissionOverride(guild.getSelfMember().getIdLong(), SELF, EnumSet.noneOf(Permission.class));
+        EnumSet<Permission> none = EnumSet.noneOf(Permission.class), hidden = EnumSet.of(Permission.VIEW_CHANNEL);
+        Map<Long, Over> have = overrides(cat), want = new HashMap<>(have);
+        want.put(guild.getSelfMember().getIdLong(), new Over(false, Permission.getRaw(SELF), 0));
         switch (spec.vis()) {
             case TEAM -> {
-                m = m.putRolePermissionOverride(everyone, EnumSet.noneOf(Permission.class), EnumSet.of(Permission.VIEW_CHANNEL));
-                for (Rank r : STAFF_RANKS) if (roles.containsKey(r.name())) m = m.putRolePermissionOverride(roles.get(r.name()), SEE, EnumSet.noneOf(Permission.class));
+                allow(want, everyone, none, hidden);
+                for (Rank r : STAFF_RANKS) if (roles.containsKey(r.name())) allow(want, roles.get(r.name()), SEE, none);
             }
             case START -> {
                 // everyone sees it until they link; then it goes away
-                m = m.putRolePermissionOverride(everyone, SEE, WRITE);
-                if (linked != null) m = m.putRolePermissionOverride(linked, EnumSet.noneOf(Permission.class), EnumSet.of(Permission.VIEW_CHANNEL));
+                allow(want, everyone, SEE, WRITE);
+                if (linked != null) allow(want, linked, none, hidden);
             }
             case LOGS -> {
                 // read only, for moderators up: nobody can write into a log or tidy it away
-                m = m.putRolePermissionOverride(everyone, EnumSet.noneOf(Permission.class), EnumSet.of(Permission.VIEW_CHANNEL));
+                allow(want, everyone, none, hidden);
                 EnumSet<Permission> noTouch = EnumSet.of(Permission.MESSAGE_SEND, Permission.MESSAGE_MANAGE, Permission.MESSAGE_ADD_REACTION, Permission.CREATE_PUBLIC_THREADS);
                 for (Rank r : STAFF_RANKS) {
                     if (!roles.containsKey(r.name())) continue;
-                    m = r == Rank.HELPER ? m.putRolePermissionOverride(roles.get(r.name()), EnumSet.noneOf(Permission.class), EnumSet.of(Permission.VIEW_CHANNEL))
-                            : m.putRolePermissionOverride(roles.get(r.name()), SEE, noTouch);
+                    if (r == Rank.HELPER) allow(want, roles.get(r.name()), none, hidden);
+                    else allow(want, roles.get(r.name()), SEE, noTouch);
                 }
             }
             default -> {
-                m = m.putRolePermissionOverride(everyone, EnumSet.noneOf(Permission.class), EnumSet.of(Permission.VIEW_CHANNEL));
-                if (linked != null) m = m.putRolePermissionOverride(linked, SEE, EnumSet.noneOf(Permission.class));
-                for (Rank r : STAFF_RANKS) if (roles.containsKey(r.name())) m = m.putRolePermissionOverride(roles.get(r.name()), SEE, EnumSet.noneOf(Permission.class));
+                allow(want, everyone, none, hidden);
+                if (linked != null) allow(want, linked, SEE, none);
+                for (Rank r : STAFF_RANKS) if (roles.containsKey(r.name())) allow(want, roles.get(r.name()), SEE, none);
             }
         }
-        m.complete();
+        // only what changed is sent: rewriting all fifty channels on every start took most of a minute
+        if (!have.equals(want) || !cat.getName().equals(spec.name())) {
+            var m = change(cat.getManager(), have, want);
+            if (!cat.getName().equals(spec.name())) m = m.setName(spec.name());
+            m.complete();
+        }
         List<TextChannel> inOrder = new ArrayList<>();
         for (Ch ch : spec.channels()) {
-            TextChannel c = textChannel(cat, ch);
+            TextChannel c = textChannel(cat, ch, want);
             channels.put(ch.key(), c.getIdLong());
             inOrder.add(c);
         }
+        List<TextChannel> now = cat.getTextChannels();
+        if (inOrder.isEmpty() || now.size() >= inOrder.size() && now.subList(0, inOrder.size()).equals(inOrder)) return cat;
         try {
             var order = cat.modifyTextChannelPositions();
             for (int i = 0; i < inOrder.size(); i++) order.selectPosition(inOrder.get(i)).moveTo(i);
@@ -506,7 +597,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         return cat;
     }
 
-    private TextChannel textChannel(Category cat, Ch spec) {
+    private TextChannel textChannel(Category cat, Ch spec, Map<Long, Over> inherited) {
         TextChannel c = null;
         Long saved = savedId("ch." + spec.key());
         if (saved != null) c = guild.getTextChannelById(saved);
@@ -515,26 +606,32 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         for (String n : names) if (c == null && !guild.getTextChannelsByName(n, false).isEmpty()) c = guild.getTextChannelsByName(n, false).get(0);
         if (c == null) c = cat.createTextChannel(spec.name()).complete();
         saveId("ch." + spec.key(), c.getIdLong());
-        if (c.getParentCategory() == null || c.getParentCategory().getIdLong() != cat.getIdLong()) c.getManager().setParent(cat).complete();
-        c.getManager().sync(cat).complete();
-        var m = c.getManager().setName(spec.name()).setTopic(spec.topic()).setSlowmode(spec.slowmode());
+        // the category's rights with the channel's own on top, in one change: the channel is never open or shut in between
+        Map<Long, Over> have = overrides(c), want = new HashMap<>(inherited);
         // members (linked) talk or read; in the start channel everyone reads
         long audience = "start".equals(catKey(cat)) || roles.get(LINKED) == null ? guild.getPublicRole().getIdLong() : roles.get(LINKED);
-        if (spec.use() == Use.TALK) m = m.putRolePermissionOverride(audience, union(SEE, WRITE, EnumSet.of(Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_EMBED_LINKS)), EnumSet.noneOf(Permission.class));
-        else if (spec.use() == Use.READ) m = m.putRolePermissionOverride(audience, SEE, WRITE);
+        if (spec.use() == Use.TALK) allow(want, audience, union(SEE, WRITE, EnumSet.of(Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_EMBED_LINKS)), EnumSet.noneOf(Permission.class));
+        else if (spec.use() == Use.READ) allow(want, audience, SEE, WRITE);
         // not linked yet: a look in, read only
-        if (GUESTS.contains(spec.key()) && audience != guild.getPublicRole().getIdLong())
-            m = m.putRolePermissionOverride(guild.getPublicRole().getIdLong(), SEE,
-                    union(WRITE, EnumSet.of(Permission.MESSAGE_ADD_REACTION, Permission.CREATE_PUBLIC_THREADS, Permission.CREATE_PRIVATE_THREADS)));
+        if (GUESTS.contains(spec.key()) && audience != guild.getPublicRole().getIdLong()) allow(want, guild.getPublicRole().getIdLong(), SEE, WRITE);
         else if (spec.use() == Use.ADMIN) {
             // moderators and helpers see the rest of the logs, not this
             for (Rank r : new Rank[]{Rank.MOD, Rank.HELPER}) if (roles.containsKey(r.name()))
-                m = m.putRolePermissionOverride(roles.get(r.name()), EnumSet.noneOf(Permission.class), EnumSet.of(Permission.VIEW_CHANNEL));
+                allow(want, roles.get(r.name()), EnumSet.noneOf(Permission.class), EnumSet.of(Permission.VIEW_CHANNEL));
         } else if (spec.use() == Use.READ_TEAM) {
             // the team only reads it, and the builders (who see nothing else of the team's) too
-            for (Rank r : STAFF_RANKS) if (roles.containsKey(r.name())) m = m.putRolePermissionOverride(roles.get(r.name()), SEE, WRITE);
-            if (roles.containsKey(Rank.BUILDER.name())) m = m.putRolePermissionOverride(roles.get(Rank.BUILDER.name()), SEE, WRITE);
+            for (Rank r : STAFF_RANKS) if (roles.containsKey(r.name())) allow(want, roles.get(r.name()), SEE, WRITE);
+            if (roles.containsKey(Rank.BUILDER.name())) allow(want, roles.get(Rank.BUILDER.name()), SEE, WRITE);
         }
+        boolean moved = c.getParentCategory() == null || c.getParentCategory().getIdLong() != cat.getIdLong(), rights = !have.equals(want);
+        boolean name = !c.getName().equals(spec.name()), topic = !spec.topic().equals(c.getTopic()), slow = c.getSlowmode() != spec.slowmode();
+        if (!moved && !rights && !name && !topic && !slow) return c;
+        var m = c.getManager();
+        if (rights) m = change(m, have, want);
+        if (moved) m = m.setParent(cat);
+        if (name) m = m.setName(spec.name());
+        if (topic) m = m.setTopic(spec.topic());
+        if (slow) m = m.setSlowmode(spec.slowmode());
         m.complete();
         return c;
     }
@@ -558,6 +655,8 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
 
     /** Our categories at the top, in the layout's order. */
     private void orderCategories(List<Category> cats) {
+        List<Category> now = guild.getCategories();
+        if (now.size() >= cats.size() && now.subList(0, cats.size()).equals(cats)) return;
         try {
             var order = guild.modifyCategoryPositions();
             for (int i = 0; i < cats.size(); i++) order.selectPosition(cats.get(i)).moveTo(i);
@@ -570,7 +669,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
     private void reportLeftovers() {
         List<String> ours = new ArrayList<>(channels.values().stream().map(String::valueOf).toList());
         List<String> other = new ArrayList<>();
-        for (TextChannel c : guild.getTextChannels()) if (!ours.contains(c.getId())) other.add("#" + c.getName());
+        for (TextChannel c : guild.getTextChannels()) if (!ours.contains(c.getId()) && !tickets.open.containsKey(c.getIdLong())) other.add("#" + c.getName());
         if (!other.isEmpty()) plugin.getLogger().info("Discord: channels outside the RLGMNG layout (left as they are): " + String.join(", ", other));
     }
 
@@ -697,7 +796,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                 List.of(Button.primary("help:ask", "Zeptat se").withEmoji(Emoji.fromUnicode("❓"))));
         post("ideas", card("💡 Návrhy na zlepšení").setColor(new Color(0xF1C40F)).setDescription("Jeden návrh = jedna zpráva. Bot přidá hlasování 👍/👎 "
                 + "a vlákno na diskuzi.\nNejlepší nápady posíláme do hry, sleduj " + mention("news") + ".").build(), List.of());
-        post("commands", card("🤖 Příkazy bota").setColor(DARK).setDescription("`/stats <hráč>`: statistiky ze hry\n`/top <žebříček>`: TOP 10 ve hře\n"
+        post("commands", card("🤖 Příkazy bota").setColor(DARK).setDescription("`/stats`: tvoje statistiky ze hry, `/stats <hráč>` cizí\n`/top <žebříček>`: TOP 10 ve hře\n"
                 + "`/rank`: tvoje karta levelu na Discordu\n`/toplevel`: nejaktivnější na Discordu\n"
                 + "`/online`: kdo hraje\n`/link <kód>`: propojení účtu (kód: `/link` ve hře)\n`/pomoc <otázka>`: zeptej se bota").build(), List.of());
         // the old bug form in what is now the tickets channel goes
@@ -859,28 +958,40 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
     }
 
     private void postRows(String key, MessageEmbed embed, List<ActionRow> rows) {
+        put(key, embed, rows, rows.toString());
+    }
+
+    /** Sent once, then edited; posted again only when Discord says the message is gone, never after a mere network error. */
+    private void put(String key, MessageEmbed embed, List<ActionRow> rows, String look) {
         TextChannel c = channel(key);
         if (c == null) return;
-        String path = "discord.messages." + key;
+        String path = "discord.messages." + key.replace(':', '-');
         String id = plugin.getConfig().getString(path);
-        String hash = hash(embed, rows.toString());
+        String hash = hash(embed, look);
         try {
             if (id != null) {
-                // unchanged since the last start: no edit (dozens of edits at once only hit Discord's rate limit)
-                if (hash.equals(plugin.getConfig().getString(path + "-hash")) && c.retrieveMessageById(id).complete() != null) return;
-                c.editMessageEmbedsById(id, embed).setComponents(rows).complete();
-                remember(path + "-hash", hash);
-                return;
+                try {
+                    // unchanged since the last start: no edit (dozens of edits at once only hit Discord's rate limit)
+                    if (hash.equals(plugin.getConfig().getString(path + "-hash"))) {
+                        c.retrieveMessageById(id).complete();
+                        return;
+                    }
+                    c.editMessageEmbedsById(id, embed).setComponents(rows).complete();
+                    remember(path + "-hash", hash);
+                    return;
+                } catch (net.dv8tion.jda.api.exceptions.ErrorResponseException ex) {
+                    if (!gone(ex)) throw ex;
+                }
             }
-        } catch (Exception ignored) {
-            // the message was deleted: post it again
+            Message m = c.sendMessageEmbeds(embed).setComponents(rows).complete();
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                plugin.getConfig().set(path, m.getId());
+                plugin.getConfig().set(path + "-hash", hash);
+                plugin.saveConfig();
+            });
+        } catch (Exception ex) {
+            plugin.getLogger().warning("Discord: the post \"" + key + "\" could not be updated: " + ex.getMessage());
         }
-        Message m = c.sendMessageEmbeds(embed).setComponents(rows).complete();
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            plugin.getConfig().set(path, m.getId());
-            plugin.getConfig().set(path + "-hash", hash);
-            plugin.saveConfig();
-        });
     }
 
     private static String hash(MessageEmbed embed, String extra) {
@@ -896,30 +1007,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
     }
 
     private void post(String key, MessageEmbed embed, List<Button> buttons) {
-        TextChannel c = channel(key);
-        if (c == null) return;
-        String path = "discord.messages." + key.replace(':', '-');
-        String id = plugin.getConfig().getString(path);
-        String hash = hash(embed, buttons.toString());
-        try {
-            if (id != null) {
-                if (hash.equals(plugin.getConfig().getString(path + "-hash")) && c.retrieveMessageById(id).complete() != null) return;
-                var edit = c.editMessageEmbedsById(id, embed);
-                edit.setComponents(buttons.isEmpty() ? List.of() : List.of(ActionRow.of(buttons))).complete();
-                remember(path + "-hash", hash);
-                return;
-            }
-        } catch (Exception ignored) {
-            // the message was deleted: post it again
-        }
-        var send = c.sendMessageEmbeds(embed);
-        if (!buttons.isEmpty()) send = send.addComponents(ActionRow.of(buttons));
-        Message m = send.complete();
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            plugin.getConfig().set(path, m.getId());
-            plugin.getConfig().set(path + "-hash", hash);
-            plugin.saveConfig();
-        });
+        put(key, embed, buttons.isEmpty() ? List.of() : List.of(ActionRow.of(buttons)), buttons.toString());
     }
 
     // ---------------------------------------------------------------- logs
@@ -1147,13 +1235,14 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
 
     /** A vote on CraftList: who voted, and a button for everybody else. */
     public void vote(String player) {
+        if (votes != null) votes.voted(player);
         TextChannel c = ready ? channel("vote") : null;
         if (c == null) return;
         c.sendMessageEmbeds(new EmbedBuilder().setColor(new Color(0xE0242E))
                 .setTitle("🗳 " + MarkdownSanitizer.escape(player) + " hlasoval za server!")
                 .setDescription("Za hlas dostal **bednu zdarma** v lobby. Hlasuj taky, jde to každé **2 hodiny** a každý hlas = 1 bedna. 🎁")
                 .setThumbnail("https://mc-heads.net/avatar/" + player + "/64").setTimestamp(Instant.now()).build())
-                .addComponents(ActionRow.of(Button.link(CraftlistVotes.VOTE_URL, "Hlasovat na CraftListu").withEmoji(Emoji.fromUnicode("🗳"))))
+                .addComponents(ActionRow.of(Button.link(CraftlistVotes.VOTE_URL, "Hlasovat na CraftListu").withEmoji(Emoji.fromUnicode("🗳")), DiscordVotes.button()))
                 .queue(null, err -> {});
     }
 
@@ -1174,26 +1263,67 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         community.join(e);
     }
 
+    @Override
+    public void onGuildMemberRemove(net.dv8tion.jda.api.events.guild.member.GuildMemberRemoveEvent e) {
+        if (ready) tickets.ownerLeft(e.getUser().getId());
+    }
+
+    /** A channel somebody deleted by hand: a ticket must not count as open any more, a room must not keep its owner. */
+    @Override
+    public void onChannelDelete(net.dv8tion.jda.api.events.channel.ChannelDeleteEvent e) {
+        if (!ready) return;
+        tickets.gone(e.getChannel().getIdLong());
+        rooms.gone(e.getChannel().getIdLong());
+    }
+
     // ---------------------------------------------------------------- status message
 
-    private void updateStatus() {
-        if (ready && jda != null && jda.getStatus() == JDA.Status.CONNECTED) jda.getPresence().setActivity(Activity.playing(Bukkit.getOnlinePlayers().size() + " hráčů · " + Text.SITE));
-        TextChannel c = ready ? channel("status") : null;
-        if (c == null) return;
+    /** Everyone shown as online (as in the game's tab and the server list): players who are not on duty or vanished. */
+    private List<String> onlineNames() {
         List<String> names = new ArrayList<>();
         for (Player p : Bukkit.getOnlinePlayers()) if (!plugin.duty().invisible(p)) names.add(MarkdownSanitizer.escape(plugin.disguise().shownName(p)));
         names.sort(String.CASE_INSENSITIVE_ORDER);
-        String list = names.isEmpty() ? "*nikdo*" : String.join(", ", names.size() > 40 ? names.subList(0, 40) : names) + (names.size() > 40 ? " …" : "");
-        MessageEmbed embed = new EmbedBuilder().setTitle("RLGMNG.eu: stav serveru").setColor(RED)
-                .setDescription("🟢 **Online**\nAdresa: `" + Text.SITE + "`")
-                .addField("Hráči", names.size() + " / " + Motd.maxShown(Bukkit.getOnlinePlayers().size()), true)
+        return names;
+    }
+
+    /** "1 hráč", "3 hráči", "12 hráčů". */
+    static String players(int n) {
+        return n + (n == 1 ? " hráč" : n >= 2 && n <= 4 ? " hráči" : " hráčů");
+    }
+
+    /** Names with commas, never longer than the field or message they go into. */
+    private static String names(List<String> names, int max) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < names.size(); i++) {
+            if (sb.length() + names.get(i).length() + 2 > max) return sb + " a dalších " + (names.size() - i);
+            if (i > 0) sb.append(", ");
+            sb.append(names.get(i));
+        }
+        return sb.toString();
+    }
+
+    private void updateStatus() {
+        if (!connected()) return;
+        List<String> names = onlineNames();
+        boolean closed = plugin.getConfig().getBoolean("maintenance");
+        jda.getPresence().setActivity(Activity.playing(closed ? "údržba · " + Text.SITE : players(names.size()) + " · " + Text.SITE));
+        TextChannel c = channel("status");
+        if (c == null) return;
+        long now = Instant.now().getEpochSecond(), started = java.lang.management.ManagementFactory.getRuntimeMXBean().getStartTime() / 1000;
+        MessageEmbed embed = new EmbedBuilder().setTitle("RLGMNG.eu: stav serveru").setColor(closed ? new Color(0xFFAA00) : RED)
+                .setDescription((closed ? "🚧 **Údržba**: server je na chvíli zavřený" : "🟢 **Online**") + "\nAdresa: `" + Text.SITE + "`")
+                .addField("Hráči", names.size() + " / " + Motd.maxShown(names.size()), true)
                 .addField("TPS", String.format("%.1f", Math.min(20, Bukkit.getTPS()[0])), true)
-                .addField("Kdo hraje", list, false)
-                .setFooter("Aktualizuje se každou minutu").setTimestamp(Instant.now()).build();
+                .addField("Běží", "<t:" + started + ":R>", true)
+                .addField("Kdo hraje", names.isEmpty() ? "*nikdo*" : names(names, 950), false)
+                // the server writes this itself: after a crash the old text would stay, and this shows it is old
+                .addField("Naposledy ověřeno", "<t:" + now + ":R>", false)
+                .setFooter("Aktualizuje se každou minutu. Je údaj starší než 5 minut? Server zrovna neběží.").build();
         String id = plugin.getConfig().getString("discord.status-message");
-        if (id != null) {
-            c.editMessageEmbedsById(id, embed).queue(null, err -> postStatus(c, embed));
-        } else postStatus(c, embed);
+        if (id != null) c.editMessageEmbedsById(id, embed).queue(null, err -> {
+            if (gone(err)) postStatus(c, embed);
+        });
+        else postStatus(c, embed);
     }
 
     private void postStatus(TextChannel c, MessageEmbed embed) {
@@ -1210,11 +1340,43 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         if (!ready || e.getAuthor().isBot() || !e.isFromGuild()) return;
         long ch = e.getChannel().getIdLong();
         if (!Long.valueOf(ch).equals(channels.get("helper"))) community.message(e);
-        if (Long.valueOf(ch).equals(channels.get("ideas"))) {
-            Message m = e.getMessage();
-            m.addReaction(Emoji.fromUnicode("👍")).queue(null, err -> {});
-            m.addReaction(Emoji.fromUnicode("👎")).queue(null, err -> {});
-            m.createThreadChannel("💬 Diskuze, " + e.getMember().getEffectiveName()).queue(null, err -> {});
+        if (Long.valueOf(ch).equals(channels.get("ideas"))) ideas.message(e);
+        else if (Long.valueOf(ch).equals(channels.get("talk"))) quickAnswer(e);
+    }
+
+    @Override
+    public void onMessageDelete(net.dv8tion.jda.api.events.message.MessageDeleteEvent e) {
+        if (ready) community.countTouched(e.getMessageIdLong());
+    }
+
+    @Override
+    public void onMessageUpdate(net.dv8tion.jda.api.events.message.MessageUpdateEvent e) {
+        // a pin or a thread changes the message too, only another text matters
+        if (ready && !community.isCount(e.getMessage().getContentRaw())) community.countTouched(e.getMessageIdLong());
+    }
+
+    /** Questions that come up in the chat again and again, and the topic of the helper that answers them. */
+    private static final Map<java.util.regex.Pattern, String> QUICK = Map.of(
+            java.util.regex.Pattern.compile("\\b(jaka|jakou|co) (je|ma|mate)( \\w+)? (ip|adresa|adresu)\\b|\\bip( adresa)? (na |toho )?server\\w*|\\bjak se ((tam |sem |na server |na ten server )?pripoj|(tam|sem|na server|na ten server) dostan)\\w*|\\bjak se dostan\\w* na (ten |vas )?server\\w*"), "🎮",
+            java.util.regex.Pattern.compile("\\bzapomn\\w+ (\\w+ ){0,2}hesl\\w*"), "🔐",
+            java.util.regex.Pattern.compile("\\bjak (si )?(koup|zisk|poridi|sezen|dostan)\\w* vip\\b|\\b(kolik|co) stoji vip\\b|\\bkde (si )?koup\\w* vip\\b"), "💎",
+            java.util.regex.Pattern.compile("\\bjak (si |se )?propoj\\w*|\\bkde (je|najdu|vezmu) (ten )?kod\\b"), "🔗",
+            java.util.regex.Pattern.compile("\\bjak (se )?odvol\\w*|\\b(dostal|dostala|mam) (jsem )?ban\\b"), "🔨");
+    private final Map<String, Long> quickAt = new ConcurrentHashMap<>();
+
+    /** The bot answers those by itself, each at most once in 10 minutes. */
+    private void quickAnswer(MessageReceivedEvent e) {
+        String raw = e.getMessage().getContentRaw();
+        if (raw.length() > 160 || isStaff(e.getMember(), STAFF_RANKS)) return;
+        String q = norm(raw);
+        for (var en : QUICK.entrySet()) {
+            if (!en.getKey().matcher(q).find()) continue;
+            long now = System.currentTimeMillis();
+            Long last = quickAt.get(en.getValue());
+            if (last != null && now - last < 10 * 60_000L) return;
+            quickAt.put(en.getValue(), now);
+            for (Faq f : faqs()) if (f.title().startsWith(en.getValue()))
+                e.getMessage().replyEmbeds(card(f.title()).setDescription(f.text() + "\n\n-# Další otázky zodpovím přes `/pomoc`.").build()).queue(null, err -> {});
             return;
         }
     }
@@ -1252,6 +1414,10 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
     private void ticketOffer(ButtonInteractionEvent e) {
         String[] id = e.getComponentId().split(":");
         boolean wants = id[1].equals("ticket");
+        if (wants && tickets.full(e.getUser().getId())) {
+            e.reply(DiscordTickets.FULL).setEphemeral(true).queue(null, err -> {});
+            return;
+        }
         String question = unanswered.remove(id[2]);
         if (!wants) {
             e.editMessage("👍 Dobrý, ticket nezakládám. Klidně se zeptej jinak.").setEmbeds(List.of()).setComponents(List.of()).queue(null, err -> {});
@@ -1277,7 +1443,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                 new Faq(new String[]{"ip", "adresa", "pripoj", "jak se dostanu", "verze", "server adresa"}, "🎮 Jak se připojit",
                         "Adresa: **`" + Text.SITE + "`** (Minecraft Java Edition).\nPo připojení se zaregistruj: `/register heslo heslo`, příště `/login heslo`."),
                 new Faq(new String[]{"registr", "login", "heslo", "zapomnel"}, "🔐 Registrace a heslo",
-                        "Při prvním připojení: `/register heslo heslo`. Pak vždy `/login heslo`.\nZapomenuté heslo? Napiš sem nebo do " + mention("talk") + " a ozve se tým."),
+                        "Při prvním připojení: `/register heslo heslo`. Pak vždy `/login heslo`.\nZapomenuté heslo? Otevři ticket **❓ Podpora** v " + mention("tickets") + " a tým ti ho obnoví."),
                 new Faq(new String[]{"vip", "vip+", "vyhod", "koupit", "rank", "shop", "obchod", "starter", "boost", "koupit coin"}, "💎 VIP a shop",
                         "**VIP** stojí 60 Kč (2,5 €) a **VIP+** 199 Kč (8 €) na měsíc. Platí se kartou v [shopu na webu](" + Vip.SHOP_URL + ") nebo přes SMS, VIP se pak zapne samo. V shopu jsou i **coiny, boosty a starter packy**. "
                         + "Ceny, výhody a přesné SMS najdeš v " + mention("vip") + ", ve hře pod zlatým ingotem v lobby. VIP se dá vyhrát i v **bednách**."),
@@ -1285,7 +1451,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                         "Ve hře napiš `/link`: dostaneš 6místný kód. Tady pak `/link <kód>`.\nDostaneš **500 coinů** (jednou), roli podle ranku a přezdívku ze hry.\nNávod je v " + mention("link") + "."),
                 new Faq(new String[]{"pravidl", "smim", "zakaz", "povolen"}, "📜 Pravidla", "Všechna pravidla najdeš v " + mention("rules") + ". Ve hře `/pravidla`."),
                 new Faq(new String[]{"ban", "odvol", "unban", "zabanova"}, "🔨 Ban a odvolání",
-                        "Seznam banů je v " + mention("banlist") + ". Pokud nesouhlasíš, podej odvolání tlačítkem v " + mention("tickets") + "."),
+                        "Seznam banů je v " + mention("banlist") + ". Pokud nesouhlasíš, podej odvolání tlačítkem **🔨 Odvolání** v " + mention("tickets") + "."),
                 new Faq(new String[]{"report", "nahlas", "cheat", "hack", "podvad", "uraz"}, "🚩 Nahlášení hráče",
                         "Ve hře `/report <hráč>`, nebo tlačítko v " + mention("tickets") + ". Hlášení vidí jen tým."),
                 new Faq(new String[]{"bug", "chyb", "nefunguje", "zasekl", "glitch"}, "🐞 Chyba ve hře",
@@ -1310,6 +1476,8 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                         "Tým poznáš podle role: Helper, Moderátor, Admin. Nábor vždy oznamujeme v " + mention("news") + "."),
                 new Faq(new String[]{"jazyk", "anglict", "english", "language"}, "🌍 Jazyk", "Jazyk ve hře přepneš příkazem `/lang`."),
                 new Faq(new String[]{"denni", "odmena", "daily", "kuryr"}, "📅 Denní odměna", "Kurýr u spawnu v lobby ti každý den dá odměnu. VIP má bonus x1,5 / x2."),
+                new Faq(new String[]{"hlasov", "hlasuj", "craftlist", "vote"}, "🗳 Hlasování",
+                        "Hlasuj pro server na [CraftListu](" + CraftlistVotes.VOTE_URL + ") každé **2 hodiny**, za každý hlas máš v lobby bednu zdarma.\nTlačítkem **⏰ Připomínat** v " + mention("vote") + " si zapneš upozornění, až můžeš hlasovat znovu."),
                 new Faq(new String[]{"navrh", "napad", "zlepsen"}, "💡 Návrhy", "Svůj nápad napiš do " + mention("ideas") + ", ostatní hlasují a diskutují ve vlákně."));
     }
 
@@ -1321,16 +1489,18 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
     private MessageEmbed answer(String question) {
         String q = " " + norm(question) + " ";
         // live answers
-        java.util.regex.Matcher stat = java.util.regex.Pattern.compile("(?:stat\\w*|staty)\\s+([a-z0-9_]{3,16})").matcher(q);
-        if (stat.find()) return stats(stat.group(1));
-        for (String[] board : new String[][]{{"bedwars", "bw"}, {"pillars", "pl"}, {"duel", "duels"}, {"parkour", "jr"}, {"level", "level"}})
-            if (q.contains(" top ") && q.contains(board[0])) return top(board[1]);
-        if (q.contains("kolik") && (q.contains("hrac") || q.contains("lidi") || q.contains("online")) || q.contains(" kdo hraje") || q.contains(" online ")) {
-            int n = 0;
-            for (Player p : Bukkit.getOnlinePlayers()) if (!plugin.duty().invisible(p)) n++;
-            return card("🟢 Právě hraje " + n + " " + (n == 1 ? "hráč" : n < 5 && n > 0 ? "hráči" : "hráčů")).setDescription("Seznam je v " + mention("status") + ". Připoj se: `" + Text.SITE + "`").build();
+        // from the question as it was typed: names have underscores, which norm() takes out
+        java.util.regex.Matcher stat = java.util.regex.Pattern.compile("(?i)\\bstat\\p{L}*\\s+(?:hráč\\p{L}*\\s+|hrac\\p{L}*\\s+)?([a-z0-9_]{3,16})(?![\\p{L}0-9_])").matcher(question);
+        if (stat.find()) {
+            // "statistiky kde najdu" is not a player: only a name we know, or a question that is nothing but the name
+            if (byName(stat.group(1)) != null || stat.end() >= question.stripTrailing().length() - 1) return stats(stat.group(1));
         }
-        if (q.contains(" lag") || q.contains(" tps") || q.contains("seka")) {
+        for (String[] board : new String[][]{{"bedwars", "bw"}, {"pillars", "pl"}, {"duel", "duels"}, {"parkour", "jr"}, {"bublin", "bublina"}, {"katastrof", "dis"},
+                {"spy", "spy"}, {"murder", "murder"}, {"build battle", "bb"}, {"speed builders", "sb"}, {"party games", "pg"}, {"odehran", "time"}, {"level", "level"}})
+            if (q.contains(" top ") && q.contains(board[0])) return top(board[1]);
+        if (q.contains("kolik") && (q.contains("hrac") || q.contains("lidi") || q.contains("online")) || q.contains(" kdo hraje") || q.contains(" online "))
+            return card("🟢 Právě hraje " + players(onlineNames().size())).setDescription("Seznam je v " + mention("status") + ". Připoj se: `" + Text.SITE + "`").build();
+        if (q.contains(" lag") || q.contains(" tps") || q.contains(" seka")) {
             double tps = Math.min(20, Bukkit.getTPS()[0]);
             return card("📈 Výkon serveru").setDescription("TPS je teď **" + String.format("%.1f", tps) + "** z 20 " + (tps > 18 ? "– server jede v pohodě. Lag bude spíš u tebe (internet, FPS)." : "– server má teď víc práce, už se na to díváme."))
                     .build();
@@ -1355,7 +1525,10 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
 
     @Override
     public void onButtonInteraction(ButtonInteractionEvent e) {
-        if (!ready) return;
+        if (!ready) {
+            e.reply(STARTING).setEphemeral(true).queue(null, err -> {});
+            return;
+        }
         String id = e.getComponentId();
         if (id.startsWith("tk:")) tickets.button(e);
         else if (id.startsWith("adm:")) admin.button(e);
@@ -1366,8 +1539,32 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         else if (id.equals("gw:join")) giveaways.join(e);
         else if (id.startsWith("case:")) caseButton(e);
         else if (id.startsWith("room:")) rooms.button(e);
+        else if (id.startsWith("vote:")) votes.button(e);
+        else if (id.startsWith("idea:")) ideas.button(e);
         else if (id.equals("help:ask")) e.replyModal(Modal.create("help:ask", "❓ Zeptej se").addComponents(
                 Label.of("Tvoje otázka", TextInput.create("q", TextInputStyle.PARAGRAPH).setRequiredRange(3, 500).build())).build()).queue(null, err -> {});
+    }
+
+    static final String STARTING = "⏳ Bot se ještě spouští, zkus to za chvíli.";
+
+    /** Right click on a message - Apps - "Stav návrhu". */
+    @Override
+    public void onMessageContextInteraction(net.dv8tion.jda.api.events.interaction.command.MessageContextInteractionEvent e) {
+        if (!ready) e.reply(STARTING).setEphemeral(true).queue(null, err -> {});
+        else if (e.getName().equals(DiscordIdeas.COMMAND)) ideas.command(e);
+    }
+
+    /** Player names while they are being typed: who starts with it first, the ones seen last on top. */
+    @Override
+    public void onCommandAutoCompleteInteraction(net.dv8tion.jda.api.events.interaction.command.CommandAutoCompleteInteractionEvent e) {
+        if (!ready || !e.getFocusedOption().getName().equals("hrac")) return;
+        String typed = e.getFocusedOption().getValue().trim().toLowerCase();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            List<PlayerData> found = new ArrayList<>();
+            for (PlayerData d : plugin.dataStore().all().values()) if (d.name != null && !d.name.isBlank() && d.name.toLowerCase().contains(typed)) found.add(d);
+            found.sort(Comparator.comparing((PlayerData d) -> !d.name.toLowerCase().startsWith(typed)).thenComparing(Comparator.comparingLong((PlayerData d) -> d.lastSeen).reversed()));
+            e.replyChoiceStrings(found.stream().map(d -> d.name).distinct().limit(25).toList()).queue(null, err -> {});
+        });
     }
 
     @Override
@@ -1382,7 +1579,10 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
 
     @Override
     public void onModalInteraction(ModalInteractionEvent e) {
-        if (!ready) return;
+        if (!ready) {
+            e.reply(STARTING).setEphemeral(true).queue(null, err -> {});
+            return;
+        }
         String id = e.getModalId();
         if (id.startsWith("tk:modal:")) tickets.modal(e);
         else if (id.equals("tk:closing")) tickets.closing(e);
@@ -1417,7 +1617,8 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         if (Bukkit.isPrimaryThread()) return linkedNow(discordId);
         // Discord's threads must not walk the player data while the server changes it: ask the server thread
         try {
-            return Bukkit.getScheduler().callSyncMethod(plugin, () -> linkedNow(discordId)).get(3, java.util.concurrent.TimeUnit.SECONDS);
+            // less than the three seconds Discord gives for an answer to a click
+            return Bukkit.getScheduler().callSyncMethod(plugin, () -> linkedNow(discordId)).get(2, java.util.concurrent.TimeUnit.SECONDS);
         } catch (Exception e) {
             return null;
         }
@@ -1460,6 +1661,9 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
             return;
         }
         codes.values().removeIf(u -> u.equals(p.getUniqueId()));
+        long now = System.currentTimeMillis();
+        codeExpiry.entrySet().removeIf(en -> en.getValue() < now || !codes.containsKey(en.getKey()));
+        codes.keySet().retainAll(codeExpiry.keySet());
         String code;
         do code = String.format("%06d", rnd.nextInt(1_000_000)); while (codes.containsKey(code));
         codes.put(code, p.getUniqueId());
@@ -1478,20 +1682,75 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         d.discordId = null;
         plugin.dataStore().markDirty();
         Lang.msg(p, "discord.unlinked");
-        if (guild != null) guild.retrieveMemberById(old).queue(m -> applyRoles(m, null, null), err -> {});
+        // written down first: with no connection right now the roles (a team rank too) would stay on Discord for good
+        pendingUnlink(old, true);
+        strip(old);
+    }
+
+    private static final String PENDING = "discord.pending-unlink";
+
+    /** On the server thread. */
+    private void pendingUnlink(String discordId, boolean add) {
+        List<String> l = new ArrayList<>(plugin.getConfig().getStringList(PENDING));
+        if (add ? l.contains(discordId) || !l.add(discordId) : !l.remove(discordId)) return;
+        plugin.getConfig().set(PENDING, l.isEmpty() ? null : l);
+        plugin.saveConfig();
+    }
+
+    /** Takes the roles of somebody who is no longer linked. */
+    private void strip(String discordId) {
+        if (!connected() || guild == null) return;
+        Runnable done = () -> Bukkit.getScheduler().runTask(plugin, () -> pendingUnlink(discordId, false));
+        guild.retrieveMemberById(discordId).queue(m -> Bukkit.getScheduler().runTask(plugin, () -> {
+            // linked again in the meantime
+            if (linkedNow(discordId) == null) applyRoles(m, null, null);
+            pendingUnlink(discordId, false);
+        }), err -> {
+            if (err instanceof net.dv8tion.jda.api.exceptions.ErrorResponseException ex && (ex.getErrorResponse() == net.dv8tion.jda.api.requests.ErrorResponse.UNKNOWN_MEMBER
+                    || ex.getErrorResponse() == net.dv8tion.jda.api.requests.ErrorResponse.UNKNOWN_USER)) done.run();
+        });
+    }
+
+    /** Somebody came back to the Discord: a linked member has the rank, the "linked" role and the nickname at once, not in ten minutes. */
+    void syncMember(String discordId) {
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            for (PlayerData d : plugin.dataStore().all().values()) if (discordId.equals(d.discordId)) sync(d);
+        });
     }
 
     /** Keeps one linked member's roles (rank + "linked") and nickname in step with the game. */
     public void sync(PlayerData d) {
-        if (!ready || guild == null || d.discordId == null) return;
-        Rank rank = Rank.of(d.rank) == Rank.DEFAULT ? Rank.timedVip(d) : Rank.of(d.rank);
+        if (!connected() || guild == null || d.discordId == null) return;
+        Rank rank = rank(d);
         String name = d.name;
         guild.retrieveMemberById(d.discordId).queue(m -> applyRoles(m, rank, name), err -> {});
     }
 
+    private static Rank rank(PlayerData d) {
+        return Rank.of(d.rank) == Rank.DEFAULT ? Rank.timedVip(d) : Rank.of(d.rank);
+    }
+
+    /** Everybody at once, a hundred members to a question (one request per player ran into Discord's limits). */
     private void syncAll() {
-        if (!ready) return;
-        for (PlayerData d : plugin.dataStore().all().values()) if (d.discordId != null) sync(d);
+        if (!connected() || guild == null) return;
+        record Want(Rank rank, String name) {}
+        Map<Long, Want> linked = new HashMap<>();
+        for (PlayerData d : plugin.dataStore().all().values()) {
+            if (d.discordId == null) continue;
+            try {
+                linked.put(Long.parseLong(d.discordId), new Want(rank(d), d.name));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        List<Long> ids = new ArrayList<>(linked.keySet());
+        for (int i = 0; i < ids.size(); i += 100)
+            guild.retrieveMembersByIds(ids.subList(i, Math.min(ids.size(), i + 100))).onSuccess(found -> {
+                for (Member m : found) {
+                    Want w = linked.get(m.getIdLong());
+                    if (w != null) applyRoles(m, w.rank(), w.name());
+                }
+            }).onError(err -> plugin.getLogger().info("Discord: the roles could not be checked now (" + err.getMessage() + ")"));
+        for (String id : plugin.getConfig().getStringList(PENDING)) strip(id);
     }
 
     /** {@code rank} null = the member is no longer linked: every bot role comes off. */
@@ -1525,17 +1784,22 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                 Commands.slash("link", "Propoj svůj Minecraft účet (kód získáš ve hře příkazem /link)")
                         .addOption(OptionType.STRING, "kod", "Šestimístný kód ze hry", true),
                 Commands.slash("clear", "Smazat zprávy v tomhle kanálu (tým)").setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MESSAGE_MANAGE))
-                        .addOptions(new OptionData(OptionType.INTEGER, "pocet", "Kolik zpráv smazat (1-100)", true).setRequiredRange(1, 100)),
+                        .addOptions(new OptionData(OptionType.INTEGER, "pocet", "Kolik zpráv smazat (1-100)", true).setRequiredRange(1, 100),
+                                new OptionData(OptionType.USER, "uzivatel", "Jen zprávy tohohle člověka", false)),
                 Commands.slash("reward", "Odměnit hráče coiny (tým)").setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MODERATE_MEMBERS)).addOptions(
-                        new OptionData(OptionType.STRING, "hrac", "Jméno ve hře", true),
+                        new OptionData(OptionType.STRING, "hrac", "Jméno ve hře", true).setAutoComplete(true),
                         new OptionData(OptionType.STRING, "duvod", "Za co", true).addChoice("Nahlášení chyby", "bug").addChoice("Nahlášení hráče", "report").addChoice("Věrnost", "loyalty"),
                         new OptionData(OptionType.INTEGER, "castka", "Kolik coinů (100 až 1000)", true).setRequiredRange(StaffRewards.MIN, StaffRewards.MAX)),
                 Commands.slash("online", "Kdo je teď na serveru"),
                 Commands.slash("pomoc", "Zeptej se bota na cokoli o serveru").addOption(OptionType.STRING, "otazka", "Tvoje otázka", true),
-                Commands.slash("stats", "Statistiky hráče").addOption(OptionType.STRING, "hrac", "Jméno ve hře", true),
+                Commands.slash("stats", "Statistiky hráče").addOption(OptionType.STRING, "hrac", "Jméno ve hře (bez něj tvoje vlastní)", false, true),
+                Commands.slash("bot", "Zdraví bota: spojení, práva, čekající věci (Admin)").setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.BAN_MEMBERS)),
+                DiscordIdeas.command(),
                 Commands.slash("top", "Nejlepší hráči").addOptions(new OptionData(OptionType.STRING, "zebricek", "Který žebříček", true)
                         .addChoice("Level", "level").addChoice("Bublina", "bublina").addChoice("BedWars", "bw").addChoice("Pillars", "pl")
-                        .addChoice("Duels", "duels").addChoice("Nekonečný parkour", "jr")),
+                        .addChoice("Duels", "duels").addChoice("Nekonečný parkour", "jr").addChoice("Katastrofy", "dis").addChoice("Find the Spy", "spy")
+                        .addChoice("Murder Mystery", "murder").addChoice("Build Battle", "bb").addChoice("Speed Builders", "sb").addChoice("Party Games", "pg")
+                        .addChoice("Odehraný čas", "time")),
                 Commands.slash("rank", "Tvoje karta levelu na Discordu").addOption(OptionType.USER, "uzivatel", "Čí kartu ukázat", false),
                 Commands.slash("toplevel", "Nejaktivnější na Discordu"),
                 Commands.slash("giveaway", "Giveawaye (tým)").setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.MODERATE_MEMBERS)).addSubcommands(
@@ -1553,10 +1817,14 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
     public void onSlashCommandInteraction(SlashCommandInteractionEvent e) {
         String name = e.getName();
         if (!ready) {
-            e.reply("Bot se ještě spouští, zkus to za chvíli.").setEphemeral(true).queue();
+            e.reply(STARTING).setEphemeral(true).queue(null, err -> {});
             return;
         }
         switch (name) {
+            case "bot" -> {
+                health(e);
+                return;
+            }
             case "clear" -> {
                 clear(e);
                 return;
@@ -1604,11 +1872,14 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
                 switch (name) {
                     case "link" -> e.getHook().sendMessage(link(user, e.getOption("kod").getAsString().trim())).queue();
                     case "online" -> {
-                        List<String> names = new ArrayList<>();
-                        for (Player p : Bukkit.getOnlinePlayers()) if (!plugin.duty().invisible(p)) names.add(MarkdownSanitizer.escape(plugin.disguise().shownName(p)));
-                        e.getHook().sendMessage("🟢 **" + names.size() + "** hráčů online" + (names.isEmpty() ? "" : ": " + String.join(", ", names))).queue();
+                        List<String> names = onlineNames();
+                        e.getHook().sendMessage("🟢 Online: **" + players(names.size()) + "**" + (names.isEmpty() ? "" : "\n" + names(names, 1800))).queue();
                     }
-                    case "stats" -> e.getHook().sendMessageEmbeds(stats(e.getOption("hrac").getAsString().trim())).queue();
+                    case "stats" -> {
+                        String who = e.getOption("hrac") == null ? linkedNow(user) : e.getOption("hrac").getAsString().trim();
+                        if (who == null) e.getHook().sendMessage("🔗 Napiš jméno hráče, nebo si propoj účet (`/link` ve hře) a `/stats` ukáže rovnou ty tvoje.").queue();
+                        else e.getHook().sendMessageEmbeds(stats(who)).queue();
+                    }
                     case "top" -> e.getHook().sendMessageEmbeds(top(e.getOption("zebricek").getAsString())).queue();
                     default -> e.getHook().sendMessage("?").queue();
                 }
@@ -1631,14 +1902,68 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
             return;
         }
         int n = e.getOption("pocet").getAsInt();
+        net.dv8tion.jda.api.entities.User only = e.getOption("uzivatel") == null ? null : e.getOption("uzivatel").getAsUser();
         TextChannel c = e.getChannel().asTextChannel();
+        // the bot's own posts (rules, panels, prices) come back only with the next restart: they stay
+        java.util.Set<String> posts = new java.util.HashSet<>();
+        var saved = plugin.getConfig().getConfigurationSection("discord.messages");
+        if (saved != null) for (String k : saved.getKeys(false)) posts.add(saved.getString(k));
+        posts.add(plugin.getConfig().getString("discord.status-message"));
         e.deferReply(true).queue();
-        c.getIterableHistory().takeAsync(n).thenAccept(list -> {
-            // posts of the bot with buttons (panels) stay
-            List<Message> gone = list.stream().filter(x -> x.getAuthor().getIdLong() != jda.getSelfUser().getIdLong() || x.getComponents().isEmpty()).toList();
+        // one person's messages are looked for further back
+        c.getIterableHistory().takeAsync(only == null ? n : 500).thenAccept(list -> {
+            List<Message> gone = list.stream().filter(x -> x.getAuthor().getIdLong() != jda.getSelfUser().getIdLong() || x.getComponents().isEmpty())
+                    .filter(x -> !posts.contains(x.getId()) && !x.isPinned()).filter(x -> only == null || x.getAuthor().getIdLong() == only.getIdLong()).limit(n).toList();
             c.purgeMessages(gone);
-            e.getHook().sendMessage("🧹 Smazáno zpráv: **" + gone.size() + "**").setEphemeral(true).queue();
-            logs.log("log-discord", "🧹 " + e.getUser().getAsMention() + " smazal " + gone.size() + " zpráv v " + c.getAsMention());
+            e.getHook().sendMessage("🧹 Smazáno zpráv: **" + gone.size() + "**" + (gone.isEmpty() ? " (připnuté a panely bota zůstávají)" : "")).setEphemeral(true).queue(null, err -> {});
+            logs.log("log-discord", "🧹 " + e.getUser().getAsMention() + " smazal " + gone.size() + " zpráv v " + c.getAsMention() + (only == null ? "" : " od " + only.getAsMention()));
+        }).exceptionally(err -> {
+            e.getHook().sendMessage("❌ Nepovedlo se: " + err.getMessage()).setEphemeral(true).queue(null, x -> {});
+            return null;
+        });
+    }
+
+    /** /bot: is the connection good, what rights are missing, what is waiting. */
+    private void health(SlashCommandInteractionEvent e) {
+        if (!isStaff(e.getMember(), Rank.FOUNDER, Rank.MANAGEMENT, Rank.ADMIN)) {
+            e.reply("❌ Jen pro Admina a výš.").setEphemeral(true).queue(null, err -> {});
+            return;
+        }
+        e.deferReply(true).queue();
+        Member self = guild.getSelfMember();
+        Map<Permission, String> needs = new java.util.LinkedHashMap<>();
+        needs.put(Permission.MANAGE_CHANNEL, "kanály, tickety, roomky");
+        needs.put(Permission.MANAGE_ROLES, "role podle ranku");
+        needs.put(Permission.MANAGE_SERVER, "ochrana před raidem");
+        needs.put(Permission.VIEW_AUDIT_LOGS, "ochrana před hromadnými akcemi");
+        needs.put(Permission.MODERATE_MEMBERS, "timeouty automodu");
+        needs.put(Permission.MESSAGE_MANAGE, "mazání zpráv");
+        needs.put(Permission.NICKNAME_MANAGE, "přezdívky ze hry");
+        needs.put(Permission.VOICE_MOVE_OTHERS, "přesun do roomky");
+        needs.put(Permission.CREATE_PUBLIC_THREADS, "vlákna u návrhů");
+        needs.put(Permission.MANAGE_THREADS, "stavy návrhů");
+        needs.put(Permission.MESSAGE_MENTION_EVERYONE, "pingy rolí");
+        StringBuilder rights = new StringBuilder();
+        needs.forEach((p, what) -> {
+            if (!self.hasPermission(p)) rights.append("❌ ").append(p.getName()).append(": ").append(what).append('\n');
+        });
+        List<String> above = new ArrayList<>();
+        for (Rank r : SYNCED) {
+            Role role = guild.getRoleById(roles.getOrDefault(r.name(), 0L));
+            if (role != null && !self.canInteract(role)) above.add(role.getName());
+        }
+        if (!above.isEmpty()) rights.append("⚠️ Výš než bot (nemůže je rozdávat): ").append(String.join(", ", above));
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            int linked = 0;
+            for (PlayerData d : plugin.dataStore().all().values()) if (d.discordId != null) linked++;
+            e.getHook().sendMessageEmbeds(card("🤖 Zdraví bota").setColor(rights.isEmpty() ? new Color(0x2ECC71) : new Color(0xFFAA00))
+                    .addField("Spojení", jda.getStatus().name().toLowerCase() + ", odezva " + jda.getGatewayPing() + " ms", true)
+                    .addField("Čtení zpráv", readsMessages ? "✅ zapnuté" : "❌ vypnuté (Message Content Intent)", true)
+                    .addField("Propojené účty", String.valueOf(linked), true)
+                    .addField("Otevřené tickety", String.valueOf(tickets.open.size()), true)
+                    .addField("Otevřené reporty", String.valueOf(plugin.reports().open().size()), true)
+                    .addField("Čekající řádky logů", String.valueOf(logs.waiting()), true)
+                    .addField("Práva", rights.isEmpty() ? "✅ Má všechno, co potřebuje" : rights.toString(), false).build()).setEphemeral(true).queue(null, err -> {});
         });
     }
 
@@ -1659,6 +1984,7 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
             if (discordId.equals(other.discordId)) return "❌ Tento Discord už je propojený s účtem **" + MarkdownSanitizer.escape(other.name) + "**. Ve hře napiš `/discord unlink`.";
         codes.remove(code);
         codeExpiry.remove(code);
+        pendingUnlink(discordId, false);
         PlayerData d = plugin.dataStore().get(id);
         d.discordId = discordId;
         int reward = plugin.getConfig().getInt("discord.link-reward", 500);
@@ -1690,24 +2016,41 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         return new EmbedBuilder().setTitle("📈 " + MarkdownSanitizer.escape(d.name)).setColor(RED).setFooter(FOOTER)
                 .setThumbnail("https://mc-heads.net/avatar/" + d.name + "/64")
                 .addField("Rank", r == Rank.DEFAULT ? "Hráč" : roleName(r), true)
-                .addField("Level", String.valueOf(d.level), true)
+                .addField("Level", level(d), true)
                 .addField("Odehráno", (d.playMinutes / 60) + " h", true)
+                .addField("Bublina", BubbleTop.levelScore(d) > 0 ? "level " + d.bubbleLevel : "ještě ji nezná", true)
+                .addField("Katastrofy", d.disSurvived + " přežitých z " + d.disGames, true)
+                .addField("Find the Spy", d.spyWins + " výher z " + d.spyGames, true)
+                .addField("Murder Mystery", d.tttWins + " výher z " + d.tttGames, true)
                 .addField("BedWars", d.bwWins + " výher · " + d.bwKills + " zabití", true)
                 .addField("Pillars", d.plWins + " výher · " + d.plKills + " zabití", true)
                 .addField("Duels", d.duelWins + " výher · " + d.duelRankedWins + " ranked", true)
                 .addField("Parkour", "rekord " + d.jrBest, true).build();
     }
 
+    /** With the prestige star: level 5 after a prestige is more than level 90 before it. */
+    private static String level(PlayerData d) {
+        return (d.prestige > 0 ? "✦" + d.prestige + " " : "") + d.level;
+    }
+
     private MessageEmbed top(String board) {
         String title;
         ToLongFunction<PlayerData> f;
+        java.util.function.Function<PlayerData, String> shown = null;
         switch (board) {
             case "bublina" -> { title = "Bublina: level"; f = d -> BubbleTop.levelScore(d) > 0 ? d.bubbleLevel : 0; }
             case "bw" -> { title = "BedWars: výhry"; f = d -> d.bwWins; }
             case "pl" -> { title = "Pillars: výhry"; f = d -> d.plWins; }
             case "duels" -> { title = "Duels: výhry"; f = d -> d.duelWins; }
             case "jr" -> { title = "Nekonečný parkour: rekord"; f = d -> d.jrBest; }
-            default -> { title = "Level"; f = d -> d.level; }
+            case "dis" -> { title = "Katastrofy: přežitá kola"; f = d -> d.disSurvived; }
+            case "spy" -> { title = "Find the Spy: výhry"; f = d -> d.spyWins; }
+            case "murder" -> { title = "Murder Mystery: výhry"; f = d -> d.tttWins; }
+            case "bb" -> { title = "Build Battle: výhry"; f = d -> d.bbWins; }
+            case "sb" -> { title = "Speed Builders: výhry"; f = d -> d.sbWins; }
+            case "pg" -> { title = "Party Games: výhry"; f = d -> d.pgWins; }
+            case "time" -> { title = "Odehraný čas"; f = d -> d.playMinutes; shown = d -> d.playMinutes / 60 + " h " + d.playMinutes % 60 + " min"; }
+            default -> { title = "Level"; f = d -> d.prestige * 1000L + d.level; shown = DiscordBot::level; }
         }
         List<PlayerData> all = new ArrayList<>();
         for (PlayerData d : plugin.dataStore().all().values()) if (d.name != null && f.applyAsLong(d) > 0) all.add(d);
@@ -1715,7 +2058,8 @@ public final class DiscordBot extends ListenerAdapter implements Listener {
         StringBuilder sb = new StringBuilder();
         String[] medal = {"🥇", "🥈", "🥉"};
         for (int i = 0; i < Math.min(10, all.size()); i++)
-            sb.append(i < 3 ? medal[i] : "`#" + (i + 1) + "`").append(" **").append(MarkdownSanitizer.escape(all.get(i).name)).append("**: ").append(f.applyAsLong(all.get(i))).append("\n");
+            sb.append(i < 3 ? medal[i] : "`#" + (i + 1) + "`").append(" **").append(MarkdownSanitizer.escape(all.get(i).name)).append("**: ")
+                    .append(shown == null ? String.valueOf(f.applyAsLong(all.get(i))) : shown.apply(all.get(i))).append("\n");
         return new EmbedBuilder().setTitle("🏆 TOP 10: " + title).setColor(RED).setFooter(FOOTER).setDescription(sb.length() == 0 ? "*zatím nikdo*" : sb.toString()).build();
     }
 }

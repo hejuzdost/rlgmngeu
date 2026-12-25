@@ -150,7 +150,7 @@ final class DiscordAdmin {
                 Target me = linked(userId);
                 int level = me == null ? 0 : Rank.of(me.data().rank).level;
                 Target t = name == null ? null : byName(name);
-                if (me == null) answer = "❌ Nejdřív si propoj účet (`/discord link` ve hře), jinak bot neví, kdo jsi.";
+                if (me == null) answer = "❌ Nejdřív si propoj účet (`/link` ve hře), jinak bot neví, kdo jsi.";
                 else if (level < Rank.STAFF) answer = "❌ Tvůj účet ve hře nemá tým.";
                 else if (action.equals("restart") || action.equals("say")) answer = serverAction(e, action, me, level, value(e, "dur"), value(e, "text"));
                 else if (t == null) answer = "❌ Hráč **" + MarkdownSanitizer.escape(String.valueOf(name)) + "** u nás ještě nehrál.";
@@ -249,7 +249,7 @@ final class DiscordAdmin {
                 Target me = linked(userId);
                 Target t = byName(name);
                 StaffRewards.Kind kind = StaffRewards.kind(why);
-                if (me == null) answer = "❌ Nejdřív si propoj účet (`/discord link` ve hře), jinak bot neví, kdo jsi.";
+                if (me == null) answer = "❌ Nejdřív si propoj účet (`/link` ve hře), jinak bot neví, kdo jsi.";
                 else if (Rank.of(me.data().rank).level < Rank.STAFF) answer = "❌ Tvůj účet ve hře nemá tým.";
                 else if (t == null) answer = "❌ Hráč **" + MarkdownSanitizer.escape(name) + "** u nás ještě nehrál.";
                 else {
@@ -343,8 +343,12 @@ final class DiscordAdmin {
             Reports.Report r = reports.byId(id);
             Target me = linked(userId);
             String answer;
-            if (me == null) answer = "❌ Nejdřív si propoj účet (`/discord link` ve hře), jinak bot neví, kdo jsi.";
+            // done with: the buttons go, so nobody else clicks on them
+            if (r == null || !r.open && !action.equals("logs")) e.getMessage().editMessageComponents(List.of()).queue(null, err -> {});
+            if (me == null) answer = "❌ Nejdřív si propoj účet (`/link` ve hře), jinak bot neví, kdo jsi.";
+            else if (Rank.of(me.data().rank).level < Rank.STAFF) answer = "❌ Tvůj účet ve hře nemá tým.";
             else if (r == null) answer = "❌ Tenhle report už neexistuje.";
+            else if (r.target.equals(me.id()) && !action.equals("logs")) answer = "❌ Report na sebe si vyřešit nemůžeš, nech ho někomu jinému.";
             else if (action.equals("logs")) {
                 if (r.open) reports.touch(r);
                 answer = evidence(r);
@@ -385,7 +389,7 @@ final class DiscordAdmin {
             Reports.Report r = reports.byId(id);
             Target me = linked(userId);
             String answer;
-            if (me == null) answer = "❌ Nejdřív si propoj účet (`/discord link` ve hře), jinak bot neví, kdo jsi.";
+            if (me == null) answer = "❌ Nejdřív si propoj účet (`/link` ve hře), jinak bot neví, kdo jsi.";
             else if (Rank.of(me.data().rank).level < Rank.STAFF) answer = "❌ Tvůj účet ve hře nemá tým.";
             else if (r == null || !r.open) answer = "ℹ️ Tenhle report už je vyřízený.";
             else if (!reports.mayHandle(r, me.data().name)) answer = "❌ Report vyřizuje **" + MarkdownSanitizer.escape(r.claimedBy) + "**, řešit ho může jen on.";
@@ -415,7 +419,7 @@ final class DiscordAdmin {
         }
         String name = given == null ? "" : given;
         String text = why.length() > 1000 ? why.substring(0, 1000) + "…" : why.toString();
-        String ticketId = ticket.getId(), mention = m.getAsMention();
+        String ticketId = ticket.getId(), mention = m.getAsMention(), userId = m.getId();
         Bukkit.getScheduler().runTask(bot.plugin, () -> {
             var c = bot.channel("appeals");
             if (c == null) return;
@@ -423,13 +427,20 @@ final class DiscordAdmin {
             Punishments.Entry ban = t == null ? null : bot.plugin.punishments().ban(t.id()), mute = t == null ? null : bot.plugin.punishments().mute(t.id());
             String now = t == null ? "Hráč s tímhle jménem u nás nehrál." : ban != null ? "🚫 Ban: " + entry(ban) : mute != null ? "🔇 Mute: " + entry(mute) : "Teď nemá žádný trest.";
             EmbedBuilder eb = DiscordBot.card("⚖️ Odvolání: " + MarkdownSanitizer.escape(name)).setDescription(text)
-                    .addField("Trest", now, false).addField("Ticket", "<#" + ticketId + "> · " + mention, false)
+                    .addField("Trest", now, false).addField("Kdo to píše", whose(linked(userId), t), false).addField("Ticket", "<#" + ticketId + "> · " + mention, false)
                     .addField(VOTE_YES, "-", true).addField(VOTE_NO, "-", true);
             String key = ticketId + ":" + name;
             c.sendMessageEmbeds(eb.build()).setComponents(ActionRow.of(
                     Button.success("apl:yes", "Pro").withEmoji(Emoji.fromUnicode("👍")), Button.danger("apl:no", "Proti").withEmoji(Emoji.fromUnicode("👎")),
                     Button.success("apl:ok:" + key, "Zrušit trest").withEmoji(Emoji.fromUnicode("♻️")), Button.secondary("apl:deny:" + key, "Zamítnout").withEmoji(Emoji.fromUnicode("🚫")))).queue(null, err -> {});
         });
+    }
+
+    /** An appeal for somebody else's account is worth a second look. */
+    private static String whose(Target writer, Target about) {
+        if (writer == null) return "⚠️ Nemá propojený účet, není jisté, že je to jeho trest.";
+        if (about == null || writer.id().equals(about.id())) return "✅ Propojený účet **" + esc(writer) + "**";
+        return "⚠️ Propojený účet je **" + esc(writer) + "**, odvolává se za jiného hráče.";
     }
 
     private static final String VOTE_YES = "👍 Pro", VOTE_NO = "👎 Proti";

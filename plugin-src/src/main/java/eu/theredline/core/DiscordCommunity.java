@@ -1,6 +1,5 @@
 package eu.theredline.core;
 
-import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.entities.Member;
@@ -118,7 +117,8 @@ final class DiscordCommunity {
             Role role = bot.role("self:" + r[0], r[1] + " " + r[2], r[2]);
             // only the team pings these (the bot needs the right to ping them; otherwise they stay open as they were)
             boolean mentionable = !bot.guild.getSelfMember().hasPermission(net.dv8tion.jda.api.Permission.MESSAGE_MENTION_EVERYONE);
-            if (bot.guild.getSelfMember().canInteract(role)) role.getManager().setColor(new Color(0x99AAB5)).setMentionable(mentionable).queue(null, err -> {});
+            Color grey = new Color(0x99AAB5);
+            if (bot.guild.getSelfMember().canInteract(role) && (!grey.equals(role.getColor()) || role.isMentionable() != mentionable)) role.getManager().setColor(new Color(0x99AAB5)).setMentionable(mentionable).queue(null, err -> {});
             bot.roles.put("self:" + r[0], role.getIdLong());
         }
         for (Object[] r : LEVEL_ROLES) {
@@ -162,12 +162,17 @@ final class DiscordCommunity {
             e.reply("Tahle role teď nejde.").setEphemeral(true).queue();
             return;
         }
-        if (m.getRoles().contains(role)) {
-            bot.guild.removeRoleFromMember(m, role).queue();
-            e.reply("➖ Role **" + role.getName() + "** odebrána.").setEphemeral(true).queue();
-        } else {
-            bot.guild.addRoleToMember(m, role).queue();
-            e.reply("➕ Máš roli **" + role.getName() + "**.").setEphemeral(true).queue();
+        boolean had = m.getRoles().contains(role);
+        // the answer only after it is true
+        e.deferReply(true).queue(null, err -> {});
+        try {
+            (had ? bot.guild.removeRoleFromMember(m, role) : bot.guild.addRoleToMember(m, role)).queue(
+                    ok -> e.getHook().sendMessage(had ? "➖ Role **" + role.getName() + "** odebrána." : "➕ Máš roli **" + role.getName() + "**.").queue(null, err -> {}),
+                    err -> e.getHook().sendMessage("❌ Nepovedlo se to, zkus to za chvíli.").queue(null, x -> {}));
+        } catch (RuntimeException ex) {
+            // the role was moved above the bot's own
+            e.getHook().sendMessage("❌ Tuhle roli teď bot rozdávat nemůže, řekni to prosím týmu.").queue(null, err -> {});
+            bot.plugin.getLogger().warning("Discord: the role " + role.getName() + " can't be given: " + ex.getMessage());
         }
     }
 
@@ -204,11 +209,7 @@ final class DiscordCommunity {
         }
         if (Long.valueOf(ch).equals(bot.channels.get("talk"))) {
             lastTalk = System.currentTimeMillis();
-            String answer = gameAnswer;
-            if (answer != null && System.currentTimeMillis() < gameUntil && DiscordBot.norm(content).equalsIgnoreCase(DiscordBot.norm(answer))) {
-                gameAnswer = null;
-                win(e);
-            }
+            if (guessed(content)) win(e);
         }
         // xp for talking (once a minute, not in tickets)
         if (bot.tickets.open.containsKey(ch) || content.length() < 3) return;
@@ -219,6 +220,13 @@ final class DiscordCommunity {
         if (now - d[2] < 60_000) return;
         d[2] = now;
         addXp(e.getMember(), d, 15 + ThreadLocalRandom.current().nextInt(11));
+    }
+
+    /** The right answer, once: the clock runs on another thread and must not call "time's up" at the same moment. */
+    private synchronized boolean guessed(String content) {
+        if (gameAnswer == null || System.currentTimeMillis() >= gameUntil || !DiscordBot.norm(content).equals(DiscordBot.norm(gameAnswer))) return false;
+        gameAnswer = null;
+        return true;
     }
 
     private void addXp(Member m, long[] d, long amount) {
@@ -295,8 +303,13 @@ final class DiscordCommunity {
     // ---------------------------------------------------------------- images
 
     private static BufferedImage avatar(String url) {
-        try (InputStream in = URI.create(url).toURL().openStream()) {
-            return ImageIO.read(in);
+        try {
+            var c = URI.create(url).toURL().openConnection();
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(5000);
+            try (InputStream in = c.getInputStream()) {
+                return ImageIO.read(in);
+            }
         } catch (Exception e) {
             return null;
         }
@@ -400,7 +413,20 @@ final class DiscordCommunity {
         Member m = e.getMember();
         int n = e.getGuild().getMemberCount();
         TextChannel talk = bot.channel("talk"), link = bot.channel("link");
+        // during a raid nobody is welcomed: the cards would flood the chat
+        if (bot.guard.raid()) return;
         Bukkit.getScheduler().runTaskAsynchronously(bot.plugin, () -> {
+            // somebody who was here before gets everything back at once
+            long[] d = xp.get(m.getId());
+            if (d != null) levelRoles(m, level(d[0]));
+            if (bot.linkedPlayer(m.getId()) != null) {
+                bot.syncMember(m.getId());
+                if (talk != null) talk.sendMessage("👋 Vítej zpátky, " + m.getAsMention() + "! Účet máš pořád propojený, role už ti naskočily.")
+                        .setAllowedMentions(EnumSet.of(Message.MentionType.USER)).queue(null, err -> {});
+                return;
+            }
+            if (link != null) link.sendMessage("👋 " + m.getAsMention() + ", vítej! Propoj si účet se hrou podle návodu výše, pak uvidíš celý Discord.")
+                    .setAllowedMentions(EnumSet.of(Message.MentionType.USER)).queue(msg -> msg.delete().queueAfter(3, TimeUnit.MINUTES, null, err -> {}), err -> {});
             try {
                 byte[] png = welcomeCard(m.getEffectiveName(), m.getEffectiveAvatarUrl() + "?size=256", n);
                 if (talk != null) talk.sendMessage("👋 Vítej " + m.getAsMention() + "!").addFiles(FileUpload.fromData(png, "vitej.png"))
@@ -408,8 +434,6 @@ final class DiscordCommunity {
             } catch (Exception ignored) {
             }
         });
-        if (link != null) link.sendMessage("👋 " + m.getAsMention() + ", vítej! Propoj si účet se hrou podle návodu výše, pak uvidíš celý Discord.")
-                .setAllowedMentions(EnumSet.of(Message.MentionType.USER)).queue(msg -> msg.delete().queueAfter(3, TimeUnit.MINUTES, null, err -> {}), err -> {});
     }
 
     // ---------------------------------------------------------------- counting
@@ -424,6 +448,7 @@ final class DiscordCommunity {
         if (n == count + 1 && !who.equals(lastCounter)) {
             count = n;
             lastCounter = who;
+            lastCount = e.getMessageIdLong();
             boolean newRecord = n > record;
             if (newRecord) record = n;
             dirty = true;
@@ -437,7 +462,23 @@ final class DiscordCommunity {
                 .setAllowedMentions(EnumSet.of(Message.MentionType.USER)).queue(null, err -> {});
         count = 0;
         lastCounter = null;
+        lastCount = 0;
         dirty = true;
+    }
+
+    /** The message with the last number: deleting or changing it is a trap for the next one, so the bot says where the count is. */
+    private volatile long lastCount;
+
+    /** The text still is the last number. */
+    boolean isCount(String text) {
+        return text.trim().equals(String.valueOf(count));
+    }
+
+    void countTouched(long message) {
+        if (message == 0 || message != lastCount) return;
+        lastCount = 0;
+        TextChannel c = bot.channel("counting");
+        if (c != null) c.sendMessage("👀 Poslední číslo někdo smazal nebo upravil. Bylo to **" + count + "**, pokračuje se **" + (count + 1) + "**.").queue(null, err -> {});
     }
 
     MessageEmbed countingInfo() {
@@ -447,8 +488,8 @@ final class DiscordCommunity {
 
     // ---------------------------------------------------------------- the chat game
 
-    private void gameTick() {
-        if (!bot.ready || !bot.readsMessages) return;
+    private synchronized void gameTick() {
+        if (!bot.connected() || !bot.readsMessages) return;
         TextChannel talk = bot.channel("talk");
         if (talk == null) return;
         long now = System.currentTimeMillis();

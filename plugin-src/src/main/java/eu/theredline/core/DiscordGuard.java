@@ -41,11 +41,15 @@ final class DiscordGuard extends ListenerAdapter {
     private final Map<Long, Deque<Long>> recentMessages = new ConcurrentHashMap<>();
     private final Map<Long, String> lastText = new ConcurrentHashMap<>();
     private final Map<Long, Integer> sameText = new ConcurrentHashMap<>();
-    private final Map<Long, Integer> strikes = new ConcurrentHashMap<>();
+    /** Strikes and when the last one was: a day without trouble wipes them. */
+    private final Map<Long, long[]> strikes = new ConcurrentHashMap<>();
+    /** Invite codes known to lead to this very Discord. */
+    private final java.util.Set<String> ourInvites = ConcurrentHashMap.newKeySet();
+    /** Who has just been disarmed: one alert, not one for every channel they still managed to delete. */
+    private final Map<Long, Long> disarmed = new ConcurrentHashMap<>();
     private final Deque<Long> joins = new ArrayDeque<>();
     private final Map<String, Deque<Long>> actions = new ConcurrentHashMap<>();
     private volatile long raidUntil;
-    private Guild.VerificationLevel beforeRaid;
 
     DiscordGuard(DiscordBot bot) {
         this.bot = bot;
@@ -56,6 +60,9 @@ final class DiscordGuard extends ListenerAdapter {
     /** Safe defaults for the server; each one only if the bot has the right to set it. */
     void harden() {
         Guild g = bot.guild;
+        // the server was restarted in the middle of a raid: the strictest verification must not stay on for good
+        String before = bot.plugin.getConfig().getString(RAID);
+        if (before != null && System.currentTimeMillis() > raidUntil) calm(g, before);
         try {
             var m = g.getManager();
             boolean change = false;
@@ -97,6 +104,34 @@ final class DiscordGuard extends ListenerAdapter {
         }
     }
 
+    private static final String RAID = "discord.guard.before-raid";
+
+    /** The raid is over: the verification level from before it. */
+    private void calm(Guild g, String level) {
+        try {
+            g.getManager().setVerificationLevel(Guild.VerificationLevel.valueOf(level)).queue(ok -> rememberRaid(null), err -> {});
+        } catch (IllegalArgumentException ex) {
+            rememberRaid(null);
+        }
+    }
+
+    private void rememberRaid(String level) {
+        bot.plugin.getServer().getScheduler().runTask(bot.plugin, () -> {
+            bot.plugin.getConfig().set(RAID, level);
+            bot.plugin.saveConfig();
+        });
+    }
+
+    /** A wave of joins is going on: no welcome cards for it. */
+    boolean raid() {
+        return System.currentTimeMillis() < raidUntil;
+    }
+
+    private int strike(long user) {
+        long now = System.currentTimeMillis();
+        return (int) strikes.compute(user, (k, v) -> v == null || now - v[1] > 24 * 3600_000L ? new long[]{1, now} : new long[]{v[0] + 1, now})[0];
+    }
+
     /** The same alert again within this time is dropped. */
     private static final long ALERT_REPEAT_MS = 30 * 60_000L;
     private final Map<String, Long> lastAlert = new ConcurrentHashMap<>();
@@ -133,22 +168,19 @@ final class DiscordGuard extends ListenerAdapter {
         if (e.getAuthor().isBot() || trusted(e.getMember())) return;
         long u = e.getAuthor().getIdLong(), now = System.currentTimeMillis();
         String text = msg.getContentRaw();
-        String why = null;
-        boolean serious = false;
-        if (SCAM.matcher(text).find()) {
-            why = "podvodný odkaz";
-            serious = true;
-        } else if (text.contains("@everyone") || text.contains("@here")) {
-            why = "ping všech";
-            serious = true;
-        } else if (msg.getMentions().getUsers().size() >= 5 || msg.getMentions().getRoles().size() >= 2) {
-            why = "hromadné pingy";
-            serious = true;
-        } else if (foreignInvite(text)) {
-            why = "pozvánka na cizí Discord";
+        String why = serious(msg, text);
+        if (why != null) {
+            punish(msg, e.getMember(), why, true);
+            return;
         }
         Long counting = bot.channels.get("counting");
-        if (why == null && (counting == null || counting != e.getChannel().getIdLong())) {
+        if (counting == null || counting != e.getChannel().getIdLong()) {
+            // only the last few seconds matter: what piled up from everybody else goes
+            if (recentMessages.size() > 2000) recentMessages.clear();
+            if (lastText.size() > 2000) {
+                lastText.clear();
+                sameText.clear();
+            }
             Deque<Long> times = recentMessages.computeIfAbsent(u, k -> new ArrayDeque<>());
             synchronized (times) {
                 times.addLast(now);
@@ -160,23 +192,44 @@ final class DiscordGuard extends ListenerAdapter {
             } else sameText.remove(u);
             lastText.put(u, text);
         }
-        if (why == null) {
-            swearing(msg, e.getAuthor().getIdLong(), e.getMember());
+        if (why != null) {
+            punish(msg, e.getMember(), why, false);
             return;
         }
+        foreignInvite(msg, e.getMember());
+        swearing(msg, u, e.getMember());
+    }
+
+    /** What nobody does by mistake. A whole word, so that an address like me@heretic.com is no ping. */
+    private static final Pattern EVERYONE = Pattern.compile("(?<![\\p{L}0-9_.])@(everyone|here)\\b");
+
+    private static String serious(Message msg, String text) {
+        if (SCAM.matcher(text).find()) return "podvodný odkaz";
+        if (EVERYONE.matcher(text).find()) return "ping všech";
+        if (msg.getMentions().getUsers().size() >= 5 || msg.getMentions().getRoles().size() >= 2) return "hromadné pingy";
+        return null;
+    }
+
+    /** Deleted and logged; an hour of silence for the serious things, ten minutes for a second small one within a day. */
+    private void punish(Message msg, Member m, String why, boolean serious) {
+        String text = msg.getContentRaw();
         msg.delete().queue(null, err -> {});
-        int s = strikes.merge(u, 1, Integer::sum);
-        Member m = e.getMember();
-        boolean timeout = serious || s >= 2;
+        boolean timeout = strike(msg.getAuthor().getIdLong()) >= 2 || serious;
         if (timeout && m != null && bot.guild.getSelfMember().canInteract(m)) m.timeoutFor(Duration.ofMinutes(serious ? 60 : 10)).reason("Automod: " + why).queue(null, err -> {});
         String snippet = MarkdownSanitizer.escape(text.length() > 300 ? text.substring(0, 300) + "…" : text).replace("@", "@​");
-        bot.logs.log("log-security", "🛡 " + e.getAuthor().getAsMention() + " v <#" + e.getChannel().getId() + ">: **" + why + "**" + (timeout ? ", timeout" : ", smazáno") + "\n> " + snippet);
+        bot.logs.log("log-security", "🛡 " + msg.getAuthor().getAsMention() + " v <#" + msg.getChannel().getId() + ">: **" + why + "**" + (timeout ? ", timeout" : ", smazáno") + "\n> " + snippet);
     }
 
     /** People edit a message into something worse too. */
     @Override
     public void onMessageUpdate(net.dv8tion.jda.api.events.message.MessageUpdateEvent e) {
         if (!bot.ready || !e.isFromGuild() || e.getAuthor().isBot() || e.getMessage().isWebhookMessage() || trusted(e.getMember())) return;
+        String why = serious(e.getMessage(), e.getMessage().getContentRaw());
+        if (why != null) {
+            punish(e.getMessage(), e.getMember(), why, true);
+            return;
+        }
+        foreignInvite(e.getMessage(), e.getMember());
         swearing(e.getMessage(), e.getAuthor().getIdLong(), e.getMember());
     }
 
@@ -200,18 +253,25 @@ final class DiscordGuard extends ListenerAdapter {
         if (lv != ChatFilter.Level.INSULT && lv != ChatFilter.Level.HATE) return;
         boolean hate = lv == ChatFilter.Level.HATE;
         msg.delete().queue(null, err -> {});
-        int s = strikes.merge(u, 1, Integer::sum);
-        boolean timeout = hate || s >= 2;
+        boolean timeout = strike(u) >= 2 || hate;
         if (timeout && m != null && bot.guild.getSelfMember().canInteract(m)) m.timeoutFor(Duration.ofMinutes(hate ? 60 : 10)).reason("Automod: " + (hate ? "nenávist" : "urážka")).queue(null, err -> {});
         msg.getChannel().sendMessage("<@" + u + "> tvoje zpráva šla pryč, urážky a nenávist tu nemají místo." + (timeout ? " Máš na chvíli stopku." : " Příště dostaneš stopku."))
                 .setAllowedMentions(EnumSet.of(Message.MentionType.USER)).queue(w -> w.delete().queueAfter(8, java.util.concurrent.TimeUnit.SECONDS, null, err -> {}), err -> {});
         bot.logs.log("log-security", "🛡 <@" + u + "> v <#" + msg.getChannel().getId() + ">: **" + (hate ? "nenávist" : "urážka") + "**" + (timeout ? ", timeout" : ", smazáno") + "\n> " + snippet);
     }
 
-    private boolean foreignInvite(String text) {
-        var m = INVITE.matcher(text);
-        while (m.find()) if (!DiscordBot.INVITE.endsWith("/" + m.group(3))) return true;
-        return false;
+    /** Invites to other Discords go. Discord itself says where a code leads: members may share the ones to here. */
+    private void foreignInvite(Message msg, Member member) {
+        java.util.Set<String> codes = new java.util.LinkedHashSet<>();
+        var m = INVITE.matcher(msg.getContentRaw());
+        while (m.find() && codes.size() < 3) if (!ourInvites.contains(m.group(3))) codes.add(m.group(3));
+        var done = new java.util.concurrent.atomic.AtomicBoolean();
+        for (String code : codes) net.dv8tion.jda.api.entities.Invite.resolve(bot.jda, code).queue(inv -> {
+            if (inv.getGuild() != null && inv.getGuild().getIdLong() == bot.guild.getIdLong()) ourInvites.add(code);
+            else if (!done.getAndSet(true)) punish(msg, member, "pozvánka na cizí Discord", false);
+        }, err -> {
+            // the code leads nowhere (or Discord is not answering now)
+        });
     }
 
     // ---------------------------------------------------------------- raids
@@ -229,10 +289,13 @@ final class DiscordGuard extends ListenerAdapter {
         if (n >= 8 && now > raidUntil) {
             raidUntil = now + 10 * 60_000L;
             Guild g = e.getGuild();
-            beforeRaid = g.getVerificationLevel();
+            // a second wave before the first one was over: the level from before both
+            String saved = bot.plugin.getConfig().getString(RAID);
+            String before = saved != null ? saved : g.getVerificationLevel().name();
+            rememberRaid(before);
             g.getManager().setVerificationLevel(Guild.VerificationLevel.VERY_HIGH).queue(ok -> bot.plugin.getServer().getScheduler().runTaskLater(bot.plugin, () -> {
-                if (beforeRaid != null) g.getManager().setVerificationLevel(beforeRaid).queue(null, err -> {});
-            }, 20L * 60 * 10), err -> {});
+                if (!raid()) calm(g, before);
+            }, 20L * 60 * 10 + 100), err -> {});
             alert("Možný raid: " + n + " nových členů za 30 sekund. Na 10 minut je zapnuté nejvyšší ověření (telefon).");
         }
     }
@@ -258,6 +321,11 @@ final class DiscordGuard extends ListenerAdapter {
         // the bot makes and deletes ticket channels all the time: only what others do is logged
         if (!self && logged(t)) bot.logs.log("log-discord", "📝 <@" + actor + ">, " + t.name() + " (`" + entry.getTargetId() + "`)" + (entry.getReason() == null ? "" : ", " + MarkdownSanitizer.escape(entry.getReason())));
         if (self) return;
+        if (t == ActionType.MEMBER_UPDATE) {
+            var out = entry.getChangeByKey(net.dv8tion.jda.api.audit.AuditLogKey.MEMBER_TIME_OUT);
+            if (out != null) bot.logs.log("log-discord", (out.getNewValue() == null ? "🔊 <@" + actor + "> zrušil timeout: " : "⏳ <@" + actor + "> dal timeout: ") + "<@" + entry.getTargetId() + ">"
+                    + (entry.getReason() == null ? "" : ", " + MarkdownSanitizer.escape(entry.getReason())));
+        }
         if (t == ActionType.ROLE_UPDATE || t == ActionType.ROLE_CREATE) {
             Role r = e.getGuild().getRoleById(entry.getTargetIdLong());
             if (r != null && r.hasPermission(Permission.ADMINISTRATOR) && !isOwner(e.getGuild(), actor)) alert("<@" + actor + "> dal roli **" + MarkdownSanitizer.escape(r.getName()) + "** právo Administrator.");
@@ -287,11 +355,17 @@ final class DiscordGuard extends ListenerAdapter {
 
     /** Takes away every role the bot can, so the damage stops; the owner decides the rest. */
     private void disarm(Guild g, long actor, ActionType t, int n) {
+        long now = System.currentTimeMillis();
+        Long before = disarmed.get(actor);
+        boolean told = before != null && now - before < 60_000;
+        if (!told) disarmed.put(actor, now);
         g.retrieveMemberById(actor).queue(m -> {
             List<Role> can = m.getRoles().stream().filter(g.getSelfMember()::canInteract).toList();
             boolean all = can.size() == m.getRoles().size() && g.getSelfMember().canInteract(m);
             if (!can.isEmpty()) g.modifyMemberRoles(m, List.of(), can).reason("Ochrana: hromadná akce " + t.name()).queue(null, err -> {});
-            alert("<@" + actor + "> udělal " + n + "× **" + t.name() + "** za minutu. " + (all ? "Bot mu odebral všechny role." : "Bot nemá dost vysokou roli, aby ho zastavil, **zasáhni hned!**"));
-        }, err -> alert("<@" + actor + "> udělal " + n + "× **" + t.name() + "** za minutu, ale bot ho nemůže zastavit, **zasáhni hned!**"));
+            if (!told) alert("<@" + actor + "> udělal " + n + "× **" + t.name() + "** za minutu. " + (all ? "Bot mu odebral všechny role." : "Bot nemá dost vysokou roli, aby ho zastavil, **zasáhni hned!**"));
+        }, err -> {
+            if (!told) alert("<@" + actor + "> udělal " + n + "× **" + t.name() + "** za minutu, ale bot ho nemůže zastavit, **zasáhni hned!**");
+        });
     }
 }
