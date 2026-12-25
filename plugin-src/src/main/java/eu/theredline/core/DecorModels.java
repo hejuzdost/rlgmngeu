@@ -240,6 +240,8 @@ public final class DecorModels {
 
         Map<String, String> out = new LinkedHashMap<>();
         m.forEach((id, model) -> out.put(id, json(model)));
+        // the Party Games stadium and arenas
+        out.putAll(PartyModels.all());
         return out;
     }
 

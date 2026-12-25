@@ -54,8 +54,8 @@ import java.util.UUID;
  * Party Games: a game of ten quick microgames picked at random from {@link Micro} (no two alike, none from the last game).
  * Every microgame ranks the players and gives points (5, 3, 2, everyone else 1; nothing for no score at all), the last one
  * twice as many; most points at the end wins. All microgames are built by code in
- * the same arena (x/z -21..21 around y 100), which is cleared in between; players who are out watch from
- * the gallery around it.
+ * the same place (x/z -21..21 around y 100), which is cleared in between, each on an island of its own ({@link PartyArt});
+ * players who are out watch from the stands around it.
  */
 public final class PartyGames implements Arena {
     public static final int MIN = 2, MAX = 16, ROUNDS = 10;
@@ -204,12 +204,13 @@ public final class PartyGames implements Arena {
         world = Worlds.arena(MapEdits.restore(WORLD + (id > 1 ? "_" + id : "")), 6000);
         // the pushing, punching and tagging games need hits between players (the handler decides what they do)
         world.setGameRule(org.bukkit.GameRules.PVP, true);
-        if (!MapEdits.edited(world.getName()) && Worlds.needsBuild(plugin, world, "pg_version", 2)) {
-            buildGallery();
+        if (!MapEdits.edited(world.getName()) && Worlds.needsBuild(plugin, world, "pg_version", 3)) {
+            buildStadium();
             world.save();
             plugin.getLogger().info("Built the Party Games arena (#" + id + ")");
         }
         clearArena();
+        PartyArt.stadiumModels();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
@@ -318,6 +319,7 @@ public final class PartyGames implements Arena {
 
     public void shutdown() {
         clearArena();
+        stadiumProps(false);
         for (Player p : online(queue)) queueBars.values().forEach(p::hideBossBar);
         for (Player p : online(playing)) {
             bars.values().forEach(p::hideBossBar);
@@ -377,54 +379,99 @@ public final class PartyGames implements Arena {
         world.getBlockAt(x, y, z).setType(m, false);
     }
 
-    /** The gallery round the arena: a floor with seats and coloured lamps, glass railing and an invisible wall. */
-    private void buildGallery() {
-        String[] neon = {"red", "orange", "yellow", "lime", "light_blue", "magenta"};
-        int gy = Y + 6;
-        for (int x = -GALLERY - 4; x <= GALLERY + 4; x++) for (int z = -GALLERY - 4; z <= GALLERY + 4; z++) {
-            int d = Math.max(Math.abs(x), Math.abs(z));
-            if (d < GALLERY || d > GALLERY + 4) continue;
-            put(x, gy, z, d == GALLERY + 4 ? "chiseled_quartz_block" : ((x + z) & 1) == 0 ? "white_concrete" : "light_gray_concrete");
-            put(x, gy - 1, z, "smooth_quartz");
-            if (d == GALLERY) {
-                put(x, gy + 1, z, "white_stained_glass");
-                for (int y = gy + 2; y <= Y + 30; y++) put(x, y, z, "barrier");
-            }
-            if (d == GALLERY + 4) {
-                for (int y = gy + 1; y <= gy + 3; y++) put(x, y, z, Math.floorMod(x + z, 6) == 0 ? neon[Math.floorMod((x + z) / 6, neon.length)] + "_stained_glass" : "quartz_block");
-                put(x, gy + 4, z, Math.floorMod(x + z, 4) == 0 ? "sea_lantern" : "quartz_slab[type=bottom]");
-            }
-            if (d == GALLERY + 3 && Math.floorMod(x + z, 3) != 0) {
-                String facing = Math.abs(x) >= Math.abs(z) ? (x > 0 ? "east" : "west") : (z > 0 ? "south" : "north");
-                put(x, gy + 1, z, "quartz_stairs[facing=" + facing + "]");
-            }
+    /** What the arenas and the stadium are dressed with. */
+    private static final Map<String, org.bukkit.block.data.BlockData> DATA = new HashMap<>();
+    private final Set<UUID> stadium = new LinkedHashSet<>();
+    /** The scenery standing now. */
+    PartyArt scenery;
+
+    private static org.bukkit.block.data.BlockData data(String s) {
+        return DATA.computeIfAbsent(s, k -> Bukkit.createBlockData("minecraft:" + k));
+    }
+
+    /** Puts a drawing into the world; {@code soft}: only where the game has nothing of its own. */
+    private void lay(PkCanvas c, boolean soft) {
+        for (int x = c.x0; x < c.x0 + c.sx; x++) for (int z = c.z0; z < c.z0 + c.sz; z++) for (int y = c.y0; y < c.y0 + c.sy; y++) {
+            if (c.id(x, y, z) == 0) continue;
+            Block b = world.getBlockAt(x, y, z);
+            if (!soft || b.getType().isAir()) b.setBlockData(data(c.get(x, y, z)), false);
         }
-        // corner towers with banners of light
-        for (int[] c : new int[][]{{-GALLERY - 4, -GALLERY - 4}, {GALLERY + 4, -GALLERY - 4}, {-GALLERY - 4, GALLERY + 4}, {GALLERY + 4, GALLERY + 4}})
-            for (int y = gy - 1; y <= gy + 9; y++) put(c[0], y, c[1], y == gy + 9 ? "beacon" : y % 3 == 0 ? "sea_lantern" : "quartz_pillar");
+    }
+
+    /** The stands round the arena, on an island with a lagoon in the middle (see {@link PartyArt#stadium}). */
+    private void buildStadium() {
+        // the square gallery of before
+        for (int x = -GALLERY - 5; x <= GALLERY + 5; x++) for (int z = -GALLERY - 5; z <= GALLERY + 5; z++) for (int y = Y + 4; y <= Y + 31; y++) {
+            Block b = world.getBlockAt(x, y, z);
+            if (!b.getType().isAir()) b.setType(Material.AIR, false);
+        }
+        PartyArt art = PartyArt.stadium();
+        lay(art.c, false);
+        // an invisible wall over the rail
+        for (int x = -GALLERY - 1; x <= GALLERY + 1; x++) for (int z = -GALLERY - 1; z <= GALLERY + 1; z++) {
+            double d = PartyArt.far(x, z);
+            if (d >= PartyArt.RAIL - 0.5 && d < PartyArt.WALK - 0.5) for (int y = PartyArt.FLOOR + 2; y <= Y + 31; y++) if (world.getBlockAt(x, y, z).getType().isAir()) put(x, y, z, "barrier");
+        }
+    }
+
+    /** An item that shows one of the models of our resource pack. */
+    static ItemStack model(String id) {
+        ItemStack it = new ItemStack(Material.PAPER);
+        it.editMeta(meta -> meta.setItemModel(new NamespacedKey("rlgmng", id)));
+        return it;
+    }
+
+    /** A model in the world, its middle at this place. */
+    org.bukkit.entity.ItemDisplay show(String id, Location at, float scale) {
+        return world.spawn(at, org.bukkit.entity.ItemDisplay.class, d -> {
+            d.setItemStack(model(id));
+            d.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.NONE);
+            d.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.AxisAngle4f(), new org.joml.Vector3f(scale, scale, scale), new org.joml.AxisAngle4f()));
+            d.setBrightness(new org.bukkit.entity.Display.Brightness(10, 15));
+            d.setViewRange(Math.max(1.2f, scale * 0.7f));
+            d.setPersistent(false);
+        });
+    }
+
+    private void props(List<PartyArt.Prop> props, Set<UUID> remember) {
+        for (PartyArt.Prop p : props) {
+            Entity e = show(p.model(), new Location(world, p.x(), p.y() + p.scale() / 2, p.z(), p.yaw(), 0), p.scale());
+            if (remember != null) remember.add(e.getUniqueId());
+        }
+    }
+
+    /** The models of the stadium stand only while a game is on. */
+    private void stadiumProps(boolean on) {
+        for (Entity e : world.getEntities()) if (stadium.contains(e.getUniqueId())) e.remove();
+        stadium.clear();
+        if (on) props(PartyArt.stadiumModels(), stadium);
+    }
+
+    /** The island an arena stands on, its trees, houses and models. */
+    private void dress(Micro m) {
+        scenery = PartyArt.arena(m, rnd.nextLong());
+        lay(scenery.c, true);
+        scenery.over.forEach((k, b) -> {
+            Block at = world.getBlockAt((int) (k >> 32) - 64, (int) (k >> 16 & 0xFFFF), (int) (k & 0xFFFF) - 64);
+            if (!at.getType().isAir()) at.setBlockData(data(b), false);
+        });
+        props(scenery.props, null);
     }
 
     private Location gallery() {
-        double r = GALLERY + 2, along = (rnd.nextDouble() * 2 - 1) * (GALLERY + 1);
-        double x, z;
-        switch (rnd.nextInt(4)) {
-            case 0 -> { x = r; z = along; }
-            case 1 -> { x = -r; z = along; }
-            case 2 -> { x = along; z = r; }
-            default -> { x = along; z = -r; }
-        }
+        double a = rnd.nextDouble() * Math.PI * 2, r = 28.4 / PartyArt.far(Math.cos(a), Math.sin(a));
+        double x = Math.cos(a) * r, z = Math.sin(a) * r;
         // look at the middle of the arena
-        float yaw = (float) Math.toDegrees(Math.atan2(x, -z));
-        return new Location(world, x + 0.5, Y + 7, z + 0.5, yaw, 30);
+        return new Location(world, x + 0.5, PartyArt.FLOOR + 1, z + 0.5, (float) Math.toDegrees(Math.atan2(x, -z)), 26);
     }
 
     private void clearArena() {
         for (Entity e : world.getEntities()) {
-            if (e instanceof Player) continue;
+            if (e instanceof Player || stadium.contains(e.getUniqueId())) continue;
             Location l = e.getLocation();
             if (Math.abs(l.getX()) <= R + 2 && Math.abs(l.getZ()) <= R + 2) e.remove();
         }
-        for (int x = -R; x <= R; x++) for (int z = -R; z <= R; z++) for (int y = Y - 7; y <= Y + 31; y++) {
+        for (int x = -R; x <= R; x++) for (int z = -R; z <= R; z++) for (int y = Y - PartyArt.DOWN; y <= Y + PartyArt.UP; y++) {
             Block b = world.getBlockAt(x, y, z);
             if (!b.getType().isAir()) b.setType(Material.AIR, false);
         }
@@ -591,6 +638,7 @@ public final class PartyGames implements Arena {
             }
             default -> { if (m.trick()) tricks.build(m); else extras.build(m); }
         }
+        dress(m);
     }
 
     /** Colours: the floor in 3x3 tiles of six wool colours (remembered, so the called one can stay). */
@@ -786,6 +834,7 @@ public final class PartyGames implements Arena {
         plan.addAll(forced.isEmpty() ? pick() : forced);
         forced.clear();
         roundIndex = 0;
+        stadiumProps(true);
         for (Player p : online(playing)) {
             p.closeInventory();
             plugin.cosmetics().turnOff(p);
@@ -931,6 +980,17 @@ public final class PartyGames implements Arena {
     /** Below this height a player is out of the microgame (the second floor of the decaying floor is lower). */
     private int outBelow() {
         return micro == Micro.DECAY ? Y - 9 : Y - 3;
+    }
+
+    /**
+     * Thrown off an arena with open edges: out in the air already, before they land on the scenery round it. Only the
+     * middle of these arenas is ever played on.
+     */
+    private boolean overEdge(Location l) {
+        return switch (micro) {
+            case SPLEEF, SUMO, SWING, WAVE, BOXING, WIND -> l.getY() < Y - 0.5 || Math.max(Math.abs(l.getX() - 0.5), Math.abs(l.getZ() - 0.5)) > 14.6;
+            default -> false;
+        };
     }
 
     /** The races: the first ones over the line, on top or at the bottom. */
@@ -1101,7 +1161,7 @@ public final class PartyGames implements Arena {
         // out of the arena (or the race lane) = out of this microgame
         for (Player p : online(in)) {
             if (!isArena(p.getWorld())) continue;
-            if (p.getLocation().getY() < outBelow()) {
+            if (p.getLocation().getY() < outBelow() || overEdge(p.getLocation())) {
                 if (micro == Micro.RACE) {
                     // a fall: back to the line they last started from
                     boolean back = halfway.contains(p.getUniqueId());
@@ -1387,7 +1447,7 @@ public final class PartyGames implements Arena {
             p.setGlowing(false);
             p.setGameMode(GameMode.ADVENTURE);
             for (var fx : p.getActivePotionEffects()) p.removePotionEffect(fx.getType());
-            if (!isArena(p.getWorld()) || Math.max(Math.abs(p.getLocation().getX()), Math.abs(p.getLocation().getZ())) < GALLERY) p.teleport(gallery());
+            if (!isArena(p.getWorld()) || PartyArt.far(p.getLocation().getX() - 0.5, p.getLocation().getZ() - 0.5) < PartyArt.RAIL) p.teleport(gallery());
             StringBuilder sb = new StringBuilder();
             for (String l : lines) {
                 String[] s = l.split("\\|");
@@ -1440,6 +1500,7 @@ public final class PartyGames implements Arena {
         in.clear();
         points.clear();
         phase = Phase.IDLE;
+        stadiumProps(false);
         for (Player p : players) {
             bars.values().forEach(p::hideBossBar);
             p.setGlowing(false);

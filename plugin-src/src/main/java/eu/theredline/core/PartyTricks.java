@@ -366,8 +366,10 @@ final class PartyTricks {
             }
             case WIND -> newGale();
             case FOOTBALL -> {
-                ball = box(0.5, Y + 1.5, 0.5, Material.WHITE_WOOL, new Vector3f(-0.45f, -0.45f, -0.45f), new Vector3f(0.9f, 0.9f, 0.9f));
+                ball = g.show("party_ball", new Location(w(), 0.5, Y + 1.5, 0.5), 1);
+                ball.setTeleportDuration(1);
                 ball.setGlowing(true);
+                displays.add(ball);
                 centre();
             }
             default -> {}
@@ -567,7 +569,7 @@ final class PartyTricks {
     private static final int[][] HOLES = holes();
     private final List<Mole> moles = new ArrayList<>();
 
-    record Mole(int x, int z, int value, int until, TextDisplay tag) {}
+    record Mole(int x, int z, int value, int until, TextDisplay tag, ItemDisplay body) {}
 
     private static int[][] holes() {
         List<int[]> l = new ArrayList<>();
@@ -578,6 +580,11 @@ final class PartyTricks {
     List<Mole> moles() { return moles; }
 
     private void molesTick() {
+        for (Mole m : moles) if (m.body.getLocation().getY() < Y + 1.5) {
+            Location l = m.body.getLocation();
+            l.setY(Y + 1.6);
+            m.body.teleport(l);
+        }
         for (Iterator<Mole> it = moles.iterator(); it.hasNext(); ) {
             Mole m = it.next();
             if (ticks() > m.until) continue;
@@ -590,9 +597,13 @@ final class PartyTricks {
         // never under somebody's feet
         for (Player p : in()) if (Math.abs(p.getLocation().getX() - h[0] - 0.5) < 1 && Math.abs(p.getLocation().getZ() - h[1] - 0.5) < 1) return;
         int r = rnd.nextInt(100), value = r < 64 ? 1 : r < 78 ? 3 : -3, life = Math.max(24, 50 - elapsed() / 40) + (value < 0 ? 15 : value > 1 ? -8 : 0);
-        g.put(h[0], Y + 1, h[1], value < 0 ? "tnt" : value > 1 ? "gold_block" : "brown_wool");
-        TextDisplay tag = text(h[0] + 0.5, Y + 2.2, h[1] + 0.5, 1.2f, Text.mm(value < 0 ? "<red><bold>" + value : value > 1 ? "<gold><bold>+" + value : "<green><bold>+" + value));
-        moles.add(new Mole(h[0], h[1], value, ticks() - life, tag));
+        // something to click on that can't be seen, the mole itself comes up out of the ground
+        g.put(h[0], Y + 1, h[1], "barrier");
+        ItemDisplay body = g.show(value < 0 ? "party_mole_bomb" : value > 1 ? "party_mole_gold" : "party_mole", new Location(w(), h[0] + 0.5, Y + 0.9, h[1] + 0.5, rnd.nextInt(360), 0), 1.3f);
+        body.setTeleportDuration(4);
+        displays.add(body);
+        TextDisplay tag = text(h[0] + 0.5, Y + 2.5, h[1] + 0.5, 1.2f, Text.mm(value < 0 ? "<red><bold>" + value : value > 1 ? "<gold><bold>+" + value : "<green><bold>+" + value));
+        moles.add(new Mole(h[0], h[1], value, ticks() - life, tag, body));
         Location l = new Location(w(), h[0] + 0.5, Y + 1.2, h[1] + 0.5);
         w().spawnParticle(Particle.BLOCK, l, 12, 0.4, 0.2, 0.4, Material.COARSE_DIRT.createBlockData());
         w().playSound(l, Sound.BLOCK_GRAVEL_BREAK, 0.6f, 1.3f);
@@ -601,7 +612,9 @@ final class PartyTricks {
     private void hide(Mole m) {
         g.put(m.x, Y + 1, m.z, "air");
         m.tag.remove();
+        m.body.remove();
         displays.remove(m.tag);
+        displays.remove(m.body);
     }
 
     /** A left click on a block. True when this game used it. */
@@ -865,7 +878,11 @@ final class PartyTricks {
     private void newStar() {
         int r = rnd.nextInt(100), value = r < 45 ? 1 : r < 80 ? 2 : 5;
         double x = rnd.nextInt(21) - 10 + 0.5, z = rnd.nextInt(21) - 10 + 0.5, y = Y + 1 + (value == 1 ? 3.2 : value == 2 ? 5 : 6.8) + rnd.nextDouble() * 0.6;
-        stars.add(new Star(item(x, y, z, value == 5 ? 1.5f : 1.1f, value == 1 ? Material.IRON_NUGGET : value == 2 ? Material.GOLD_INGOT : Material.NETHER_STAR, value == 5), x, y, z, value));
+        ItemDisplay shown = g.show(value == 1 ? "dis_coin_silver" : value == 2 ? "dis_coin_gold" : "xmas_star", new Location(w(), x, y, z), value == 5 ? 1.5f : 1);
+        shown.setBillboard(Display.Billboard.VERTICAL);
+        shown.setGlowing(value == 5);
+        displays.add(shown);
+        stars.add(new Star(shown, x, y, z, value));
     }
 
     private void starsTick() {
@@ -1310,7 +1327,7 @@ final class PartyTricks {
 
     // ---------------------------------------------------------------- football
 
-    private BlockDisplay ball;
+    private ItemDisplay ball;
     /** The ball, measured from the middle of the pitch (its height from the grass). */
     double ballX, ballY, ballZ;
     private double velX, velY, velZ;
@@ -1385,7 +1402,7 @@ final class PartyTricks {
             if (++untouched > 200) centre();
         }
         for (Player p : all) spot.put(p.getUniqueId(), p.getLocation());
-        Location to = new Location(w(), 0.5 + ballX, Y + 1.45 + ballY, 0.5 + ballZ, (float) ((ballX + ballZ) * 40 % 360), 0);
+        Location to = new Location(w(), 0.5 + ballX, Y + 1.5 + ballY, 0.5 + ballZ, (float) ((ballX + ballZ) * 40 % 360), 0);
         ball.teleport(to);
     }
 

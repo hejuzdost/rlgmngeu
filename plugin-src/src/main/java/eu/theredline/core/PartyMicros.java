@@ -94,7 +94,7 @@ final class PartyMicros {
 
     private record FireLine(boolean alongX, int dir, int gap, int width, int every, int[] pos) {}
     /** {@code jump[0]}: went round the end since it was last drawn, {@code jump[1]}: drawn without the slide, slide again next tick. */
-    private record Car(BlockDisplay body, BlockDisplay roof, double x, double speed, double[] z, boolean[] jump) {}
+    private record Car(Display body, double x, double speed, double[] z, boolean[] jump) {}
 
     PartyMicros(PartyGames g, Random rnd) {
         this.g = g;
@@ -404,7 +404,7 @@ final class PartyMicros {
     }
 
     private void startCars() {
-        String[] paint = {"red", "blue", "yellow", "lime", "orange", "white", "purple", "cyan"};
+        String[] kinds = {"rf_car_red", "rf_car_blue", "rf_car_white", "rf_car_police", "rf_car_van", "rf_car_junker", "rf_car_super"};
         double[] centres = {-14.5, -11.5, -8.5, -5.5, -2.5, 3.5, 6.5, 9.5, 12.5, 15.5};
         for (int lane = 0; lane < centres.length; lane++) {
             double speed = (0.2 + rnd.nextDouble() * 0.22) * (lane % 2 == 0 ? 1 : -1);
@@ -412,24 +412,17 @@ final class PartyMicros {
             double first = rnd.nextDouble() * 35;
             for (int i = 0; i < n; i++) {
                 double[] z = {-17.5 + (first + i * 35.0 / n) % 35};
-                Material colour = Material.valueOf(paint[rnd.nextInt(paint.length)].toUpperCase() + "_CONCRETE");
-                BlockDisplay body = carPart(centres[lane], z[0], colour, new Vector3f(1.8f, 0.7f, 3.4f), 0.15f);
-                BlockDisplay roof = carPart(centres[lane], z[0], Material.LIGHT_BLUE_STAINED_GLASS, new Vector3f(1.5f, 0.55f, 1.7f), 0.85f);
+                // the bonnet looks the way it drives
+                Display body = g.show(kinds[rnd.nextInt(kinds.length)], new Location(w(), centres[lane], Y + 1 + CAR / 2, z[0], speed > 0 ? 0 : 180, 0), CAR);
+                body.setTeleportDuration(2);
                 displays.add(body);
-                displays.add(roof);
-                cars.add(new Car(body, roof, centres[lane], speed, z, new boolean[2]));
+                cars.add(new Car(body, centres[lane], speed, z, new boolean[2]));
             }
         }
     }
 
-    private BlockDisplay carPart(double x, double z, Material m, Vector3f size, float lift) {
-        return w().spawn(new Location(w(), x, Y + 1, z), BlockDisplay.class, d -> {
-            d.setBlock(m.createBlockData());
-            d.setTransformation(new Transformation(new Vector3f(-size.x / 2, lift, -size.z / 2), new AxisAngle4f(), size, new AxisAngle4f()));
-            d.setTeleportDuration(2);
-            d.setPersistent(false);
-        });
-    }
+    /** How big the cars are (their models are two blocks long). */
+    private static final float CAR = 1.8f;
 
     // ---------------------------------------------------------------- every tick
 
@@ -629,7 +622,6 @@ final class PartyMicros {
                 if (c.jump[1]) {
                     c.jump[1] = false;
                     c.body.setTeleportDuration(2);
-                    c.roof.setTeleportDuration(2);
                 }
                 continue;
             }
@@ -638,11 +630,9 @@ final class PartyMicros {
                 c.jump[0] = false;
                 c.jump[1] = true;
                 c.body.setTeleportDuration(0);
-                c.roof.setTeleportDuration(0);
             }
-            Location at = new Location(w(), c.x, Y + 1, c.z[0]);
+            Location at = new Location(w(), c.x, Y + 1 + CAR / 2, c.z[0], c.speed > 0 ? 0 : 180, 0);
             c.body.teleport(at);
-            c.roof.teleport(at);
         }
         for (Player p : in()) {
             UUID u = p.getUniqueId();
