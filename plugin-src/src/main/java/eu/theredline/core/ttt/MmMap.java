@@ -44,7 +44,9 @@ public final class MmMap {
     /** Bump to recopy the templates (and walk the maps again). */
     private static final int VERSION = 1;
     /** Bump to walk the maps again (the spot rules changed). */
-    private static final int SPOTS_VERSION = 2;
+    private static final int SPOTS_VERSION = 3;
+    /** How far down the walk may step at once: there is no fall damage, and Excavation is left only over 4+ block ledges. */
+    private static final int DROP = 8;
     private static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     public final Def def;
@@ -221,7 +223,7 @@ public final class MmMap {
         voidY = s.length == 0 ? def.sy() - 20 : min - 8;
     }
 
-    /** Flood fill over standable blocks: walk sideways, step up one block or drop up to three. */
+    /** Flood fill over standable blocks: walk sideways, step up one block or drop down a ledge (DROP). */
     private int[] walk() {
         int[] start = null;
         search:
@@ -243,7 +245,7 @@ public final class MmMap {
             int[] c = queue.poll();
             found.add(c);
             for (int[] d : DIRS)
-                for (int dy = 1; dy >= -3; dy--) {
+                for (int dy = 1; dy >= -DROP; dy--) {
                     int nx = c[0] + d[0], ny = c[1] + dy, nz = c[2] + d[1];
                     if (dy == 1 && !clear(world.getBlockAt(c[0], c[1] + 2, c[2]))) continue;
                     if (!stand(nx, ny, nz)) continue;
@@ -303,11 +305,28 @@ public final class MmMap {
         return new Location(world, x + 0.5, fy, z + 0.5, r.nextFloat() * 360f, 0f);
     }
 
-    /** Where a gold ingot appears: one of the spots set in the editor, else a good spot anywhere. */
-    public Location goldSpot(Random r) {
-        if (handGold.isEmpty()) return randomSpot(r);
-        int[] g = handGold.get(r.nextInt(handGold.size()));
-        return at(g[0], g[1], g[2], r);
+    /**
+     * Where a gold ingot appears: one of the spots set in the editor, else a good spot - some way off the given
+     * player (not at their feet, not out of reach), and not where gold already lies.
+     */
+    public Location goldSpot(Random r, Location near, List<Location> taken) {
+        Location best = null;
+        double bestOff = Double.MAX_VALUE;
+        for (int k = 0; k < 60 && bestOff > 0; k++) {
+            Location c;
+            if (handGold.isEmpty()) c = randomSpot(r);
+            else {
+                int[] g = handGold.get(r.nextInt(handGold.size()));
+                c = at(g[0], g[1], g[2], r);
+            }
+            double d = c.distance(near), off = d < 8 ? 8 - d : Math.max(0, d - 32);
+            for (Location t : taken) if (t.distanceSquared(c) < 9) off += 1000;
+            if (off < bestOff) {
+                bestOff = off;
+                best = c;
+            }
+        }
+        return best;
     }
 
     /** For the map editor: n spawns spread over the map the way the game picks them when none are set by hand. */

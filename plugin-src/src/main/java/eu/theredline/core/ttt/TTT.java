@@ -577,12 +577,44 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
     }
 
     private void spawnGold() {
-        long onMap = world.getEntitiesByClass(Item.class).stream().filter(i -> "ttt_gold".equals(Items.tag(i.getItemStack()))).count();
-        if (onMap >= MAX_GOLD) return;
-        Location at = map().goldSpot(rnd).add(0, 0.2, 0);
+        List<Player> living = online().stream().filter(p -> alive.contains(p.getUniqueId()) && inArena(p)).toList();
+        if (living.isEmpty()) return;
+        List<Item> lying = new ArrayList<>();
+        for (Item i : world.getEntitiesByClass(Item.class)) if (isGold(i)) lying.add(i);
+        if (lying.size() >= MAX_GOLD) {
+            // the map is full: the ingot nobody is anywhere near makes room for a new one
+            Item far = null;
+            double farD = 40 * 40;
+            for (Item i : lying) {
+                double d = Double.MAX_VALUE;
+                for (Player p : living) d = Math.min(d, p.getLocation().distanceSquared(i.getLocation()));
+                if (d > farD) {
+                    farD = d;
+                    far = i;
+                }
+            }
+            if (far == null) return;
+            far.remove();
+            lying.remove(far);
+        }
+        Location near = living.get(rnd.nextInt(living.size())).getLocation();
+        Location at = map().goldSpot(rnd, near, lying.stream().map(Item::getLocation).toList()).add(0, 0.2, 0);
         Item it = world.dropItem(at, Items.tag(Items.make(Material.GOLD_INGOT, "<gold>Gold"), "ttt_gold"));
         it.setVelocity(new Vector());
         it.setUnlimitedLifetime(true);
+        // never saved with the world: gold of old rounds used to pile up there and count towards MAX_GOLD
+        it.setPersistent(false);
+    }
+
+    private static boolean isGold(Entity e) {
+        return e instanceof Item i && "ttt_gold".equals(Items.tag(i.getItemStack()));
+    }
+
+    /** Gold saved with the map in older rounds goes as soon as its part of the map loads. */
+    @EventHandler
+    public void onEntitiesLoad(org.bukkit.event.world.EntitiesLoadEvent e) {
+        if (maps.stream().noneMatch(m -> m.world.equals(e.getWorld()))) return;
+        for (Entity x : e.getEntities()) if (isGold(x) && x.isPersistent()) x.remove();
     }
 
     // ---------------------------------------------------------------- items
@@ -842,7 +874,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
         String tag = Items.tag(item.getItemStack());
         if ("ttt_gold".equals(tag)) {
             item.remove();
-            int g = gold.merge(u, 1, Integer::sum);
+            int g = gold.merge(u, item.getItemStack().getAmount(), Integer::sum);
             eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.COIN, 0.6f, 1.8f);
             if (!hasBow(p) && g >= GOLD_FOR_BOW) {
                 gold.put(u, g - GOLD_FOR_BOW);
