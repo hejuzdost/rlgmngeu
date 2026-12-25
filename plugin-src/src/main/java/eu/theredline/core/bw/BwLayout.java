@@ -172,6 +172,9 @@ public final class BwLayout {
             if (in == null) throw new IllegalStateException("no schematic in the jar");
             Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
+        // the first server starts before anyone is on: an old schematic is turned into today's blocks then (once, it is
+        // kept in the cache), or opening another server later would stop the game for everybody for some 20 seconds
+        if (id == 1) Schematic.prepare(f);
         // the blocks are read only when the map has to be pasted (an old .schematic makes that slow)
         int[] size = Schematic.size(f);
         l.voidY = minY + oy - 12;

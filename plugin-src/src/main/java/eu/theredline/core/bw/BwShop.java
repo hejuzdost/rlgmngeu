@@ -243,7 +243,7 @@ final class BwShop {
                 return;
             }
             apply.run();
-            bw.teamMessage(bw.teamOf(p), "bw.upg.bought", p.getName(), key);
+            bw.teamMessage(bw.teamOf(p), "bw.upg.bought", eu.theredline.core.Disguise.shown(p), key);
             upgrades(p);
         });
     }

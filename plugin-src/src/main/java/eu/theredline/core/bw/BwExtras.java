@@ -421,6 +421,7 @@ final class BwExtras implements Listener {
             if (TRACKER.equals(Items.tag(p.getInventory().getItemInMainHand())))
                 p.sendActionBar(Text.mm(Lang.t(p, "bw.tracker.bar", bw.teamOf(near).tag + eu.theredline.core.Disguise.shown(near), (int) p.getLocation().distance(near.getLocation()))));
         }
+        hideArmour();
         // traps: the first enemy close to a bed sets off that team's next trap
         long now = System.currentTimeMillis();
         for (BwTeam t : bw.teamsInGame()) {
@@ -429,6 +430,25 @@ final class BwExtras implements Listener {
             Player in = nearestEnemy(t, bw.layout().bed(t), 9);
             if (in != null && milkUntil.getOrDefault(in.getUniqueId(), 0L) > now) continue;
             if (in != null) trigger(t, in);
+        }
+    }
+
+    // ---------------------------------------------------------------- the invisibility potion
+
+    private static final org.bukkit.inventory.EquipmentSlot[] ARMOUR = {org.bukkit.inventory.EquipmentSlot.HEAD, org.bukkit.inventory.EquipmentSlot.CHEST, org.bukkit.inventory.EquipmentSlot.LEGS, org.bukkit.inventory.EquipmentSlot.FEET};
+    /** Whose armour the enemies are not shown right now. */
+    private final Set<UUID> unseen = new HashSet<>();
+
+    /** Invisible with the armour walking about in the air is no use: the other teams see none, until a hit ends it. */
+    private void hideArmour() {
+        for (Player p : bw.players()) {
+            boolean hide = bw.fighting(p) && p.hasPotionEffect(PotionEffectType.INVISIBILITY);
+            if (hide) unseen.add(p.getUniqueId());
+            else if (!unseen.remove(p.getUniqueId())) continue;
+            for (Player o : p.getWorld().getPlayers()) {
+                if (o.equals(p) || bw.teamOf(o) == bw.teamOf(p) && hide) continue;
+                for (org.bukkit.inventory.EquipmentSlot s : ARMOUR) o.sendEquipmentChange(p, s, hide ? new ItemStack(Material.AIR) : p.getInventory().getItem(s));
+            }
         }
     }
 
@@ -469,7 +489,7 @@ final class BwExtras implements Listener {
                     boolean centre = ox == 0 && oz == 0, door = ox == -fx && oz == -fz && layer <= 1;
                     Block b = bw.world().getBlockAt(cx + ox, y, cz + oz);
                     if (layer <= 5 && centre) {
-                        if (b.getType().isAir() && !bw.placedBlock(b)) {
+                        if (b.getType().isAir() && !bw.placedBlock(b) && !bw.protectedSpot(b.getLocation())) {
                             b.setBlockData(Bukkit.createBlockData("minecraft:ladder[facing=" + facing + "]"), false);
                             bw.markPlaced(b);
                         }

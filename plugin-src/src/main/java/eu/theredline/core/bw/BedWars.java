@@ -120,6 +120,9 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
     private final Map<UUID, Integer> respawning = new HashMap<>();
     private final Map<BwTeam, TeamState> teams = new EnumMap<>(BwTeam.class);
     private final Set<Long> placed = new HashSet<>();
+    /** Water out of buckets in this round (and where it has run), and what stood where players built (sea, grass...). */
+    private final Set<Long> water = new HashSet<>();
+    private final Map<Long, org.bukkit.block.data.BlockData> was = new HashMap<>();
     private final Map<UUID, Integer> armor = new HashMap<>(), pick = new HashMap<>(), axe = new HashMap<>();
     private final Set<UUID> shears = new HashSet<>();
     private final Map<UUID, Material> sword = new HashMap<>();
@@ -388,7 +391,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
                 default -> Lang.t(l, "bw.bar.waiting", queue.size(), min());
             };
             bar.name(Text.mm(text));
-            bar.progress(phase == Phase.COUNTDOWN ? Math.max(0f, Math.min(1f, countdown / 60f)) : Math.min(1f, queue.size() / (float) min()));
+            bar.progress(phase == Phase.COUNTDOWN ? Math.max(0f, Math.min(1f, countdown / (float) WAIT)) : Math.min(1f, queue.size() / (float) min()));
         });
     }
 
@@ -400,7 +403,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             case IDLE -> {
                 if (queue.size() >= min()) {
                     phase = Phase.COUNTDOWN;
-                    countdown = 60;
+                    countdown = WAIT;
                     for (Player p : queued()) Lang.msg(p, "ttt.enough", countdown);
                 }
             }
@@ -736,6 +739,12 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
 
     boolean giveSword(Player p, Material m) {
         PlayerInventory inv = p.getInventory();
+        // the same sword or a better one is in the inventory: the money stays
+        List<Material> order = List.of(Material.STONE_SWORD, Material.IRON_SWORD, Material.DIAMOND_SWORD);
+        for (int i = order.indexOf(m); i < order.size(); i++) if (inv.contains(order.get(i))) {
+            Lang.msg(p, "bw.shop.owned");
+            return false;
+        }
         for (int i = 0; i < inv.getSize(); i++) {
             ItemStack it = inv.getItem(i);
             if (it != null && it.getType() == Material.WOODEN_SWORD) inv.setItem(i, null);
@@ -860,9 +869,8 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             } else {
                 kills.merge(killer.getUniqueId(), 1, Integer::sum);
                 plugin.gameCoins(killer, 5, Lang.t(killer, "reason.kill"));
-                eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.KILL);
-            eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.KILL);
             }
+            eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.KILL);
             eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.COIN, 1f, 1f);
         }
         for (Player o : online()) {
@@ -958,6 +966,13 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
     private void resetMap() {
         for (long k : placed) world.getBlockAt(unX(k), unY(k), unZ(k)).setType(Material.AIR, false);
         placed.clear();
+        for (long k : water) {
+            Block b = world.getBlockAt(unX(k), unY(k), unZ(k));
+            if (b.getType() == Material.WATER) b.setType(Material.AIR, false);
+        }
+        water.clear();
+        was.forEach((k, d) -> world.getBlockAt(unX(k), unY(k), unZ(k)).setBlockData(d, false));
+        was.clear();
         for (BwTeam t : BwTeam.values()) layout.placeBed(t);
         for (Entity e : world.getEntities()) if (e instanceof Item || e instanceof TNTPrimed || e instanceof Projectile) e.remove();
         for (Entity e : spawned) e.remove();
@@ -1040,7 +1055,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
     }
 
     /** No building on spawns and generators, or outside the map. */
-    private boolean protectedSpot(Location l) {
+    boolean protectedSpot(Location l) {
         if (l.getBlockX() < layout.minX || l.getBlockX() > layout.maxX || l.getBlockZ() < layout.minZ || l.getBlockZ() > layout.maxZ
                 || l.getBlockY() > layout.buildTop) return true;
         for (BwTeam t : BwTeam.values()) {
@@ -1089,7 +1104,40 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             return;
         }
         e.setCancelled(false);
-        placed.add(key(b.getX(), b.getY(), b.getZ()));
+        long k = key(b.getX(), b.getY(), b.getZ());
+        var before = e.getBlockReplacedState();
+        if (!before.getType().isAir() && !water.contains(k)) was.putIfAbsent(k, before.getBlockData().clone());
+        placed.add(k);
+    }
+
+    /** Water from the shop: not on spawns, generators or into the map's own blocks; it all goes when the map resets. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onBucket(org.bukkit.event.player.PlayerBucketEmptyEvent e) {
+        Player p = e.getPlayer();
+        if (!inArena(p) || p.getGameMode() == GameMode.CREATIVE && !isPlaying(p)) return;
+        Block b = e.getBlock();
+        if (!fighting(p) || !b.getType().isAir() || protectedSpot(b.getLocation())) e.setCancelled(true);
+        else water.add(key(b.getX(), b.getY(), b.getZ()));
+    }
+
+    /** A bucket takes back only water players poured, never the map's sea. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onBucketFill(org.bukkit.event.player.PlayerBucketFillEvent e) {
+        if (!inArena(e.getPlayer()) || e.getPlayer().getGameMode() == GameMode.CREATIVE && !isPlaying(e.getPlayer())) return;
+        Block b = e.getBlock();
+        if (!water.contains(key(b.getX(), b.getY(), b.getZ()))) e.setCancelled(true);
+    }
+
+    /** Poured water runs through the air only (it would wash the map's flowers and torches away); the map's own stands still. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onFlow(org.bukkit.event.block.BlockFromToEvent e) {
+        Block from = e.getBlock(), to = e.getToBlock();
+        if (!from.getWorld().equals(world)) return;
+        if (!water.contains(key(from.getX(), from.getY(), from.getZ())) || !to.getType().isAir() && to.getType() != Material.WATER || protectedSpot(to.getLocation())) {
+            e.setCancelled(true);
+            return;
+        }
+        if (to.getType().isAir()) water.add(key(to.getX(), to.getY(), to.getZ()));
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -1163,6 +1211,10 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
                 if (teamOf(attacker) == teamOf(p) && !(ed.getDamager() instanceof TNTPrimed) && !(ed.getDamager() instanceof Fireball) || teamOf(attacker) == teamOf(p) && ed.getDamager() instanceof org.bukkit.entity.Sheep) {
                     e.setCancelled(true);
                     return;
+                }
+                if (p.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
+                    p.removePotionEffect(PotionEffectType.INVISIBILITY);
+                    p.sendActionBar(Text.mm(Lang.t(p, "bw.invis.gone")));
                 }
                 lastHit.put(p.getUniqueId(), attacker.getUniqueId());
                 lastHitAt.put(p.getUniqueId(), System.currentTimeMillis());
@@ -1263,6 +1315,8 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             for (Player o : online()) if (!o.equals(p)) Lang.msg(o, "bw.quit", teamOf(p).tag + eu.theredline.core.Disguise.shown(p));
             Bukkit.getScheduler().runTask(plugin, this::checkWin);
         }
+        // coming back during the round they are in the lobby and may play something else
+        team.remove(p.getUniqueId());
     }
 
     public Set<UUID> participants() {

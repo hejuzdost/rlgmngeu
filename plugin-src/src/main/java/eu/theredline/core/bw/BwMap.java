@@ -26,7 +26,7 @@ import java.util.Random;
  */
 public final class BwMap {
     public enum Theme {
-        SAKURA("Sakura Isles", "bw_sakura", 3, 6000),
+        SAKURA("Sakura Isles", "bw_sakura", 4, 6000),
         FROST("Frozen Harbor", "bw_frost", 1, 13000),
         DESERT("Desert Oasis", "bw_desert", 1, 6000);
 
@@ -81,7 +81,7 @@ public final class BwMap {
         Integer built = w.getPersistentDataContainer().get(key, PersistentDataType.INTEGER);
         if (built == null || built != theme.version) {
             long t = System.currentTimeMillis();
-            new BwMap(w, theme).build();
+            new BwMap(w, theme).build(built != null);
             w.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, theme.version);
             w.save();
             plugin.getLogger().info("Built the BedWars map " + theme.name + " (#" + id + ") in " + (System.currentTimeMillis() - t) + " ms");
@@ -232,9 +232,9 @@ public final class BwMap {
 
     // ---------------------------------------------------------------- build
 
-    private void build() {
-        // start from empty sky so nothing of an older version stays behind
-        for (int x = -72; x <= 72; x++) for (int z = -72; z <= 72; z++) for (int y = Y - 26; y <= Y + 30; y++)
+    private void build(boolean clear) {
+        // start from empty sky so nothing of an older version stays behind (a brand-new world is empty)
+        if (clear) for (int x = -72; x <= 72; x++) for (int z = -72; z <= 72; z++) for (int y = Y - 26; y <= Y + 30; y++)
             if (!w.getBlockAt(x, y, z).getType().isAir()) set(x, y, z, "air");
         for (BwTeam t : List.of(BwTeam.RED, BwTeam.BLUE, BwTeam.GREEN, BwTeam.YELLOW)) base(t);
         for (int[] d : DIAMONDS) {
@@ -309,7 +309,7 @@ public final class BwMap {
                 set(x, Y, z, "stone_bricks");
                 set(x, Y + 1, z, "stone_brick_wall");
                 set(x, Y + 2, z, "chiseled_stone_bricks");
-                set(x, Y + 3, z, "lantern");
+                set(x, Y + 3, z, "lantern[hanging=true]");
                 set(x, Y + 4, z, "stone_brick_slab[type=bottom]");
             }
             case FROST -> {
