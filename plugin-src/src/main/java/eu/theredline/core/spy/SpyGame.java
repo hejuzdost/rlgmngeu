@@ -89,7 +89,8 @@ public final class SpyGame implements Arena {
     final RedlineCore plugin;
     private final int id;
     final Random rnd = new Random();
-    private final List<SpyMap> maps = new ArrayList<>();
+    /** In the order of SpyMap.ALL; null while a map is still waiting to be loaded (see start). */
+    private final SpyMap[] maps = new SpyMap[SpyMap.ALL.size()];
     private int mapIndex;
     World world;
     private final MapVote votes = new MapVote();
@@ -159,16 +160,29 @@ public final class SpyGame implements Arena {
     }
 
     public void start() {
-        for (SpyMap.Def d : SpyMap.ALL) maps.add(SpyMap.load(plugin, d, id));
-        world = maps.get(0).world;
-        for (SpyMap m : maps) for (Entity e : m.world.getEntities()) if (e.getScoreboardTags().contains(TAG)) e.remove();
+        world = map(0).world;
+        // a server opened while people play: the first map now, the others one by one, so the game doesn't stop for everybody
+        for (int i = 1; i < maps.length; i++) {
+            int n = i;
+            if (id == 1) map(n);
+            else Bukkit.getScheduler().runTaskLater(plugin, () -> map(n), 100L * n);
+        }
         Bukkit.getScheduler().runTaskTimer(plugin, this::second, 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
     SpyMap map() {
-        for (SpyMap m : maps) if (m.world.equals(world)) return m;
-        return maps.get(0);
+        for (SpyMap m : maps) if (m != null && m.world.equals(world)) return m;
+        return map(0);
+    }
+
+    /** Map number i, loaded now when it wasn't yet. */
+    private SpyMap map(int i) {
+        if (maps[i] == null) {
+            maps[i] = SpyMap.load(plugin, SpyMap.ALL.get(i), id);
+            for (Entity e : maps[i].world.getEntities()) if (e.getScoreboardTags().contains(TAG)) e.remove();
+        }
+        return maps[i];
     }
 
     // ---------------------------------------------------------------- server (Arena)
@@ -194,7 +208,7 @@ public final class SpyGame implements Arena {
     @Override public Material[] mapIcons() { return SpyMap.ALL.stream().map(SpyMap.Def::icon).toArray(Material[]::new); }
 
     public String mapName() {
-        int i = open() ? votes.leader(maps.size(), mapIndex + 1, queue) : mapIndex;
+        int i = open() ? votes.leader(maps.length, mapIndex + 1, queue) : mapIndex;
         return mapNames()[Math.floorMod(i, mapNames().length)];
     }
 
@@ -336,7 +350,7 @@ public final class SpyGame implements Arena {
 
     private void updateQueueBar() {
         float progress = switch (phase) {
-            case COUNTDOWN -> Math.max(0f, Math.min(1f, countdown / 60f));
+            case COUNTDOWN -> Math.max(0f, Math.min(1f, countdown / (float) WAIT));
             case IDLE -> Math.min(1f, queue.size() / (float) min());
             default -> 1f;
         };
@@ -360,7 +374,7 @@ public final class SpyGame implements Arena {
             case IDLE -> {
                 if (queue.size() >= min()) {
                     phase = Phase.COUNTDOWN;
-                    countdown = 60;
+                    countdown = WAIT;
                     for (Player p : queued()) Lang.msg(p, "ttt.enough", countdown);
                 }
             }
@@ -482,7 +496,7 @@ public final class SpyGame implements Arena {
             phase = Phase.IDLE;
             return;
         }
-        int voted = votes.winner(maps.size(), mapIndex + 1, queue);
+        int voted = votes.winner(maps.length, mapIndex + 1, queue);
         votes.clear();
         for (Player p : ps) {
             queue.remove(p.getUniqueId());
@@ -490,8 +504,8 @@ public final class SpyGame implements Arena {
         }
         reset();
         clearArena();
-        mapIndex = Math.floorMod(voted, maps.size());
-        world = maps.get(mapIndex).world;
+        mapIndex = Math.floorMod(voted, maps.length);
+        world = map(mapIndex).world;
         clearArena();
         tickets(true);
         SpyMap m = map();

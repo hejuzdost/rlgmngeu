@@ -195,7 +195,7 @@ public final class PartyGames implements Arena {
                 default -> Lang.t(l, "pg.qbar.inprogress", queue.size());
             };
             bar.name(Text.mm(text));
-            bar.progress(phase == Phase.COUNTDOWN ? Math.max(0f, Math.min(1f, ticks / (60f * 20)))
+            bar.progress(phase == Phase.COUNTDOWN ? Math.max(0f, Math.min(1f, ticks / (WAIT * 20f)))
                     : phase == Phase.IDLE ? Math.min(1f, queue.size() / (float) MIN) : 1f);
         });
     }
@@ -205,9 +205,10 @@ public final class PartyGames implements Arena {
         // the pushing, punching and tagging games need hits between players (the handler decides what they do)
         world.setGameRule(org.bukkit.GameRules.PVP, true);
         if (!MapEdits.edited(world.getName()) && Worlds.needsBuild(plugin, world, "pg_version", 3)) {
-            buildStadium();
-            world.save();
-            plugin.getLogger().info("Built the Party Games arena (#" + id + ")");
+            Worlds.spread(plugin, buildStadium(), id == 1, () -> {
+                world.save();
+                plugin.getLogger().info("Built the Party Games arena (#" + id + ")");
+            });
         }
         clearArena();
         PartyArt.stadiumModels();
@@ -391,7 +392,12 @@ public final class PartyGames implements Arena {
 
     /** Puts a drawing into the world; {@code soft}: only where the game has nothing of its own. */
     private void lay(PkCanvas c, boolean soft) {
-        for (int x = c.x0; x < c.x0 + c.sx; x++) for (int z = c.z0; z < c.z0 + c.sz; z++) for (int y = c.y0; y < c.y0 + c.sy; y++) {
+        for (int x = c.x0; x < c.x0 + c.sx; x++) lay(c, soft, x);
+    }
+
+    /** One slice of it. */
+    private void lay(PkCanvas c, boolean soft, int x) {
+        for (int z = c.z0; z < c.z0 + c.sz; z++) for (int y = c.y0; y < c.y0 + c.sy; y++) {
             if (c.id(x, y, z) == 0) continue;
             Block b = world.getBlockAt(x, y, z);
             if (!soft || b.getType().isAir()) b.setBlockData(data(c.get(x, y, z)), false);
@@ -399,15 +405,30 @@ public final class PartyGames implements Arena {
     }
 
     /** The stands round the arena, on an island with a lagoon in the middle (see {@link PartyArt#stadium}). */
-    private void buildStadium() {
-        // the square gallery of before
-        for (int x = -GALLERY - 5; x <= GALLERY + 5; x++) for (int z = -GALLERY - 5; z <= GALLERY + 5; z++) for (int y = Y + 4; y <= Y + 31; y++) {
-            Block b = world.getBlockAt(x, y, z);
-            if (!b.getType().isAir()) b.setType(Material.AIR, false);
+    private List<Runnable> buildStadium() {
+        List<Runnable> jobs = new ArrayList<>();
+        // the square gallery of before (never the arena in the middle: a game may be on there already)
+        for (int i = -GALLERY - 5; i <= GALLERY + 5; i++) {
+            int x = i;
+            jobs.add(() -> {
+                for (int z = -GALLERY - 5; z <= GALLERY + 5; z++) for (int y = Y + 4; y <= Y + 31; y++) {
+                    if (Math.abs(x) <= R && Math.abs(z) <= R) continue;
+                    Block b = world.getBlockAt(x, y, z);
+                    if (!b.getType().isAir()) b.setType(Material.AIR, false);
+                }
+            });
         }
-        PartyArt art = PartyArt.stadium();
-        lay(art.c, false);
-        // an invisible wall over the rail
+        PkCanvas c = PartyArt.stadium().c;
+        for (int i = c.x0; i < c.x0 + c.sx; i++) {
+            int x = i;
+            jobs.add(() -> lay(c, false, x));
+        }
+        jobs.add(this::rail);
+        return jobs;
+    }
+
+    /** An invisible wall over the rail. */
+    private void rail() {
         for (int x = -GALLERY - 1; x <= GALLERY + 1; x++) for (int z = -GALLERY - 1; z <= GALLERY + 1; z++) {
             double d = PartyArt.far(x, z);
             if (d >= PartyArt.RAIL - 0.5 && d < PartyArt.WALK - 0.5) for (int y = PartyArt.FLOOR + 2; y <= Y + 31; y++) if (world.getBlockAt(x, y, z).getType().isAir()) put(x, y, z, "barrier");
@@ -778,8 +799,8 @@ public final class PartyGames implements Arena {
             case IDLE -> {
                 if (queue.size() >= MIN) {
                     phase = Phase.COUNTDOWN;
-                    ticks = 60 * 20;
-                    for (Player p : online(queue)) Lang.msg(p, "ttt.enough", 60);
+                    ticks = WAIT * 20;
+                    for (Player p : online(queue)) Lang.msg(p, "ttt.enough", WAIT);
                 }
             }
             case COUNTDOWN -> {

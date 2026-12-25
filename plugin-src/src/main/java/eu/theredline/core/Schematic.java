@@ -144,6 +144,11 @@ public final class Schematic {
         return sc;
     }
 
+    /** Converts an old ".schematic" now if it hasn't been yet, so that loading it later is quick. */
+    public static void prepare(File file) throws IOException {
+        if (cached(new File(file.getPath() + ".converted"), crc(file)) == null) load(file);
+    }
+
     private static long crc(File file) throws IOException {
         java.util.zip.CRC32 c = new java.util.zip.CRC32();
         try (InputStream in = new BufferedInputStream(new FileInputStream(file), 1 << 16)) {

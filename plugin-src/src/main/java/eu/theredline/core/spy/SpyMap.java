@@ -115,8 +115,9 @@ public final class SpyMap {
         w.setGameRule(org.bukkit.GameRules.PVP, true);
         if (d.key().equals("winter")) w.setStorm(true); // it snows (the map's biome is snowy; the weather never changes)
         long t = System.currentTimeMillis();
+        boolean used = w.getPersistentDataContainer().has(new org.bukkit.NamespacedKey(plugin, "spy_version"));
         boolean build = !eu.theredline.core.MapEdits.edited(w.getName()) && Worlds.needsBuild(plugin, w, "spy_version", VERSION);
-        SpyMap m = draw(d, w, build);
+        SpyMap m = draw(d, w, build, used);
         if (build) {
             if (d.key().equals("winter")) // where it snows instead of raining
                 for (int x = -HALF; x <= HALF; x += 4) for (int z = -HALF; z <= HALF; z += 4) for (int y = Y - 4; y <= Y + 60; y += 4) w.setBiome(x, y, z, org.bukkit.block.Biome.SNOWY_PLAINS);
@@ -128,9 +129,14 @@ public final class SpyMap {
 
     /** Works the map out and, when {@code build} is set, puts its blocks into the world. */
     static SpyMap draw(Def d, World w, boolean build) {
+        return draw(d, w, build, true);
+    }
+
+    /** {@code clear}: something may stand there already (a brand-new world is empty, looking through it takes a second). */
+    static SpyMap draw(Def d, World w, boolean build, boolean clear) {
         SpyMap m = new SpyMap(d, w);
         m.building = build;
-        if (build) m.clear();
+        if (build && clear) m.clear();
         switch (d.key()) {
             case "village" -> m.village();
             case "space" -> m.station();

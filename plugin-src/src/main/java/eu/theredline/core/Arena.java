@@ -7,6 +7,9 @@ import org.bukkit.event.Listener;
 
 /** One running copy ("server") of a minigame. {@link Games} keeps several and sends players to the best one. */
 public interface Arena extends Listener {
+    /** Seconds from enough players in the queue to the start (a full queue starts in ten). */
+    int WAIT = 40;
+
     void start();
     void shutdown();
 

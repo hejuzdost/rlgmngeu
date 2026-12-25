@@ -276,9 +276,13 @@ public final class Pillars implements eu.theredline.core.Arena {
             // a map changed in the editor: the round reset puts back what is in it now, not the map from code
             PLANS.computeIfAbsent(t, k -> snapshot(w));
         } else if (built == null || built != VERSION) {
-            build(w, t, built != null);
+            // while people play, the sweep lays it a row a tick (and at once when a round needs it, see sweepNow)
+            if (id > 1) sweeps.add(new Sweep(w, t));
+            else {
+                build(w, t, built != null);
+                w.save();
+            }
             w.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, VERSION);
-            w.save();
             plugin.getLogger().info("Built the Pillars map " + t.name + " (#" + id + ")");
         } else {
             // the server may have gone down in the middle of a round: anything missing is put back bit by bit
@@ -464,7 +468,7 @@ public final class Pillars implements eu.theredline.core.Arena {
                 default -> Lang.t(l, "pl.bar.inprogress", queue.size());
             };
             bar.name(Text.mm(text));
-            bar.progress(phase == Phase.COUNTDOWN ? Math.max(0f, Math.min(1f, countdown / 60f)) : Math.min(1f, queue.size() / (float) min()));
+            bar.progress(phase == Phase.COUNTDOWN ? Math.max(0f, Math.min(1f, countdown / (float) WAIT)) : Math.min(1f, queue.size() / (float) min()));
         });
     }
 
@@ -547,7 +551,7 @@ public final class Pillars implements eu.theredline.core.Arena {
             case IDLE -> {
                 if (queue.size() >= min()) {
                     phase = Phase.COUNTDOWN;
-                    countdown = 60;
+                    countdown = WAIT;
                     for (Player p : queued()) Lang.msg(p, "ttt.enough", countdown);
                 }
             }

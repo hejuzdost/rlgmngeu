@@ -39,6 +39,26 @@ public final class Worlds {
         return w;
     }
 
+    /**
+     * Work on a map in pieces: all at once while the server starts ({@code now}), else about 15 ms a tick, so that a
+     * second server of a game opening in the evening doesn't stop everybody who is playing.
+     */
+    public static void spread(Plugin plugin, java.util.List<Runnable> jobs, boolean now, Runnable done) {
+        if (now) {
+            jobs.forEach(Runnable::run);
+            done.run();
+            return;
+        }
+        java.util.Iterator<Runnable> it = java.util.List.copyOf(jobs).iterator();
+        org.bukkit.Bukkit.getScheduler().runTaskTimer(plugin, task -> {
+            long until = System.nanoTime() + 15_000_000L;
+            while (it.hasNext() && System.nanoTime() < until) it.next().run();
+            if (it.hasNext()) return;
+            task.cancel();
+            done.run();
+        }, 1L, 1L);
+    }
+
     /** True (and remembers it) when the world still needs building for {@code version}. */
     public static boolean needsBuild(Plugin plugin, World w, String key, int version) {
         NamespacedKey k = new NamespacedKey(plugin, key);
