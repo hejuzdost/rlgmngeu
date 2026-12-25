@@ -133,6 +133,8 @@ public final class BlockParty implements Arena {
     private int mapIndex;
     private Phase phase = Phase.IDLE;
     private int ticks, round, color, song = -1, part = PARTS, startedWith;
+    /** How long this call lasts (ticks), and how many times everybody fell at once in this game. */
+    private int callTotal = 1, ties;
     /** Who has been told where the music volume is (once per server run). */
     private final java.util.Set<UUID> musicHint = new java.util.HashSet<>();
     private Power power;
@@ -556,7 +558,13 @@ public final class BlockParty implements Arena {
         int style = rnd.nextInt(4), tile = 2 + rnd.nextInt(2);
         double ox = rnd.nextDouble() * 10, oz = rnd.nextDouble() * 10;
         int[] palette = new int[COLORS.length];
-        for (int i = 0; i < palette.length; i++) palette[i] = rnd.nextInt(COLORS.length);
+        // all ten colours in a random order (drawn one by one, a floor sometimes had only two or three)
+        for (int i = 0; i < palette.length; i++) palette[i] = i;
+        for (int i = palette.length - 1; i > 0; i--) {
+            int j = rnd.nextInt(i + 1), t = palette[i];
+            palette[i] = palette[j];
+            palette[j] = t;
+        }
         for (int x = 0; x < SIZE; x++) for (int z = 0; z < SIZE; z++) {
             int v = switch (style) {
                 case 0 -> palette[((x / tile) * 7 + (z / tile) * 13 + rnd.nextInt(3)) % palette.length];
@@ -578,12 +586,39 @@ public final class BlockParty implements Arena {
         }
     }
 
+    /**
+     * The colour to call and how long it takes ({@link #ticks}): one that everybody still in can run to in time. When there
+     * is none, the nearest one, and a little more time for it: the fast rounds must be hard, never impossible.
+     */
     private int pickCalled() {
-        boolean[] present = new boolean[COLORS.length];
-        for (int[] row : floor) for (int v : row) present[v] = true;
+        int time = callTicks();
+        double[] worst = new double[COLORS.length];
+        int[] tiles = new int[COLORS.length];
+        for (int[] row : floor) for (int v : row) tiles[v]++;
+        for (Player p : online(alive)) {
+            double px = p.getLocation().getX() - X0 - 0.5, pz = p.getLocation().getZ() - Z0 - 0.5;
+            double[] near = new double[COLORS.length];
+            java.util.Arrays.fill(near, Double.MAX_VALUE);
+            for (int x = 0; x < SIZE; x++) for (int z = 0; z < SIZE; z++) near[floor[x][z]] = Math.min(near[floor[x][z]], Math.hypot(x - px, z - pz));
+            for (int c = 0; c < worst.length; c++) worst[c] = Math.max(worst[c], near[c]);
+        }
         List<Integer> options = new ArrayList<>();
-        for (int i = 0; i < present.length; i++) if (present[i]) options.add(i);
-        return options.get(rnd.nextInt(options.size()));
+        int nearest = -1;
+        for (int c = 0; c < worst.length; c++) {
+            // a tile or two is no place for a crowd
+            if (tiles[c] < Math.max(3, alive.size())) continue;
+            if (nearest < 0 || worst[c] < worst[nearest]) nearest = c;
+            if (runTicks(worst[c]) <= time) options.add(c);
+        }
+        if (nearest < 0) nearest = floor[rnd.nextInt(SIZE)][rnd.nextInt(SIZE)];
+        int c = options.isEmpty() ? nearest : options.get(rnd.nextInt(options.size()));
+        ticks = Math.max(time, Math.min(90, runTicks(worst[c])));
+        return c;
+    }
+
+    /** Ticks to notice the colour and sprint this far. */
+    private static int runTicks(double blocks) {
+        return 14 + (int) Math.ceil(blocks / 0.26);
     }
 
     // ---------------------------------------------------------------- power-ups
@@ -638,8 +673,8 @@ public final class BlockParty implements Arena {
             case IDLE -> {
                 if (queue.size() >= MIN) {
                     phase = Phase.COUNTDOWN;
-                    ticks = 60 * 20;
-                    for (Player p : online(queue)) Lang.msg(p, "ttt.enough", 60);
+                    ticks = WAIT * 20;
+                    for (Player p : online(queue)) Lang.msg(p, "ttt.enough", WAIT);
                 }
             }
             case COUNTDOWN -> {
@@ -659,8 +694,7 @@ public final class BlockParty implements Arena {
             }
             case CALL -> {
                 checkPower();
-                int total = callTicks();
-                float left = Math.max(0, ticks / (float) total);
+                float left = Math.max(0, ticks / (float) callTotal);
                 bars.forEach((l, bar) -> bar.progress(left));
                 if (--ticks <= 0) {
                     phase = Phase.FALL;
@@ -683,9 +717,47 @@ public final class BlockParty implements Arena {
         }
         // falling off = out
         if (phase == Phase.MUSIC || phase == Phase.CALL || phase == Phase.FALL) {
-            for (Player p : online(alive)) if (p.getLocation().getY() < Y - 2) eliminate(p);
-            if (alive.isEmpty() || (alive.size() == 1 && playing.size() > 1)) end();
+            List<Player> in = online(alive);
+            if (in.stream().anyMatch(p -> p.getLocation().getY() < Y - 2)) {
+                // the last ones all fell (the others are only a moment higher): nobody has won yet
+                if (startedWith > 1 && in.stream().allMatch(p -> p.getLocation().getY() < Y + 0.8)) tie(in);
+                else for (Player p : in) if (p.getLocation().getY() < Y - 2) eliminate(p);
+            }
+            // (who started counts: when one of the last two leaves, the other has won)
+            if (phase != Phase.END && (alive.isEmpty() || alive.size() == 1 && startedWith > 1)) end();
         }
+        // who watches and falls off the stand is back on it (it has open sides), and the winner off the floor too
+        if (!open() && Bukkit.getCurrentTick() % 5 == 0)
+            for (Player p : online(playing)) if ((phase == Phase.END || !alive.contains(p.getUniqueId())) && isArena(p.getWorld()) && p.getLocation().getY() < Y - 2) {
+                p.setFallDistance(0);
+                p.teleport(balcony());
+            }
+    }
+
+    /** Everybody left fell at the same moment: they dance on; after the third time they share the win. */
+    private void tie(List<Player> fell) {
+        if (++ties >= 3) {
+            for (Player p : fell) {
+                p.setFallDistance(0);
+                p.teleport(balcony());
+            }
+            end();
+            return;
+        }
+        newFloor();
+        for (Player p : fell) {
+            p.setVelocity(new org.bukkit.util.Vector());
+            p.setFallDistance(0);
+            p.teleport(new Location(w(), X0 + 2 + rnd.nextInt(SIZE - 4) + .5, Y + 1, Z0 + 2 + rnd.nextInt(SIZE - 4) + .5, p.getLocation().getYaw(), 0));
+        }
+        for (Player p : online(playing)) {
+            p.getInventory().clear();
+            p.showTitle(Title.title(Text.mm(Lang.t(p, "bp.tie")), Text.mm(Lang.t(p, "bp.tie.sub", fell.size())),
+                    Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1600), Duration.ofMillis(300))));
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 0.8f);
+        }
+        phase = Phase.FALL;
+        ticks = 30;
     }
 
     private int callTicks() {
@@ -704,6 +776,7 @@ public final class BlockParty implements Arena {
         }
         queue.removeAll(playing);
         startedWith = playing.size();
+        ties = 0;
         round = 0;
         color = -1;
         newFloor();
@@ -760,7 +833,7 @@ public final class BlockParty implements Arena {
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
         }
         color = pickCalled();
-        ticks = callTicks();
+        callTotal = ticks;
         ItemStack block = new ItemStack(Material.valueOf(COLORS[color].toUpperCase() + "_CONCRETE"));
         for (Player p : online(playing)) {
             String name = TAGS[color] + "<bold>" + Lang.t(p, "bp.color." + COLORS[color]).toUpperCase();
@@ -789,11 +862,13 @@ public final class BlockParty implements Arena {
         phase = Phase.END;
         ticks = 80;
         clearPower();
-        Player winner = alive.size() == 1 ? Bukkit.getPlayer(alive.iterator().next()) : null;
+        // the last one, or everybody who is still in after the last round
+        List<Player> winners = startedWith > 1 || round >= 40 ? online(alive) : List.of();
+        String names = String.join(", ", winners.stream().map(Disguise::shown).toList());
         for (Player p : online(playing)) {
-            boolean won = p.equals(winner);
+            boolean won = winners.contains(p);
             p.showTitle(Title.title(Text.mm(won ? Lang.t(p, "bp.win") : Lang.t(p, "bp.over")),
-                    Text.mm(winner == null ? "" : Lang.t(p, "bp.winner", winner.getName(), round)),
+                    Text.mm(winners.isEmpty() ? "" : Lang.t(p, "bp.winner", names, round)),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(600))));
             if (won) {
                 // full prize only with 3+ players and at most 10 paid wins a day (no farming with an alt)
