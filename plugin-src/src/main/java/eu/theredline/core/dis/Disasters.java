@@ -62,14 +62,14 @@ import java.util.UUID;
 /**
  * Katastrofy: a map, a disaster, stay alive. Up to 32 players. It runs for as long as anyone is on it and is completely
  * asleep otherwise: the first one in starts it, the last one out stops it. Round after round the map is built anew,
- * everyone is dropped on it, and whoever dies watches the rest through the glass floor of the viewing room above.
+ * everyone is dropped on it, and whoever dies watches the rest from the terrace of the lobby beside the map.
  */
 public final class Disasters implements Arena {
     public static final int MAX = 32;
     public static final String WORLD = "dis_world";
     static final String TAG = "dis_thing";
-    private static final int Y = DisMaps.Y, ROOM_Y = Y + 52, HALL = 14, TERRACE = 26, CLEAR = 50;
-    private static final int PREPARE_SECONDS = 15, RESULT_SECONDS = 10, GRACE_SECONDS = 30, COLUMNS_PER_TICK = 450, BLOCKS_PER_TICK = 12000;
+    private static final int Y = DisMaps.Y, CLEAR = 50;
+    private static final int PREPARE_SECONDS = 15, RESULT_SECONDS = 10, GRACE_SECONDS = 28, WARN_SECONDS = 9, COLUMNS_PER_TICK = 450, BLOCKS_PER_TICK = 12000;
 
     private enum Phase { IDLE, PREPARE, GRACE, RUN, RESULT }
 
@@ -107,11 +107,16 @@ public final class Disasters implements Arena {
     private final Map<Lang.Language, BossBar> bars = new EnumMap<>(Lang.Language.class);
     private final Map<Lang.Language, TextDisplay> boards = new EnumMap<>(Lang.Language.class), scores = new EnumMap<>(Lang.Language.class);
     private final List<String> lastSurvivors = new ArrayList<>();
-    /** Bought for the next round: the leap, the balloon. */
-    private final Set<UUID> boughtLeap = new java.util.HashSet<>(), boughtBalloon = new java.util.HashSet<>();
-    private final Map<UUID, Long> leapReady = new java.util.HashMap<>();
-    private static final int LEAP_PRICE = 150, BALLOON_PRICE = 300;
-    private static final long LEAP_COOLDOWN_MS = 6000;
+    private final DisPerks perks;
+    private final DisLoot loot;
+    /** Where one can walk on this map; worked out beside the main thread while the map is being built. */
+    private volatile DisNav nav;
+    /** The disaster of this round is known to everybody (before that only to whoever has the skill for it). */
+    private boolean revealed;
+    /** Who lost any health this round. */
+    private final Set<UUID> touched = new java.util.HashSet<>();
+    private final Map<UUID, Long> leapReady = new java.util.HashMap<>(), hookReady = new java.util.HashMap<>();
+    private static final long LEAP_COOLDOWN_MS = 6000, HOOK_COOLDOWN_MS = 9000;
     /** Disasters players ordered from the NPC: they come before the random ones, first to order, first to come. */
     private record Order(DisEvent.Kind kind, UUID by, String name, List<DisEvent.Kind> more) {
         List<DisEvent.Kind> all() {
@@ -143,6 +148,8 @@ public final class Disasters implements Arena {
         this.plugin = plugin;
         this.id = id;
         this.store = new DisStore(plugin);
+        this.perks = new DisPerks(plugin, this);
+        this.loot = new DisLoot(plugin, this);
         for (String line : store.queue()) {
             String[] a = line.split("\\|", 4);
             try {
@@ -170,6 +177,11 @@ public final class Disasters implements Arena {
         // hits between players reach the game (it decides: a shove before the fighting, real hits in the last seconds)
         world.setGameRule(GameRules.PVP, true);
         world.setStorm(false);
+        // the old lobby, a stadium hanging over the map, may still stand in the saved world
+        for (int x = -45; x <= 45; x++) for (int z = -45; z <= 45; z++) for (int y = Y + 51; y <= Y + 95; y++) {
+            Block b = world.getBlockAt(x, y, z);
+            if (!b.getType().isAir()) b.setType(Material.AIR, false);
+        }
         room();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
@@ -182,10 +194,7 @@ public final class Disasters implements Arena {
         roomTarget.getBlockAt(x, y, z).setBlockData(Bukkit.createBlockData("minecraft:" + s), false);
     }
 
-    /**
-     * The lobby high above the map: a hall with a glass floor in the middle to watch through, a wide terrace all round
-     * it, and on top an open upper floor with the big scoreboard and banners. Only ever built, nothing touches it.
-     */
+    /** The lobby on its own island beside the map (DisLobby). Only ever built, nothing touches it. */
     private void room() {
         room(world);
     }
@@ -193,18 +202,20 @@ public final class Disasters implements Arena {
     /** The team's lobby when they built one, else ours. */
     private void room(World target) {
         roomTarget = target;
-        for (int x = -DisStore.LOBBY_R; x <= DisStore.LOBBY_R; x++) for (int z = -DisStore.LOBBY_R; z <= DisStore.LOBBY_R; z++) for (int y = DisStore.LOBBY_Y0; y <= DisStore.LOBBY_Y1; y++) {
+        for (int x = -DisStore.LOBBY_R; x <= DisStore.LOBBY_R; x++) for (int z = DisStore.LOBBY_Z - DisStore.LOBBY_R; z <= DisStore.LOBBY_Z + DisStore.LOBBY_R; z++) for (int y = DisStore.LOBBY_Y0; y <= DisStore.LOBBY_Y1; y++) {
             Block b = target.getBlockAt(x, y, z);
             if (!b.getType().isAir()) b.setType(Material.AIR, false);
         }
-        target.setSpawnLocation(0, DisLobby.floor(ROOM_Y, DisLobby.spawnRadius()) + 1, DisLobby.spawnRadius());
+        target.setSpawnLocation(new Location(target, 0.5, DisLobby.T + 1, SPAWN_Z, 180, 20));
         if (store.has(DisStore.LOBBY)) {
             DisStore.paste(target, store.plan(DisStore.LOBBY));
             return;
         }
-        // the stadium over the map (DisLobby): stands round a wide open middle, balconies, a colonnade
-        DisLobby.build(this::rp, ROOM_Y);
+        DisLobby.build(this::rp);
     }
+
+    /** Right behind the glass at the front of the terrace: the whole map lies below. */
+    private static final double SPAWN_Z = 63.5;
 
     // ---------------------------------------------------------------- the editor (MapEdits)
 
@@ -235,7 +246,6 @@ public final class Disasters implements Arena {
     public void fillEditor(World w, String id) {
         if (id.equals(DisStore.LOBBY)) {
             room(w);
-            w.setSpawnLocation(0, DisLobby.floor(ROOM_Y, DisLobby.spawnRadius()) + 1, DisLobby.spawnRadius());
             return;
         }
         if (store.has(id)) DisStore.paste(w, store.plan(id));
@@ -298,13 +308,6 @@ public final class Disasters implements Arena {
         return store.plan(customMap);
     }
 
-    /** A railing piece on the edge of a square: a post in the corners, a joined wall along the sides. */
-    private static String railing(int x, int z, int edge) {
-        boolean ew = Math.abs(z) == edge, ns = Math.abs(x) == edge;
-        if (ew && ns) return "polished_blackstone_wall";
-        return ew ? "polished_blackstone_wall[east=low,west=low,up=false]" : "polished_blackstone_wall[north=low,south=low,up=false]";
-    }
-
     private Location roomSpot() {
         double[] own = store.spot("spawn");
         if (own != null) {
@@ -316,21 +319,44 @@ public final class Disasters implements Arena {
             return at;
         }
         if (store.has(DisStore.LOBBY)) return world.getSpawnLocation().add(0.5, 0, 0.5);
-        // on the stands, between the aisles, looking in over the map
-        double a = Math.PI / 8 + rnd.nextInt(4) * Math.PI / 2 + rnd.nextDouble() * Math.PI / 4, r = DisLobby.spawnRadius();
-        Location at = new Location(world, Math.floor(Math.cos(a) * r) + 0.5, DisLobby.floor(ROOM_Y, r) + 1, Math.floor(Math.sin(a) * r) + 0.5);
-        at.setDirection(new org.bukkit.util.Vector(-at.getX(), -12, -at.getZ()));
-        return at;
+        double x = rnd.nextInt(15) - 6.5;
+        return new Location(world, x, DisLobby.T + 1, SPAWN_Z + rnd.nextInt(3), (float) (180 - Math.toDegrees(Math.atan2(x, 70))), 20);
     }
 
-    /** Above the room's middle: what is going on, in the viewer's language. */
+    /** What stands on the stands, over each of them. */
+    private void signs(Lang.Language l) {
+        for (int i = 0; i < DisLobby.STANDS.length; i++) {
+            int n = i;
+            TextDisplay s = signs.get(l + ":" + i);
+            if (s != null && s.isValid()) continue;
+            s = world.spawn(new Location(world, DisLobby.STAND_X[i] + 0.5, DisLobby.T + 3.6, DisLobby.STAND_Z + 0.5), TextDisplay.class, t -> {
+                t.setBillboard(org.bukkit.entity.Display.Billboard.VERTICAL);
+                t.setPersistent(false);
+                t.setVisibleByDefault(false);
+                t.text(Text.mm(Lang.t(l, "dis.stand." + DisLobby.STANDS[n])));
+                t.addScoreboardTag("dis_board");
+            });
+            signs.put(l + ":" + i, s);
+        }
+        for (Player p : onlinePlayers()) for (var e : signs.entrySet()) {
+            if (!e.getKey().startsWith(l + ":")) continue;
+            if (Lang.of(p) == l) p.showEntity(plugin, e.getValue());
+            else p.hideEntity(plugin, e.getValue());
+        }
+    }
+
+    private final Map<String, TextDisplay> signs = new java.util.HashMap<>();
+
+    /** On the wall and over the edge of the roof: who lasts, what is going on, in the viewer's language. */
     private void showBoards() {
         for (Lang.Language l : Lang.Language.values()) {
+            if (!store.has(DisStore.LOBBY)) signs(l);
             TextDisplay d = boards.get(l);
             if (d == null || !d.isValid()) {
                 double[] infoAt = store.spot("info");
-                d = world.spawn(infoAt != null ? new Location(world, infoAt[0], infoAt[1], infoAt[2]) : new Location(world, 0.5, ROOM_Y + 4.5, 0.5), TextDisplay.class, t -> {
-                    t.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
+                d = world.spawn(infoAt != null ? new Location(world, infoAt[0], infoAt[1], infoAt[2]) : new Location(world, 0.5, DisLobby.T + 8.9, 71.5), TextDisplay.class, t -> {
+                    t.setBillboard(org.bukkit.entity.Display.Billboard.VERTICAL);
+                    t.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.AxisAngle4f(), new org.joml.Vector3f(1.6f, 1.6f, 1.6f), new org.joml.AxisAngle4f()));
                     t.setPersistent(false);
                     t.setVisibleByDefault(false);
                     t.setDefaultBackground(true);
@@ -338,18 +364,18 @@ public final class Disasters implements Arena {
                 });
                 boards.put(l, d);
             }
-            String kinds = kind == null ? Lang.t(l, "dis.board.none") : kindNames(l);
+            String kinds = kind == null ? Lang.t(l, "dis.board.none") : revealed ? kindNames(l) : "<gray>???";
             d.text(Text.mm(Lang.t(l, "dis.board", mapTitle(l), phase == Phase.RUN || phase == Phase.GRACE ? kinds : Lang.t(l, "dis.board.none"), alive.size(), players.size(), round)));
             TextDisplay s = scores.get(l);
             if (s == null || !s.isValid()) {
                 double[] scoreAt = store.spot("board");
-                s = world.spawn(scoreAt != null ? new Location(world, scoreAt[0], scoreAt[1], scoreAt[2]) : new Location(world, 0.5, ROOM_Y + 14, 0.5, 0, 0), TextDisplay.class, t -> {
-                    t.setBillboard(org.bukkit.entity.Display.Billboard.VERTICAL);
+                s = world.spawn(scoreAt != null ? new Location(world, scoreAt[0], scoreAt[1], scoreAt[2]) : new Location(world, 0.5, DisLobby.T + 1.6, 83.9, 180, 0), TextDisplay.class, t -> {
+                    t.setBillboard(scoreAt != null ? org.bukkit.entity.Display.Billboard.VERTICAL : org.bukkit.entity.Display.Billboard.FIXED);
                     t.setPersistent(false);
                     t.setVisibleByDefault(false);
                     t.setBackgroundColor(org.bukkit.Color.fromARGB(0, 0, 0, 0));
                     t.setLineWidth(300);
-                    t.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.AxisAngle4f(), new org.joml.Vector3f(2f, 2f, 2f), new org.joml.AxisAngle4f()));
+                    t.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.AxisAngle4f(), scoreAt != null ? new org.joml.Vector3f(2f, 2f, 2f) : new org.joml.Vector3f(1.15f, 1.15f, 1.15f), new org.joml.AxisAngle4f()));
                     t.addScoreboardTag("dis_board");
                 });
                 scores.put(l, s);
@@ -372,7 +398,7 @@ public final class Disasters implements Arena {
         b.append("\n").append(Lang.t(l, "dis.score.best")).append("\n");
         List<Player> top = new ArrayList<>(onlinePlayers());
         top.sort((x, y) -> plugin.data(y).disBestStreak - plugin.data(x).disBestStreak);
-        for (int i = 0; i < Math.min(5, top.size()); i++) b.append("<gold>").append(i + 1).append(". <white>").append(eu.theredline.core.Disguise.shown(top.get(i))).append(" <yellow>").append(plugin.data(top.get(i)).disBestStreak).append("\n");
+        for (int i = 0; i < Math.min(5, top.size()); i++) b.append("<gold>").append(i + 1).append(". <aqua>[").append(perks.level(top.get(i))).append("] <white>").append(eu.theredline.core.Disguise.shown(top.get(i))).append(" <yellow>").append(plugin.data(top.get(i)).disBestStreak).append("\n");
         return b.toString();
     }
 
@@ -381,6 +407,8 @@ public final class Disasters implements Arena {
         boards.clear();
         scores.values().forEach(Entity::remove);
         scores.clear();
+        signs.values().forEach(Entity::remove);
+        signs.clear();
     }
 
     /** What ordering costs: the small ones are cheap, what wrecks the map isn't. */
@@ -569,6 +597,7 @@ public final class Disasters implements Arena {
         p.showBossBar(bars.get(Lang.of(p)));
         Lang.msg(p, "dis.joined");
         if (phase == Phase.RUN || phase == Phase.GRACE) Lang.msg(p, "dis.joined.next");
+        perks.greet(p);
         if (phase == Phase.IDLE) wake();
         plugin.lobby().refreshSidebar(p);
     }
@@ -581,6 +610,7 @@ public final class Disasters implements Arena {
     @Override public void shutdown() {
         for (Player p : onlinePlayers()) {
             bars.values().forEach(p::hideBossBar);
+            perks.leave(p);
             p.teleport(plugin.lobby().spawn());
         }
         players.clear();
@@ -592,6 +622,9 @@ public final class Disasters implements Arena {
         if (!players.remove(u)) return false;
         alive.remove(u);
         bars.values().forEach(p::hideBossBar);
+        perks.leave(p);
+        perks.quit(u);
+        p.setGlowing(false);
         p.setFireTicks(0);
         p.setFreezeTicks(0);
         p.getInventory().clear();
@@ -613,12 +646,13 @@ public final class Disasters implements Arena {
         l.add(Lang.t(p, "dis.sb.h.game"));
         l.add(Lang.t(p, "dis.sb.round", round));
         l.add(Lang.t(p, "dis.sb.map", mapTitle(Lang.of(p))));
-        if ((phase == Phase.RUN || phase == Phase.GRACE) && kind != null) l.add(Lang.t(p, "dis.sb.kind", Lang.t(p, kind.key()) + (extra.isEmpty() ? "" : " +" + extra.size())));
+        if ((phase == Phase.RUN || phase == Phase.GRACE) && kind != null) l.add(Lang.t(p, "dis.sb.kind", knows(p) ? Lang.t(p, kind.key()) + (extra.isEmpty() ? "" : " +" + extra.size()) : "???"));
         else if (!queue.isEmpty()) l.add(Lang.t(p, "dis.sb.queue", queue.size()));
         l.add(Lang.t(p, "dis.sb.alive", alive.size(), players.size()));
         l.add(" ");
         l.add(Lang.t(p, "dis.sb.h.you"));
         l.add(Lang.t(p, alive.contains(p.getUniqueId()) ? "dis.sb.you.alive" : "dis.sb.you.watching"));
+        l.add(Lang.t(p, "dis.sb.level", perks.progress(p)));
         l.add(Lang.t(p, "dis.sb.survived", d.disSurvived));
         l.add(Lang.t(p, "dis.sb.streak", d.disStreak, d.disBestStreak));
         return l;
@@ -630,7 +664,8 @@ public final class Disasters implements Arena {
     private void wake() {
         round = 0;
         int cMin = -CLEAR >> 4, cMax = CLEAR >> 4;
-        for (int cx = cMin; cx <= cMax; cx++) for (int cz = cMin; cz <= cMax; cz++) {
+        int lobbyMax = DisStore.LOBBY_Z + DisStore.LOBBY_R >> 4;
+        for (int cx = cMin; cx <= cMax; cx++) for (int cz = cMin; cz <= lobbyMax; cz++) {
             Chunk c = world.getChunkAt(cx, cz);
             c.addPluginChunkTicket(plugin);
             kept.add(c);
@@ -652,7 +687,9 @@ public final class Disasters implements Arena {
         map = -1;
         alive.clear();
         plan = null;
+        nav = null;
         placing = null;
+        loot.clear();
         removeBoards();
         for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(TAG) || e instanceof Item || e instanceof FallingBlock) e.remove();
         kept.forEach(c -> c.removePluginChunkTicket(plugin));
@@ -696,9 +733,15 @@ public final class Disasters implements Arena {
     }
 
     private DisEvent.Kind randomKind(List<DisEvent.Kind> not) {
+        // now and then something nature has nothing to do with
+        if (not.isEmpty() && round > 1 && rnd.nextInt(7) == 0) {
+            List<DisEvent.Kind> odd = new ArrayList<>(List.of(DisEvent.Kind.values()));
+            odd.removeAll(DisEvent.Kind.NATURE);
+            return odd.get(rnd.nextInt(odd.size()));
+        }
         while (true) {
             if (kindBag.isEmpty()) {
-                Collections.addAll(kindBag, DisEvent.Kind.values());
+                kindBag.addAll(DisEvent.Kind.NATURE);
                 Collections.shuffle(kindBag, rnd);
             }
             DisEvent.Kind k = kindBag.remove(0);
@@ -714,8 +757,15 @@ public final class Disasters implements Arena {
         kind = null;
         extra.clear();
         for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(TAG) || e instanceof Item) e.remove();
+        loot.clear();
         map = nextMap();
         plan = planOf(map);
+        nav = null;
+        Map<Long, BlockData> blocks = plan;
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            DisNav n = new DisNav(blocks);
+            if (plan == blocks) nav = n;
+        });
         if (lobbyDirty) {
             lobbyDirty = false;
             removeBoards();
@@ -755,6 +805,9 @@ public final class Disasters implements Arena {
 
     private void startRound() {
         round++;
+        if (nav == null) nav = new DisNav(plan);
+        touched.clear();
+        revealed = false;
         phase = Phase.GRACE;
         ticks = GRACE_SECONDS * 20;
         alive.clear();
@@ -765,66 +818,30 @@ public final class Disasters implements Arena {
         kind = nextKind(null);
         if (!packMore.isEmpty()) extra.addAll(packMore);
         else if (round % 5 == 0) extra.add(nextKind(kind));
+        // ordered ones are no secret, everyone read about the order
+        revealed = !sentBy.isEmpty();
         for (Player p : onlinePlayers()) {
             alive.add(p.getUniqueId());
+            perks.enter(p);
             ready(p);
             p.teleport(mapSpot());
             p.setFallDistance(0);
-            gear(p);
+            perks.equip(p);
+            perks.played(p);
             PlayerData d = plugin.data(p);
             d.disGames++;
             String by = sentBy.isEmpty() ? Lang.t(p, "dis.grace", GRACE_SECONDS) : Lang.t(p, "dis.grace.by", GRACE_SECONDS, String.join(", ", sentBy));
-            p.showTitle(Title.title(Text.mm("<dark_red><bold>" + kindTitle(p)), Text.mm(by),
+            boolean knows = knows(p);
+            p.showTitle(Title.title(Text.mm(knows ? "<dark_red><bold>" + kindTitle(p) : "<gold><bold>" + mapTitle(Lang.of(p))), Text.mm(by),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(4), Duration.ofMillis(300))));
-            Lang.msg(p, "dis.reveal", kindNames(Lang.of(p)), mapTitle(Lang.of(p)));
+            if (knows) Lang.msg(p, revealed ? "dis.reveal" : "dis.reveal.meteo", kindNames(Lang.of(p)), mapTitle(Lang.of(p)));
+            else Lang.msg(p, "dis.unknown", mapTitle(Lang.of(p)));
             if (!sentBy.isEmpty()) Lang.msg(p, "dis.buy.sent", String.join(", ", sentBy));
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 1.2f);
         }
+        loot.start(world, nav);
         plugin.dataStore().markDirty();
         plugin.discord().gameLog("🌪️ **Katastrofy**: kolo " + round + ", mapa " + mapTitle(Lang.Language.CS) + ", " + kindNames(Lang.Language.CS) + (sentBy.isEmpty() ? "" : ", objednal " + String.join(", ", sentBy)) + ", hráčů " + alive.size());
-    }
-
-    /** Leap for VIP, balloon for VIP+, and for anyone who bought them for this round. */
-    private void gear(Player p) {
-        UUID u = p.getUniqueId();
-        int tier = eu.theredline.core.Vip.tier(p);
-        if (tier >= 1 || boughtLeap.remove(u)) p.getInventory().setItem(0, Items.tag(Items.make(Material.FEATHER, Lang.t(p, "dis.leap"), Lang.lines(p, "dis.leap.lore")), "dis_leap"));
-        if (tier >= 2 || boughtBalloon.remove(u)) {
-            org.bukkit.inventory.ItemStack balloon = Items.make(Material.RED_DYE, Lang.t(p, "dis.balloon"), Lang.lines(p, "dis.balloon.lore"));
-            // a real balloon on a string (resource pack model), held up above the hand
-            var meta = balloon.getItemMeta();
-            meta.setItemModel(new org.bukkit.NamespacedKey("rlgmng", "dis_balloon"));
-            balloon.setItemMeta(meta);
-            p.getInventory().setItem(1, Items.tag(balloon, "dis_balloon"));
-        }
-    }
-
-    /** What the leap and the balloon cost for one round. */
-    private void shop(Player p) {
-        int tier = eu.theredline.core.Vip.tier(p);
-        eu.theredline.core.Menu m = eu.theredline.core.Menu.themed(eu.theredline.core.PackArt.Theme.SHOP, 3, Lang.t(p, "dis.shop.title"));
-        UUID u = p.getUniqueId();
-        m.set(11, Items.make(Material.FEATHER, Lang.t(p, "dis.leap"), Lang.lines(p, tier >= 1 ? "dis.shop.free" : boughtLeap.contains(u) ? "dis.shop.owned" : "dis.shop.buy", Lang.t(p, "dis.leap.lore"), LEAP_PRICE)), e -> {
-            if (tier < 1 && !boughtLeap.contains(u) && pay(p, LEAP_PRICE)) boughtLeap.add(u);
-            shop(p);
-        });
-        m.set(15, Items.make(Material.RED_DYE, Lang.t(p, "dis.balloon"), Lang.lines(p, tier >= 2 ? "dis.shop.free" : boughtBalloon.contains(u) ? "dis.shop.owned" : "dis.shop.buy", Lang.t(p, "dis.balloon.lore"), BALLOON_PRICE)), e -> {
-            if (tier < 2 && !boughtBalloon.contains(u) && pay(p, BALLOON_PRICE)) boughtBalloon.add(u);
-            shop(p);
-        });
-        m.fill(Material.BLACK_STAINED_GLASS_PANE);
-        p.openInventory(m.getInventory());
-    }
-
-    private boolean pay(Player p, int price) {
-        if (!plugin.takeCoins(p, price)) {
-            Lang.msg(p, "dis.shop.poor", price);
-            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1f);
-            return false;
-        }
-        Lang.msg(p, "dis.shop.bought", price);
-        Sfx.play(p, Sfx.COIN, 0.8f, 1.2f);
-        return true;
     }
 
     private void ready(Player p) {
@@ -835,6 +852,8 @@ public final class Disasters implements Arena {
         for (var fx : p.getActivePotionEffects()) p.removePotionEffect(fx.getType());
         var max = p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
         p.setHealth(max != null ? max.getValue() : 20);
+        p.setAbsorptionAmount(0);
+        p.setGlowing(false);
         p.setFoodLevel(18);
         p.setSaturation(0);
         p.setFireTicks(0);
@@ -844,20 +863,83 @@ public final class Disasters implements Arena {
 
     /** Somewhere to stand on the map: not in water, not in a tree. */
     private Location mapSpot() {
+        DisNav n = nav;
+        if (n != null && !n.ground.isEmpty()) for (int i = 0; i < 40; i++) {
+            int[] c = n.ground.get(rnd.nextInt(n.ground.size()));
+            Block b = world.getBlockAt(c[0], c[1], c[2]);
+            if (b.isPassable() && !b.isLiquid() && b.getRelative(0, 1, 0).isPassable() && b.getRelative(0, -1, 0).getType().isSolid())
+                return new Location(world, c[0] + 0.5, c[1], c[2] + 0.5, rnd.nextFloat() * 360, 0);
+        }
         for (int i = 0; i < 60; i++) {
             int x = rnd.nextInt(70) - 35, z = rnd.nextInt(70) - 35;
             for (int y = Y + 40; y >= Y - 2; y--) {
                 Block b = world.getBlockAt(x, y, z);
                 if (b.getType().isAir()) continue;
-                String n = b.getType().name();
-                if (b.isLiquid() || n.contains("LEAVES") || !b.getType().isSolid() || !b.getRelative(0, 1, 0).isPassable() || !b.getRelative(0, 2, 0).isPassable()) break;
+                String type = b.getType().name();
+                if (b.isLiquid() || type.contains("LEAVES") || !b.getType().isSolid() || !b.getRelative(0, 1, 0).isPassable() || !b.getRelative(0, 2, 0).isPassable()) break;
                 return new Location(world, x + 0.5, y + 1, z + 0.5, rnd.nextFloat() * 360, 0);
             }
         }
         return new Location(world, 0.5, Y + 40, 0.5);
     }
 
+    /** Whether this player may see what is coming. */
+    private boolean knows(Player p) {
+        return revealed || perks.rank(p, DisPerks.Skill.METEO) > 0;
+    }
+
+    /** A siren and the name of what comes: a few seconds to choose the right shelter. */
+    private void warn() {
+        revealed = true;
+        for (Player p : onlinePlayers()) {
+            p.showTitle(Title.title(Text.mm("<dark_red><bold>⚠ " + kindTitle(p)), Text.mm(extra.isEmpty() ? Lang.t(p, kind.key() + ".how") : kindNames(Lang.of(p))),
+                    Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(4), Duration.ofMillis(400))));
+            Lang.msg(p, "dis.reveal", kindNames(Lang.of(p)), mapTitle(Lang.of(p)));
+            for (DisEvent.Kind k : extra.isEmpty() ? List.of(kind) : kindsNow()) Lang.msg(p, "dis.warn.how", Lang.t(p, k.key()), Lang.t(p, k.key() + ".how"));
+            Sfx.play(p, Sfx.F_ALARM, 0.7f, 1f);
+            p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, 60f, 1f);
+        }
+    }
+
+    private List<DisEvent.Kind> kindsNow() {
+        List<DisEvent.Kind> l = new ArrayList<>();
+        l.add(kind);
+        l.addAll(extra);
+        return l;
+    }
+
+    // ---------------------------------------------------------------- for the disasters, the perks and the loot
+
+    DisPerks perks() { return perks; }
+    DisLoot loot() { return loot; }
+
+    /** How high water, lava or gas may rise, at most to {@code limit}: always some floor stays free. */
+    int dryLevel(int limit) {
+        DisNav n = nav;
+        return n == null ? limit : n.dry(limit, 40);
+    }
+
+    private boolean sick(Player p) {
+        for (DisEvent e : events) if (e.sick(p)) return true;
+        return false;
+    }
+
+    boolean needsMedkit(Player p) {
+        return p.getHealth() < DisPerks.max(p) - 0.5 || sick(p);
+    }
+
+    /** A first aid kit was used. */
+    void heal(Player p, double hearts) {
+        p.setHealth(Math.min(DisPerks.max(p), p.getHealth() + hearts));
+        p.setFireTicks(0);
+        for (DisEvent e : events) e.cure(p);
+        world.spawnParticle(org.bukkit.Particle.HEART, p.getLocation().add(0, 1.6, 0), 6, 0.4, 0.4, 0.4, 0);
+        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.8f);
+        p.sendActionBar(Text.mm(Lang.t(p, "dis.medkit.used")));
+    }
+
     private void disasterStarts() {
+        revealed = true;
         pvp = false;
         phase = Phase.RUN;
         runElapsed = 0;
@@ -901,13 +983,17 @@ public final class Disasters implements Arena {
     }
 
     private void toRoom(Player p) {
+        perks.leave(p);
         ready(p);
         p.setFoodLevel(20);
         p.teleport(roomSpot());
         p.setFallDistance(0);
         p.getInventory().setItem(8, Items.tag(Items.make(Material.BARRIER, Lang.t(p, "item.tolobby.name")), "dis_leave"));
-        p.getInventory().setItem(4, Items.tag(Items.make(Material.EMERALD, Lang.t(p, "dis.shop.item"), Lang.lines(p, "dis.shop.item.lore")), "dis_shop"));
-        p.getInventory().setItem(2, Items.tag(Items.make(Material.TNT, Lang.t(p, "dis.order.item"), Lang.lines(p, "dis.order.item.lore")), "dis_order"));
+        p.getInventory().setItem(0, Items.tag(Items.make(Material.ENCHANTED_BOOK, Lang.t(p, "dis.skills.item"), Lang.lines(p, "dis.skills.item.lore")), "dis_skills"));
+        p.getInventory().setItem(1, Items.tag(Items.make(Material.EMERALD, Lang.t(p, "dis.shop.item"), Lang.lines(p, "dis.shop.item.lore")), "dis_shop"));
+        p.getInventory().setItem(2, Items.tag(Items.make(Material.COMPASS, Lang.t(p, "dis.missions.item"), Lang.lines(p, "dis.missions.item.lore")), "dis_missions"));
+        p.getInventory().setItem(6, Items.make(Material.SPYGLASS, Lang.t(p, "dis.spyglass"), Lang.lines(p, "dis.spyglass.lore")));
+        p.getInventory().setItem(4, Items.tag(Items.make(Material.TNT, Lang.t(p, "dis.order.item"), Lang.lines(p, "dis.order.item.lore")), "dis_order"));
     }
 
     /** Dead: up to the viewing room, to watch. */
@@ -918,6 +1004,7 @@ public final class Disasters implements Arena {
         d.disStreak = 0;
         plugin.dataStore().markDirty();
         toRoom(p);
+        perks.died(p, phase == Phase.RUN ? runElapsed / 20 : 0);
         p.showTitle(Title.title(Text.mm(Lang.t(p, "dis.dead.title")), Text.mm(Lang.t(p, "dis.dead.sub")), Title.Times.times(Duration.ZERO, Duration.ofSeconds(2), Duration.ofMillis(400))));
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_DEATH, 0.8f, 1f);
         for (Player o : onlinePlayers()) Lang.msg(o, "dis.dead.msg", eu.theredline.core.Disguise.shown(p), alive.size());
@@ -946,7 +1033,9 @@ public final class Disasters implements Arena {
         phase = Phase.RESULT;
         ticks = RESULT_SECONDS * 20;
         List<Player> survivors = aliveOnline();
-        List<String> names = survivors.stream().map(Player::getName).toList();
+        loot.clear();
+        List<DisEvent.Kind> seen = kindsNow();
+        List<String> names = survivors.stream().map(eu.theredline.core.Disguise::shown).toList();
         for (Player p : survivors) {
             PlayerData d = plugin.data(p);
             d.disSurvived++;
@@ -956,6 +1045,7 @@ public final class Disasters implements Arena {
             Sfx.play(p, Sfx.LEVELUP, 0.8f, 1.2f);
             Lang.msg(p, "dis.survived.sub", d.disStreak);
             toRoom(p);
+            perks.survived(p, seen, runElapsed / 20, !touched.contains(p.getUniqueId()));
         }
         plugin.dataStore().markDirty();
         alive.clear();
@@ -977,10 +1067,16 @@ public final class Disasters implements Arena {
         // nobody may stay below the map, or stuck anywhere
         boolean balloonTick = Bukkit.getCurrentTick() % 5 == 0;
         for (Player p : aliveOnline()) {
-            if (p.getLocation().getY() < Y - 15) {
+            Location at = p.getLocation();
+            double far = Math.max(Math.abs(at.getX()), Math.abs(at.getZ()));
+            if (at.getY() < Y - 15 || far > 53) {
                 eliminate(p);
                 continue;
             }
+            // over the edge in the air (a leap, the hook, the wind): back towards the map, the lobby is not for the living
+            if (far > 45 && at.getY() > Y + 1) p.setVelocity(new org.bukkit.util.Vector(-at.getX(), 0, -at.getZ()).normalize().multiply(0.5).setY(Math.min(0.1, p.getVelocity().getY())));
+            perks.floatUp(p);
+            if (Bukkit.getCurrentTick() % 20 == 0) perks.second(p, !sick(p));
             // the balloon in your hand: you jump higher and fall slowly
             if (balloonTick && "dis_balloon".equals(Items.tag(p.getInventory().getItemInMainHand()))) {
                 p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOW_FALLING, 12, 0, false, false));
@@ -988,6 +1084,9 @@ public final class Disasters implements Arena {
                 world.spawnParticle(org.bukkit.Particle.DUST, p.getLocation().add(0, 2.6, 0), 3, 0.15, 0.2, 0.15, 0, new org.bukkit.Particle.DustOptions(org.bukkit.Color.RED, 1.6f));
             }
         }
+        // whoever falls off the island of the lobby is back on it at once
+        if (balloonTick) for (Player p : onlinePlayers()) if (!alive.contains(p.getUniqueId()) && p.getLocation().getY() < DisLobby.L - 14) p.teleport(roomSpot());
+        if (phase == Phase.GRACE || phase == Phase.RUN) loot.tick(phase == Phase.RUN);
         switch (phase) {
             case PREPARE -> {
                 rebuild();
@@ -997,8 +1096,9 @@ public final class Disasters implements Arena {
             }
             case GRACE -> {
                 if (--ticks <= 0) disasterStarts();
+                else if (ticks == WARN_SECONDS * 20) warn();
                 else if (ticks % 20 == 0) {
-                    showBars(Lang.Language.values(), "dis.bar.grace", ticks / (float) (GRACE_SECONDS * 20), ticks / 20);
+                    showBars(Lang.Language.values(), revealed ? "dis.bar.warn" : "dis.bar.grace", ticks / (float) (GRACE_SECONDS * 20), ticks / 20);
                     for (Player p : onlinePlayers()) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.8f, 1.4f);
                 }
             }
@@ -1051,7 +1151,8 @@ public final class Disasters implements Arena {
         org.bukkit.util.Vector dir = p.getLocation().toVector().subtract(by.getLocation().toVector()).setY(0);
         if (dir.lengthSquared() < 1.0E-4) dir = by.getLocation().getDirection().setY(0);
         if (dir.lengthSquared() < 1.0E-4) return;
-        p.setVelocity(p.getVelocity().add(dir.normalize().multiply(0.95)).setY(0.38));
+        p.setVelocity(p.getVelocity().add(dir.normalize().multiply(0.95 * perks.pull(p))).setY(0.38));
+        perks.shoved(by);
         p.playHurtAnimation(0);
         p.getWorld().playSound(p.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1f, 1f);
         p.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, p.getLocation().add(0, 1, 0), 6, 0.2, 0.3, 0.2, 0.02);
@@ -1086,10 +1187,35 @@ public final class Disasters implements Arena {
         e.setCancelled(false);
         // the warden's sonic boom goes through walls and would kill at once: here it only hurts
         if (e.getCause() == EntityDamageEvent.DamageCause.SONIC_BOOM) e.setDamage(Math.min(e.getDamage(), 6));
+        // what the disasters deal themselves is already reduced, this is for what the server does
+        DisPerks.Hurt by = switch (e.getCause()) {
+            case FALL -> DisPerks.Hurt.FALL;
+            case DROWNING -> DisPerks.Hurt.WATER;
+            case FIRE, FIRE_TICK, LAVA, HOT_FLOOR -> DisPerks.Hurt.FIRE;
+            case BLOCK_EXPLOSION, ENTITY_EXPLOSION -> DisPerks.Hurt.BLAST;
+            case FALLING_BLOCK -> DisPerks.Hurt.DEBRIS;
+            default -> null;
+        };
+        if (by != null) e.setDamage(e.getDamage() * perks.resist(p, by));
+        if (e.getFinalDamage() > 0) {
+            perks.hurt(p);
+            touched.add(p.getUniqueId());
+        }
         if (e.getFinalDamage() >= p.getHealth() + p.getAbsorptionAmount()) {
             e.setCancelled(true);
-            eliminate(p);
+            if (!perks.secondChance(p)) eliminate(p);
         }
+    }
+
+    /** Nothing that explodes reaches the lobby. */
+    @EventHandler
+    public void onExplode(org.bukkit.event.entity.EntityExplodeEvent e) {
+        if (mine(e.getEntity())) e.blockList().removeIf(b -> b.getZ() > CLEAR);
+    }
+
+    @EventHandler
+    public void onExplode(org.bukkit.event.block.BlockExplodeEvent e) {
+        if (e.getBlock().getWorld().equals(world)) e.blockList().removeIf(b -> b.getZ() > CLEAR);
     }
 
     /** Zombies, skeletons and phantoms never catch fire in the sun here (fire and lava still burn them). */
@@ -1156,8 +1282,22 @@ public final class Disasters implements Arena {
     public void onInteract(PlayerInteractEvent e) {
         if (!mine(e.getPlayer()) || !isPlaying(e.getPlayer())) return;
         String tag = Items.tag(e.getItem());
-        if (tag == null || !e.getAction().isRightClick()) return;
         Player p = e.getPlayer();
+        if (!e.getAction().isRightClick()) return;
+        // the stands of the lobby; their blocks have no menus of their own here
+        Block clicked = e.getClickedBlock();
+        if (clicked != null && !alive.contains(p.getUniqueId())) {
+            int stand = store.has(DisStore.LOBBY) ? -1 : DisLobby.stand(clicked.getX(), clicked.getY(), clicked.getZ());
+            if (stand >= 0 || clicked.getType().isInteractable()) e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+            if (stand >= 0) {
+                e.setCancelled(true);
+                if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
+                if (stand == 3) orderMenu(p);
+                else perks.open(p, stand);
+                return;
+            }
+        }
+        if (tag == null) return;
         switch (tag) {
             case "dis_leave" -> {
                 e.setCancelled(true);
@@ -1165,8 +1305,27 @@ public final class Disasters implements Arena {
             }
             case "dis_shop" -> {
                 e.setCancelled(true);
-                shop(p);
+                perks.open(p, 1);
             }
+            case "dis_skills" -> {
+                e.setCancelled(true);
+                perks.open(p, 0);
+            }
+            case "dis_missions" -> {
+                e.setCancelled(true);
+                perks.open(p, 2);
+            }
+            case "dis_medkit" -> {
+                e.setCancelled(true);
+                if (!alive.contains(p.getUniqueId()) || !needsMedkit(p)) return;
+                p.getInventory().setItem(e.getHand(), null);
+                heal(p, 8);
+            }
+            case "dis_hook" -> {
+                e.setCancelled(true);
+                hook(p);
+            }
+            case "dis_umbrella", "dis_mask", "dis_helmet", "dis_vest" -> e.setCancelled(true);
             case "dis_order" -> {
                 e.setCancelled(true);
                 p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_TRADE, 0.5f, 1.3f);
@@ -1191,11 +1350,37 @@ public final class Disasters implements Arena {
         }
     }
 
+    /** The grappling hook: pulls its owner to the block they look at. */
+    private void hook(Player p) {
+        if (!alive.contains(p.getUniqueId())) return;
+        long now = System.currentTimeMillis(), ready = hookReady.getOrDefault(p.getUniqueId(), 0L);
+        if (now < ready) {
+            p.sendActionBar(Text.mm(Lang.t(p, "dis.hook.wait", (ready - now) / 1000 + 1)));
+            return;
+        }
+        Location eye = p.getEyeLocation();
+        var hit = world.rayTraceBlocks(eye, eye.getDirection(), 28, org.bukkit.FluidCollisionMode.NEVER, true);
+        if (hit == null || hit.getHitBlock() == null || hit.getHitBlock().getType() == Material.BARRIER || hit.getHitBlock().getZ() > CLEAR) {
+            p.sendActionBar(Text.mm(Lang.t(p, "dis.hook.miss")));
+            return;
+        }
+        hookReady.put(p.getUniqueId(), now + HOOK_COOLDOWN_MS);
+        org.bukkit.util.Vector to = hit.getHitPosition().subtract(eye.toVector());
+        double d = to.length();
+        for (double k = 1; k < d; k += 0.6) {
+            Location at = eye.clone().add(eye.getDirection().multiply(k));
+            world.spawnParticle(org.bukkit.Particle.CRIT, at, 1, 0, 0, 0, 0);
+        }
+        p.setVelocity(to.normalize().multiply(Math.min(2.4, 0.5 + d * 0.085)).add(new org.bukkit.util.Vector(0, 0.35, 0)));
+        p.setFallDistance(0);
+        p.playSound(p.getLocation(), Sound.ITEM_TRIDENT_THROW, 0.9f, 1.3f);
+    }
+
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         picking.remove(e.getPlayer().getUniqueId());
-        boughtLeap.remove(e.getPlayer().getUniqueId());
-        boughtBalloon.remove(e.getPlayer().getUniqueId());
+        leapReady.remove(e.getPlayer().getUniqueId());
+        hookReady.remove(e.getPlayer().getUniqueId());
         remove(e.getPlayer());
     }
 

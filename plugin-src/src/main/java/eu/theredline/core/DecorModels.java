@@ -213,6 +213,31 @@ public final class DecorModels {
                         + "\"ground\":{\"translation\":[0,2,0],\"scale\":[0.5,0.5,0.5]},"
                         + "\"gui\":{\"rotation\":[20,200,0],\"translation\":[0,-1,0],\"scale\":[0.8,0.8,0.8]}"));
 
+        // Katastrofy: the coins on the ground (a round disc with a raised middle), the first aid kit, the umbrella
+        String[][] coins = {{"bronze", "block/copper_block", "block/cut_copper"}, {"silver", "block/iron_block", "block/white_concrete"}, {"gold", "block/gold_block", "block/raw_gold_block"}};
+        for (String[] c : coins) m.put("dis_coin_" + c[0], new Model()
+                .box(4, 1, 7, 12, 15, 9, c[1]).box(1, 4, 7, 15, 12, 9, c[1]).box(2, 2.5, 7, 14, 13.5, 9, c[1])
+                .box(5, 4, 6.4, 11, 12, 9.6, c[2]).box(4, 5, 6.4, 12, 11, 9.6, c[2]).box(7, 5.5, 6, 9, 10.5, 10, c[1]));
+        m.put("dis_coin_rainbow", new Model()
+                .box(4, 1, 7, 12, 3, 9, "block/purple_concrete").box(2, 3, 7, 14, 5, 9, "block/blue_concrete").box(1, 5, 7, 15, 7, 9, "block/light_blue_concrete")
+                .box(1, 7, 7, 15, 9, 9, "block/lime_concrete").box(1, 9, 7, 15, 11, 9, "block/yellow_concrete").box(2, 11, 7, 14, 13, 9, "block/orange_concrete")
+                .box(4, 13, 7, 12, 15, 9, "block/red_concrete")
+                .box(7, 4.5, 6.2, 9, 11.5, 9.8, WHITE).box(4.5, 7, 6.2, 11.5, 9, 9.8, WHITE).box(5.8, 5.8, 6.4, 10.2, 10.2, 9.6, WHITE));
+        m.put("dis_medkit", new Model().box(1, 2, 4, 15, 12, 12, WHITE).box(1.5, 6.6, 3.8, 14.5, 7.2, 12.2, "block/light_gray_concrete")
+                .box(7, 3.5, 3.6, 9, 10.5, 12.4, RED).box(4.5, 6, 3.6, 11.5, 8, 12.4, RED).box(6, 12, 7, 7, 14, 9, IRON).box(9, 12, 7, 10, 14, 9, IRON).box(6, 14, 7, 10, 15, 9, IRON)
+                .display("\"thirdperson_righthand\":{\"rotation\":[0,90,0],\"translation\":[0,1,1],\"scale\":[0.5,0.5,0.5]},"
+                        + "\"firstperson_righthand\":{\"rotation\":[0,-60,0],\"translation\":[0,3,0],\"scale\":[0.5,0.5,0.5]},"
+                        + "\"gui\":{\"rotation\":[20,200,0],\"scale\":[0.85,0.85,0.85]}"));
+        Model umbrella = new Model().box(7.6, -6, 7.6, 8.4, 13, 8.4, "block/dark_oak_planks").box(7.6, -7, 7.6, 10.4, -6, 8.4, "block/dark_oak_planks").box(7.4, 14, 7.4, 8.6, 15.5, 8.6, IRON);
+        for (int k = 0; k < 4; k++) {
+            double r = 14 - k * 3.4, y = 10 + k * 1.1;
+            umbrella.box(8 - r, y, 8 - r * 0.62, 8 + r, y + 1.1, 8 + r * 0.62, k % 2 == 0 ? RED : WHITE).box(8 - r * 0.62, y, 8 - r, 8 + r * 0.62, y + 1.1, 8 + r, k % 2 == 0 ? RED : WHITE);
+        }
+        String held = "\"rotation\":[0,0,0],\"translation\":[0,14,2],\"scale\":[1,1,1]";
+        m.put("dis_umbrella", umbrella.display("\"thirdperson_righthand\":{" + held + "},\"thirdperson_lefthand\":{" + held + "},"
+                + "\"firstperson_righthand\":{\"rotation\":[0,0,0],\"translation\":[2,9,0],\"scale\":[0.6,0.6,0.6]},\"firstperson_lefthand\":{\"rotation\":[0,0,0],\"translation\":[2,9,0],\"scale\":[0.6,0.6,0.6]},"
+                + "\"gui\":{\"rotation\":[20,200,0],\"translation\":[0,-1,0],\"scale\":[0.55,0.55,0.55]}"));
+
         Map<String, String> out = new LinkedHashMap<>();
         m.forEach((id, model) -> out.put(id, json(model)));
         return out;

@@ -150,6 +150,14 @@ public final class DataStore {
             d.disSurvived = s.getInt("disasters.survived");
             d.disStreak = s.getInt("disasters.streak");
             d.disBestStreak = s.getInt("disasters.best-streak");
+            d.disXp = s.getLong("disasters.xp");
+            d.disCoins = s.getInt("disasters.coins");
+            d.disMissionDay = s.getLong("disasters.mission-day", -1);
+            counts(s, "disasters.skills", d.disSkills);
+            counts(s, "disasters.kinds", d.disKinds);
+            counts(s, "disasters.missions", d.disMissions);
+            d.disGear.addAll(s.getStringList("disasters.gear"));
+            d.disLoadout.addAll(s.getStringList("disasters.loadout"));
             d.sbGames = s.getInt("speedbuilders.games");
             d.sbStyle = s.getString("speedbuilders.style", "CLASSIC");
             d.sbStylesOwned.addAll(s.getStringList("speedbuilders.styles"));
@@ -385,6 +393,14 @@ public final class DataStore {
             s.set("disasters.survived", d.disSurvived);
             s.set("disasters.streak", d.disStreak);
             s.set("disasters.best-streak", d.disBestStreak);
+            s.set("disasters.xp", d.disXp > 0 ? d.disXp : null);
+            s.set("disasters.coins", d.disCoins > 0 ? d.disCoins : null);
+            s.set("disasters.mission-day", d.disMissionDay >= 0 ? d.disMissionDay : null);
+            s.set("disasters.skills", d.disSkills.isEmpty() ? null : new java.util.LinkedHashMap<>(d.disSkills));
+            s.set("disasters.kinds", d.disKinds.isEmpty() ? null : new java.util.LinkedHashMap<>(d.disKinds));
+            s.set("disasters.missions", d.disMissions.isEmpty() ? null : new java.util.LinkedHashMap<>(d.disMissions));
+            s.set("disasters.gear", d.disGear.isEmpty() ? null : new java.util.ArrayList<>(d.disGear));
+            s.set("disasters.loadout", d.disLoadout.isEmpty() ? null : new java.util.ArrayList<>(d.disLoadout));
             s.set("speedbuilders.games", d.sbGames);
             s.set("speedbuilders.style", d.sbStyle);
             s.set("speedbuilders.styles", d.sbStylesOwned.stream().toList());
@@ -438,5 +454,11 @@ public final class DataStore {
         } catch (IOException e) {
             log.severe("Could not save players.yml: " + e.getMessage());
         }
+    }
+
+    /** name -> number, as kept under this path. */
+    private static void counts(ConfigurationSection s, String path, java.util.Map<String, Integer> into) {
+        ConfigurationSection c = s.getConfigurationSection(path);
+        if (c != null) for (String k : c.getKeys(false)) into.put(k, c.getInt(k));
     }
 }

@@ -250,10 +250,11 @@ public final class MapEdits implements Listener {
     private void disBorders() {
         for (Session s : sessions.values()) {
             if (!s.entry.game().equals("dis")) continue;
-            int r = disId(s.entry).equals("lobby") ? 45 : 42;
+            boolean lobby = disId(s.entry).equals("lobby");
+            int r = lobby ? 32 : 42, cz = lobby ? 86 : 0;
             for (Player p : s.world.getPlayers()) {
                 Location l = p.getLocation();
-                for (int a = -r; a <= r; a += 2) for (int[] c : new int[][]{{a, -r}, {a, r}, {-r, a}, {r, a}}) {
+                for (int a = -r; a <= r; a += 2) for (int[] c : new int[][]{{a, cz - r}, {a, cz + r}, {-r, cz + a}, {r, cz + a}}) {
                     if (Math.hypot(c[0] - l.getX(), c[1] - l.getZ()) > 32) continue;
                     for (int up = -2; up <= 2; up += 2) p.spawnParticle(org.bukkit.Particle.DUST, c[0] + 0.5, l.getY() + up, c[1] + 0.5, 1, 0, 0, 0, 0, new org.bukkit.Particle.DustOptions(Color.RED, 1.2f));
                 }

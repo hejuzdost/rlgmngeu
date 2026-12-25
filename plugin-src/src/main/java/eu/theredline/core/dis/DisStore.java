@@ -30,8 +30,8 @@ import java.util.zip.GZIPOutputStream;
  */
 final class DisStore {
     static final String LOBBY = "lobby";
-    /** How far a map and the lobby reach. The map stays below the lobby and inside the area the game clears. */
-    static final int MAP_R = 42, MAP_Y0 = DisMaps.Y - 10, MAP_Y1 = DisMaps.Y + 45, LOBBY_R = 45, LOBBY_Y0 = DisMaps.Y + 51, LOBBY_Y1 = DisMaps.Y + 95;
+    /** How far a map and the lobby reach. The map stays inside the area the game clears, the lobby stands beside it (its middle is at z = LOBBY_Z). */
+    static final int MAP_R = 42, MAP_Y0 = DisMaps.Y - 10, MAP_Y1 = DisMaps.Y + 45, LOBBY_R = DisLobby.R, LOBBY_Z = DisLobby.CZ, LOBBY_Y0 = DisLobby.Y0, LOBBY_Y1 = DisLobby.Y1;
 
     private final Plugin plugin;
     private final File dir, indexFile;
@@ -47,10 +47,8 @@ final class DisStore {
     }
 
     private File file(String id) {
-        // the stadium replaced the old lobby: a lobby saved for the old one is left alone
-        if (id.equals(LOBBY)) return new File(dir, "lobby-v2.dat");
-        // a built-in map that was replaced by a new one keeps its number: the snapshot of the old one is left alone
-        if (id.matches("[0-9]{1,2}") && DisMaps.replaced(Integer.parseInt(id))) return new File(dir, id + "-v2.dat");
+        // the lobby and all built-in maps were built anew: what was saved for the old ones is left alone
+        if (id.equals(LOBBY) || id.matches("[0-9]{1,2}")) return new File(dir, id + "-v3.dat");
         return new File(dir, id + ".dat");
     }
 
@@ -116,7 +114,7 @@ final class DisStore {
         cache.remove(id);
         file(id).delete();
         if (id.equals(LOBBY)) {
-            index.set("spots2", null);
+            index.set("spots3", null);
             saveIndex();
         }
     }
@@ -124,13 +122,13 @@ final class DisStore {
     // ---------------------------------------------------------------- places in the lobby
 
     void spot(String what, Location l) {
-        index.set("spots2." + what, List.of(l.getX(), l.getY(), l.getZ(), (double) l.getYaw()));
+        index.set("spots3." + what, List.of(l.getX(), l.getY(), l.getZ(), (double) l.getYaw()));
         saveIndex();
     }
 
     /** x, y, z, yaw; null when not set. */
     double[] spot(String what) {
-        List<Double> v = index.getDoubleList("spots2." + what);
+        List<Double> v = index.getDoubleList("spots3." + what);
         return v.size() == 4 ? new double[]{v.get(0), v.get(1), v.get(2), v.get(3)} : null;
     }
 
@@ -139,11 +137,11 @@ final class DisStore {
     /** Takes what stands in the world and keeps it. */
     int capture(World w, String id) throws IOException {
         boolean lobby = id.equals(LOBBY);
-        int r = lobby ? LOBBY_R : MAP_R, y0 = lobby ? LOBBY_Y0 : MAP_Y0, y1 = lobby ? LOBBY_Y1 : MAP_Y1;
+        int r = lobby ? LOBBY_R : MAP_R, cz = lobby ? LOBBY_Z : 0, y0 = lobby ? LOBBY_Y0 : MAP_Y0, y1 = lobby ? LOBBY_Y1 : MAP_Y1;
         Map<String, Integer> palette = new LinkedHashMap<>();
         Map<Long, BlockData> plan = new HashMap<>();
         List<int[]> blocks = new ArrayList<>();
-        for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) for (int y = y0; y <= y1; y++) {
+        for (int x = -r; x <= r; x++) for (int z = cz - r; z <= cz + r; z++) for (int y = y0; y <= y1; y++) {
             var b = w.getBlockAt(x, y, z);
             if (b.getType() == Material.AIR || b.getType() == Material.CAVE_AIR || b.getType() == Material.VOID_AIR) continue;
             BlockData d = b.getBlockData();

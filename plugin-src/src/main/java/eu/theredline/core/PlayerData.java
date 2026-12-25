@@ -82,6 +82,13 @@ public final class PlayerData {
     public int bwBeds;
     /** Katastrofy: rounds played and survived, survived in a row and the best run. */
     public int disGames, disSurvived, disStreak, disBestStreak;
+    /** Katastrofy: XP in total, coins picked up from the ground, the day the missions belong to (epoch day). */
+    public long disXp, disMissionDay = -1;
+    public int disCoins;
+    /** Skill -> rank, disaster -> how many times survived, today's mission -> how far (-1 = done and paid). */
+    public final java.util.Map<String, Integer> disSkills = new java.util.LinkedHashMap<>(), disKinds = new java.util.LinkedHashMap<>(), disMissions = new java.util.LinkedHashMap<>();
+    /** Gear bought for good, and what of it the player takes along. */
+    public final Set<String> disGear = new LinkedHashSet<>(), disLoadout = new LinkedHashSet<>();
     /** Speed Builders: the chosen island style and the ones bought for good. */
     public String sbStyle = "CLASSIC";
     public final Set<String> sbStylesOwned = new LinkedHashSet<>();

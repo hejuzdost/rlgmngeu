@@ -44,7 +44,12 @@ final class DisEvent {
         WITHER(Material.WITHER_SKELETON_SKULL, 60), GRAVITY(Material.FEATHER, 60), BLACKHOLE(Material.ENDER_EYE, 65), ANVILS(Material.ANVIL, 55),
         GAS(Material.SLIME_BALL, 70), DARKNESS(Material.SCULK, 60), ICEAGE(Material.PACKED_ICE, 65), HAIL(Material.ICE, 55),
         LASER(Material.REDSTONE_BLOCK, 60), RADIATION(Material.GLOWSTONE_DUST, 70),
-        UFO(Material.BEACON, 65), WARDEN(Material.SCULK_SHRIEKER, 70), HURRICANE(Material.WIND_CHARGE, 60), GEYSERS(Material.HEART_OF_THE_SEA, 60);
+        UFO(Material.BEACON, 65), WARDEN(Material.SCULK_SHRIEKER, 70), HURRICANE(Material.WIND_CHARGE, 60), GEYSERS(Material.HEART_OF_THE_SEA, 60),
+        VIRUS(Material.FERMENTED_SPIDER_EYE, 70);
+
+        /** What nature does comes at random; the rest only when somebody orders it, and in a special round. */
+        static final Set<Kind> NATURE = java.util.EnumSet.of(TORNADO, FLOOD, LAVA, EARTHQUAKE, METEORS, ACID, LIGHTNING, BLIZZARD, SANDSTORM, VOLCANO, TSUNAMI, WILDFIRE, SINKHOLES,
+                HAIL, GAS, HURRICANE, GEYSERS, VIRUS);
 
         final Material icon;
         final int seconds;
@@ -87,7 +92,18 @@ final class DisEvent {
 
     private List<Player> alive() { return g.aliveOnline(); }
     private int rx() { return rnd.nextInt(EDGE * 2 - 3) - EDGE + 2; }
-    private void hurt(Player p, double amount) { p.setNoDamageTicks(0); p.damage(amount); }
+    private void hurt(Player p, double amount, DisPerks.Hurt by) {
+        p.setNoDamageTicks(0);
+        p.damage(amount * g.perks().resist(p, by));
+    }
+    private void hurt(Player p, double amount) { hurt(p, amount, DisPerks.Hurt.OTHER); }
+    /** Seen from everywhere, the lobby too (a usual particle only shows 32 blocks away). */
+    private <T> void big(Particle p, double x, double y, double z, int n, double ox, double oy, double oz, double speed, T data) {
+        w.spawnParticle(p, x, y, z, n, ox, oy, oz, speed, data, true);
+    }
+    private void push(Player p, Vector v) { p.setVelocity(p.getVelocity().add(v.multiply(g.perks().pull(p)))); }
+    /** The highest a flood may go (blocks above the ground), so that there is still somewhere dry to stand. */
+    private int cap(int up) { return g.dryLevel(Y + up); }
 
     /** The highest solid block at x, z (below the viewing room), or -1 over a hole. */
     private int top(int x, int z) {
@@ -149,8 +165,10 @@ final class DisEvent {
         fb.remove();
         if (f == null) return false;
         Location l = fb.getLocation();
+        // flown off the map: it must not touch the lobby
+        if (Math.abs(l.getX()) > EDGE + 6 || Math.abs(l.getZ()) > EDGE + 6) return true;
         if (f[0] > 0) w.createExplosion(l, (float) f[0], false, true);
-        if (f[1] > 0) for (Player p : alive()) if (p.getLocation().distanceSquared(l) < f[1] * f[1]) hurt(p, f[2]);
+        if (f[1] > 0) for (Player p : alive()) if (p.getLocation().distanceSquared(l) < f[1] * f[1]) hurt(p, f[2], kind == Kind.HAIL ? DisPerks.Hurt.SKY : DisPerks.Hurt.DEBRIS);
         if (f[3] > 0) {
             w.playSound(l, Sound.BLOCK_ANVIL_LAND, 1f, 0.8f);
             int x = l.getBlockX(), z = l.getBlockZ(), y = l.getBlockY();
@@ -233,7 +251,12 @@ final class DisEvent {
             case HURRICANE -> { w.setStorm(true); w.setThundering(true); w.setWeatherDuration(20 * 200); w.setThunderDuration(20 * 200); }
             case TSUNAMI -> { dirX = rnd.nextBoolean() ? 1 : -1; level = (int) (-dirX * (EDGE + 5)); }
             case RADIATION -> level = EDGE + 4;
-            case FLOOD, LAVA, GAS -> level = Y;
+            // the flood comes from below: first cellars and pits, then the streets
+            case FLOOD, LAVA -> level = Y - 5;
+            case GAS -> level = Y;
+            // over the edge of the map it comes in, a volcano grows in one of the corners
+            case TORNADO -> { cx = dirX * (EDGE - 2); cz = dirZ * (EDGE - 2); dirX = -dirX; dirZ = -dirZ; }
+            case VOLCANO -> { cx = rnd.nextBoolean() ? 25 : -25; cz = rnd.nextBoolean() ? 25 : -25; }
             case BLACKHOLE -> { cx = 0; cz = 0; level = 2; }
             case ICEAGE -> level = 0;
             default -> {}
@@ -246,8 +269,8 @@ final class DisEvent {
         if (t % 40 == 0) aimMobs();
         switch (kind) {
             case TORNADO -> tornado();
-            case FLOOD -> rising(Material.WATER, 16);
-            case LAVA -> rising(Material.LAVA, 10);
+            case FLOOD -> rising(Material.WATER, 17);
+            case LAVA -> rising(Material.LAVA, 12);
             case EARTHQUAKE -> quake();
             case METEORS -> { if (t % 14 == 0) meteor(3.5f, Material.MAGMA_BLOCK); }
             case ACID -> acid();
@@ -279,10 +302,14 @@ final class DisEvent {
             case WARDEN -> warden();
             case HURRICANE -> hurricane();
             case GEYSERS -> geysers();
+            case VIRUS -> virus();
         }
     }
 
     void end() {
+        for (Player p : g.onlinePlayers()) if (sick.contains(p.getUniqueId()) || kind == Kind.VIRUS) p.setGlowing(false);
+        sick.clear();
+        cracks.clear();
         mobs.forEach(Entity::remove);
         mobs.clear();
         wardens.forEach(Entity::remove);
@@ -304,8 +331,8 @@ final class DisEvent {
     private void tornado() {
         cx += Math.signum(dirX) * 0.18 + (rnd.nextDouble() - 0.5) * 0.15;
         cz += Math.signum(dirZ) * 0.18 + (rnd.nextDouble() - 0.5) * 0.15;
-        if (Math.abs(cx) > EDGE - 6) dirX = -dirX;
-        if (Math.abs(cz) > EDGE - 6) dirZ = -dirZ;
+        if (Math.abs(cx) > EDGE - 6) dirX = -Math.signum(cx) * Math.max(0.3, Math.abs(dirX));
+        if (Math.abs(cz) > EDGE - 6) dirZ = -Math.signum(cz) * Math.max(0.3, Math.abs(dirZ));
         // heading for somebody now and then
         List<Player> a = alive();
         if (t % 100 == 0 && !a.isEmpty()) {
@@ -315,8 +342,8 @@ final class DisEvent {
         }
         for (int y = 0; y < 36; y += 2) {
             double rad = 1 + y * 0.28, ang = t * 0.5 + y * 0.6;
-            w.spawnParticle(Particle.CLOUD, cx + Math.cos(ang) * rad, Y + y, cz + Math.sin(ang) * rad, 1, 0, 0, 0, 0);
-            w.spawnParticle(Particle.LARGE_SMOKE, cx - Math.cos(ang) * rad, Y + y, cz - Math.sin(ang) * rad, 1, 0, 0, 0, 0);
+            if ((t + y / 2) % 2 == 0) big(Particle.CLOUD, cx + Math.cos(ang) * rad, Y + y, cz + Math.sin(ang) * rad, 2, 0.3, 0.3, 0.3, 0, null);
+            else big(Particle.LARGE_SMOKE, cx - Math.cos(ang) * rad, Y + y, cz - Math.sin(ang) * rad, 2, 0.3, 0.3, 0.3, 0, null);
         }
         if (t % 40 == 0) sound(Sound.ITEM_ELYTRA_FLYING, 0.5f, 0.6f);
         for (Player p : a) {
@@ -325,9 +352,11 @@ final class DisEvent {
             if (d > 18 || d < 0.01) continue;
             Vector dir = to.clone().normalize();
             Vector spin = new Vector(-dir.getZ(), 0, dir.getX());
-            double power = (18 - d) / 18;
-            p.setVelocity(p.getVelocity().add(dir.multiply(0.14 * power)).add(spin.multiply(0.2 * power)).add(new Vector(0, d < 7 ? 0.18 : 0.02, 0)));
-            if (d < 6 && t % 20 == 0) hurt(p, 1.5);
+            // behind walls and under a roof it has much less to hold on to
+            boolean out = outdoors(p);
+            double power = (18 - d) / 18 * (out ? 1 : 0.4);
+            push(p, dir.multiply(0.14 * power).add(spin.multiply(0.2 * power)).add(new Vector(0, !out ? 0 : d < 7 ? 0.18 : 0.02, 0)));
+            if (d < 6 && out && t % 20 == 0) hurt(p, 2, DisPerks.Hurt.WIND);
         }
         if (t % 2 == 0) for (int i = 0; i < 8; i++) {
             double ang = rnd.nextDouble() * Math.PI * 2, rad = rnd.nextDouble() * 6;
@@ -342,9 +371,11 @@ final class DisEvent {
         }
     }
 
-    private void rising(Material m, int steps) {
-        int every = Math.max(1, kind.seconds * 20 / steps - 10);
-        if (t % every == 0 && level < Y + steps) {
+    /** Water or lava coming up all over, faster while it is still under the ground; it stops while there is a dry floor left. */
+    private void rising(Material m, int up) {
+        int end = Math.max(cap(up), Y + 3);
+        int every = level < Y ? 12 : Math.max(20, (kind.seconds * 20 - 260) / Math.max(1, end - Y));
+        if (t % every == 0 && level < end) {
             level++;
             for (int x = -EDGE - 6; x <= EDGE + 6; x++) for (int z = -EDGE - 6; z <= EDGE + 6; z++) {
                 Block b = w.getBlockAt(x, level, z);
@@ -352,53 +383,86 @@ final class DisEvent {
             }
             sound(m == Material.WATER ? Sound.BLOCK_WATER_AMBIENT : Sound.BLOCK_LAVA_POP, 0.8f, 0.8f);
         }
-        if (t % 20 == 0) for (Player p : alive()) if (p.getEyeLocation().getBlock().isLiquid()) hurt(p, m == Material.WATER ? 2 : 4);
+        if (t % 20 == 0) for (Player p : alive()) if (p.getEyeLocation().getBlock().isLiquid()) hurt(p, m == Material.WATER ? 2 : 4, m == Material.WATER ? DisPerks.Hurt.WATER : DisPerks.Hurt.FIRE);
     }
 
+    /** Where the next shock breaks something: x, z, ticks left, 1 = a building comes down / 0 = the ground opens, its direction. */
+    private final List<int[]> cracks = new ArrayList<>();
+
+    /**
+     * Earthquake: a shock every four seconds. Before each one dust trickles from the buildings that will not hold and the
+     * ground shows where it will open, so there is a moment to get out; then a corner of the house falls down.
+     */
     private void quake() {
-        if (t % 50 != 0) {
-            if (t % 3 == 0 && t % 50 > 35) for (Player p : alive()) w.spawnParticle(Particle.BLOCK, p.getLocation(), 10, 1.5, 0.1, 1.5, Material.DIRT.createBlockData());
-            return;
-        }
-        sound(Sound.ENTITY_GENERIC_EXPLODE, 0.7f, 0.5f);
-        sound(Sound.BLOCK_DEEPSLATE_BREAK, 1f, 0.5f);
-        for (Player p : alive()) {
-            if (p.isOnGround()) p.setVelocity(new Vector((rnd.nextDouble() - 0.5) * 0.9, 0.55, (rnd.nextDouble() - 0.5) * 0.9));
-            if (outdoors(p)) continue;
-            hurt(p, 2); // indoors the ceiling comes down
-        }
-        // buildings shake to pieces
-        for (int i = 0; i < 160; i++) {
-            int x = rx(), z = rx(), y = top(x, z);
-            if (y <= Y) continue;
-            Block b = w.getBlockAt(x, y, z);
-            Material m = b.getType();
-            b.setType(Material.AIR, false);
-            if (m.isSolid() && falling.size() < 40) drop(m, x, z, y, new Vector(), 0, 1.3, 4);
-        }
-        // and the ground opens
-        int x = rx(), z = rx();
-        double ang = rnd.nextDouble() * Math.PI * 2;
-        for (int k = 0; k < 26; k++) {
-            int fx = (int) (x + Math.cos(ang) * k), fz = (int) (z + Math.sin(ang) * k);
-            for (int y = Y + 8; y >= Y - 7; y--) {
-                set(fx, y, fz, Material.AIR);
-                set(fx + 1, y, fz, Material.AIR);
+        int c = t % 80;
+        if (c == 40) {
+            sound(Sound.BLOCK_DEEPSLATE_BREAK, 0.8f, 0.5f);
+            for (int i = 0; i < 4 + alive().size() / 6; i++) {
+                int[] best = null;
+                // the tallest of a few places, half of them near players
+                for (int k = 0; k < 6; k++) {
+                    int[] a = aim();
+                    if (best == null || top(a[0], a[1]) > top(best[0], best[1])) best = a;
+                }
+                if (top(best[0], best[1]) > Y + 2) cracks.add(new int[]{best[0], best[1], 40, 1, 0});
+            }
+            if (t % 160 == 40) {
+                int[] a = aim();
+                cracks.add(new int[]{a[0], a[1], 40, 0, rnd.nextInt(360)});
             }
         }
+        if (c > 60 && t % 3 == 0) for (Player p : alive()) w.spawnParticle(Particle.BLOCK, p.getLocation(), 10, 1.5, 0.1, 1.5, Material.DIRT.createBlockData());
+        for (Iterator<int[]> it = cracks.iterator(); it.hasNext(); ) {
+            int[] s = it.next();
+            boolean house = s[3] == 1;
+            double ang = Math.toRadians(s[4]);
+            if (--s[2] > 0) {
+                if (s[2] % 4 != 0) continue;
+                if (house) w.spawnParticle(Particle.BLOCK, s[0] + 0.5, top(s[0], s[1]) + 1, s[1] + 0.5, 30, 2.5, 0.5, 2.5, Material.GRAVEL.createBlockData());
+                else for (int k = 0; k < 26; k += 2) w.spawnParticle(Particle.LARGE_SMOKE, s[0] + Math.cos(ang) * k, Y + 1.1, s[1] + Math.sin(ang) * k, 1, 0.2, 0, 0.2, 0);
+                continue;
+            }
+            it.remove();
+            if (house) collapse(s[0], s[1], 3 + rnd.nextInt(2));
+            else for (int k = 0; k < 26; k++) {
+                int fx = (int) (s[0] + Math.cos(ang) * k), fz = (int) (s[1] + Math.sin(ang) * k);
+                for (int y = Y + 8; y >= Y - 7; y--) {
+                    set(fx, y, fz, Material.AIR);
+                    set(fx + 1, y, fz, Material.AIR);
+                }
+            }
+        }
+        if (c != 0) return;
+        sound(Sound.ENTITY_GENERIC_EXPLODE, 0.7f, 0.5f);
+        for (Player p : alive()) if (((Entity) p).isOnGround()) p.setVelocity(new Vector((rnd.nextDouble() - 0.5) * 0.8, 0.42, (rnd.nextDouble() - 0.5) * 0.8).multiply(g.perks().pull(p)));
+    }
+
+    /** The top storey of whatever stands here comes down on those below it. */
+    private void collapse(int x, int z, int r) {
+        int y0 = top(x, z);
+        if (y0 <= Y + 1) return;
+        for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) for (int y = y0 + 2; y >= Math.max(Y + 1, y0 - 5); y--) {
+            if (dx * dx + dz * dz + Math.pow((y - y0) / 1.6, 2) > r * r + 0.5 || !inBounds(x + dx, y, z + dz)) continue;
+            Material m = w.getBlockAt(x + dx, y, z + dz).getType();
+            if (m.isAir()) continue;
+            set(x + dx, y, z + dz, Material.AIR);
+            if (m.isSolid() && falling.size() < 55 && rnd.nextInt(4) == 0) drop(m, x + dx, z + dz, y, new Vector(0, -0.1, 0), 0, 1.4, 4);
+        }
+        w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, x + 0.5, y0, z + 0.5, 12, r * 0.5, 1, r * 0.5, 0.02);
+        w.playSound(new Location(w, x, y0, z), Sound.ENTITY_GENERIC_EXPLODE, 1.4f, 0.7f);
     }
 
     private void meteor(float power, Material m) {
         int[] a = aim();
         drop(m, a[0], a[1], TOP - 1, new Vector((rnd.nextDouble() - 0.5) * 0.4, -0.9, (rnd.nextDouble() - 0.5) * 0.4), power, 0, 0);
-        if (m == Material.MAGMA_BLOCK) w.spawnParticle(Particle.FLAME, a[0], TOP - 2, a[1], 30, 0.5, 0.5, 0.5, 0.05);
+        if (m == Material.MAGMA_BLOCK) big(Particle.FLAME, a[0], TOP - 2, a[1], 30, 0.5, 0.5, 0.5, 0.05, null);
     }
 
     private void acid() {
         for (Player p : alive()) {
             if (t % 4 == 0 && outdoors(p)) w.spawnParticle(Particle.DUST, p.getLocation().add(0, 3, 0), 12, 2.5, 2, 2.5, 0, new Particle.DustOptions(Color.LIME, 1.2f));
             if (t % 20 == 0 && outdoors(p)) {
-                hurt(p, 1.5);
+                hurt(p, 1.5, DisPerks.Hurt.SKY);
                 p.playSound(p.getLocation(), Sound.BLOCK_LAVA_EXTINGUISH, 0.5f, 1.4f);
             }
         }
@@ -411,8 +475,13 @@ final class DisEvent {
 
     private void lightning() {
         if (t % 11 == 0) {
+            // of a few places it takes the highest one: a roof, a tree, whoever stands up there
             int[] a = aim();
-            strikes.add(new int[]{a[0], a[1], 22});
+            for (int i = 0; i < 4; i++) {
+                int x = a[0] + rnd.nextInt(17) - 8, z = a[1] + rnd.nextInt(17) - 8;
+                if (Math.abs(x) <= EDGE && Math.abs(z) <= EDGE && top(x, z) > top(a[0], a[1]) + 1) a = new int[]{x, z};
+            }
+            strikes.add(new int[]{a[0], a[1], 24});
         }
         for (Iterator<int[]> it = strikes.iterator(); it.hasNext(); ) {
             int[] s = it.next();
@@ -422,7 +491,7 @@ final class DisEvent {
             it.remove();
             Location l = new Location(w, s[0] + 0.5, y + 1, s[1] + 0.5);
             w.strikeLightningEffect(l);
-            for (Player p : alive()) if (p.getLocation().distanceSquared(l) < 14) hurt(p, 9);
+            for (Player p : alive()) if (p.getLocation().distanceSquared(l) < 14) hurt(p, 8);
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (y > Y - 2) set(s[0] + dx, y, s[1] + dz, Material.AIR);
             set(s[0], Math.max(Y + 1, y), s[1], Material.FIRE);
         }
@@ -456,9 +525,9 @@ final class DisEvent {
         for (Player p : alive()) {
             w.spawnParticle(Particle.BLOCK, p.getLocation().add(0, 1.5, 0), 25, 4, 1.5, 4, Material.SAND.createBlockData());
             if (!outdoors(p)) continue;
-            p.setVelocity(p.getVelocity().add(new Vector(dirX * 0.06, 0, dirZ * 0.06)));
-            if (t % 40 == 0) p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 30, 0, false, false));
-            if (t % 30 == 0) hurt(p, 1);
+            push(p, new Vector(dirX * 0.06, 0, dirZ * 0.06));
+            if (t % 40 == 0 && !g.perks().has(p, DisPerks.Gear.MASK)) p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 30, 0, false, false));
+            if (t % 30 == 0) hurt(p, 1, DisPerks.Hurt.GAS);
         }
         // the dunes grow: first in the streets, then over everything
         if (t % 5 == 0) for (int i = 0; i < 70; i++) {
@@ -489,8 +558,8 @@ final class DisEvent {
         }
         if (phase < 14) return;
         if (t % 10 == 0) {
-            w.spawnParticle(Particle.LAVA, cx, Y + 16, cz, 30, 1, 1, 1);
-            w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, cx, Y + 18, cz, 12, 1, 3, 1, 0.05);
+            big(Particle.LAVA, cx, Y + 16, cz, 30, 1, 1, 1, 0, null);
+            big(Particle.CAMPFIRE_COSY_SMOKE, cx, Y + 18, cz, 12, 1, 3, 1, 0.05, null);
             double a = rnd.nextDouble() * Math.PI * 2, s = 0.4 + rnd.nextDouble() * 0.9;
             drop(Material.MAGMA_BLOCK, cx, cz, Y + 18, new Vector(Math.cos(a) * s, 1.1 + rnd.nextDouble() * 0.5, Math.sin(a) * s), 3f, 0, 0);
         }
@@ -505,46 +574,71 @@ final class DisEvent {
         }
     }
 
+    /** The water of the wave, by the column it stands in: only this is taken away again behind it, never the sea or a pool. */
+    private final Map<Integer, List<Long>> waveWater = new HashMap<>();
+
+    private static boolean weak(Material m) {
+        String n = m.name();
+        return n.contains("LEAVES") || n.contains("GLASS") || n.contains("FENCE") || n.contains("PLANKS") || n.contains("WOOL") || n.contains("BARS") || n.startsWith("SPRUCE_") || n.startsWith("OAK_") || n.startsWith("BIRCH_");
+    }
+
+    /**
+     * Tsunami: three waves, each higher than the last, from one side and then from the other. They sweep people along
+     * and take windows, fences and wood with them, walls mostly hold; the highest floors stay dry.
+     */
     private void tsunami() {
-        int height = 6 + wave * 5;
+        int height = Math.min(wave == 0 ? 5 : wave == 1 ? 9 : 13, Math.max(4, cap(13) - Y));
         if (phase > 0) {
             if (--phase == 0) {
                 wave++;
                 dirX = -dirX;
                 level = (int) (-dirX * (EDGE + 5));
                 sound(Sound.ENTITY_ELDER_GUARDIAN_CURSE, 0.6f, 0.5f);
+                say("dis.tsunami.next");
             }
             return;
         }
         if (t % 2 != 0) return;
         int dir = (int) dirX, front = level;
         level += dir;
-        for (int z = -EDGE - 6; z <= EDGE + 6; z++) {
-            for (int y = Y + 1; y <= Y + height; y++) {
-                set(front, y, z, Material.WATER);
-                set(front - dir * 2, y, z, Material.AIR);
-            }
+        List<Long> here = new ArrayList<>();
+        for (int z = -EDGE - 6; z <= EDGE + 6; z++) for (int y = Y + 1; y <= Y + height; y++) {
+            Block b = w.getBlockAt(front, y, z);
+            Material m = b.getType();
+            if (b.isLiquid()) continue;
+            if (!m.isAir() && !b.isPassable() && rnd.nextInt(100) >= (weak(m) ? 40 : 3)) continue;
+            b.setType(Material.WATER, false);
+            here.add(DisMaps.pack(front, y, z));
         }
+        waveWater.put(front, here);
+        drain(front - dir * 3);
         if (t % 6 == 0) {
-            w.spawnParticle(Particle.SPLASH, front, Y + height, 0, 120, 0.5, 1, EDGE, 0.2);
+            big(Particle.SPLASH, front, Y + height, 0, 120, 0.5, 1, EDGE, 0.2, null);
+            big(Particle.CLOUD, front, Y + height + 0.5, 0, 25, 0.4, 0.4, EDGE * 0.6, 0.02, null);
             sound(Sound.BLOCK_WATER_AMBIENT, 1f, 0.6f);
         }
         for (Player p : alive()) {
             Location l = p.getLocation();
-            if (Math.abs(l.getX() - front) > 2.2 || l.getY() > Y + height + 1) continue;
-            p.setVelocity(new Vector(dir * 1.3, 0.35, 0));
-            if (hitAt.getOrDefault(p.getUniqueId(), -99) < t - 10) {
+            if (Math.abs(l.getX() - front) > 2.4 || !l.getBlock().isLiquid() && !p.getEyeLocation().getBlock().isLiquid()) continue;
+            p.setVelocity(new Vector(dir * 1.2 * g.perks().pull(p), 0.35, 0));
+            if (hitAt.getOrDefault(p.getUniqueId(), -99) < t - 14) {
                 hitAt.put(p.getUniqueId(), t);
-                hurt(p, 5);
+                hurt(p, 5, DisPerks.Hurt.WATER);
             }
         }
         if (Math.abs(level) > EDGE + 6) {
             // what is left of the wave runs off
-            for (int z = -EDGE - 6; z <= EDGE + 6; z++) for (int y = Y + 1; y <= Y + height; y++) {
-                set(front, y, z, Material.AIR);
-                set(front - dir, y, z, Material.AIR);
-            }
-            phase = 60;
+            for (int x : new ArrayList<>(waveWater.keySet())) drain(x);
+            phase = 90;
+        }
+    }
+
+    private void drain(int x) {
+        List<Long> l = waveWater.remove(x);
+        if (l == null) return;
+        for (long k : l) {
+            Block b = w.getBlockAt(DisMaps.x(k), DisMaps.y(k), DisMaps.z(k));
+            if (b.getType() == Material.WATER) b.setType(Material.AIR, false);
         }
     }
 
@@ -695,8 +789,8 @@ final class DisEvent {
                 }
             }
         }
-        w.spawnParticle(Particle.PORTAL, cx, cy, cz, 120, level, level, level, 1);
-        w.spawnParticle(Particle.SQUID_INK, cx, cy, cz, 20, level * 0.5, level * 0.5, level * 0.5, 0.01);
+        big(Particle.PORTAL, cx, cy, cz, 120, level, level, level, 1, null);
+        big(Particle.SQUID_INK, cx, cy, cz, 20, level * 0.5, level * 0.5, level * 0.5, 0.01, null);
         double pull = 0.03 + t / (kind.seconds * 20.0) * 0.11;
         for (Player p : alive()) {
             Vector to = new Vector(cx, cy, cz).subtract(p.getLocation().toVector());
@@ -705,7 +799,7 @@ final class DisEvent {
                 g.eliminate(p);
                 continue;
             }
-            p.setVelocity(p.getVelocity().add(to.normalize().multiply(pull)));
+            push(p, to.normalize().multiply(pull));
         }
         if (t % 8 == 0) for (int i = 0; i < 80; i++) {
             double a = rnd.nextDouble() * Math.PI * 2, b = rnd.nextDouble() * Math.PI, r = level + rnd.nextDouble() * 2;
@@ -717,13 +811,13 @@ final class DisEvent {
 
     private void gas() {
         int every = kind.seconds * 20 / 15;
-        if (t % every == 0 && level < Y + 15) level++;
+        if (t % every == 0 && level < cap(15)) level++;
         for (Player p : alive()) {
             Location l = p.getLocation();
             for (int i = 0; i < 2; i++) w.spawnParticle(Particle.DUST, l.getX(), level - 0.5 + i, l.getZ(), 40, 8, 0.4, 8, 0, new Particle.DustOptions(Color.fromRGB(0x7CB342), 2.2f));
             if (t % 20 == 0 && l.getY() <= level + 0.5) {
-                hurt(p, 2);
-                p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 60, 0, false, false));
+                hurt(p, 2, DisPerks.Hurt.GAS);
+                if (!g.perks().has(p, DisPerks.Gear.MASK)) p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 60, 0, false, false));
             }
         }
     }
@@ -1037,8 +1131,8 @@ final class DisEvent {
             w.spawnParticle(Particle.CLOUD, l.getX() - dirX * 6, l.getY() + 1.5, l.getZ() - dirZ * 6, 3, 3, 1, 3, 0);
             w.spawnParticle(Particle.FALLING_WATER, l.getX(), l.getY() + 4, l.getZ(), 6, 5, 1, 5, 0);
             if (gust <= 0 || sheltered(p)) continue;
-            p.setVelocity(p.getVelocity().add(new Vector(dirX * 0.11 * gust, 0, dirZ * 0.11 * gust)));
-            if (t % 40 == 0) hurt(p, 1);
+            push(p, new Vector(dirX * 0.11 * gust, 0, dirZ * 0.11 * gust));
+            if (t % 40 == 0) hurt(p, 1, DisPerks.Hurt.WIND);
         }
         if (t % 40 == 0 && gust > 0) sound(Sound.WEATHER_RAIN, 0.8f, 0.6f);
         // the storm strips the map: leaves, panes and plants fly away with the wind
@@ -1053,6 +1147,57 @@ final class DisEvent {
             if (m.isSolid() && falling.size() < 30)
                 drop(m, x, z, y + 1, new Vector(dirX * 1.2, 0.5 + rnd.nextDouble() * 0.4, dirZ * 1.2), 0, 1.5, 2);
         }
+    }
+
+    /** Who has the virus, and until when those who were cured can't catch it again. */
+    private final Set<UUID> sick = new HashSet<>();
+    private final Map<UUID, Integer> immune = new HashMap<>();
+
+    boolean sick(Player p) {
+        return sick.contains(p.getUniqueId());
+    }
+
+    /** A first aid kit: healthy again, and safe for ten seconds. */
+    void cure(Player p) {
+        if (!sick.remove(p.getUniqueId())) return;
+        immune.put(p.getUniqueId(), t + 200);
+        eu.theredline.core.Lang.msg(p, "dis.virus.cured");
+    }
+
+    private void infect(Player p) {
+        if (immune.getOrDefault(p.getUniqueId(), 0) > t || !sick.add(p.getUniqueId())) return;
+        p.showTitle(net.kyori.adventure.title.Title.title(eu.theredline.core.Text.mm(eu.theredline.core.Lang.t(p, "dis.virus.title")), eu.theredline.core.Text.mm(eu.theredline.core.Lang.t(p, "dis.virus.sub")),
+                net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofSeconds(2), java.time.Duration.ofMillis(300))));
+        p.playSound(p.getLocation(), Sound.ENTITY_ZOMBIE_INFECT, 1f, 1f);
+        p.setGlowing(true);
+    }
+
+    /**
+     * Virus: somebody falls ill, everyone who comes close to them catches it. The ill lose health until they find a
+     * first aid kit; the kits lie about on the map. The healthy see the ill glow and had better keep away.
+     */
+    private void virus() {
+        List<Player> a = alive();
+        if (a.isEmpty()) return;
+        sick.removeIf(u -> a.stream().noneMatch(p -> p.getUniqueId().equals(u)));
+        if (t == 60 || t > 60 && t % 100 == 0 && sick.isEmpty()) {
+            List<Player> l = new ArrayList<>(a);
+            java.util.Collections.shuffle(l, rnd);
+            for (int i = 0; i < Math.max(1, l.size() / 5); i++) infect(l.get(i));
+        }
+        for (Player p : a) {
+            if (!sick(p)) {
+                if (t % 10 == 0 && p.isGlowing()) p.setGlowing(false);
+                continue;
+            }
+            Location l = p.getLocation();
+            if (t % 5 == 0) w.spawnParticle(Particle.DUST, l.clone().add(0, 1.1, 0), 8, 0.5, 0.6, 0.5, 0, new Particle.DustOptions(Color.fromRGB(0x7ED321), 1.3f));
+            if (t % 45 == 0) hurt(p, 1);
+            if (t % 80 == 0) p.playSound(l, Sound.ENTITY_WARDEN_HEARTBEAT, 0.8f, 1.3f);
+            if (t % 10 == 0) for (Player o : a)
+                if (!sick(o) && o.getLocation().distanceSquared(l) < 2.8 * 2.8 && rnd.nextInt(100) < (g.perks().has(o, DisPerks.Gear.MASK) ? 6 : 35)) infect(o);
+        }
+        if (t % 120 == 40 && g.loot().medkits() < 2 + a.size() / 3) g.loot().place(DisLoot.Type.MEDKIT);
     }
 
     /** A solid block right next to the player on the side the wind comes from, at body height. */
