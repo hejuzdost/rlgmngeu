@@ -111,7 +111,10 @@ public final class SpeedBuilders implements Arena {
     public enum Phase { IDLE, COUNTDOWN, SHOW, BUILD, JUDGE, ENDING }
 
     public static final String NAME = "Guardian Isles";
-    private static final int PLOTS = 8, RADIUS = 28, Y = 100, ISLAND = 7, SHOW_SECONDS = 10, VERSION = 2;
+    static final int Y = 100;
+    private static final int PLOTS = 8, RADIUS = 28, ISLAND = 7, VERSION = 3;
+    /** Seconds to look at an easy, a medium and a hard build: three times the blocks need more than the same ten seconds. */
+    private static final int[] SHOW_SECONDS = {10, 13, 16};
     /** Half the build area (it runs from centre - H to centre + H). */
     private static final int H = SbBuilds.SIZE / 2;
     /** The admin's editing island, away from the game. */
@@ -193,6 +196,21 @@ public final class SpeedBuilders implements Arena {
         NamespacedKey key = new NamespacedKey(plugin, "spb_version");
         Integer v = w.getPersistentDataContainer().get(key, PersistentDataType.INTEGER);
         if (v == null || v != VERSION) {
+            // the sea, the temple and the columns stay for good; an older map goes first
+            if (v != null) for (int x = -50; x <= 50; x++) for (int z = -50; z <= 50; z++) for (int y = Y - 14; y <= Y + 20; y++) {
+                Block b = w.getBlockAt(x, y, z);
+                if (!b.getType().isAir()) b.setType(Material.AIR, false);
+            }
+            Map<String, BlockData> known = new HashMap<>();
+            Map<Integer, List<Runnable>> slices = new java.util.TreeMap<>();
+            SbScene.draw((x, y, z, s) -> slices.computeIfAbsent(x, k -> new ArrayList<>())
+                    .add(() -> w.getBlockAt(x, y, z).setBlockData(known.computeIfAbsent(s, k -> Bukkit.createBlockData("minecraft:" + k)), false)));
+            List<Runnable> jobs = new ArrayList<>();
+            for (List<Runnable> l : slices.values()) for (int i = 0; i < l.size(); i += 500) {
+                List<Runnable> part = l.subList(i, Math.min(l.size(), i + 500));
+                jobs.add(() -> part.forEach(Runnable::run));
+            }
+            eu.theredline.core.Worlds.spread(plugin, jobs, id == 1, w::save);
             build(w);
             w.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, VERSION);
             w.save();
@@ -234,13 +252,15 @@ public final class SpeedBuilders implements Arena {
             Set<String> t = e.getScoreboardTags();
             if ((t.contains(MOB) && !t.contains(EDIT_MOB)) || t.contains(HOLO) || t.contains(DEBRIS)) e.remove();
         }
-        for (int x = -50; x <= 50; x++) for (int z = -50; z <= 50; z++) for (int y = Y - 14; y <= Y + 20; y++) {
-            Block b = w.getBlockAt(x, y, z);
-            if (!b.getType().isAir()) b.setType(Material.AIR, false);
-        }
+        // only the islands change in a game (their builds, styles, one crumbles every round): each one laid afresh
         for (int i = 0; i < PLOTS; i++) {
             int[] c = center(i);
-            island(w, c[0], c[1], r);
+            for (int dx = -ISLAND - 1; dx <= ISLAND + 1; dx++) for (int dz = -ISLAND - 1; dz <= ISLAND + 1; dz++) for (int y = Y - 14; y <= Y + 20; y++) {
+                Block b = w.getBlockAt(c[0] + dx, y, c[1] + dz);
+                if (!b.getType().isAir()) b.setType(Material.AIR, false);
+            }
+            double len = Math.hypot(c[0], c[1]);
+            SbStyle.CLASSIC.paint(w, c[0], Y, c[1], ISLAND, H, c[0] / len * 6, c[1] / len * 6, r);
         }
         // the Guardian's pedestal in the middle
         for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
@@ -455,7 +475,7 @@ public final class SpeedBuilders implements Arena {
 
     private String name(UUID u) {
         Player p = u == null ? null : Bukkit.getPlayer(u);
-        return p == null ? "?" : p.getName();
+        return p == null ? "?" : eu.theredline.core.Disguise.shown(p);
     }
 
     // ---------------------------------------------------------------- times
@@ -520,7 +540,7 @@ public final class SpeedBuilders implements Arena {
                 default -> Lang.t(l, "spb.bar.inprogress", queue.size());
             };
             bar.name(Text.mm(text));
-            bar.progress(phase == Phase.COUNTDOWN ? Math.max(0f, Math.min(1f, countdown / 60f)) : Math.min(1f, queue.size() / (float) min()));
+            bar.progress(phase == Phase.COUNTDOWN ? Math.max(0f, Math.min(1f, countdown / (float) WAIT)) : Math.min(1f, queue.size() / (float) min()));
         });
     }
 
@@ -532,7 +552,7 @@ public final class SpeedBuilders implements Arena {
             case IDLE -> {
                 if (queue.size() >= min()) {
                     phase = Phase.COUNTDOWN;
-                    countdown = 60;
+                    countdown = WAIT;
                     for (Player p : queued()) Lang.msg(p, "ttt.enough", countdown);
                 }
             }
@@ -720,7 +740,7 @@ public final class SpeedBuilders implements Arena {
         judged = null;
         judgedPlot = -1;
         phase = Phase.SHOW;
-        countdown = SHOW_SECONDS;
+        countdown = SHOW_SECONDS[builds().difficulty(build)];
         for (UUID u : alive) paste(players.get(u), build);
         for (Player p : online()) {
             p.getInventory().clear();
@@ -839,7 +859,8 @@ public final class SpeedBuilders implements Arena {
         if (want instanceof Bed a && have instanceof Bed b && a.getPart() != b.getPart()) return false;
         if (want instanceof Slab a && have instanceof Slab b && a.getType() != b.getType()) return false;
         if (want instanceof Orientable a && have instanceof Orientable b && a.getAxis() != b.getAxis()) return false;
-        return !(want instanceof Rotatable a && have instanceof Rotatable b && a.getRotation() != b.getRotation());
+        // a head or a standing sign turns in sixteen steps: about the same way is enough, nobody can tell them apart by eye
+        return !(want instanceof Rotatable a && have instanceof Rotatable b && a.getRotation().getDirection().dot(b.getRotation().getDirection()) < 0.7);
     }
 
     // ---------------------------------------------------------------- judging: the Guardian's show
@@ -1187,7 +1208,7 @@ public final class SpeedBuilders implements Arena {
             boolean won = p.getUniqueId().equals(winner);
             p.getInventory().clear();
             p.showTitle(Title.title(Text.mm(won ? Lang.t(p, "bw.victory") : Lang.t(p, "bw.gameover")),
-                    Text.mm(w == null ? "" : Lang.t(p, "mg.winner", w.getName())), Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(5), Duration.ofMillis(800))));
+                    Text.mm(w == null ? "" : Lang.t(p, "mg.winner", eu.theredline.core.Disguise.shown(w))), Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(5), Duration.ofMillis(800))));
             if (won) {
                 plugin.data(p).sbWins++;
                 plugin.reward(p, "spb-win", 20, 110, 35, Lang.t(p, "reason.victory"));

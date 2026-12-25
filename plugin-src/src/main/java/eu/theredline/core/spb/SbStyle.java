@@ -113,6 +113,7 @@ public enum SbStyle {
             case FIELD -> 45;
             case ICE, DESERT, NETHER -> 22;
             case CITY -> 8;
+            case CLASSIC -> 10;
             default -> 0;
         };
     }
@@ -130,6 +131,7 @@ public enum SbStyle {
             case DESERT -> r.nextInt(3) == 0 ? "dead_bush" : "short_dry_grass";
             case NETHER -> r.nextBoolean() ? "crimson_roots" : "crimson_fungus";
             case CITY -> r.nextBoolean() ? "potted_poppy" : "potted_dandelion";
+            case CLASSIC -> "sea_pickle[pickles=" + (1 + r.nextInt(3)) + ",waterlogged=false]";
             default -> null;
         };
     }
