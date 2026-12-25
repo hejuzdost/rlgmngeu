@@ -167,7 +167,133 @@ final class SpySkins {
         m.put("droid", droid());
         m.put("alien", alien());
         m.put("engineer", engineer());
+        m.put("pilot", pilot());
+        m.put("stewardess", stewardess());
+        m.put("tourist", tourist());
+        m.put("groundcrew", groundcrew());
+        m.put("elf", elf());
+        m.put("santa", santa());
+        m.put("skier", skier());
+        m.put("lady", lady());
         return m;
+    }
+
+    // ---------------------------------------------------------------- the airport
+
+    private static BufferedImage pilot() {
+        Skin s = new Skin(13);
+        int skin = 0xe8b993, hair = 0x3a2a1c, navy = 0x1b2440, gold = 0xe8c24a;
+        part(s, HEAD, face(s, skin, hair, rgb(0x3a5a8a), 4, (f, x, y) -> f == 1 && y == 3 && x >= 1 && x <= 6 ? rgb(0x181818) : f == 1 && y == 4 && (x == 1 || x == 2 || x == 5 || x == 6) ? rgb(0x2a2a30) : 0)); // sunglasses
+        // the cap: white top, black band, gold badge
+        part(s, HAT, (f, x, y) -> {
+            if (f == 4) return rgb(0xf2f2f2);
+            if (f == 5 || y > 2) return 0;
+            if (y == 0) return rgb(0xf2f2f2);
+            if (f == 1 && y == 1 && x >= 3 && x <= 4) return rgb(gold);
+            return rgb(y == 1 ? 0x14182a : f == 1 ? 0x0a0a0a : 0x14182a);
+        });
+        part(s, BODY, (f, x, y) -> {
+            if (f == 1 && x >= 3 && x <= 4 && y <= 5) return x == 3 && y >= 1 ? rgb(0x101010) : rgb(0xf4f4f4);
+            if (f == 1 && y == 2 && x >= 5 && x <= 7) return rgb(gold); // the wings
+            if (f == 1 && x == 4 && (y == 7 || y == 9)) return rgb(gold);
+            return s.grain(navy, x, y, f);
+        });
+        arms(s, (f, x, y) -> f < 4 && (y == 7 || y == 9) ? rgb(gold) : arm(s, navy, 9, skin).at(f, x, y));
+        legs(s, leg(s, navy, 9, 0x0c0c0c));
+        return s.img;
+    }
+
+    private static BufferedImage stewardess() {
+        Skin s = new Skin(14);
+        int skin = 0xf3cbaa, hair = 0x6b2f1a, red = 0xb01f35, white = 0xf4f4f4;
+        part(s, HEAD, face(s, skin, hair, rgb(0x3f7a4a), 7, (f, x, y) -> f == 1 && y == 6 && (x == 3 || x == 4) ? rgb(0xc02a3a) : 0));
+        part(s, HAT, (f, x, y) -> f == 4 && x >= 1 && x <= 6 && y >= 2 ? rgb(red) : f == 1 && y == 0 && x >= 1 && x <= 6 ? rgb(red) : (f == 0 || f == 2) && y == 0 && (f == 0 ? x >= 3 : x <= 4) ? rgb(red)
+                : f == 3 && y >= 5 && x >= 2 && x <= 5 ? mul(hair, 0.85) : 0);
+        part(s, BODY, (f, x, y) -> {
+            if (f != 4 && y <= 1) return f == 1 && (x == 3 || x == 4) ? rgb(0xf0c040) : rgb(0xe8d060); // the scarf
+            if (f == 1 && y >= 2 && y <= 4 && (x == 3 || x == 4)) return rgb(white);
+            if (f == 1 && y == 3 && x == 6) return rgb(0xe8c24a);
+            if (y == 8 && f != 4) return mul(red, 0.6);
+            return s.grain(red, x, y, f);
+        });
+        arms(s, arm(s, red, 8, skin));
+        legs(s, (f, x, y) -> f == 5 ? rgb(0x101010) : y <= 4 || f == 4 ? s.grain(red, x, y, f) : y <= 9 ? s.grain(0xc99a7c, x, y, f) : rgb(0x151515));
+        return s.img;
+    }
+
+    private static BufferedImage tourist() {
+        Skin s = new Skin(15);
+        int skin = 0xeab68e, hair = 0xc9a24a, shirt = 0x1f9a8a;
+        part(s, HEAD, face(s, skin, hair, rgb(0x4a78b0), 4, (f, x, y) -> f == 1 && y == 6 && x >= 2 && x <= 5 && x != 3 && x != 4 ? mul(hair, 0.9) : 0));
+        // a straw hat
+        part(s, HAT, (f, x, y) -> f == 4 ? s.grain(0xe2c878, x, y, 4) : f == 5 ? 0 : y == 0 ? s.grain(0xe2c878, x, y, f) : y == 1 ? rgb(0xc0392b) : y == 2 ? s.grain(0xcfb260, x, y, f) : 0);
+        Paint flowers = (f, x, y) -> {
+            int k = Math.floorMod(x * 5 + y * 3 + f * 7, 11);
+            return k == 0 ? rgb(0xffe04a) : k == 4 ? rgb(0xff6a5a) : k == 7 ? rgb(0xffffff) : s.grain(shirt, x, y, f);
+        };
+        part(s, BODY, (f, x, y) -> f == 1 && (x == 2 && y <= 5 || x == 5 && y <= 5) ? rgb(0x1a1a1a) : f == 1 && y >= 6 && y <= 8 && x >= 2 && x <= 5 ? rgb(y == 7 && (x == 3 || x == 4) ? 0x9ad0ff : 0x2a2a2a) : flowers.at(f, x, y)); // a camera
+        arms(s, (f, x, y) -> f == 4 || f < 4 && y <= 4 ? flowers.at(f, x, y) : s.grain(skin, x, y, f));
+        legs(s, (f, x, y) -> f == 4 || f < 4 && y <= 5 ? s.grain(0xcbb68a, x, y, f) : f == 5 || y >= 11 ? rgb(0x6a4a2a) : y == 10 ? rgb(0xf0f0f0) : s.grain(skin, x, y, f));
+        return s.img;
+    }
+
+    private static BufferedImage groundcrew() {
+        Skin s = new Skin(16);
+        int skin = 0xa8714a, hair = 0x1c1410, vest = 0xf0e020, blue = 0x33507a;
+        part(s, HEAD, face(s, skin, hair, rgb(0x2a1a10), 3, null));
+        // ear defenders and a cap
+        part(s, HAT, (f, x, y) -> f == 4 || f < 4 && y <= 1 ? s.grain(0xd8531f, x, y, f) : f == 1 && y == 2 ? rgb(0xa83c14) : (f == 0 || f == 2) && y >= 3 && y <= 5 && x >= 2 && x <= 5 ? rgb(0x20b0e0) : 0);
+        part(s, BODY, (f, x, y) -> f == 4 ? rgb(vest) : y == 5 || y == 9 ? rgb(0xe6e6e6) : f == 1 && (x == 3 || x == 4) && y <= 3 ? s.grain(blue, x, y, f) : s.grain(vest, x, y, f));
+        arms(s, (f, x, y) -> f < 4 && y == 5 ? rgb(0xe6e6e6) : arm(s, blue, 8, 0x2a2a2a).at(f, x, y));
+        legs(s, (f, x, y) -> f < 4 && y == 6 ? rgb(0xe6e6e6) : leg(s, blue, 9, 0x3a2a1a).at(f, x, y));
+        return s.img;
+    }
+
+    // ---------------------------------------------------------------- the winter town
+
+    private static BufferedImage elf() {
+        Skin s = new Skin(17);
+        int skin = 0xf4c8a4, hair = 0xb8551e, green = 0x1f7a34, red = 0xc22a2a;
+        part(s, HEAD, face(s, skin, hair, rgb(0x2f8a4a), 4, (f, x, y) -> f == 1 && y == 5 && (x == 1 || x == 6) ? rgb(0xf09a90) : 0));
+        part(s, HAT, (f, x, y) -> f == 4 ? (x >= 3 && x <= 4 && y >= 3 && y <= 4 ? rgb(0xffe04a) : s.grain(green, x, y, 4)) : f == 5 ? 0 : y == 0 ? s.grain(green, x, y, f) : y == 1 ? rgb(red) : (f == 0 || f == 2) && y == 4 && (f == 0 ? x >= 3 && x <= 5 : x >= 2 && x <= 4) ? mul(skin, 0.95) : 0);
+        part(s, BODY, (f, x, y) -> f < 4 && y <= 1 ? rgb((x + f) % 2 == 0 ? red : 0xe8d060) : f == 1 && y == 8 && (x == 3 || x == 4) ? rgb(0xe8c24a) : f < 4 && y == 8 ? rgb(0x1a1a1a) : f == 1 && x == 4 && (y == 4 || y == 6) ? rgb(0xe8c24a) : s.grain(green, x, y, f));
+        arms(s, (f, x, y) -> f < 4 && y == 8 ? rgb(0xf4f4f4) : arm(s, green, 8, skin).at(f, x, y));
+        legs(s, (f, x, y) -> f < 4 && y >= 2 && y <= 9 ? rgb(y / 2 % 2 == 0 ? red : 0xf2f2f2) : f == 5 || y >= 10 ? rgb(0x145a24) : s.grain(green, x, y, f));
+        return s.img;
+    }
+
+    private static BufferedImage santa() {
+        Skin s = new Skin(18);
+        int skin = 0xf0bd98, red = 0xc21f26, white = 0xf4f4f4;
+        part(s, HEAD, face(s, skin, 0xe8e8e8, rgb(0x3a6ab0), 5, (f, x, y) -> f == 1 && y >= 6 || f == 1 && y == 5 && (x <= 1 || x >= 6) || (f == 0 || f == 2) && y >= 5 && (f == 0 ? x >= 4 : x <= 3) ? s.grain(white, x, y, f) : f == 1 && y == 5 && (x == 3 || x == 4) ? rgb(0xe08070) : 0));
+        part(s, HAT, (f, x, y) -> f == 4 ? s.grain(red, x, y, 4) : f == 5 ? 0 : y <= 1 ? s.grain(red, x, y, f) : y == 2 ? rgb(white) : f == 1 && y == 7 && x >= 1 && x <= 6 ? rgb(white) : f == 0 && y <= 5 && y >= 3 && x <= 1 ? (y == 5 ? rgb(white) : rgb(red)) : 0);
+        part(s, BODY, (f, x, y) -> f == 1 && y <= 2 && x >= 1 && x <= 6 ? s.grain(white, x, y, f) : f < 4 && y == 7 ? (f == 1 && (x == 3 || x == 4) ? rgb(0xe8c24a) : rgb(0x141414)) : f == 1 && (x == 3 || x == 4) ? s.grain(white, x, y, f) : f < 4 && y == 11 ? rgb(white) : s.grain(red, x, y, f));
+        arms(s, (f, x, y) -> f < 4 && y == 8 ? rgb(white) : arm(s, red, 8, 0x1a1a1a).at(f, x, y));
+        legs(s, leg(s, red, 7, 0x141414));
+        return s.img;
+    }
+
+    private static BufferedImage skier() {
+        Skin s = new Skin(19);
+        int skin = 0xe9b48c, hair = 0x40281a, blue = 0x2a6ad0, yellow = 0xf2c21a;
+        part(s, HEAD, face(s, skin, hair, rgb(0x5a3a1a), 5, null));
+        // a bobble hat and goggles pushed up
+        part(s, HAT, (f, x, y) -> f == 4 ? (x >= 2 && x <= 5 && y >= 2 && y <= 5 ? rgb(0xffffff) : rgb(blue)) : f == 5 ? 0 : y == 0 ? rgb(blue) : y == 1 ? rgb((x + f) % 2 == 0 ? yellow : blue) : y == 2 ? (f == 1 && x >= 1 && x <= 6 ? rgb(x == 2 ? 0xffd9a0 : 0xe07a20) : rgb(0x202020)) : 0);
+        part(s, BODY, (f, x, y) -> f < 4 && y <= 1 ? rgb(0x203a70) : f < 4 && y >= 5 && y <= 6 ? rgb(yellow) : f == 1 && x == 4 ? mul(blue, 0.6) : s.grain(blue, x, y, f));
+        arms(s, (f, x, y) -> f < 4 && (y == 5 || y == 6) ? rgb(yellow) : arm(s, blue, 8, 0x202020).at(f, x, y));
+        legs(s, (f, x, y) -> f < 4 && (f == 0 || f == 2) && x == 2 && y < 9 ? rgb(yellow) : leg(s, 0x26282e, 8, 0xd8d8dc).at(f, x, y));
+        return s.img;
+    }
+
+    private static BufferedImage lady() {
+        Skin s = new Skin(20);
+        int skin = 0xf2cdb0, hair = 0xd9b45a, coat = 0x8a2f5a, fur = 0xefe6da;
+        part(s, HEAD, face(s, skin, hair, rgb(0x4a86b8), 8, (f, x, y) -> f == 1 && y == 6 && (x == 3 || x == 4) ? rgb(0xc04050) : f == 1 && y == 5 && (x == 1 || x == 6) ? rgb(0xf0a8a0) : 0));
+        part(s, HAT, (f, x, y) -> f == 4 ? s.grain(fur, x, y, 4) : f == 5 ? 0 : y <= 1 ? s.grain(fur, x, y, f) : 0); // a fur hat
+        part(s, BODY, (f, x, y) -> f < 4 && y <= 2 ? s.grain(fur, x, y, f) : f == 1 && x == 4 && y % 3 == 1 ? rgb(0xe8c24a) : f < 4 && y == 8 ? mul(coat, 0.6) : s.grain(coat, x, y, f));
+        arms(s, (f, x, y) -> f < 4 && (y == 8 || y == 9) ? s.grain(fur, x, y, f) : arm(s, coat, 9, 0x5a3a2a).at(f, x, y));
+        legs(s, (f, x, y) -> f == 4 || f < 4 && y <= 5 ? s.grain(coat, x, y, f) : f < 4 && y == 6 ? s.grain(fur, x, y, f) : leg(s, 0x3a2a24, 7, 0x4a3022).at(f, x, y));
+        return s.img;
     }
 
     // ---------------------------------------------------------------- the lab
