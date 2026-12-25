@@ -1304,15 +1304,15 @@ kind.win_sound: "Win sound"
 kind.win_anim: "Win animation"
 wardrobe.win_sound: "<gold><bold>Win sounds"
 wardrobe.win_anim: "<gold><bold>Win animations"
-cosmetic.ws_fanfare: "Fanfare|A grand fanfare when you win"
-cosmetic.ws_levelup: "Level up|A triple level-up sound"
-cosmetic.ws_bell: "Bell|Bells ring to celebrate"
-cosmetic.ws_totem: "Totem|The totem of undying sound"
-cosmetic.ws_goat: "Goat horn|A mighty horn blast"
-cosmetic.ws_raid: "War horn|The raid horn, everyone listens"
-cosmetic.ws_dragon: "Dragon|The roar of a fallen dragon"
-cosmetic.ws_wither: "Wither|A wither is born"
-cosmetic.ws_melody: "Redline Anthem|Heavy symphonic metal for the moment you win"
+cosmetic.ws_fanfare: "Victory Party|Of Far Different Nature - a party at 128 BPM"
+cosmetic.ws_levelup: "Hardstyler|Of Far Different Nature - hardstyle at 140 BPM"
+cosmetic.ws_bell: "n-Dimensions|Matthew Pablo - space techno"
+cosmetic.ws_totem: "Movement Proposition|Kevin MacLeod - a chase from an action movie"
+cosmetic.ws_goat: "Who Likes to Party|Kevin MacLeod - the party tune from a thousand videos"
+cosmetic.ws_raid: "Orbital Colossus|Matthew Pablo - a space boss battle"
+cosmetic.ws_dragon: "Rock Thing|Creo - electro with the punch of rock"
+cosmetic.ws_wither: "A Night of Dizzy Spells|Eric Skiff - a legend of game chiptune"
+cosmetic.ws_melody: "Monkeys Spinning Monkeys|Kevin MacLeod - the TikTok hit the whole world knows"
 cosmetic.wa_dance: "Dance|Towers of speakers, an equalizer behind and dance moves right on the beat"
 cosmetic.wa_hearts: "Hearts|A giant heart beats behind the statue, it kneels with a rose, floats up and the heart bursts"
 cosmetic.wa_fireworks: "Fireworks|The statue conducts five mortars: stars, hearts, rings and a salvo of everything at the end"
@@ -3876,27 +3876,27 @@ pg.late: "<gold>Party Games is already running, <gray>watch this microgame from 
 
 pg.late.other: "<gray>{0} joined the game, they play from the next microgame."
 
-cosmetic.ws_8bit: "8-bit victory|A retro jingle straight from the arcade"
+cosmetic.ws_8bit: "Vengeance Electro|Of Far Different Nature - hard electro"
 
-cosmetic.ws_kazoo: "Kazoo|A perfectly inappropriate kazoo solo"
+cosmetic.ws_kazoo: "Black Diamond|Joth - drum and bass"
 
-cosmetic.ws_boing: "Boing boing|Cartoon springs, boing, boing, boing"
+cosmetic.ws_boing: "Bouncer|Of Far Different Nature - dance electro"
 
-cosmetic.ws_jingle: "Victory jingle|A short happy tune"
+cosmetic.ws_jingle: "Thrust Sequence|Matthew Pablo - trance for a rocket launch"
 
-cosmetic.ws_airhorn: "Airhorn|A stadium air horn"
+cosmetic.ws_airhorn: "Raving Energy|Kevin MacLeod - a rave full of energy"
 
-cosmetic.ws_crowd: "Crowd cheer|A whole stadium clapping and cheering"
+cosmetic.ws_crowd: "Fighting Back|SplitDish Media - electro with dubstep"
 
-cosmetic.ws_angelic: "Angelic fanfare|A heavenly choir and trumpets"
+cosmetic.ws_angelic: "Pixelland|Kevin MacLeod - 8-bit dixieland"
 
-cosmetic.ws_chiptune: "Chiptune beat|Console music, the whole show on the beat"
+cosmetic.ws_chiptune: "Underclocked|Eric Skiff - a chiptune classic"
 
-cosmetic.ws_drop: "Bass drop|A dubstep drop that shakes the stands"
+cosmetic.ws_drop: "Place on Fire|Creo - electro at 140 BPM"
 
-cosmetic.ws_funk: "Funky groove|A funky loop for the whole victory show"
+cosmetic.ws_funk: "Night Owl|Broke For Free - known from videos all over YouTube"
 
-cosmetic.ws_hit: "Movie hit|A huge cinematic boom like in trailers"
+cosmetic.ws_hit: "Sneaky Snitch|Kevin MacLeod - the sneaking tune everyone knows"
 
 skin.reset.hint: "<gray>You can get your own skin back any time with <white>/skin reset</white>."
 
@@ -5680,7 +5680,7 @@ vip.perk.rename.lore: "<gray>Rename Bublina any time for free\n<gray>(others: th
 vip.perk.freecrates: "Free crates"
 vip.perk.freecrates.lore: "<gray>Free regular crates every month\n<gray>(shown over the Mystery Crate and in its menu)"
 vip.perk.pluscosmetics: "Exclusive cosmetics"
-vip.perk.pluscosmetics.lore: "<gray>Golden crown, phoenix wings, the Redline\n<gray>win animation and the Melody sound, in the wardrobe"
+vip.perk.pluscosmetics.lore: "<gray>Golden crown, phoenix wings, the Redline\n<gray>win animation and the Monkeys music, in the wardrobe"
 vip.perk.gradient: "Golden name in chat"
 vip.perk.gradient.lore: "<gray>Your name in chat in a golden gradient"
 vip.perk.joinmsg: "Your own greeting"

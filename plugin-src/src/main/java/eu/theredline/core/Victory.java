@@ -71,7 +71,7 @@ public final class Victory implements Listener {
         VictoryActs.Frame frame;
         /** What the big sign over the stage says (null = WINNER). */
         String banner;
-        String anim;
+        String anim, sound;
         /** A private look from the wardrobe: one viewer, back to the lobby afterwards. */
         boolean preview;
         BukkitTask task;
@@ -251,24 +251,18 @@ public final class Victory implements Listener {
         s.task = Bukkit.getScheduler().runTaskTimer(plugin, () -> tick(s), 1L, 1L);
     }
 
-    /** The wardrobe's preview of a win sound: just played to the player. */
-    /** Sounds still to come of a preview (the level-up one plays in three steps). */
-    private final Map<UUID, List<org.bukkit.scheduler.BukkitTask>> previewTasks = new java.util.HashMap<>();
-
     /**
      * A preview in the wardrobe: the one before is silenced first, so clicking through them never makes them shout
      * over each other. Previews play in their own sound category, so stopping them leaves every other sound alone.
      */
     public void previewSound(Player p, String id) {
         stopPreview(p);
-        playWinSound(p, id, org.bukkit.SoundCategory.VOICE, true);
+        playWinSound(p, id, org.bukkit.SoundCategory.VOICE);
     }
 
     /** Silences a preview that is playing (the wardrobe's stop button, or the next preview). */
     public void stopPreview(Player p) {
         p.stopSound(org.bukkit.SoundCategory.VOICE);
-        List<org.bukkit.scheduler.BukkitTask> left = previewTasks.remove(p.getUniqueId());
-        if (left != null) for (org.bukkit.scheduler.BukkitTask t : left) t.cancel();
     }
 
     /** Bought, or one of the VIP+ cosmetics worn as VIP+ (or by the team). */
@@ -376,6 +370,7 @@ public final class Victory implements Listener {
     /** Sets the stage: the winner's act, the lights and letters round it, all to the beat of their sound. */
     private void cast(Show s, Player star, String sound) {
         s.set = new VictoryStage(s.stage());
+        s.sound = sound;
         s.set.beat = Sfx.beat(sound);
         s.act = VictoryActs.of(s.anim);
         s.act.s = s.set;
@@ -388,38 +383,21 @@ public final class Victory implements Listener {
     private void playWinSound(Show s, String id) {
         List<Player> vs = new ArrayList<>();
         for (UUID u : s.viewers) { Player v = Bukkit.getPlayer(u); if (v != null) vs.add(v); }
-        for (Player v : vs) playWinSound(v, id, org.bukkit.SoundCategory.MASTER, false);
+        for (Player v : vs) playWinSound(v, id, org.bukkit.SoundCategory.UI);
     }
 
-    private void playWinSound(Player v, String id, org.bukkit.SoundCategory cat, boolean preview) {
-        {
-            Location l = v.getLocation();
-            switch (id) {
-                case "ws_fanfare" -> v.playSound(l, Sound.UI_TOAST_CHALLENGE_COMPLETE, cat, 1f, 1f);
-                case "ws_levelup" -> {
-                    List<org.bukkit.scheduler.BukkitTask> tasks = new ArrayList<>();
-                    for (int k = 0; k < 3; k++) {
-                        float pitch = 0.8f + k * 0.3f;
-                        tasks.add(Bukkit.getScheduler().runTaskLater(plugin, () -> v.playSound(v.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, cat, 1f, pitch), k * 6L));
-                    }
-                    if (preview) previewTasks.put(v.getUniqueId(), tasks);
-                }
-                case "ws_bell" -> {
-                    v.playSound(l, Sound.BLOCK_BELL_USE, cat, 1f, 1f);
-                    v.playSound(l, Sound.BLOCK_BELL_RESONATE, cat, 1f, 1f);
-                }
-                case "ws_totem" -> v.playSound(l, Sound.ITEM_TOTEM_USE, cat, 1f, 1f);
-                case "ws_goat" -> v.playSound(l, Sound.ITEM_GOAT_HORN_SOUND_0, cat, 1f, 1f);
-                case "ws_raid" -> v.playSound(l, Sound.EVENT_RAID_HORN, cat, 1f, 1f);
-                case "ws_dragon" -> v.playSound(l, Sound.ENTITY_ENDER_DRAGON_DEATH, cat, 0.6f, 1.2f);
-                case "ws_wither" -> v.playSound(l, Sound.ENTITY_WITHER_SPAWN, cat, 0.8f, 1f);
-                default -> {
-                    String key = id.startsWith("ws_") && Sfx.FILES.containsKey("win." + id.substring(3)) ? "win." + id.substring(3) : Sfx.VICTORY;
-                    if (preview) v.playSound(v, "rlgmng:" + key, cat, 1f, 1f);
-                    else Sfx.play(v, key);
-                }
-            }
-        }
+    private void playWinSound(Player v, String id, org.bukkit.SoundCategory cat) {
+        v.playSound(v, "rlgmng:" + winKey(id), cat, 1f, 1f);
+    }
+
+    private static String winKey(String id) {
+        String key = id.startsWith("ws_") ? "win." + id.substring(3) : Sfx.VICTORY;
+        return Sfx.has(key) ? key : Sfx.VICTORY;
+    }
+
+    /** Leaving before the end: the music stays at the show. */
+    private static void hush(Player p, Show s) {
+        if (s.sound != null) p.stopSound("rlgmng:" + winKey(s.sound));
     }
 
     /** One show reports a failure once, with where it happened. */
@@ -464,10 +442,12 @@ public final class Victory implements Listener {
         if (tag == null) return;
         e.setCancelled(true);
         if (tag.equals("vic_lobby")) {
+            hush(p, s);
             release(p.getUniqueId());
             p.setInvulnerable(false);
             plugin.lobby().sendToLobby(p, true);
         } else if (tag.equals("vic_again")) {
+            hush(p, s);
             release(p.getUniqueId());
             p.setInvulnerable(false);
             again(p, s);

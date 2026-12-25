@@ -1304,15 +1304,15 @@ kind.win_sound: "Vítězný zvuk"
 kind.win_anim: "Vítězná animace"
 wardrobe.win_sound: "<gold><bold>Vítězné zvuky"
 wardrobe.win_anim: "<gold><bold>Vítězné animace"
-cosmetic.ws_fanfare: "Fanfára|Slavnostní fanfára při výhře"
-cosmetic.ws_levelup: "Level up|Trojitý level-up zvuk"
-cosmetic.ws_bell: "Zvon|Zvonění zvonu na oslavu"
-cosmetic.ws_totem: "Totem|Zvuk totemu nesmrtelnosti"
-cosmetic.ws_goat: "Kozí roh|Mocné zatroubení na roh"
-cosmetic.ws_raid: "Válečný roh|Roh nájezdu, všichni zbystří"
-cosmetic.ws_dragon: "Drak|Řev poraženého draka"
-cosmetic.ws_wither: "Wither|Zrození withera"
-cosmetic.ws_melody: "Redline melodie|Hustý symfonický metal na vítěznou chvíli"
+cosmetic.ws_fanfare: "Victory Party|Of Far Different Nature - oslava na 128 BPM"
+cosmetic.ws_levelup: "Hardstyler|Of Far Different Nature - hardstyle na 140 BPM"
+cosmetic.ws_bell: "n-Dimensions|Matthew Pablo - vesmírné techno"
+cosmetic.ws_totem: "Movement Proposition|Kevin MacLeod - honička z akčního filmu"
+cosmetic.ws_goat: "Who Likes to Party|Kevin MacLeod - párty hit z tisíce videí"
+cosmetic.ws_raid: "Orbital Colossus|Matthew Pablo - souboj s vesmírným bossem"
+cosmetic.ws_dragon: "Rock Thing|Creo - elektro s rockovou silou"
+cosmetic.ws_wither: "A Night of Dizzy Spells|Eric Skiff - legenda herního chiptunu"
+cosmetic.ws_melody: "Monkeys Spinning Monkeys|Kevin MacLeod - hit z TikToku, zná ho celý svět"
 cosmetic.wa_dance: "Tanec|Věže reproduktorů, ekvalizér za zády a taneční kreace přesně do rytmu hudby"
 cosmetic.wa_hearts: "Srdíčka|Za sochou tluče obří srdce, socha poklekne s růží, vznese se a srdce se rozprskne"
 cosmetic.wa_fireworks: "Ohňostroj|Socha diriguje pět moždířů: hvězdy, srdce, prstence a nakonec salva úplně všeho"
@@ -3876,27 +3876,27 @@ pg.late: "<gold>Party Games už běží. <gray>Tuhle mikrohru sleduješ z tribun
 
 pg.late.other: "<gray>{0} se přidal do hry, hraje od další mikrohry."
 
-cosmetic.ws_8bit: "8-bit výhra|Retro znělka jako z automatu"
+cosmetic.ws_8bit: "Vengeance Electro|Of Far Different Nature - tvrdé elektro"
 
-cosmetic.ws_kazoo: "Kazoo|Dokonale nevhodné kazoo sólo"
+cosmetic.ws_kazoo: "Black Diamond|Joth - drum and bass"
 
-cosmetic.ws_boing: "Boing boing|Kreslené pružiny, hop, hop, hop"
+cosmetic.ws_boing: "Bouncer|Of Far Different Nature - taneční elektro"
 
-cosmetic.ws_jingle: "Vítězná znělka|Krátká radostná melodie"
+cosmetic.ws_jingle: "Thrust Sequence|Matthew Pablo - trance na start rakety"
 
-cosmetic.ws_airhorn: "Airhorn|Klaxon jako na stadionu"
+cosmetic.ws_airhorn: "Raving Energy|Kevin MacLeod - rave plný energie"
 
-cosmetic.ws_crowd: "Jásot davu|Celý stadion tleská a křičí"
+cosmetic.ws_crowd: "Fighting Back|SplitDish Media - elektro s dubstepem"
 
-cosmetic.ws_angelic: "Andělská fanfára|Nebeský sbor a trubky"
+cosmetic.ws_angelic: "Pixelland|Kevin MacLeod - 8bitový dixieland"
 
-cosmetic.ws_chiptune: "Chiptune beat|Hudba z herních konzolí, celá show s beatem"
+cosmetic.ws_chiptune: "Underclocked|Eric Skiff - chiptune klasika"
 
-cosmetic.ws_drop: "Bass drop|Dubstepový drop, který rozhoupe tribunu"
+cosmetic.ws_drop: "Place on Fire|Creo - elektro na 140 BPM"
 
-cosmetic.ws_funk: "Funky groove|Funky smyčka na celou výherní show"
+cosmetic.ws_funk: "Night Owl|Broke For Free - známá z videí po celém YouTube"
 
-cosmetic.ws_hit: "Filmový úder|Ohromný filmový náraz jako v trailerech"
+cosmetic.ws_hit: "Sneaky Snitch|Kevin MacLeod - plížení, které zná každý"
 
 skin.reset.hint: "<gray>Svůj původní skin si vrátíš kdykoli přes <white>/skin reset</white>."
 
@@ -5680,7 +5680,7 @@ vip.perk.rename.lore: "<gray>Bublinu přejmenuješ kdykoli bez placení\n<gray>(
 vip.perk.freecrates: "Bedny zdarma"
 vip.perk.freecrates.lore: "<gray>Obyčejné bedny zdarma každý měsíc\n<gray>(uvidíš je nad Mystery Crate a v jejím menu)"
 vip.perk.pluscosmetics: "Exkluzivní kosmetika"
-vip.perk.pluscosmetics.lore: "<gray>Zlatá koruna, fénixí křídla, výherní\n<gray>animace Redline a zvuk Melodie, v šatníku"
+vip.perk.pluscosmetics.lore: "<gray>Zlatá koruna, fénixí křídla, výherní\n<gray>animace Redline a hudba Monkeys, v šatníku"
 vip.perk.gradient: "Zlaté jméno v chatu"
 vip.perk.gradient.lore: "<gray>Tvoje jméno v chatu zlatým přechodem"
 vip.perk.joinmsg: "Vlastní uvítání"

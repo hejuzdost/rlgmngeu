@@ -32,6 +32,9 @@ public final class Sfx {
     /** Sound event -> its .ogg files (in the plugin jar under sounds/, in the pack under rlgmng:sfx/). */
     static final Map<String, List<String>> FILES = new LinkedHashMap<>();
 
+    /** Beats a minute of the win music, by cosmetic id. */
+    private static final Map<String, Double> BPM = new java.util.HashMap<>();
+
     /** Whether the pack has this sound (some are only there once their recording has been added). */
     public static boolean has(String sound) {
         return FILES.containsKey(sound);
@@ -132,9 +135,29 @@ public final class Sfx {
             if (Sfx.class.getClassLoader().getResource("sounds/" + cs + ".ogg") != null) FILES.put("voice.tower." + i, List.of(cs));
             if (Sfx.class.getClassLoader().getResource("sounds/" + en + ".ogg") != null) FILES.put("voice.tower.en." + i, List.of(en));
         }
-        // win sounds and music (cosmetics ws_*)
-        for (String w : new String[]{"crowd", "airhorn", "8bit", "angelic", "jingle", "chiptune", "funk", "drop", "kazoo", "boing", "hit", "melody"})
-            FILES.put("win." + w, List.of("ws_" + w));
+        // win music (cosmetics ws_*): ten seconds of each track, cut so that the first beat is the start of the show.
+        // CC BY and CC0 only, credited in sounds/credits.txt; NCS music may not be used in games
+        win("fanfare", "victory", 128);
+        win("levelup", "hardstyler", 140);
+        win("8bit", "vengeance", 128);
+        win("kazoo", "diamond", 143);
+        win("boing", "bouncer", 128);
+        win("bell", "ndim", 137);
+        win("totem", "movement", 126);
+        win("jingle", "thrust", 127);
+        win("airhorn", "raving", 134);
+        win("crowd", "fighting", 130);
+        win("goat", "party", 117);
+        win("raid", "colossus", 82);
+        win("angelic", "pixelland", 115);
+        win("chiptune", "underclocked", 89.42);
+        win("drop", "placeonfire", 140);
+        win("dragon", "rockthing", 114);
+        win("wither", "dizzy", 101.2);
+        win("funk", "nightowl", 129);
+        win("hit", "sneaky", 87);
+        win("melody", "monkeys", 144);
+        FILES.put("tour.boing", List.of("ws_boing"));
     }
 
     /** Ticks between two beats of a win sound: the lights and the dancing of the victory show follow it. */
@@ -142,8 +165,10 @@ public final class Sfx {
         return 1200.0 / BPM.getOrDefault(winSound, 128.0);
     }
 
-    /** Beats a minute of the win sounds that have a beat. */
-    private static final Map<String, Double> BPM = Map.of();
+    private static void win(String id, String track, double bpm) {
+        FILES.put("win." + id, List.of("win_" + track));
+        BPM.put("ws_" + id, bpm);
+    }
 
     /** A sound at a place in the world, heard by everyone near (the mono ones come from there). */
     public static void at(org.bukkit.Location l, String sound, float volume, float pitch) {

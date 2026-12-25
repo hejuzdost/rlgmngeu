@@ -388,7 +388,7 @@ public final class LobbyTutorial implements Listener {
                 p.spawnParticle(Particle.LAVA, c, 12, 0.6, 0.3, 0.6, 0);
             }
             if (k == 9) {
-                if (Sfx.has("win.boing")) Sfx.play(p, "win.boing", 0.8f, 1f);
+                if (Sfx.has("tour.boing")) Sfx.play(p, "tour.boing", 0.8f, 1f);
                 else p.playSound(ear, Sound.ENTITY_SLIME_JUMP, 0.8f, 0.6f);
                 p.spawnParticle(Particle.FIREWORK, c.clone().add(0, 1, 0), 30, 0.5, 0.5, 0.5, 0.15);
             }

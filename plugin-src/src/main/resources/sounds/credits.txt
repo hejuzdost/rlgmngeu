@@ -49,18 +49,7 @@ game_kill: "Freesound - Hitmarker Sound Effect.mp3 by aruscio28" by aruscio28 - 
 game_out: "Freesound - Lose_C_04 by cabled_mess" by cabled_mess - https://freesound.org/s/350988/ (CC0) sha256 f1fca3aca6f160babc0181325509ffd3204ec7ecf93e8ccc4fa11ed2fbc17554
 ui_notify: "Freesound - Message Notification 4 by AnthonyRox" by AnthonyRox - https://freesound.org/s/740423/ (CC0) sha256 b4022695ffcd484ce3e8112b87d3a72ea198bcd8512e5778747174dc7a9ec15d
 ui_achievement: "Freesound - 80s Achievement Unlocked by Jerimee" by Jerimee - https://freesound.org/s/571129/ (CC0) sha256 f21ebcf1c7275ae8ef374db016bca44992e501004918598ad67e53a22ae1f840
-ws_crowd: "Freesound - cheering and clapping crowd 2 by AlaskaRobotics" - https://freesound.org/s/221567/ (CC0) sha256 08e5219e99085ab20293c2183f843b093cbc87aac13463d73b4a214f4f3da94f
-ws_airhorn: "Freesound - Airhorn by jacksonacademyashmore" - https://freesound.org/s/414208/ (CC0) sha256 d9c7dce966e5a156cc67285f24504feb7bb2d482eadcbf2d285a7df56e047d1a
-ws_8bit: "Freesound - Victory 1 by pumodi" - https://freesound.org/s/150224/ (CC0) sha256 64d9a0fdfac2555425844948e90579be96da93f6e525a9e95a8864088c0a6e6a
-ws_angelic: "Freesound - Angelic Fanfare 1 by qubodup" - https://freesound.org/s/812467/ (CC0) sha256 cd5c7fa94fd036ab518b49058315a2c59685ee4e0b2e7c84e48fba76269b9ee3
-ws_jingle: "Freesound - Victory Jingle by JoanStar" - https://freesound.org/s/844831/ (CC0) sha256 f2554f90eeccdbc5f279543db006884ee07cee8f21f784158503875d541e3fe6
-ws_chiptune: "Freesound - Chiptune Loop 100 BPM by komit.wav" - https://freesound.org/s/399325/ (CC0) sha256 4cc814c807db35fb67851d2fed3b95d2665073520fa5f735dbdcd54c1a6dd55c
-ws_funk: "Freesound - Groove Loop #1 by danlucaz" - https://freesound.org/s/513957/ (CC0) sha256 956a32d5a0bc5161f9ce9a5aa52e0d0bc6b817b549230397128ca9a1e8407a15
-ws_drop: "Freesound - Dubstep drop.wav by FrankyBoomer" - https://freesound.org/s/249712/ (CC0) sha256 0c626e21ebda77768420f490b1c037d066f03fd8aa2e6533b057e05937ca4f26
-ws_kazoo: "Freesound - kazoo excess.wav by Saltbearer" - https://freesound.org/s/506308/ (CC0) sha256 004a92b91ffe8fa7f1cc5a54befe3a33cca2913c708abffd23b54cfd8d04f01b
 ws_boing: "Freesound - cartoon-sound-triple by sdroliasnick" - https://freesound.org/s/731263/ (CC0) sha256 f20114cd3c2f2dfefb64fa31c522ae90e830a91f92098c5fc5facfa82b93bd54
-ws_hit: "Freesound - Micheal Bay Hit by Kinoton" - https://freesound.org/s/347561/ (CC0) sha256 f49700d3376dc53f0e19182e54173035ab9411da6a3ae7381e142047a1e3df37
-ws_melody: "OpenGameArt - Boss Battle #2 [Symphonic Metal] by nene" - https://opengameart.org/content/boss-battle-2-symphonic-metal (CC0) sha256 27845e601593ec3348488b0479111cda656a97127ef69a066256f7c967e125ab
 Bublina tutorial voice (bub_tut_*.ogg): made by the server owner with Fish Audio.
 Bubbles tutorial voice in English (bub_tut_en_*.ogg): made by the server owner with ElevenLabs.
 music_title_screen: "Title Screen" from "15 Melodic RPG Chiptunes" by Aureolus_Omicron - https://opengameart.org/content/15-melodic-rpg-chiptunes (CC0)
@@ -135,3 +124,23 @@ spy_taunt_laugh: "Taunting Cartoon Laugh Low Quality" by qubodup - https://frees
 spy_taunt_kazoo: "kazoo excess.wav" by Saltbearer - https://freesound.org/s/506308/ (CC0)
 spy_smoke: "Gas Grenade.wav" by Themiwa100 - https://freesound.org/s/551429/ (CC0)
 music_tour: "Ambient Relaxing Loop" by isaiah658 - https://opengameart.org/content/ambient-relaxing-loop (CC0)
+win_victory: "Victory Party" by Of Far Different Nature - https://opengameart.org/content/victory-party (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; shortened to 10 seconds, volume changed)
+win_hardstyler: "Hardstyler" by Of Far Different Nature - https://opengameart.org/content/hardstyler (CC0; shortened to 10 seconds, volume changed)
+win_vengeance: "Vengeance Electro" by Of Far Different Nature - https://opengameart.org/content/vengeance-electro (CC0; shortened to 10 seconds, volume changed)
+win_diamond: "Black Diamond" by Joth - https://opengameart.org/content/black-diamond (CC0; shortened to 10 seconds, volume changed)
+win_bouncer: "Bouncer" by Of Far Different Nature - https://opengameart.org/content/bouncer-0 (CC0; shortened to 10 seconds, volume changed)
+win_ndim: "n-Dimensions" by Matthew Pablo - https://opengameart.org/content/space-dimensions-techno-version (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/; shortened to 10 seconds, volume changed)
+win_movement: "Movement Proposition" by Kevin MacLeod - https://incompetech.com/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; shortened to 10 seconds, volume changed)
+win_thrust: "Thrust Sequence" by Matthew Pablo - https://opengameart.org/content/thrust-sequence (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/; shortened to 10 seconds, volume changed)
+win_raving: "Raving Energy" by Kevin MacLeod - https://incompetech.com/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; shortened to 10 seconds, volume changed)
+win_fighting: "Fighting Back" by SplitDish Media - https://opengameart.org/content/fighting-back-%E2%96%BA-dj-sass (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/; shortened to 10 seconds, volume changed)
+win_party: "Who Likes to Party" by Kevin MacLeod - https://incompetech.com/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; shortened to 10 seconds, volume changed)
+win_colossus: "Orbital Colossus" by Matthew Pablo - https://opengameart.org/content/space-boss-battle-theme (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/; shortened to 10 seconds, volume changed)
+win_pixelland: "Pixelland" by Kevin MacLeod - https://incompetech.com/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; shortened to 10 seconds, volume changed)
+win_underclocked: "Underclocked" by Eric Skiff - https://freemusicarchive.org/music/Eric_Skiff/Resistor_Anthems/ (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/; shortened to 10 seconds, volume changed)
+win_placeonfire: "Place on Fire" by Creo - https://freemusicarchive.org/music/Creo/single/Place_On_Fire/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; shortened to 10 seconds, volume changed)
+win_rockthing: "Rock Thing" by Creo - https://freemusicarchive.org/music/Creo/single/Rock_Thing/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; shortened to 10 seconds, volume changed)
+win_dizzy: "A Night of Dizzy Spells" by Eric Skiff - https://freemusicarchive.org/music/Eric_Skiff/Resistor_Anthems/ (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/; shortened to 10 seconds, volume changed)
+win_nightowl: "Night Owl" by Broke For Free - https://freemusicarchive.org/music/Broke_For_Free/Directionless_EP/ (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/; shortened to 10 seconds, volume changed)
+win_sneaky: "Sneaky Snitch" by Kevin MacLeod - https://incompetech.com/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; shortened to 10 seconds, volume changed)
+win_monkeys: "Monkeys Spinning Monkeys" by Kevin MacLeod - https://incompetech.com/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; shortened to 10 seconds, volume changed)
