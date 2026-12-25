@@ -94,7 +94,8 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
 
     private static final int GRACE = 10, GOLD_FOR_BOW = 8, MAX_GOLD = 14, ARROW_RECHARGE_TICKS = 60;
     private static final int THROW_COOLDOWN_TICKS = 100, DISGUISE_SECONDS = 30, FAKE_BOW_SECONDS = 10, SPEED_SECONDS = 10, BLACKOUT_SECONDS = 5;
-    private static final double C4_RADIUS = 25.0;
+    /** (25 blocks through every wall was half the map: whoever had three kills had won) */
+    private static final double C4_RADIUS = 9.0;
     private static final int SMOKE_SECONDS = 8, RADAR_SECONDS = 20, TELEPORT_RANGE = 25;
 
     private final RedlineCore plugin;
@@ -368,7 +369,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
             case IDLE -> {
                 if (queue.size() >= min()) {
                     phase = Phase.COUNTDOWN;
-                    countdown = 60;
+                    countdown = WAIT;
                     queueMsg("ttt.enough", countdown);
                 }
             }
@@ -414,7 +415,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
 
     private void updateQueueBar() {
         float progress = switch (phase) {
-            case COUNTDOWN -> Math.max(0f, Math.min(1f, countdown / 60f));
+            case COUNTDOWN -> Math.max(0f, Math.min(1f, countdown / (float) WAIT));
             case PLAYING, ENDING -> 1f;
             default -> Math.min(1f, queue.size() / (float) min());
         };
@@ -614,7 +615,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
     @EventHandler
     public void onEntitiesLoad(org.bukkit.event.world.EntitiesLoadEvent e) {
         if (maps.stream().noneMatch(m -> m.world.equals(e.getWorld()))) return;
-        for (Entity x : e.getEntities()) if (isGold(x) && x.isPersistent()) x.remove();
+        for (Entity x : e.getEntities()) if (x.isPersistent() && (isGold(x) || x instanceof Item i && "ttt_bow_drop".equals(Items.tag(i.getItemStack())))) x.remove();
     }
 
     // ---------------------------------------------------------------- items
@@ -680,7 +681,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
     }
 
     private void corpse(Player victim, Location loc) {
-        corpse(victim.getPlayerProfile(), victim.getName(), loc, victim.getLocation().getYaw());
+        corpse(victim.getPlayerProfile(), eu.theredline.core.Disguise.shown(victim), loc, victim.getLocation().getYaw());
     }
 
     /** A body lying on its back on the ground (a mannequin wearing the skin), with the name over it. */
@@ -713,7 +714,10 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
     }
 
     private void dropBow(Location loc) {
+        // shot in a jump over a gap: the bow must not fall out of the map, or nobody could stop the killer any more
+        if (world.rayTraceBlocks(loc.clone().add(0, 0.5, 0), new Vector(0, -1, 0), 12, org.bukkit.FluidCollisionMode.NEVER, true) == null) loc = map().randomSpot(rnd);
         Item it = world.dropItem(loc.clone().add(0, 0.5, 0), Items.tag(Items.make(Material.BOW, "<blue><bold>Bow"), "ttt_bow_drop"));
+        it.setPersistent(false);
         it.setGlowing(true);
         it.setUnlimitedLifetime(true);
         it.setVelocity(new Vector());
@@ -731,6 +735,8 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
 
     private String name(UUID u) {
         if (u == null) return "nobody";
+        Player on = Bukkit.getPlayer(u);
+        if (on != null) return eu.theredline.core.Disguise.shown(on);
         String n = Bukkit.getOfflinePlayer(u).getName();
         return n == null ? "?" : n;
     }
@@ -1019,7 +1025,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
     private void shop(Player p) {
         eu.theredline.core.Menu m = new eu.theredline.core.Menu(4, Lang.t(p, "ttt.shop.title"));
         m.set(4, Items.make(Material.REDSTONE, Lang.t(p, "ttt.shop.points", killerPoints), Lang.lines(p, "ttt.shop.points.lore")));
-        perk(m, p, 10, Material.TNT, "c4", 3, C4_RADIUS, () -> {
+        perk(m, p, 10, Material.TNT, "c4", 3, (int) C4_RADIUS, () -> {
             if (c4 != null || has(p, "ttt_c4") || has(p, "ttt_detonator")) return false;
             p.getInventory().setItem(2, Items.tag(Items.make(Material.TNT, Lang.t(p, "ttt.shop.c4.name"), Lang.lines(p, "ttt.c4.lore")), "ttt_c4"));
             return true;
@@ -1146,7 +1152,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
         }
         if (others.isEmpty()) return false;
         Player as = others.get(rnd.nextInt(others.size()));
-        corpse(as.getPlayerProfile(), as.getName(), k.getLocation(), k.getLocation().getYaw());
+        corpse(as.getPlayerProfile(), eu.theredline.core.Disguise.shown(as), k.getLocation(), k.getLocation().getYaw());
         Lang.msg(k, "ttt.decoy.placed", eu.theredline.core.Disguise.shown(as));
         return true;
     }
@@ -1274,7 +1280,11 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
         List<Player> hit = new ArrayList<>();
         for (UUID u : alive) {
             Player v = Bukkit.getPlayer(u);
-            if (v != null && !u.equals(killer) && v.getWorld().equals(world) && v.getLocation().distance(at) <= C4_RADIUS) hit.add(v);
+            if (v == null || u.equals(killer) || !v.getWorld().equals(world)) continue;
+            // a wall takes half of the blast
+            boolean wall = world.rayTraceBlocks(at.clone().add(0, 0.6, 0), v.getEyeLocation().toVector().subtract(at.toVector().add(new Vector(0, 0.6, 0))),
+                    v.getEyeLocation().distance(at), org.bukkit.FluidCollisionMode.NEVER, true) != null;
+            if (v.getLocation().distance(at) <= (wall ? C4_RADIUS / 2 : C4_RADIUS)) hit.add(v);
         }
         for (Player v : hit) kill(v, k, Cause.BOMB);
         for (Player p : online()) Lang.msg(p, "ttt.c4.boom");
@@ -1318,6 +1328,9 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
         queue.remove(p.getUniqueId());
         hideAll(p, queueBars);
         hideAll(p, gameBars);
-        if (phase == Phase.PLAYING && players.contains(p.getUniqueId())) kill(p, null, Cause.LEFT);
+        if (!players.contains(p.getUniqueId())) return;
+        if (phase == Phase.PLAYING) kill(p, null, Cause.LEFT);
+        // out for good: coming back during the round they are in the lobby and may play something else
+        players.remove(p.getUniqueId());
     }
 }
