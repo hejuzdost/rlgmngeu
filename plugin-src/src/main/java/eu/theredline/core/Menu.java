@@ -33,6 +33,15 @@ public final class Menu implements InventoryHolder {
         inv = Bukkit.createInventory(this, rows * 9, Text.mm(backgrounds() ? PackArt.panel(rows, theme) + theme.title + title : title));
     }
 
+    private Menu(String title, int rows) {
+        inv = Bukkit.createInventory(this, rows * 9, Text.mm(title));
+    }
+
+    /** A menu with a background of its own: {@code title} is taken as it is, the picture's glyph is part of it. */
+    static Menu drawn(int rows, String title) {
+        return new Menu(title, rows);
+    }
+
     /** A menu drawn in one of the themed panels (felt, shop wood, crates, tycoon, admin). */
     public static Menu themed(PackArt.Theme theme, int rows, String title) {
         return new Menu(rows, title, theme);

@@ -68,6 +68,47 @@ public final class Spectate {
         return one;
     }
 
+    /** The compass, left click: straight into the game (its mode or map first where there is a choice); whoever waits for it already leaves the queue. */
+    static void play(Player p, String key) {
+        p.closeInventory();
+        if (game(key).queued().test(p)) leaveQueue(p, key);
+        else game(key).join().accept(p);
+    }
+
+    /** The compass, right click: watch the biggest running round. */
+    static void watch(Player p, String key) {
+        p.closeInventory();
+        watch(p, game(key));
+    }
+
+    /** Is a round of this game running? */
+    static boolean running(String key) {
+        return !runningRounds(game(key)).isEmpty();
+    }
+
+    static boolean queued(Player p, String key) {
+        return game(key).queued().test(p);
+    }
+
+    static String name(String key) {
+        return game(key).name();
+    }
+
+    /** How many players wait for a round of this game on all its servers. */
+    static int waiting(String key) {
+        RedlineCore pl = RedlineCore.get();
+        return switch (key) {
+            case "bw" -> pl.bedwars().waiting();
+            case "ttt" -> pl.ttt().waiting();
+            case "pl" -> pl.pillars().waiting();
+            case "spb" -> pl.speedBuilders().waiting();
+            case "bb" -> pl.buildBattle().waiting();
+            case "pg" -> pl.partyGames().waiting();
+            case "spy" -> pl.spy().waiting();
+            default -> pl.blockParty().waiting();
+        };
+    }
+
     /** Compass / NPC: someone already waiting just leaves the queue as before, everyone else gets the choice. */
     public static void choose(Player p, String key) {
         Game g = game(key);

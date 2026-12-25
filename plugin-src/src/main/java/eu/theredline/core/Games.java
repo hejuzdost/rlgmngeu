@@ -127,6 +127,13 @@ public final class Games<T extends Arena> {
         if (list.size() > 1 && target.inQueue(p)) Lang.msg(p, "games.server", name, target.id());
     }
 
+    /** Players waiting for a round on any server. */
+    public int waiting() {
+        int n = 0;
+        for (T a : list) n += a.waiting();
+        return n;
+    }
+
     /** Players waiting for a round of this mode on any server. */
     public int waiting(int mode) {
         int n = 0;

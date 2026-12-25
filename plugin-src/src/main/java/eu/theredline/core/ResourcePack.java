@@ -300,7 +300,7 @@ public final class ResourcePack implements Listener {
                       {"type":"bitmap","file":"redline:font/hud_star.png","ascent":7,"height":8,"chars":["\\uE143"]},
                       {"type":"bitmap","file":"redline:font/hud_person.png","ascent":7,"height":8,"chars":["\\uE144"]},
                       @PANELS@@BADGES@{"type":"space","advances":{"\\uF001":-8,"\\uF002":-169,"\\uF003":-1}}
-                    ]}""").replace("@BADGES@", PackArt.badgeProviders() + NameBadges.providers() + DuelRank.providers() + LevelBadge.providers()).replace("@PANELS@", PackArt.panelProviders()));
+                    ]}""").replace("@BADGES@", PackArt.badgeProviders() + NameBadges.providers() + DuelRank.providers() + LevelBadge.providers()).replace("@PANELS@", PackArt.panelProviders() + CompassArt.providers()));
             // HUD icons, the title font, boss bar skins and flat item icons (PackIcons)
             String[] hudNames = {"clock", "flag", "cash", "star", "person"};
             int hi = 0;
@@ -311,7 +311,10 @@ public final class ResourcePack implements Listener {
             for (var skin : SkinArt.all().entrySet()) put(z, "assets/rlgmng/textures/entity/npc/" + skin.getKey() + ".png", png(skin.getValue()));
             for (var bar : PackIcons.bossBars().entrySet())
                 put(z, "assets/minecraft/textures/gui/sprites/boss_bar/" + bar.getKey() + ".png", png(bar.getValue()));
-            for (var icon : PackIcons.icons().entrySet()) {
+            var flat = PackIcons.icons();
+            // the compass menu's own background, with the names of the games in it
+            for (Lang.Language l : Lang.Language.values()) put(z, "assets/redline/textures/font/" + CompassArt.file(l) + ".png", png(CompassArt.image(l, flat)));
+            for (var icon : flat.entrySet()) {
                 put(z, "assets/rlgmng/items/" + icon.getKey() + ".json",
                         "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"rlgmng:item/icons/" + icon.getKey() + "\"}}");
                 put(z, "assets/rlgmng/models/item/icons/" + icon.getKey() + ".json",

@@ -119,75 +119,154 @@ public final class Menus {
 
     // ---------------------------------------------------------------- game menu
 
-    /** The compass: everything on the server in three rows - minigames, worlds and the lobby. */
+    /** The minigames people wait for in a queue, as {@link Spectate} calls them. */
+    private static final String[] QUEUED = {"bw", "ttt", "pl", "bp", "pg", "spb", "bb", "spy"};
+    private static final org.bukkit.NamespacedKey BLANK = new org.bukkit.NamespacedKey("rlgmng", "blank");
+    /** How often an open compass shows who waits where again. */
+    private static final long REFRESH = 40;
+
+    /**
+     * The compass: where to go, laid out like the lobby itself. Three big cards with the main games (their picture is
+     * the menu's background, see {@link CompassArt}), under them Roguelike Tower, Find the Spy and "play now", then the
+     * minigames, the worlds and building, and the lobby. Left click plays, right click watches a running round; a game
+     * somebody waits for shines and shows how many. It keeps itself up to date while it is open.
+     */
     public static void game(Player p) {
         RedlineCore pl = RedlineCore.get();
-        Menu m = new Menu(6, Lang.t(p, "menu.game.title")).icons();
-        // the wardrobe, boosts and the daily reward are in the hotbar, the profile, settings, party and guide in the
-        // inventory: the compass is only for going somewhere. Rows: the three main games, the minigames (two rows),
-        // a divider, the worlds, and a bar with the spawn, quests, the daily offer, the crate and the hall of fame.
-
-        // row 1: the Redline Originals, the server's own games made by hand
-        m.set(1, Items.glow(Bubble.icon(Lang.t(p, "menu.bubble.name"), Lang.lines(p, "menu.bubble.lore", pl.survival().bubbleCount()))),
-                e -> { click(p); p.closeInventory(); pl.survival().enterBubble(p); });
-        m.set(3, Items.glow(Items.make(Material.TNT, Lang.t(p, "menu.dis.name"), Lang.lines(p, "menu.dis.lore", pl.disasters().first().statusLine(p)))),
-                e -> { click(p); p.closeInventory(); pl.disasters().join(p); });
-        m.set(5, Items.glow(Items.make(Material.DROPPER, Lang.t(p, "menu.tycoon.name"), Lang.lines(p, "menu.tycoon.lore"))),
-                e -> { click(p); p.closeInventory(); pl.tycoon().enter(p); });
-        m.set(7, queued(p, Items.glow(Items.make(Material.SPYGLASS, Lang.t(p, "menu.spy.name"), withJoin(p, Lang.lines(p, "menu.spy.lore", pl.spy().statusLine(p)), pl.spy().inQueue(p)))), pl.spy().inQueue(p)),
-                e -> { click(p); Spectate.choose(p, "spy"); });
-
-        // rows 2 and 3: the minigames
-        m.set(10, queued(p, Items.make(Material.RED_BED, "<yellow><bold>BedWars", withJoin(p, Lang.lines(p, "menu.bedwars.lore", pl.bedwars().statusLine(p)), pl.bedwars().inQueue(p))), pl.bedwars().inQueue(p)),
-                e -> { click(p); Spectate.choose(p, "bw"); });
-        m.set(11, queued(p, Items.make(Material.IRON_SWORD, Lang.t(p, "menu.ttt.name"), withJoin(p, Lang.lines(p, "menu.ttt.lore", pl.ttt().statusLine(p)), pl.ttt().inQueue(p))), pl.ttt().inQueue(p)),
-                e -> { click(p); Spectate.choose(p, "ttt"); });
-        m.set(12, queued(p, Items.make(Material.DIAMOND_SWORD, "<red><bold>Duels", Lang.lines(p, "menu.duels.lore", pl.duels().statusLine(p))), pl.duels().inQueue(p)),
-                e -> { click(p); p.closeInventory(); pl.duels().toggle(p); });
-        m.set(13, queued(p, Items.make(Material.FIREWORK_ROCKET, "<gradient:#ff5fd2:#ffd36a><bold>Party Games", withJoin(p, Lang.lines(p, "menu.pg.lore", pl.partyGames().statusLine(p)), pl.partyGames().inQueue(p))), pl.partyGames().inQueue(p)),
-                e -> { click(p); Spectate.choose(p, "pg"); });
-        m.set(14, queued(p, Items.make(Material.BEDROCK, "<light_purple><bold>Pillars", withJoin(p, Lang.lines(p, "menu.pillars.lore", pl.pillars().statusLine(p)), pl.pillars().inQueue(p))), pl.pillars().inQueue(p)),
-                e -> { click(p); Spectate.choose(p, "pl"); });
-        m.set(15, queued(p, Items.make(Material.MUSIC_DISC_CAT, "<gradient:#ff5fd2:#5fd2ff><bold>Block Party", withJoin(p, Lang.lines(p, "menu.blockparty.lore", pl.blockParty().statusLine(p)), pl.blockParty().inQueue(p))), pl.blockParty().inQueue(p)),
-                e -> { click(p); Spectate.choose(p, "bp"); });
-        m.set(16, queued(p, Items.make(Material.SEA_LANTERN, "<aqua><bold>Speed Builders", withJoin(p, Lang.lines(p, "menu.spb.lore", pl.speedBuilders().statusLine(p)), pl.speedBuilders().inQueue(p))), pl.speedBuilders().inQueue(p)),
-                e -> { click(p); Spectate.choose(p, "spb"); });
-        m.set(21, queued(p, Items.make(Material.BRICKS, "<light_purple><bold>Build Battle", withJoin(p, Lang.lines(p, "menu.bb.lore", pl.buildBattle().statusLine(p)), pl.buildBattle().inQueue(p))), pl.buildBattle().inQueue(p)),
-                e -> { click(p); Spectate.choose(p, "bb"); });
-        m.set(22, Items.make(Material.LEATHER_BOOTS, "<green><bold>Parkour", Lang.lines(p, "menu.parkour.lore")), e -> { click(p); pl.parkour().menu(p); });
-        m.set(23, Items.make(Material.FISHING_ROD, Lang.t(p, "menu.fishing.name"), Lang.lines(p, "menu.fishing.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().pondSpot()); });
-        m.set(24, PackMenuIcons.with(Items.glow(Items.make(Material.NETHER_STAR, "<gradient:#ff3b3b:#ffb03b><bold>Roguelike Tower", TowerGame.tr(p, "<gray>Redline Original: věž o 25 patrech,", "<gray>Redline Original: a tower of 25 floors,"),
-                TowerGame.tr(p, "<gray>5 bossů a 1 ze 3 vylepšení po patře.", "<gray>5 bosses and 1 of 3 upgrades a floor."), TowerGame.tr(p, "<gray>Denní výzva se žebříčkem.", "<gray>A Daily Challenge with a leaderboard."), "",
-                pl.tower().statusLine(p), "", Lang.t(p, "menu.choose"))), "tw_tower"), e -> { click(p); p.closeInventory(); pl.tower().enter(p); });
-
-        // row 5: the worlds of their own
-        m.set(38, Items.make(Material.GRASS_BLOCK, Lang.t(p, "menu.survival.name"), Lang.lines(p, "menu.survival.lore")), e -> { click(p); p.closeInventory(); pl.survival().enter(p); });
-        m.set(40, Items.make(Material.OAK_SAPLING, Lang.t(p, "menu.skyblock.name"), Lang.lines(p, "menu.skyblock.lore")), e -> { click(p); p.closeInventory(); pl.skyblock().enter(p); });
-
-        // row 6: places in the hub and what to spend coins on
-        m.set(45, Items.make(Material.LODESTONE, Lang.t(p, "menu.spawn.name"), Lang.lines(p, "menu.spawn.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().spawn()); });
-        m.set(48, PackMenuIcons.with(Items.make(Material.BOOK, Lang.t(p, "menu.quests.name"), Lang.lines(p, "menu.quests.lore", pl.quests().doneToday(p), pl.quests().perDay(p))), "lobby_quests"),
-                e -> { click(p); pl.quests().menu(p); });
-        m.set(49, Items.glow(Items.make(Material.EMERALD, Lang.t(p, "menu.dshop.name"), Lang.lines(p, "menu.dshop.lore"))), e -> { click(p); pl.dailyShop().menu(p); });
-        m.set(50, Items.make(Material.CHEST, Lang.t(p, "menu.crate.name"), Lang.lines(p, "menu.crate.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().crateSpot()); });
-        m.set(51, PackMenuIcons.with(Items.glow(Items.make(Material.PAPER, Lang.t(p, "menu.vote.name"), Lang.lines(p, "menu.vote.lore"))), "gl_vote"),
-                e -> { click(p); p.closeInventory(); pl.votes().command(p, new String[0]); });
-        m.set(53, Items.make(Material.GOLDEN_HELMET, Lang.t(p, "menu.fame.name"), Lang.lines(p, "menu.fame.lore")), e -> { click(p); p.closeInventory(); p.teleport(pl.lobby().fameSpot()); });
-
-        // a grey line between the games and the worlds, and under the bar
-        for (int i = 27; i < 36; i++) m.set(i, Items.filler(Material.GRAY_STAINED_GLASS_PANE));
-        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        // without the pack there is no picture: the cards are single ordinary items then
+        boolean drawn = Menu.backgrounds() && pl.pack().hasPack(p);
+        String title = Lang.t(p, "menu.game.title");
+        Menu m = (drawn ? Menu.drawn(6, CompassArt.panel(Lang.of(p)) + "<white>" + title.replaceAll("<dark_gray>", "")) : new Menu(6, title)).icons();
+        fillGame(p, m, drawn);
+        if (!drawn) m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
+        Bukkit.getScheduler().runTaskTimer(pl, t -> {
+            if (!p.isOnline() || p.getOpenInventory().getTopInventory().getHolder() != m) t.cancel();
+            else fillGame(p, m, drawn);
+        }, REFRESH, REFRESH);
     }
 
-    private static List<String> withJoin(Player p, List<String> lore, boolean queued) {
-        List<String> l = new ArrayList<>(lore);
-        l.add(Lang.t(p, queued ? "menu.ttt.leave" : "menu.choose"));
-        return l;
+    private static void fillGame(Player p, Menu m, boolean drawn) {
+        RedlineCore pl = RedlineCore.get();
+        // the main games
+        card(m, drawn, 0, 2, Bubble.icon(Lang.t(p, "menu.bubble.name"), Lang.lines(p, "menu.bubble.lore", pl.survival().bubbleCount())), e -> { p.closeInventory(); pl.survival().enterBubble(p); });
+        card(m, drawn, 3, 2, Items.make(Material.TNT, Lang.t(p, "menu.dis.name"), Lang.lines(p, "menu.dis.lore", pl.disasters().first().statusLine(p))), e -> { p.closeInventory(); pl.disasters().join(p); });
+        card(m, drawn, 6, 2, Items.make(Material.DROPPER, Lang.t(p, "menu.tycoon.name"), Lang.lines(p, "menu.tycoon.lore")), e -> { p.closeInventory(); pl.tycoon().enter(p); });
+
+        // the other two Redline Originals and the button for whoever can't decide
+        card(m, drawn, 18, 1, PackMenuIcons.with(Items.make(Material.NETHER_STAR, "<gradient:#ff3b3b:#ffb03b><bold>Roguelike Tower</bold></gradient> <gold>★ REDLINE ORIGINAL", TowerGame.tr(p, "<gray>Věž o 25 patrech a s 5 bossy.", "<gray>A tower of 25 floors and 5 bosses."),
+                TowerGame.tr(p, "<gray>Cestou si vybíráš vylepšení.", "<gray>Pick upgrades on your way up."), TowerGame.tr(p, "<gray>Denní výzva se žebříčkem.", "<gray>A Daily Challenge with a leaderboard."), "",
+                pl.tower().statusLine(p), "", Lang.t(p, "menu.play")), "tw_tower"), e -> { p.closeInventory(); pl.tower().enter(p); });
+        card(m, drawn, 21, 1, minigame(p, "spy", Material.SPYGLASS, Lang.t(p, "menu.spy.name"), Lang.lines(p, "menu.spy.lore", pl.spy().statusLine(p))), e -> pick(p, "spy", e.isRightClick()));
+        String quick = quickGame();
+        List<String> ql = new ArrayList<>(Lang.lines(p, "menu.quick.lore"));
+        ql.add(quick == null ? Lang.t(p, "menu.quick.none", Lang.t(p, "tut.dis.title")) : Lang.t(p, "menu.quick.game", Spectate.name(quick), Spectate.waiting(quick)));
+        ql.add("");
+        ql.add(Lang.t(p, "menu.play"));
+        card(m, drawn, 24, 1, Items.make(Material.LIME_DYE, Lang.t(p, "menu.quick.name"), ql), e -> {
+            // whoever waits somewhere now, not when the menu was drawn
+            String now = quickGame();
+            if (now != null && !Spectate.queued(p, now)) Spectate.play(p, now);
+            else {
+                p.closeInventory();
+                if (now == null) pl.disasters().join(p);
+            }
+        });
+
+        // the minigames, in the order of their arcade in the lobby
+        label(p, m, drawn, 27, "menu.sec.games");
+        m.set(29, minigame(p, "bw", Material.RED_BED, "<yellow><bold>BedWars", Lang.lines(p, "menu.bedwars.lore", pl.bedwars().statusLine(p))), e -> pick(p, "bw", e.isRightClick()));
+        m.set(30, Items.make(Material.DIAMOND_SWORD, "<red><bold>Duels", Lang.lines(p, "menu.duels.lore", pl.duels().statusLine(p))), e -> { p.closeInventory(); pl.duels().toggle(p); });
+        m.set(31, minigame(p, "ttt", Material.IRON_SWORD, Lang.t(p, "menu.ttt.name"), Lang.lines(p, "menu.ttt.lore", pl.ttt().statusLine(p))), e -> pick(p, "ttt", e.isRightClick()));
+        m.set(32, minigame(p, "pl", Material.BEDROCK, "<light_purple><bold>Pillars", Lang.lines(p, "menu.pillars.lore", pl.pillars().statusLine(p))), e -> pick(p, "pl", e.isRightClick()));
+        m.set(33, minigame(p, "bp", Material.MUSIC_DISC_CAT, "<gradient:#ff5fd2:#5fd2ff><bold>Block Party", Lang.lines(p, "menu.blockparty.lore", pl.blockParty().statusLine(p))), e -> pick(p, "bp", e.isRightClick()));
+        m.set(34, minigame(p, "pg", Material.FIREWORK_ROCKET, "<gradient:#ff5fd2:#ffd36a><bold>Party Games", Lang.lines(p, "menu.pg.lore", pl.partyGames().statusLine(p))), e -> pick(p, "pg", e.isRightClick()));
+        m.set(35, Items.make(Material.LEATHER_BOOTS, "<green><bold>Parkour", Lang.lines(p, "menu.parkour.lore")), e -> pl.parkour().menu(p));
+
+        // the worlds, and the two building games
+        label(p, m, drawn, 36, "menu.sec.worlds");
+        m.set(38, Items.make(Material.GRASS_BLOCK, Lang.t(p, "menu.survival.name"), Lang.lines(p, "menu.survival.lore")), e -> { p.closeInventory(); pl.survival().enter(p); });
+        m.set(39, Items.make(Material.OAK_SAPLING, Lang.t(p, "menu.skyblock.name"), Lang.lines(p, "menu.skyblock.lore")), e -> { p.closeInventory(); pl.skyblock().enter(p); });
+        label(p, m, drawn, 41, "menu.sec.build");
+        m.set(43, minigame(p, "bb", Material.BRICKS, "<light_purple><bold>Build Battle", Lang.lines(p, "menu.bb.lore", pl.buildBattle().statusLine(p))), e -> pick(p, "bb", e.isRightClick()));
+        m.set(44, minigame(p, "spb", Material.SEA_LANTERN, "<aqua><bold>Speed Builders", Lang.lines(p, "menu.spb.lore", pl.speedBuilders().statusLine(p))), e -> pick(p, "spb", e.isRightClick()));
+
+        // places in the lobby and what to spend coins on
+        label(p, m, drawn, 45, "menu.sec.lobby");
+        m.set(47, Items.make(Material.FISHING_ROD, Lang.t(p, "menu.fishing.name"), Lang.lines(p, "menu.fishing.lore")), e -> { p.closeInventory(); p.teleport(pl.lobby().pondSpot()); });
+        m.set(48, Items.make(Material.CHEST, Lang.t(p, "menu.crate.name"), Lang.lines(p, "menu.crate.lore")), e -> { p.closeInventory(); p.teleport(pl.lobby().crateSpot()); });
+        m.set(49, Items.make(Material.GOLDEN_HELMET, Lang.t(p, "menu.fame.name"), Lang.lines(p, "menu.fame.lore")), e -> { p.closeInventory(); p.teleport(pl.lobby().fameSpot()); });
+        m.set(50, PackMenuIcons.with(Items.make(Material.BOOK, Lang.t(p, "menu.quests.name"), Lang.lines(p, "menu.quests.lore", pl.quests().doneToday(p), pl.quests().perDay(p))), "lobby_quests"), e -> pl.quests().menu(p));
+        m.set(51, Items.make(Material.EMERALD, Lang.t(p, "menu.dshop.name"), Lang.lines(p, "menu.dshop.lore")), e -> pl.dailyShop().menu(p));
+        m.set(52, PackMenuIcons.with(Items.make(Material.PAPER, Lang.t(p, "menu.vote.name"), Lang.lines(p, "menu.vote.lore")), "gl_vote"), e -> { p.closeInventory(); pl.votes().command(p, new String[0]); });
+        m.set(53, Items.make(Material.LODESTONE, Lang.t(p, "menu.spawn.name"), Lang.lines(p, "menu.spawn.lore")), e -> { p.closeInventory(); p.teleport(pl.lobby().spawn()); });
     }
 
-    private static ItemStack queued(Player p, ItemStack it, boolean queued) {
-        return queued ? Items.glow(it) : it;
+    /** A card three slots wide: invisible items over its picture, or one ordinary item in its middle without the pack. */
+    private static void card(Menu m, boolean drawn, int first, int rows, ItemStack it, java.util.function.Consumer<org.bukkit.event.inventory.InventoryClickEvent> action) {
+        if (!drawn) {
+            m.set(first + 1, it, action);
+            return;
+        }
+        var meta = it.getItemMeta();
+        meta.setItemModel(BLANK);
+        it.setItemMeta(meta);
+        for (int r = 0; r < rows; r++) for (int c = 0; c < 3; c++) {
+            ItemStack one = it.clone();
+            // the number of people waiting is written once, in the corner of the card
+            if (r != rows - 1 || c != 2) one.setAmount(1);
+            m.set(first + 9 * r + c, one, action);
+        }
+    }
+
+    /** A row's name (two slots, part of the picture): the tooltip says how the menu works. */
+    private static void label(Player p, Menu m, boolean drawn, int first, String key) {
+        ItemStack it = Items.make(Material.PAPER, Lang.t(p, key), Lang.lines(p, "menu.sec.lore"));
+        if (drawn) {
+            var meta = it.getItemMeta();
+            meta.setItemModel(BLANK);
+            it.setItemMeta(meta);
+            m.set(first + 1, it);
+        }
+        m.set(first, it);
+    }
+
+    /** A game with a queue: what it is and how it stands, then what the two buttons do; it shines when somebody waits for it. */
+    private static ItemStack minigame(Player p, String key, Material icon, String name, List<String> about) {
+        List<String> lore = new ArrayList<>(about);
+        int waiting = Spectate.waiting(key);
+        boolean queued = Spectate.queued(p, key);
+        if (waiting > 0 && !queued) lore.add(lore.size() - 1, Lang.t(p, "menu.waiting", waiting));
+        lore.add(Lang.t(p, queued ? "menu.ttt.leave" : "menu.play"));
+        if (!queued && Spectate.running(key)) lore.add(Lang.t(p, "menu.watch"));
+        ItemStack it = Items.make(icon, name, lore);
+        if (waiting <= 0 && !queued) return it;
+        if (waiting > it.getMaxStackSize()) {
+            var meta = it.getItemMeta();
+            meta.setMaxStackSize(64);
+            it.setItemMeta(meta);
+        }
+        it.setAmount(Math.max(1, Math.min(64, waiting)));
+        return Items.glow(it);
+    }
+
+    private static void pick(Player p, String key, boolean watch) {
+        if (watch && !Spectate.queued(p, key) && Spectate.running(key)) Spectate.watch(p, key);
+        else Spectate.play(p, key);
+    }
+
+    /** The game most people wait for, null when nobody waits anywhere. */
+    private static String quickGame() {
+        String best = null;
+        int most = 0;
+        for (String key : QUEUED) {
+            int n = Spectate.waiting(key);
+            if (n > most) {
+                most = n;
+                best = key;
+            }
+        }
+        return best;
     }
 
     /** Language and flag. */
