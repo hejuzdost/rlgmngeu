@@ -242,13 +242,9 @@ final class DisEvent {
         double a = rnd.nextDouble() * Math.PI * 2;
         dirX = Math.cos(a);
         dirZ = Math.sin(a);
+        sky();
         switch (kind) {
-            case ACID, BLIZZARD -> { w.setStorm(true); w.setWeatherDuration(20 * 200); }
-            case LIGHTNING -> { w.setStorm(true); w.setThundering(true); w.setWeatherDuration(20 * 200); w.setThunderDuration(20 * 200); }
-            // the undead burn by day: their disasters come at night
-            case DARKNESS, ZOMBIES, SKELETONS, PHANTOMS, WARDEN -> w.setTime(18000);
-            case UFO -> { w.setTime(15000); cx = 0; cz = 0; dirX = 0; dirZ = 0; }
-            case HURRICANE -> { w.setStorm(true); w.setThundering(true); w.setWeatherDuration(20 * 200); w.setThunderDuration(20 * 200); }
+            case UFO -> { cx = 0; cz = 0; dirX = 0; dirZ = 0; }
             case TSUNAMI -> { dirX = rnd.nextBoolean() ? 1 : -1; level = (int) (-dirX * (EDGE + 5)); }
             case RADIATION -> level = EDGE + 4;
             // the flood comes from below: first cellars and pits, then the streets
@@ -259,6 +255,18 @@ final class DisEvent {
             case VOLCANO -> { cx = rnd.nextBoolean() ? 25 : -25; cz = rnd.nextBoolean() ? 25 : -25; }
             case BLACKHOLE -> { cx = 0; cz = 0; level = 2; }
             case ICEAGE -> level = 0;
+            default -> {}
+        }
+    }
+
+    /** The weather and the time of day of this disaster (again when another one of the round has just ended and cleared the sky). */
+    void sky() {
+        switch (kind) {
+            case ACID, BLIZZARD -> { w.setStorm(true); w.setWeatherDuration(20 * 200); }
+            case LIGHTNING, HURRICANE -> { w.setStorm(true); w.setThundering(true); w.setWeatherDuration(20 * 200); w.setThunderDuration(20 * 200); }
+            // the undead burn by day: their disasters come at night
+            case DARKNESS, ZOMBIES, SKELETONS, PHANTOMS, WARDEN -> w.setTime(18000);
+            case UFO -> w.setTime(15000);
             default -> {}
         }
     }

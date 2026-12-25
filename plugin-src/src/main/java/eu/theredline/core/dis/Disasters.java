@@ -978,6 +978,7 @@ public final class Disasters implements Arena {
                 e.end();
                 events.remove(e);
                 eventEnds.remove(e);
+                for (DisEvent on : events) on.sky();
             } else e.tick();
         }
     }

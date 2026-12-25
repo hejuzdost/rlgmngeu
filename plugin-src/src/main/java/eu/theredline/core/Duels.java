@@ -874,6 +874,11 @@ public final class Duels implements Listener {
             Lang.msg(t, "duels.challenge.gone");
             return;
         }
+        // a minute is long enough to be in another game by now: nobody is pulled out of the middle of it
+        for (Player x : List.of(p, t)) if (plugin.busy(x)) {
+            Lang.msg(t, "duels.challenge.busy", Disguise.shown(x));
+            return;
+        }
         leaveQueue(p);
         leaveQueue(t);
         start(p, t, (Mode) c[1], (boolean) c[2], false);

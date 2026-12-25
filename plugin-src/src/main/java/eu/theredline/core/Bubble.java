@@ -901,12 +901,13 @@ public final class Bubble implements Listener {
         usageDirty = true;
         String language = Lang.of(p) == Lang.Language.CS ? "Czech" : "English";
         String who = soul.forAi(p);
+        BubbleAi mind = ai;
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             String tale = null;
             try {
-                tale = ai.tale(language, who, minutes, loot);
+                tale = mind.tale(language, who, minutes, loot);
             } catch (Throwable t) {
-                plugin.getLogger().warning("Bublina: no story from the AI: " + t.getClass().getSimpleName() + ": " + t.getMessage());
+                if (!refused(t)) plugin.getLogger().warning("Bublina: no story from the AI: " + t.getClass().getSimpleName() + ": " + t.getMessage());
             }
             String told = tale;
             Bukkit.getScheduler().runTask(plugin, () -> {
@@ -1134,12 +1135,13 @@ public final class Bubble implements Listener {
         p.sendActionBar(Text.mm(Lang.t(p, "bub.thinking")));
         String state = state(p, b), message = text;
         List<String[]> history = new ArrayList<>(b.history);
+        BubbleAi mind = ai;
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             BubbleAi.Reply reply = null;
             try {
-                reply = ai.ask(state, history, message);
+                reply = mind.ask(state, history, message);
             } catch (Throwable t) {
-                plugin.getLogger().warning("Bublina: the AI didn't answer: " + t.getClass().getSimpleName() + ": " + t.getMessage());
+                if (!refused(t)) plugin.getLogger().warning("Bublina: the AI didn't answer: " + t.getClass().getSimpleName() + ": " + t.getMessage());
             }
             BubbleAi.Reply answer = reply;
             Bukkit.getScheduler().runTask(plugin, () -> {
@@ -1156,6 +1158,21 @@ public final class Bubble implements Listener {
                 if (p.isOnline() && buddies.get(p.getUniqueId()) == b && active(p)) answered(p, b, message, plain, answer);
             });
         });
+    }
+
+    /**
+     * The key in the config is not valid (any more): asking again only makes every player wait for nothing, so she talks
+     * with her written lines until the next start. Off the main thread.
+     */
+    private boolean refused(Throwable t) {
+        if (!BubbleAi.refused(t)) return false;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (ai == null) return;
+            ai = null;
+            plugin.getLogger().severe("Bublina: bublina.api-key in config.yml was refused (" + t.getClass().getSimpleName()
+                    + "). The AI is off and she talks with her written lines; put in a valid key and restart.");
+        });
+        return true;
     }
 
     private void answered(Player p, Buddy b, String message, String plain, BubbleAi.Reply reply) {

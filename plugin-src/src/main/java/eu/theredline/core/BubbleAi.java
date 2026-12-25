@@ -95,7 +95,7 @@ final class BubbleAi implements AutoCloseable {
                                         "enum", List.of("none", "stone", "dirt", "cobblestone", "sand", "gravel", "oak_log", "oak_planks", "stick", "crafting_table", "furnace", "chest",
                                                 "wooden_pickaxe", "wooden_axe", "wooden_shovel", "wooden_sword", "wooden_hoe", "stone_pickaxe", "stone_axe", "stone_shovel", "stone_sword", "stone_hoe",
                                                 "torch", "bread", "arrow", "shield", "bow", "iron_ingot", "iron_pickaxe", "iron_axe", "iron_shovel", "iron_sword", "iron_hoe",
-                                                "iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots", "gold_ingot", "diamond",
+                                                "iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots", "gold_ingot",
                                                 "cow", "pig", "sheep", "chicken", "rabbit",
                                                 "speed", "jump", "night_vision", "haste", "water_breathing", "slow_falling",
                                                 "cat", "dog", "villager", "goat", "creeper", "burp", "bell", "ghast",
@@ -184,6 +184,11 @@ final class BubbleAi implements AutoCloseable {
         String reply = text.toString().replaceAll("\\s+", " ").trim();
         if (reply.length() > 400) reply = reply.substring(0, 397) + "...";
         return reply.isEmpty() && actions.isEmpty() && notes.isEmpty() ? null : new Reply(reply, actions, notes);
+    }
+
+    /** The key itself was turned down (wrong, expired, not allowed): trying again is no use. */
+    static boolean refused(Throwable t) {
+        return t instanceof com.anthropic.errors.UnauthorizedException || t instanceof com.anthropic.errors.PermissionDeniedException;
     }
 
     @Override
