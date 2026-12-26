@@ -14,7 +14,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 /**
- * 1.7-style combat in the minigames (BedWars, Murder Mystery, Build Battle and
+ * 1.7-style combat in the minigames (BedWars, Pillars, Build Battle and
  * the PvP duels): no attack cooldown, so every click hits at full strength, and no sword sweep.
  * Survival, Skyblock and everything else keep the modern combat.
  */
@@ -39,7 +39,7 @@ public final class OldPvp implements Listener {
         if (!plugin.getConfig().getBoolean("pvp.old-combat", true)) return false;
         String w = p.getWorld().getName();
         return eu.theredline.core.bw.BwMap.isWorld(w)
-                || w.startsWith("ttt_") || w.startsWith("bb_") || eu.theredline.core.pl.Pillars.isWorld(w) || plugin.duels().oldCombat(p)
+                || w.startsWith("bb_") || eu.theredline.core.pl.Pillars.isWorld(w) || plugin.duels().oldCombat(p)
                 || plugin.tower() != null && plugin.tower().isTower(p.getWorld());
     }
 

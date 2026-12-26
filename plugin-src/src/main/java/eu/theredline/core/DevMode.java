@@ -166,8 +166,7 @@ public final class DevMode implements Listener {
             if (w != null) spots.put(n, new Object[]{n.endsWith("nether") ? Material.NETHERRACK : n.endsWith("end") ? Material.END_STONE : Material.OAK_SAPLING, w.getSpawnLocation()});
         }
         spots.put("PvP arena", new Object[]{Material.DIAMOND_SWORD, plugin.duels().stands()});
-        spots.put("Block Party", new Object[]{Material.MUSIC_DISC_CAT, plugin.blockParty().first().balcony()});
-        for (String n : new String[]{Parkour.WORLD, Tycoon.WORLD, Skyblock.WORLD, "ttt_cloudtown", "ttt_excavation", "ttt_sakura", "ttt_dino", "bridge_arena", "bridge_forest", "bridge_city", "bw_sakura", "bw_frost", "bw_desert", eu.theredline.core.bb.BbMap.WORLD}) {
+        for (String n : new String[]{Parkour.WORLD, Tycoon.WORLD, Skyblock.WORLD, "bw_sakura", "bw_frost", "bw_desert", eu.theredline.core.bb.BbMap.WORLD}) {
             World w = Bukkit.getWorld(n);
             if (w != null) spots.put(n, new Object[]{Material.COMPASS, w.getSpawnLocation()});
         }

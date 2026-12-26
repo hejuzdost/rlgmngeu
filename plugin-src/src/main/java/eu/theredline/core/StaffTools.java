@@ -187,9 +187,9 @@ public final class StaffTools implements Listener {
                 d.warnings, ban == null ? Lang.t(p, "word.no") : "<red>" + Punishments.remaining(Lang.of(p), ban),
                 mute == null ? Lang.t(p, "word.no") : "<red>" + Punishments.remaining(Lang.of(p), mute))));
         m.set(19, Items.make(Material.BOOK, Lang.t(p, "staff.stats.name"), Lang.lines(p, "staff.stats.lore",
-                d.bwWins, d.bwGames, d.bwFinalKills, d.bwBeds, d.tttWins, d.tttGames, d.tttKills,
+                d.bwWins, d.bwGames, d.bwFinalKills, d.bwBeds,
                 d.plWins, d.plGames, d.bbWins, d.bbGames, d.sbWins, d.sbGames, d.duelWins, d.duelLosses,
-                d.partyWins, d.cratesOpened)));
+                d.cratesOpened)));
         String last = d.notes.isEmpty() ? "-" : note(d.notes.get(d.notes.size() - 1))[2];
         m.set(21, Items.make(Material.WRITABLE_BOOK, Lang.t(p, "staff.notes.name"), Lang.lines(p, "staff.notes.lore", d.notes.size(), last)),
                 e -> { click(p); notes(p, u, back); });

@@ -31,7 +31,7 @@ import java.util.function.ToLongFunction;
 
 /**
  * The Hall of Fame east of the Mystery Crate: five leaderboards (parkour easy/hard, biggest fish,
- * PvP wins, Block Party rounds), each with small statues of the top 3 wearing their own skins.
+ * PvP wins, level), each with small statues of the top 3 wearing their own skins.
  * The plaza is built by LobbyBuilder; boards and statues are spawned here and refreshed every 30 s.
  */
 public final class Leaderboards implements org.bukkit.event.Listener {
@@ -57,7 +57,7 @@ public final class Leaderboards implements org.bukkit.event.Listener {
             new Board("lb.fish", Material.FISHING_ROD, false, d -> d.bestFishCm,
                     (l, d) -> "<aqua>" + d.bestFishCm + " cm <dark_gray>(" + (d.bestFish == null ? "?" : Lang.t(l, "fish." + d.bestFish)) + "<dark_gray>)"),
             new Board("lb.pvp", Material.DIAMOND_SWORD, false, d -> d.duelWins, (l, d) -> "<aqua>" + Lang.t(l, "lb.wins", d.duelWins)),
-            new Board("lb.party", Material.MUSIC_DISC_CAT, false, d -> d.partyRounds, (l, d) -> "<aqua>" + Lang.t(l, "lb.rounds", d.partyRounds)));
+            new Board("lb.level", Material.EXPERIENCE_BOTTLE, false, d -> d.level * 1_000_000L + d.levelXp, (l, d) -> "<aqua>Lvl " + d.level));
 
     private final RedlineCore plugin;
     private final List<Map<Language, TextDisplay>> texts = new ArrayList<>();
@@ -164,12 +164,10 @@ public final class Leaderboards implements org.bukkit.event.Listener {
             new HubBoard("lb.pk_hard", Material.LEATHER_BOOTS, true, d -> d.pkHardBest, d -> "<aqua>" + time(d.pkHardBest)),
             new HubBoard("lb.bw", Material.RED_BED, false, d -> d.bwWins, d -> "<yellow>" + d.bwWins + " ✔"),
             new HubBoard("lb.dis", Material.TNT, false, d -> d.disSurvived, d -> "<dark_red>" + d.disSurvived + " ✔"),
-            new HubBoard("lb.mm", Material.IRON_SWORD, false, d -> d.tttWins, d -> "<red>" + d.tttWins + " ✔"),
             new HubBoard("lb.bb", Material.BRICKS, false, d -> d.bbWins, d -> "<light_purple>" + d.bbWins + " ✔"),
             new HubBoard("lb.pvp", Material.DIAMOND_SWORD, false, d -> d.duelWins, d -> "<red>" + d.duelWins + " ✔"),
             new HubBoard("lb.ranked", Material.NETHERITE_SWORD, false, d -> d.duelRankedWins, d -> "<gold>" + d.duelRankedWins + " ✔"),
-            new HubBoard("lb.fish", Material.FISHING_ROD, false, d -> d.bestFishCm, d -> "<aqua>" + d.bestFishCm + " cm"),
-            new HubBoard("lb.party", Material.MUSIC_DISC_CAT, false, d -> d.partyRounds, d -> "<light_purple>" + d.partyRounds));
+            new HubBoard("lb.fish", Material.FISHING_ROD, false, d -> d.bestFishCm, d -> "<aqua>" + d.bestFishCm + " cm"));
 
     /** The podium under the TOP letters (hub-local x, z, standing height): 1st in the middle, 2nd on its left as seen from the door. */
     private static final double[][] POD = {{0, HubPlaza.POD_Z, HubPlaza.HALL_FLOOR + 3}, {3, HubPlaza.POD_Z, HubPlaza.HALL_FLOOR + 2}, {-3, HubPlaza.POD_Z, HubPlaza.HALL_FLOOR + 2},

@@ -171,8 +171,8 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
 
     public String statusLine(Player viewer) {
         return switch (phase) {
-            case IDLE -> Lang.t(viewer, "ttt.status.idle", queue.size(), min());
-            case COUNTDOWN -> Lang.t(viewer, "ttt.status.countdown", countdown);
+            case IDLE -> Lang.t(viewer, "queue.status.idle", queue.size(), min());
+            case COUNTDOWN -> Lang.t(viewer, "queue.status.countdown", countdown);
             default -> Lang.t(viewer, "bb.status.ingame", players.size());
         };
     }
@@ -202,7 +202,7 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
     public void join(Player p) {
         if (plugin.busy(p)) return;
         if (!plugin.lobby().isLobby(p.getWorld())) {
-            Lang.msg(p, "ttt.lobbyfirst");
+            Lang.msg(p, "queue.lobbyfirst");
             return;
         }
         if (inQueue(p)) {
@@ -212,7 +212,7 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
         plugin.leaveQueues(p);
         queue.add(p.getUniqueId());
         Lang.msg(p, "bb.joined", queue.size(), max());
-        if (phase != Phase.IDLE && phase != Phase.COUNTDOWN) Lang.msg(p, "ttt.next");
+        if (phase != Phase.IDLE && phase != Phase.COUNTDOWN) Lang.msg(p, "queue.next");
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);
         plugin.gameLobby().enter(p);
     }
@@ -225,13 +225,13 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
     }
 
     public void forceStart(CommandSender s) {
-        if (phase != Phase.IDLE && phase != Phase.COUNTDOWN) { Lang.msg(s, "ttt.err.running"); return; }
+        if (phase != Phase.IDLE && phase != Phase.COUNTDOWN) { Lang.msg(s, "queue.err.running"); return; }
         if (queue.isEmpty()) { Lang.msg(s, "bw.err.empty"); return; }
         startGame();
     }
 
     public void forceStop(CommandSender s) {
-        if (phase == Phase.IDLE || phase == Phase.COUNTDOWN) { Lang.msg(s, "ttt.err.norun"); return; }
+        if (phase == Phase.IDLE || phase == Phase.COUNTDOWN) { Lang.msg(s, "queue.err.norun"); return; }
         finish();
     }
 
@@ -257,13 +257,13 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
                 if (queue.size() >= min()) {
                     phase = Phase.COUNTDOWN;
                     countdown = WAIT;
-                    for (Player p : queued()) Lang.msg(p, "ttt.enough", countdown);
+                    for (Player p : queued()) Lang.msg(p, "queue.enough", countdown);
                 }
             }
             case COUNTDOWN -> {
                 if (queue.size() < min()) {
                     phase = Phase.IDLE;
-                    for (Player p : queued()) Lang.msg(p, "ttt.notenough");
+                    for (Player p : queued()) Lang.msg(p, "queue.notenough");
                 } else {
                     if (queue.size() >= max() && countdown > 10) {
                         countdown = 10;

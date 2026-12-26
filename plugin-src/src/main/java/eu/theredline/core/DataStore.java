@@ -101,11 +101,6 @@ public final class DataStore {
             d.adult = s.getBoolean("adult");
             d.fishCaught = s.getInt("fish-caught");
             d.cratesOpened = s.getInt("crates-opened");
-            d.tttGames = s.getInt("ttt.games");
-            d.tttWins = s.getInt("ttt.wins");
-            d.tttKills = s.getInt("ttt.kills");
-            d.tttKillerLuck = s.getInt("ttt.killer-luck");
-            d.tttDetectiveLuck = s.getInt("ttt.detective-luck");
             d.survMobKills = s.getInt("survival.mob-kills");
             d.survPlayerKills = s.getInt("survival.player-kills");
             d.survDeaths = s.getInt("survival.deaths");
@@ -180,8 +175,6 @@ public final class DataStore {
             d.rankedElo = s.getInt("ranked.elo", DuelRank.START);
             d.rankedGames = s.getInt("ranked.games");
             d.duelRankedWins = s.getInt("duels.ranked-wins");
-            d.partyWins = s.getInt("lobby.party-wins");
-            d.partyRounds = s.getInt("lobby.party-rounds");
             d.casinoSpinDay = s.getLong("casino.spin-day", -1);
             // accounts from before playtime was counted are trusted
             d.playMinutes = s.contains("play-minutes") ? s.getInt("play-minutes") : d.welcomed ? 60 : 0;
@@ -214,6 +207,12 @@ public final class DataStore {
             d.prestige = s.getInt("prestige");
             d.quests.addAll(s.getStringList("quests.daily"));
             d.weeklyQuest = s.getString("quests.weekly");
+            // the wins, games and kills of games that are gone no longer count: running quests start that much lower
+            int goneWins = s.getInt("ttt.wins") + s.getInt("lobby.party-wins"), goneGames = s.getInt("ttt.games"), goneKills = s.getInt("ttt.kills");
+            if (goneWins + goneGames + goneKills > 0) {
+                d.quests.replaceAll(q -> Quests.lower(q, goneWins, goneGames, goneKills));
+                d.weeklyQuest = Quests.lower(d.weeklyQuest, goneWins, goneGames, goneKills);
+            }
             d.questDay = s.getLong("quests.day", -1);
             d.questWeek = s.getLong("quests.week", -1);
             d.questRerolls = s.getInt("quests.rerolls");
@@ -358,11 +357,6 @@ public final class DataStore {
             s.set("adult", d.adult ? true : null);
             s.set("fish-caught", d.fishCaught);
             s.set("crates-opened", d.cratesOpened);
-            s.set("ttt.games", d.tttGames);
-            s.set("ttt.wins", d.tttWins);
-            s.set("ttt.kills", d.tttKills);
-            s.set("ttt.killer-luck", d.tttKillerLuck);
-            s.set("ttt.detective-luck", d.tttDetectiveLuck);
             s.set("survival.mob-kills", d.survMobKills);
             s.set("survival.player-kills", d.survPlayerKills);
             s.set("survival.deaths", d.survDeaths);
@@ -423,8 +417,6 @@ public final class DataStore {
             s.set("ranked.elo", d.rankedElo);
             s.set("ranked.games", d.rankedGames);
             s.set("duels.ranked-wins", d.duelRankedWins);
-            s.set("lobby.party-wins", d.partyWins);
-            s.set("lobby.party-rounds", d.partyRounds);
             s.set("casino.spin-day", d.casinoSpinDay);
             s.set("play-minutes", d.playMinutes);
             s.set("prestige", d.prestige == 0 ? null : d.prestige);

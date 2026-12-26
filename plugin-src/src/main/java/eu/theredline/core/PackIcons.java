@@ -424,7 +424,7 @@ public final class PackIcons {
         outline(i, OUT);
         m.put("inv_skin", i);
 
-        // the role pass (Murder Mystery): a golden ticket with a red star
+        // a name (the skin menu): a golden ticket with a red star
         i = img();
         rect(i, 1, 4, 14, 8, GOLD);
         rect(i, 1, 4, 14, 1, GOLD_L);

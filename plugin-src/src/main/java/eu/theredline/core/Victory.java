@@ -50,7 +50,7 @@ public final class Victory implements Listener {
         final int mode;
         final Runnable hurry;
         final List<UUID> winners = new ArrayList<>();
-        /** Who won in a team game, as a lang key ("ttt.win.innocents"...); null = one winner, the show just says WINNER. */
+        /** Who won in a team game, as a lang key ("spy.win.police"...); null = one winner, the show just says WINNER. */
         String side;
         Pending(String game, int mode, Runnable hurry) { this.game = game; this.mode = mode; this.hurry = hurry; }
     }
@@ -114,8 +114,8 @@ public final class Victory implements Listener {
     }
 
     /**
-     * The same for a side that won together (Murder Mystery, Find the Spy): every winner stands on the stage and the
-     * sign and the title say which side it was ({@code sideKey}, a lang key such as "ttt.win.innocents").
+     * The same for a side that won together (Find the Spy): every winner stands on the stage and the
+     * sign and the title say which side it was ({@code sideKey}, a lang key such as "spy.win.police").
      */
     public void winner(Player p, String game, int mode, Runnable hurry, String sideKey) {
         plugin.tournaments().won(p, game);
@@ -165,11 +165,9 @@ public final class Victory implements Listener {
         String names = String.join(", ", winners.stream().map(w -> plugin.disguise().shownName(w)).toList());
         String gameName = switch (pd.game) {
             case "bw" -> "BedWars";
-            case "ttt" -> "Murder Mystery";
             case "pl" -> "Pillars";
             case "bb" -> "Build Battle";
             case "spb" -> "Speed Builders";
-            case "bp" -> "Block Party";
             case "pg" -> "Party Games";
             case "spy" -> "Find the Spy";
             default -> pd.game;
@@ -462,11 +460,9 @@ public final class Victory implements Listener {
         plugin.lobby().sendToLobby(p, true);
         switch (s.game) {
             case "bw" -> plugin.bedwars().join(p, s.mode);
-            case "ttt" -> plugin.ttt().join(p);
             case "pl" -> plugin.pillars().join(p);
             case "bb" -> plugin.buildBattle().join(p);
             case "spb" -> plugin.speedBuilders().join(p);
-            case "bp" -> plugin.blockParty().join(p);
             case "pg" -> plugin.partyGames().join(p);
             case "spy" -> plugin.spy().join(p);
             default -> {

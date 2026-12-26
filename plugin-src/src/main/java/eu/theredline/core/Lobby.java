@@ -48,7 +48,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Everything about the forest lobby: hotbar, protection, sidebar, crate block and the TTT gate. */
+/** Everything about the forest lobby: hotbar, protection, sidebar, crate block. */
 public final class Lobby implements Listener {
     private static final String HOLO_TAG = "rl_plugin_holo";
     private static final double POND_RADIUS = 13;
@@ -191,12 +191,12 @@ public final class Lobby implements Listener {
             });
             // the names of the parts of the plaza, flat on its walls
             for (Language l : Language.values()) {
-                sign(Hub.loc(w, -24.9, LobbyBuilder.Y + 9.7, 7.5, -90f), 4.5f, l, "holo.sign.games");
-                sign(Hub.loc(w, 25.9, LobbyBuilder.Y + 9.2, 7.5, 90f), 3.4f, l, "holo.sign.worlds");
+                sign(Hub.loc(w, -24.9, LobbyBuilder.Y + 9.7, HubPlaza.ARCADE_Z + 0.5, -90f), 4.5f, l, "holo.sign.games");
+                sign(Hub.loc(w, 25.9, LobbyBuilder.Y + 9.2, HubPlaza.ARCADE_Z + 0.5, 90f), 3.4f, l, "holo.sign.worlds");
                 sign(Hub.loc(w, -HubPlaza.SIGN_X + 1.1, HubPlaza.SIGN_Y, HubPlaza.SIGN_Z + 0.5, -90f), 4f, l, "holo.sign.shop");
                 sign(Hub.loc(w, HubPlaza.SIGN_X - 0.1, HubPlaza.SIGN_Y, HubPlaza.SIGN_Z + 0.5, 90f), 4f, l, "holo.sign.community");
                 sign(Hub.loc(w, 0.5, LobbyBuilder.Y + 14.05, HubPlaza.HALL_Z - 1.1, 180f), 3.4f, l, "holo.sign.fame");
-                sign(Hub.loc(w, 25.9, LobbyBuilder.Y + 7.05, HubPlaza.BAY[5] + 0.5, 90f), 2f, l, "holo.sign.lake");
+                sign(Hub.loc(w, 25.9, LobbyBuilder.Y + 7.05, HubPlaza.BAY[4] + 0.5, 90f), 2f, l, "holo.sign.lake");
             }
             // on the board left of the spawn's view: the server, who is online and the running coin event
             Location at = Hub.loc(w, 0.5 - HubPlaza.BOARD_X, LobbyBuilder.Y + 1.55, HubPlaza.BOARD_Z + 1.06, 0f);
@@ -314,7 +314,7 @@ public final class Lobby implements Listener {
     /** Re-translate everything this player sees after they switch language. */
     public void languageChanged(Player p) {
         applyHolograms(p);
-        if (isLobby(p.getWorld()) && !plugin.ttt().isPlaying(p) && !plugin.crates().inSession(p)) giveLobbyItems(p);
+        if (isLobby(p.getWorld()) && !plugin.crates().inSession(p)) giveLobbyItems(p);
         refreshSidebar(p);
     }
 
@@ -381,14 +381,13 @@ public final class Lobby implements Listener {
 
     public void giveLobbyItems(Player p) {
         plugin.vip().refresh(p);
-        if (plugin.crates().inSession(p) || plugin.parkour().inRun(p) || plugin.duels().fighting(p) || plugin.blockParty().isPlaying(p) || plugin.disasters().isPlaying(p)) return;
+        if (plugin.crates().inSession(p) || plugin.parkour().inRun(p) || plugin.duels().fighting(p) || plugin.disasters().isPlaying(p)) return;
         PlayerInventory inv = p.getInventory();
         inv.clear();
         plugin.cosmetics().heal(p);
         if (plugin.gameLobby().inside(p.getLocation())) {
             inv.setItem(6, boostItem(p));
             // the game lobby: no compass, just the way back and the game's own extras
-            if (plugin.ttt().inQueue(p)) inv.setItem(0, Items.tag(PackIcons.model(Items.make(Material.NAME_TAG, Lang.t(p, "item.rolepass.name"), Lang.lines(p, "item.rolepass.lore")), "gl_rolepass"), "role_pass"));
             if (plugin.spy().inQueue(p)) inv.setItem(0, Items.tag(PackIcons.model(Items.make(Material.SPYGLASS, Lang.t(p, "item.spyrole.name"), Lang.lines(p, "item.spyrole.lore")), "gl_spy"), "spy_role"));
             if (plugin.bedwars().inQueue(p)) {
                 var bw = plugin.bedwars().of(p);
@@ -613,7 +612,7 @@ public final class Lobby implements Listener {
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent e) {
-        if (isLobby(e.getPlayer().getWorld()) && !plugin.ttt().isPlaying(e.getPlayer())) e.setRespawnLocation(spawn());
+        if (isLobby(e.getPlayer().getWorld())) e.setRespawnLocation(spawn());
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -656,7 +655,6 @@ public final class Lobby implements Listener {
                         plugin.leaveQueues(p);
                         sendToLobby(p, true);
                     }
-                    case "role_pass" -> { var g = plugin.ttt().of(p); if (g != null) g.passMenu(p); }
                     case "spy_role" -> { var g = plugin.spy().of(p); if (g != null) g.roleMenu(p); }
                     case "team_pick" -> { var g = plugin.bedwars().of(p); if (g != null) g.teamMenu(p); }
                     case "bw_npc" -> eu.theredline.core.bw.BwNpcs.menu(p);

@@ -230,7 +230,7 @@ public final class LobbyDecor implements Listener {
         // a signpost south of the plaza
         if (single("decor_signpost", 4, 13, 0f, 1.2f, 3)) n++;
         // benches and lamps around every island's plaza
-        for (int[] c : new int[][]{LobbyBuilder.TTT, LobbyBuilder.BW, LobbyBuilder.CRATE, LobbyBuilder.FAME, LobbyBuilder.ARENA, LobbyBuilder.POND, LobbyBuilder.SURV, LobbyBuilder.CASINO}) {
+        for (int[] c : new int[][]{LobbyBuilder.NORTH, LobbyBuilder.BW, LobbyBuilder.CRATE, LobbyBuilder.FAME, LobbyBuilder.ARENA, LobbyBuilder.POND, LobbyBuilder.SURV, LobbyBuilder.CASINO}) {
             double[] p = LobbyBuilder.plaza(c), u = LobbyBuilder.dir(c);
             double px = -u[1], pz = u[0];
             for (int s : new int[]{-1, 1}) {

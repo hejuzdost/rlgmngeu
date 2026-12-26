@@ -46,7 +46,7 @@ Duels, Hall of Fame v hradě, nový kompas a hlavy s vlajkami.
 
 ## Fáze 4 – Mapy, výkon a stabilita
 
-- [ ] 🟡 Projít každou mapu očima: BedWars ×3, Murder Mystery ×2, Pillars ×2, Build Battle.
+- [ ] 🟡 Projít každou mapu očima: BedWars ×3, Pillars ×2, Build Battle.
 - [ ] 🔴 **Paměť a TPS** při 10–20 hráčích (každá kopie minihry má vlastní světy).
 - [x] 🔴 Zálohy: každý den ve 4:00 do `redline-server/backups`, drží se poslední 3.
 - [ ] 🟢 Denní restart (5:00 po záloze) s odpočtem v chatu.

@@ -16,6 +16,7 @@ import static eu.theredline.core.HubArt.under;
  *   five stages with the Redline Originals, each with its own scenery
  *  arcade of      the medallion (R)      arcade of
  *  minigames      the spawn dais         worlds and building, the way to the lake
+ *  (five bays on each side, somebody in every one)
  *            the Mystery Crate rotunda                    z  42
  *  shops          (west and east)         community
  *            the Hall of Fame                             z  62
@@ -27,9 +28,12 @@ final class HubPlaza {
     static final int SPAWN_Z = 14, MED_Z = -2, CRATE_Z = 42, HALL_Z = 60;
     /** The five stages of the Redline Originals: x and z of their middle. */
     static final int[][] STAGE = {{0, -22}, {-10, -21}, {10, -21}, {-20, -18}, {20, -18}};
-    /** The middles of the six bays of an arcade (z) and of the podiums in them (x, mirrored). */
-    static final int[] BAY = {-8, -2, 4, 10, 16, 22};
+    /** The middles of the five bays of an arcade (z) and of the podiums in them (x, mirrored); nobody stands in the last eastern one. */
+    static final int[] BAY = {-2, 4, 10, 16, 22};
     static final int BAY_X = 28;
+    /** An arcade from its first pillar to its last one, and its middle: the gable with its name. */
+    static final int[] ARCADE = {-5, 25};
+    static final int ARCADE_Z = 10;
     /** Stalls of the south court (z); they stand at x = ±STALL_X. */
     static final int[] STALL = {33, 39, 45, 51};
     static final int STALL_X = 17;
@@ -163,7 +167,7 @@ final class HubPlaza {
         line(0, MED_Z - 8, 0, -13);
         for (int sx : new int[]{-1, 1}) {
             line(8 * sx, MED_Z, 22 * sx, MED_Z);
-            line(22 * sx, -7, 22 * sx, 22);
+            line(22 * sx, MED_Z, 22 * sx, 22);
             for (int z : BAY) line(22 * sx, z, 25 * sx, z);
             line(0, SPAWN_Z + 6, 0, 34);
             for (int z : STALL) line(8 * sx, z, 12 * sx, z);
@@ -568,7 +572,7 @@ final class HubPlaza {
     // ---------------------------------------------------------------- the arcades
 
     private void arcades() {
-        int z0 = -11, z1 = 25;
+        int z0 = ARCADE[0], z1 = ARCADE[1];
         // floor, back wall, ceiling
         a.mbox(26, F - 2, z0 - 1, 34, F, z1 + 1, "stone_bricks");
         a.mbox(26, F + 1, z0, 33, F + 1, z1, "polished_andesite");
@@ -613,7 +617,7 @@ final class HubPlaza {
             a.m(34, 113, z, under("quartz", "west"));
         }
         // the gable in the middle, the turrets at both ends
-        gable(7);
+        gable(ARCADE_Z);
         for (int z : new int[]{z0 - 2, z1 + 2}) turret(z);
         podiums();
         west();
@@ -657,9 +661,9 @@ final class HubPlaza {
     }
 
     private void podiums() {
-        String[] west = {"red_concrete", "orange_concrete", "purple_concrete", "gray_concrete", "magenta_concrete", "yellow_concrete"};
-        String[] east = {"green_concrete", "light_blue_concrete", "brick", "cyan_concrete", "lime_concrete", null};
-        for (int i = 0; i < 6; i++) for (int s : new int[]{-1, 1}) {
+        String[] west = {"red_concrete", "orange_concrete", "gray_concrete", "yellow_concrete", "lime_concrete"};
+        String[] east = {"green_concrete", "light_blue_concrete", "brick", "cyan_concrete", null};
+        for (int i = 0; i < BAY.length; i++) for (int s : new int[]{-1, 1}) {
             String col = s < 0 ? west[i] : east[i];
             if (col == null) continue;
             if (col.equals("brick")) col = "orange_terracotta";
@@ -698,18 +702,15 @@ final class HubPlaza {
         // Duels: the armoury
         scene(-1, 1, (w, y, d) -> d == 1 ? y == 0 || y == 4 ? "polished_blackstone_bricks" : Math.abs(w) == 2 ? "red_nether_bricks" : "chiseled_nether_bricks"
                 : y == 0 && Math.abs(w) == 2 ? "anvil[facing=east]" : y == 0 && w == 0 ? "smithing_table" : y >= 2 && y <= 3 && Math.abs(w) == 1 ? "iron_bars" : y == 4 ? under("polished_blackstone_brick", "east") : null);
-        // Murder Mystery: the library where it happened
-        scene(-1, 2, (w, y, d) -> d == 1 ? y == 4 ? "dark_oak_planks" : Math.abs(w) == 2 ? "stripped_dark_oak_log[axis=y]" : (w + y) % 3 == 0 ? "chiseled_bookshelf[facing=west,slot_0_occupied=true,slot_2_occupied=true,slot_4_occupied=true]" : "bookshelf"
-                : y == 0 && w == -2 ? "lectern[facing=west]" : y == 0 && w == 2 ? "decorated_pot" : y == 4 && Math.abs(w) == 2 ? "cobweb" : y == 0 ? "red_carpet" : null);
         // Pillars: bedrock columns of all heights over the void
-        scene(-1, 3, (w, y, d) -> d == 1 ? w == 0 && y < 5 || Math.abs(w) == 2 && y < 3 ? "bedrock" : y < 1 ? "crying_obsidian" : "black_concrete"
+        scene(-1, 2, (w, y, d) -> d == 1 ? w == 0 && y < 5 || Math.abs(w) == 2 && y < 3 ? "bedrock" : y < 1 ? "crying_obsidian" : "black_concrete"
                 : Math.abs(w) == 1 ? y < (w < 0 ? 4 : 2) ? "bedrock" : null : null);
-        // Block Party: the floor stood up as a wall
-        String[] col = {"magenta_concrete", "lime_concrete", "light_blue_concrete", "yellow_concrete", "orange_concrete", "purple_concrete", "red_concrete", "cyan_concrete"};
-        scene(-1, 4, (w, y, d) -> d == 1 ? col[Math.floorMod(w * 3 + y * 5 + 7, 8)] : y == 0 && Math.abs(w) == 2 ? "jukebox" : y == 1 && Math.abs(w) == 2 ? "note_block" : null);
         // Party Games: balloons and a cake
-        scene(-1, 5, (w, y, d) -> d == 1 ? y == 0 ? "yellow_terracotta" : (w & 1) == 0 ? "white_concrete" : "yellow_concrete"
+        scene(-1, 3, (w, y, d) -> d == 1 ? y == 0 ? "yellow_terracotta" : (w & 1) == 0 ? "white_concrete" : "yellow_concrete"
                 : y == 0 && w == 0 ? "pink_concrete" : y == 1 && w == 0 ? "cake" : Math.abs(w) == 2 ? y == 4 ? w < 0 ? "red_concrete" : "light_blue_concrete" : y == 3 ? w < 0 ? "red_concrete" : "light_blue_concrete" : "iron_chain[axis=y]" : null);
+        // Parkour: steps in the air
+        scene(-1, 4, (w, y, d) -> d == 1 ? y == 0 ? "slime_block" : (w + y & 1) == 0 ? "lime_terracotta" : "green_terracotta"
+                : w == -2 && y == 0 || w == 0 && y == 2 || w == 2 && y == 4 ? slab("quartz") : w == -1 && y == 1 || w == 1 && y == 3 ? slabTop("quartz") : null);
     }
 
     /** Worlds and building; the last bay is the way to the lake. */
@@ -725,21 +726,18 @@ final class HubPlaza {
         // Speed Builders: the pattern and its copy
         String[] pat = {"cyan_concrete", "white_concrete", "sea_lantern", "blue_concrete"};
         scene(1, 3, (w, y, d) -> d == 1 ? w == 0 ? "polished_blackstone" : y == 0 || y == 4 ? "polished_deepslate" : pat[(Math.abs(w) * 2 + y * 3) % 4] : y == 0 && Math.abs(w) == 2 ? "white_concrete" : null);
-        // Parkour: steps in the air
-        scene(1, 4, (w, y, d) -> d == 1 ? y == 0 ? "slime_block" : (w + y & 1) == 0 ? "lime_terracotta" : "green_terracotta"
-                : w == -2 && y == 0 || w == 0 && y == 2 || w == 2 && y == 4 ? slab("quartz") : w == -1 && y == 1 || w == 1 && y == 3 ? slabTop("quartz") : null);
         // the way out to the lake
-        for (int z = BAY[5] - 2; z <= BAY[5] + 2; z++) for (int y = F + 1; y <= 106; y++) for (int x = 26; x <= 34; x++) {
+        for (int z = BAY[4] - 2; z <= BAY[4] + 2; z++) for (int y = F + 1; y <= 106; y++) for (int x = 26; x <= 34; x++) {
             if (y == F + 1 && x < 33) continue;
-            boolean arch = y == 106 && Math.abs(z - BAY[5]) == 2 || y == 106 && x > 32;
+            boolean arch = y == 106 && Math.abs(z - BAY[4]) == 2 || y == 106 && x > 32;
             if (!arch && x > 26) c.clear(x, y, z);
         }
-        for (int z = BAY[5] - 2; z <= BAY[5] + 2; z++) {
+        for (int z = BAY[4] - 2; z <= BAY[4] + 2; z++) {
             c.set(33, F + 1, z, stairs("polished_andesite", "west"));
-            for (int x = 26; x <= 32; x++) c.set(x, F + 1, z, z == BAY[5] ? LINE : Math.abs(z - BAY[5]) == 1 ? "polished_blackstone" : "polished_andesite");
+            for (int x = 26; x <= 32; x++) c.set(x, F + 1, z, z == BAY[4] ? LINE : Math.abs(z - BAY[4]) == 1 ? "polished_blackstone" : "polished_andesite");
             c.set(26, F, z, GLOW);
         }
-        for (int x = 26; x <= 32; x++) c.set(x, F, BAY[5], GLOW);
+        for (int x = 26; x <= 32; x++) c.set(x, F, BAY[4], GLOW);
     }
 
     // ---------------------------------------------------------------- the south court
@@ -1058,7 +1056,7 @@ final class HubPlaza {
             if ("grass_block".equals(c.get(x, y, z)) && c.empty(x, y + 1, z)) c.dress(x, y, z, 0.16, 0.035);
         }
         // hedges along the arcades' outer walls and the court
-        for (int z = -10; z <= 24; z++) if (z % 7 != 0) for (int s : new int[]{-1, 1}) c.set(35 * s, ground(35 * s, z) + 1, z, "spruce_leaves");
+        for (int z = ARCADE[0] + 1; z < ARCADE[1]; z++) if (z % 7 != 0) for (int s : new int[]{-1, 1}) c.set(35 * s, ground(35 * s, z) + 1, z, "spruce_leaves");
         for (int z = 29; z <= 54; z++) a.m(22, F + 1, z, z % 5 == 0 ? "polished_blackstone_bricks" : "azalea_leaves");
         for (int z = 30; z <= 54; z += 5) a.m(22, F + 2, z, "lantern");
         // an opening to the garden with the great tree

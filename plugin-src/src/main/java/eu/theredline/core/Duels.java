@@ -1,6 +1,5 @@
 package eu.theredline.core;
 
-import eu.theredline.core.ttt.VoidGenerator;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;

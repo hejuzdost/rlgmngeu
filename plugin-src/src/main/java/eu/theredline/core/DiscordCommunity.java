@@ -52,8 +52,8 @@ final class DiscordCommunity {
             {"news", "📢", "Oznámení"}, {"events", "🎉", "Eventy"}, {"giveaway", "🎁", "Giveaways"},
             // every game on the server: the three of our own first, then the minigames, then the worlds (5 to a row, 4 rows)
             {"bublina", "🫧", "Bublina"}, {"katastrofy", "🌪", "Katastrofy"}, {"factory", "🏭", "Redline Factory"}, {"tower", "🧗", "Roguelike Tower"}, {"bw", "🛏", "BedWars"},
-            {"murder", "🔪", "Murder Mystery"}, {"duels", "⚔", "Duels"}, {"pillars", "🗼", "Pillars"},
-            {"speedbuilders", "🧱", "Speed Builders"}, {"buildbattle", "🏗", "Build Battle"}, {"blockparty", "🎶", "Block Party"}, {"partygames", "🎊", "Party Games"},
+            {"duels", "⚔", "Duels"}, {"pillars", "🗼", "Pillars"},
+            {"speedbuilders", "🧱", "Speed Builders"}, {"buildbattle", "🏗", "Build Battle"}, {"partygames", "🎊", "Party Games"},
             {"spy", "🕵", "Find the Spy"},
             {"parkour", "🏃", "Parkour"}, {"survival", "🌲", "Survival"}, {"skyblock", "🏝", "Skyblock"}};
     /** Level roles: from level, name, colour. */
@@ -111,8 +111,8 @@ final class DiscordCommunity {
 
     /** Finds or makes the self roles and the level roles (called once the bot is ready). */
     void roles() {
-        // SkyWars and The Bridge are gone from the server, and so are their roles
-        for (String gone : new String[]{"☁ SkyWars", "🌉 The Bridge"}) for (Role old : bot.guild.getRolesByName(gone, true)) if (bot.guild.getSelfMember().canInteract(old)) old.delete().queue(null, err -> {});
+        // games that are gone from the server take their roles with them
+        for (String gone : new String[]{"☁ SkyWars", "🌉 The Bridge", "🔪 Murder Mystery", "🎶 Block Party"}) for (Role old : bot.guild.getRolesByName(gone, true)) if (bot.guild.getSelfMember().canInteract(old)) old.delete().queue(null, err -> {});
         for (String[] r : SELF_ROLES) {
             Role role = bot.role("self:" + r[0], r[1] + " " + r[2], r[2]);
             // only the team pings these (the bot needs the right to ping them; otherwise they stay open as they were)

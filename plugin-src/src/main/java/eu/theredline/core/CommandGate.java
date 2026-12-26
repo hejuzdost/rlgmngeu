@@ -15,8 +15,8 @@ import java.util.Set;
  * middle of BedWars can't pull a player out into another game. Admins keep the commands for testing.
  */
 public final class CommandGate implements Listener {
-    private static final Set<String> GAMES = Set.of("ttt", "mm", "murder", "bw", "bedwars", "pillars", "itemchaos", "pil", "speedbuilders", "spb", "speedbuilder",
-            "bb", "buildbattle", "duel", "duels", "pvp", "parkour", "pk", "blockparty", "bp", "spy", "findthespy", "fts");
+    private static final Set<String> GAMES = Set.of("bw", "bedwars", "pillars", "itemchaos", "pil", "speedbuilders", "spb", "speedbuilder",
+            "bb", "buildbattle", "duel", "duels", "pvp", "parkour", "pk", "spy", "findthespy", "fts");
     private static final Set<String> DUEL = Set.of("duel", "duels", "pvp");
     /** Commands that move you into a world of its own: allowed from the main lobby or inside that world. */
     private static final Map<String, String> WORLDS = Map.ofEntries(

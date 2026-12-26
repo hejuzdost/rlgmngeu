@@ -15,10 +15,6 @@ commands:
     description: Show or manage coins
     aliases: [bal, balance]
     usage: /coins [player] | /coins <give|take|set> <player> <amount>
-  ttt:
-    description: Murder Mystery
-    aliases: [mm, murder]
-    usage: /ttt <join|leave>
   lobby:
     description: Return to the lobby
     aliases: [hub, l]
@@ -101,9 +97,6 @@ commands:
   nabidka:
     description: The daily cosmetics shop
     aliases: [dailyshop, denninabidka]
-  blockparty:
-    description: Block Party queue
-    aliases: [bp]
   spy:
     description: Find the Spy queue
     aliases: [findthespy, fts]

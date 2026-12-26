@@ -49,11 +49,9 @@ public final class Tournaments {
     public List<Game> games() {
         return List.of(
                 new Game("bw", "BedWars", Material.RED_BED, plugin::bedwars),
-                new Game("ttt", "TTT", Material.IRON_SWORD, plugin::ttt),
                 new Game("pl", "Pillars", Material.BEDROCK, plugin::pillars),
                 new Game("spb", "Speed Builders", Material.BRICKS, plugin::speedBuilders),
                 new Game("bb", "Build Battle", Material.CRAFTING_TABLE, plugin::buildBattle),
-                new Game("bp", "Block Party", Material.JUKEBOX, plugin::blockParty),
                 new Game("pg", "Party Games", Material.FIREWORK_ROCKET, plugin::partyGames),
                 new Game("spy", "Find the Spy", Material.SPYGLASS, plugin::spy));
     }

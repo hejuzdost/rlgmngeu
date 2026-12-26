@@ -33,11 +33,10 @@ final class PackMenuIcons {
         UI.put(Material.REDSTONE_BLOCK, "g_factory");
         UI.put(Material.SPYGLASS, "g_spy");
         for (Material m : new Material[]{Material.RED_BED, Material.LIME_BED, Material.LIGHT_BLUE_BED}) UI.put(m, "g_bw");
-        UI.put(Material.IRON_SWORD, "g_ttt");
+        UI.put(Material.IRON_SWORD, "m_knife");
         UI.put(Material.DIAMOND_SWORD, "duels_ranked");
         UI.put(Material.FIREWORK_ROCKET, "g_pg");
         UI.put(Material.BEDROCK, "g_pillars");
-        UI.put(Material.MUSIC_DISC_CAT, "g_bp");
         UI.put(Material.SEA_LANTERN, "g_spb");
         UI.put(Material.BRICKS, "g_bb");
         UI.put(Material.LEATHER_BOOTS, "g_parkour");
@@ -204,7 +203,7 @@ final class PackMenuIcons {
                 ".d............d.");
         m.put("g_bw", edged(i));
 
-        // Murder Mystery: a knife with a red tip
+        // fights: a knife with a red tip
         i = img();
         grid(i, Map.of('b', GREY_L, 'w', WHITE, 'g', GREY, 'r', RED, 'h', BROWN_D, 'l', BROWN, 'y', GOLD),
                 "..............r.",
@@ -223,7 +222,7 @@ final class PackMenuIcons {
                 "...lh...........",
                 "..lh............",
                 "................");
-        m.put("g_ttt", edged(i));
+        m.put("m_knife", edged(i));
 
         // Party Games: a party popper with confetti
         i = img();
@@ -257,13 +256,6 @@ final class PackMenuIcons {
         rect(i, 7, 0, 2, 1, PURPLE_L);
         px(i, 6, 1, PURPLE_L);
         m.put("g_pillars", edged(i));
-
-        // Block Party: a floor of coloured squares
-        i = img();
-        int[] tiles = {RED, YELLOW, BLUE, GREEN, PINK, ORANGE, CYAN, PURPLE, YELLOW};
-        for (int k = 0; k < 9; k++) rect(i, 2 + (k % 3) * 4, 2 + (k / 3) * 4, 3, 3, tiles[k]);
-        for (int k = 0; k < 9; k++) px(i, 2 + (k % 3) * 4, 2 + (k / 3) * 4, WHITE);
-        m.put("g_bp", edged(i));
 
         // Speed Builders: a stopwatch
         i = img();

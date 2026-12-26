@@ -30,15 +30,15 @@ public final class Quests {
     private record Def(String id, ToLongFunction<PlayerData> stat, int target, int coins, int xp, Material icon) {}
 
     private static long wins(PlayerData d) {
-        return d.bwWins + d.tttWins + d.plWins + d.bbWins + d.sbWins + d.duelWins + d.partyWins + d.pgWins;
+        return d.bwWins + d.plWins + d.bbWins + d.sbWins + d.duelWins + d.pgWins;
     }
 
     private static long games(PlayerData d) {
-        return d.bwGames + d.tttGames + d.plGames + d.bbGames + d.sbGames + d.pgGames + d.spyGames + d.duelWins + d.duelLosses;
+        return d.bwGames + d.plGames + d.bbGames + d.sbGames + d.pgGames + d.spyGames + d.duelWins + d.duelLosses;
     }
 
     private static long kills(PlayerData d) {
-        return d.bwKills + d.tttKills + d.plKills;
+        return d.bwKills + d.plKills;
     }
 
     private static final Map<String, Def> DAILY = new LinkedHashMap<>(), WEEKLY = new LinkedHashMap<>();
@@ -55,12 +55,9 @@ public final class Quests {
         daily("wins", Quests::wins, 2, 200, 150, Material.GOLDEN_SWORD);
         daily("bw_win", d -> d.bwWins, 1, 200, 150, Material.RED_BED);
         daily("bw_beds", d -> d.bwBeds, 2, 150, 120, Material.WHITE_BED);
-        daily("ttt_games", d -> d.tttGames, 3, 120, 100, Material.NAME_TAG);
-        daily("ttt_win", d -> d.tttWins, 1, 150, 120, Material.BOW);
         daily("pl_win", d -> d.plWins, 1, 200, 150, Material.BEDROCK);
         daily("bb_games", d -> d.bbGames, 2, 120, 100, Material.BRICKS);
         daily("sb_games", d -> d.sbGames, 2, 120, 100, Material.SEA_LANTERN);
-        daily("party_rounds", d -> d.partyRounds, 15, 120, 100, Material.MUSIC_DISC_CAT);
         daily("pg_games", d -> d.pgGames, 2, 150, 120, Material.CAKE);
         daily("spy_games", d -> d.spyGames, 2, 150, 120, Material.SPYGLASS);
         daily("duel_wins", d -> d.duelWins, 3, 150, 120, Material.DIAMOND_SWORD);
@@ -114,6 +111,19 @@ public final class Quests {
         return s.length == 3 ? s : null;
     }
 
+    /** A running quest counted from a lower start, when a game and its numbers left the server. */
+    static String lower(String q, int wins, int games, int kills) {
+        String[] s = parts(q);
+        if (s == null) return q;
+        int by = switch (s[0]) {
+            case "wins", "w_wins" -> wins;
+            case "w_games" -> games;
+            case "w_kills" -> kills;
+            default -> 0;
+        };
+        return s[0] + ":" + Math.max(0, Long.parseLong(s[1]) - by) + ":" + s[2];
+    }
+
     private static String entry(Def d, long start, boolean done) {
         return d.id() + ":" + start + ":" + (done ? 1 : 0);
     }
@@ -130,6 +140,8 @@ public final class Quests {
             for (int i = 0; i < perDay(d) && i < pool.size(); i++) d.quests.add(entry(pool.get(i), pool.get(i).stat().applyAsLong(d), false));
             changed = true;
         }
+        // a quest of a game that is gone makes room for another one
+        if (d.quests.removeIf(q -> parts(q) == null || !DAILY.containsKey(parts(q)[0]))) changed = true;
         // VIP bought during the day: the extra quest comes at once
         if (d.quests.size() < perDay(d)) {
             java.util.Set<String> have = new java.util.HashSet<>();

@@ -1,4 +1,4 @@
-package eu.theredline.core.ttt;
+package eu.theredline.core;
 
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -6,7 +6,7 @@ import org.bukkit.generator.ChunkGenerator;
 
 import java.util.Random;
 
-/** Generates nothing: the manor is built by code on an empty world. */
+/** Generates nothing: the maps are built by code on an empty world. */
 public final class VoidGenerator extends ChunkGenerator {
     @Override public boolean shouldGenerateNoise() { return false; }
     @Override public boolean shouldGenerateSurface() { return false; }

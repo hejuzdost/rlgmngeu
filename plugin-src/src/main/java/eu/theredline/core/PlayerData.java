@@ -61,11 +61,6 @@ public final class PlayerData {
     public boolean adult;
     public int fishCaught;
     public int cratesOpened;
-    public int tttGames;
-    public int tttWins;
-    public int tttKills;
-    /** Murder Mystery games in a row without being the killer, the detective. */
-    public int tttKillerLuck, tttDetectiveLuck;
     // survival
     public int survMobKills;
     public int survPlayerKills;
@@ -129,9 +124,8 @@ public final class PlayerData {
     /** One ELO for all ranked Duels and how many ranked games were played (the first 10 place you). */
     public int rankedElo = DuelRank.START, rankedGames;
     public int duelRankedWins;
-    public int partyWins;
-    /** Block Party rounds played; the biggest fish ever caught (species id and length in cm). */
-    public int partyRounds, bestFishCm;
+    /** The biggest fish ever caught (species id and length in cm). */
+    public int bestFishCm;
     /** Epoch day of the last free wheel spin (from the casino the server had; kept so old data loads). */
     public long casinoSpinDay = -1;
     /** Minutes played on the whole server (new accounts can't send coins yet: stops alt farming). */

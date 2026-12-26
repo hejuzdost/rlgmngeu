@@ -269,11 +269,9 @@ final class DiscordLogs extends ListenerAdapter implements Listener {
     private void games() {
         RedlineCore pl = bot.plugin;
         watch("BedWars", pl.bedwars());
-        watch("Murder Mystery", pl.ttt());
         watch("Build Battle", pl.buildBattle());
         watch("Pillars", pl.pillars());
         watch("Speed Builders", pl.speedBuilders());
-        watch("Block Party", pl.blockParty());
         watch("Party Games", pl.partyGames());
         watch("Find the Spy", pl.spy());
     }

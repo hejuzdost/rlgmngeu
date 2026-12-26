@@ -9,7 +9,7 @@ import java.util.Map;
 /**
  * The compass menu's own background, drawn into the resource pack (one per language, the names are part of the
  * picture): three big cards with the main games, three small ones (Tower, Spy, quick play) and rows with a label on
- * the left - minigames, worlds and building, the lobby. {@link Menus#game} puts clickable items over it: the cards'
+ * the left - minigames, worlds (two small cards), the lobby. {@link Menus#game} puts clickable items over it: the cards'
  * are invisible, the rows' are the pack's icons.
  */
 final class CompassArt {
@@ -295,17 +295,17 @@ final class CompassArt {
         centred(i, name, x, 54, y + 28, 0xFFFFFFFF);
     }
 
-    /** A small card, one row high: an icon and a name in two lines on a coloured strip. */
-    private static void strip(BufferedImage i, int col, BufferedImage icon, String name, String second, int light, int mid, int dark) {
-        int x = 7 + 54 * col, y = 17 + 36;
+    /** A small card, one row high: an icon and a name in one or two lines on a coloured strip. */
+    private static void strip(BufferedImage i, int slot, int row, BufferedImage icon, String name, String second, int light, int mid, int dark) {
+        int x = 7 + 18 * slot, y = 17 + 18 * row;
         for (int yy = 0; yy < 16; yy++) rect(i, x + 1, y + 1 + yy, 52, 1, mix(mid, dark, yy / 15.0));
         frame(i, x, y, 54, 18, light, dark);
         if (icon != null) for (int yy = 0; yy < 16; yy++) for (int xx = 0; xx < 16; xx++) {
             int c = icon.getRGB(xx, yy);
             if ((c >>> 24) > 127) px(i, x + 2 + xx, y + 1 + yy, c);
         }
-        centred(i, name, x + 18, 35, y + 3, 0xFFFFFFFF);
-        centred(i, second, x + 18, 35, y + 10, 0xFFFFFFFF);
+        centred(i, name, x + 18, 35, second == null ? y + 7 : y + 3, 0xFFFFFFFF);
+        if (second != null) centred(i, second, x + 18, 35, y + 10, 0xFFFFFFFF);
     }
 
     /** A row's name over two slots: a coloured tab pointing at its games. */
@@ -372,24 +372,21 @@ final class CompassArt {
         card(i, 0, bubble(), cs ? "BUBLINA" : "BUBBLES", 0xFFE0A0FF, 0xFF6A2CB8);
         card(i, 1, disasters(), cs ? "KATASTROFY" : "DISASTERS", 0xFFFFA04A, 0xFF9A2414);
         card(i, 2, factory(), "FACTORY", 0xFFFFE07A, 0xFF9A6A10);
-        strip(i, 0, icons.get("tw_tower"), "ROGUELIKE", "TOWER", 0xFFFF9A6A, 0xFF8A2A22, 0xFF3E1016);
-        strip(i, 1, icons.get("g_spy"), "FIND THE", "SPY", 0xFF8AD8F0, 0xFF1E5A78, 0xFF0E2438);
+        strip(i, 0, 2, icons.get("tw_tower"), "ROGUELIKE", "TOWER", 0xFFFF9A6A, 0xFF8A2A22, 0xFF3E1016);
+        strip(i, 3, 2, icons.get("g_spy"), "FIND THE", "SPY", 0xFF8AD8F0, 0xFF1E5A78, 0xFF0E2438);
         BufferedImage play = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
         for (int x = 0; x < 9; x++) for (int y = -5 + (x + 1) / 2; y <= 5 - (x + 1) / 2; y++) {
             px(play, 5 + x, 9 + y, 0xFF0A3A18);
             px(play, 4 + x, 8 + y, y < 0 ? 0xFFFFFFFF : 0xFFD8F6DC);
         }
-        strip(i, 2, play, cs ? "HRAJ" : "PLAY", cs ? "HNED" : "NOW", 0xFFA8F0A0, 0xFF2E9E48, 0xFF125424);
+        strip(i, 6, 2, play, cs ? "HRAJ" : "PLAY", cs ? "HNED" : "NOW", 0xFFA8F0A0, 0xFF2E9E48, 0xFF125424);
 
-        int games = 0xFFE8424E, worlds = 0xFF3CCB5A, build = 0xFFF2A52A, lobby = 0xFF4A9CF0;
+        int games = 0xFFE8424E, worlds = 0xFF3CCB5A, lobby = 0xFF4A9CF0;
         label(i, 0, 3, cs ? "MINIHRY" : "GAMES", games, 0xFF7A1420);
         for (int c = 2; c < 9; c++) slot(i, c, 3, games);
         label(i, 0, 4, cs ? "SVĚTY" : "WORLDS", worlds, 0xFF14602A);
-        slot(i, 2, 4, worlds);
-        slot(i, 3, 4, worlds);
-        label(i, 5, 4, cs ? "STAVĚNÍ" : "BUILDING", build, 0xFF8A4E08);
-        slot(i, 7, 4, build);
-        slot(i, 8, 4, build);
+        strip(i, 2, 4, icons.get("g_survival"), "SURVIVAL", null, 0xFF8AE08A, 0xFF2E7A3A, 0xFF12381C);
+        strip(i, 6, 4, icons.get("g_skyblock"), "SKYBLOCK", null, 0xFF9ADCF8, 0xFF2A6E9A, 0xFF10304A);
         label(i, 0, 5, "LOBBY", lobby, 0xFF164A8A);
         for (int c = 2; c < 9; c++) slot(i, c, 5, lobby);
         return i;

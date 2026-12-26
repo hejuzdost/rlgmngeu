@@ -243,9 +243,9 @@ public final class PartyGames implements Arena {
 
     public String statusLine(Player viewer) {
         return switch (phase) {
-            case IDLE -> Lang.t(viewer, "ttt.status.idle", queue.size(), MIN);
-            case COUNTDOWN -> Lang.t(viewer, "ttt.status.countdown", ticks / 20);
-            default -> Lang.t(viewer, "ttt.status.ingame", playing.size());
+            case IDLE -> Lang.t(viewer, "queue.status.idle", queue.size(), MIN);
+            case COUNTDOWN -> Lang.t(viewer, "queue.status.countdown", ticks / 20);
+            default -> Lang.t(viewer, "queue.status.ingame", playing.size());
         };
     }
 
@@ -273,7 +273,7 @@ public final class PartyGames implements Arena {
         updateQueueBar();
         p.showBossBar(queueBars.get(Lang.of(p)));
         Lang.msg(p, "pg.joined", queue.size(), MAX);
-        if (!open()) Lang.msg(p, "ttt.next");
+        if (!open()) Lang.msg(p, "queue.next");
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);
         plugin.gameLobby().enter(p);
     }
@@ -800,7 +800,7 @@ public final class PartyGames implements Arena {
                 if (queue.size() >= MIN) {
                     phase = Phase.COUNTDOWN;
                     ticks = WAIT * 20;
-                    for (Player p : online(queue)) Lang.msg(p, "ttt.enough", WAIT);
+                    for (Player p : online(queue)) Lang.msg(p, "queue.enough", WAIT);
                 }
             }
             case COUNTDOWN -> {

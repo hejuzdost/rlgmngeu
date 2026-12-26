@@ -58,10 +58,10 @@ public final class LogoBoard {
         // the bands over the two arcades: two banners on each, the arcade's name between them
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!Hub.on()) return;
-            banner("banner-vip", "images/banner_vip.png", Hub.HZ - 6, false);
-            banner("banner-premium", "images/banner_premium.png", Hub.HZ + 12, false);
-            banner("banner-discord", "images/banner_discord.png", Hub.HZ - 6, true);
-            banner("banner-party", "images/banner_party.png", Hub.HZ + 12, true);
+            banner("banner-vip", "images/banner_vip.png", Hub.HZ + HubPlaza.ARCADE_Z - 13, false);
+            banner("banner-premium", "images/banner_premium.png", Hub.HZ + HubPlaza.ARCADE_Z + 5, false);
+            banner("banner-discord", "images/banner_discord.png", Hub.HZ + HubPlaza.ARCADE_Z - 13, true);
+            banner("banner-party", "images/banner_party.png", Hub.HZ + HubPlaza.ARCADE_Z + 5, true);
         }, 90L);
     }
 

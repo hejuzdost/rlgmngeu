@@ -122,7 +122,7 @@ public final class NameTags implements Listener {
         return hidden.contains(target.getUniqueId());
     }
 
-    /** Hide or show a player's name tag above their head (used in TTT). */
+    /** Hide or show a player's name tag above their head (Find the Spy). */
     public void setHidden(Player target, boolean hide) {
         if (hide) hidden.add(target.getUniqueId());
         else hidden.remove(target.getUniqueId());

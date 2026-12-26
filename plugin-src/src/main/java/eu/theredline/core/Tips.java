@@ -21,7 +21,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * The tips are tip.&lt;place&gt;.1, .2 ... in the language files; adding one there is enough.
  */
 public final class Tips implements Listener {
-    private static final String[] ZONES = {"hub", "bw", "ttt", "pl", "bb", "spb", "bp", "pg", "spy", "duels", "survival", "bubble", "skyblock", "tycoon", "tower", "parkour"};
+    private static final String[] ZONES = {"hub", "bw", "pl", "bb", "spb", "pg", "spy", "duels", "survival", "bubble", "skyblock", "tycoon", "tower", "parkour"};
 
     private final RedlineCore plugin;
     private final Map<String, Integer> counts = new HashMap<>();
@@ -53,11 +53,9 @@ public final class Tips implements Listener {
         if (plugin.lobby().isLobby(w)) {
             if (!plugin.gameLobby().inside(p.getLocation())) return "hub";
             if (plugin.bedwars().inQueue(p)) return "bw";
-            if (plugin.ttt().inQueue(p)) return "ttt";
             if (plugin.pillars().inQueue(p)) return "pl";
             if (plugin.buildBattle().inQueue(p)) return "bb";
             if (plugin.speedBuilders().inQueue(p)) return "spb";
-            if (plugin.blockParty().inQueue(p)) return "bp";
             if (plugin.partyGames().inQueue(p)) return "pg";
             if (plugin.spy().inQueue(p)) return "spy";
             return null;

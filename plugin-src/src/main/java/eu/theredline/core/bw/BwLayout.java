@@ -2,7 +2,7 @@ package eu.theredline.core.bw;
 
 import eu.theredline.core.RedlineCore;
 import eu.theredline.core.Schematic;
-import eu.theredline.core.ttt.VoidGenerator;
+import eu.theredline.core.VoidGenerator;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;

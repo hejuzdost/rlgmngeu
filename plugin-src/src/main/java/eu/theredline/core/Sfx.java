@@ -19,7 +19,6 @@ public final class Sfx {
             CHIPS = "casino.chips", CARD = "casino.card", SHUFFLE = "casino.shuffle", ROULETTE = "casino.roulette",
             CRATE = "crate.reveal", CRATE_BIG = "crate.legendary", CLICK = "ui.click", CONFIRM = "ui.confirm", ERROR = "ui.error",
             CASINO_JINGLE = "casino.jingle", CASINO_FANFARE = "casino.fanfare", TYCOON_CASH = "tycoon.cash", START_BEDWARS = "start.bedwars",
-            START_MURDER = "start.murder", DJ_INTRO = "blockparty.dj",
             PK_CHECKPOINT = "parkour.checkpoint", PK_FINISH = "parkour.finish", OPEN = "ui.open", TICK = "ui.tick",
             CRATE_COMMON = "crate.common", CRATE_RARE = "crate.rare", CRATE_EPIC = "crate.epic", CRATE_OPEN = "crate.open", CRATE_PICK = "crate.pick", CRATE_TICK = "crate.tick",
             F_MUSIC = "factory.music", F_HUM = "factory.hum", F_PRESS = "factory.press", F_ALARM = "factory.alarm", F_ZAP = "factory.zap",
@@ -43,8 +42,8 @@ public final class Sfx {
     /** Loudness in the pack (sounds.json); the files are mastered much louder than Minecraft's own sounds. */
     private static final float VOLUME = 0.45f;
     private static final Map<String, Float> LOUDER_THAN_REST = Map.of(
-            VICTORY, 0.3f, JACKPOT, 0.3f, CRATE_BIG, 0.35f, START_MURDER, 0.35f, START_BEDWARS, 0.3f,
-            CASINO_FANFARE, 0.35f, CASINO_JINGLE, 0.35f, TYCOON_CASH, 0.35f, DJ_INTRO, 0.4f);
+            VICTORY, 0.3f, JACKPOT, 0.3f, CRATE_BIG, 0.35f, START_BEDWARS, 0.3f,
+            CASINO_FANFARE, 0.35f, CASINO_JINGLE, 0.35f, TYCOON_CASH, 0.35f);
 
     static {
         // lobby music from the wardrobe (CC0: chiptunes by Aureolus_Omicron, electronic tracks from OpenGameArt), streamed
@@ -63,8 +62,6 @@ public final class Sfx {
         FILES.put("music.moonlight_sonata", List.of("music_moonlight_sonata"));
         FILES.put("music.bass_future", List.of("music_bass_future"));
         FILES.put("music.anti_matter", List.of("music_anti_matter"));
-        // Block Party: every track in parts of 10 s, one a round
-        for (String[] t : BlockParty.TRACKS) for (int k = 1; k <= BlockParty.PARTS; k++) FILES.put("music.bp." + t[0] + "." + k, List.of("bp_" + t[0] + "_" + k));
         FILES.put("music.title_screen", List.of("music_title_screen"));
         FILES.put("music.town", List.of("music_town"));
         FILES.put("music.pavane", List.of("music_pavane"));
@@ -90,8 +87,6 @@ public final class Sfx {
         FILES.put(CASINO_FANFARE, List.of("casino_fanfare"));
         FILES.put(TYCOON_CASH, List.of("tycoon_cash_1", "tycoon_cash_2"));
         FILES.put(START_BEDWARS, List.of("start_bedwars"));
-        FILES.put(START_MURDER, List.of("start_murder"));
-        FILES.put(DJ_INTRO, List.of("blockparty_dj"));
         FILES.put(PK_CHECKPOINT, List.of("pk_checkpoint"));
         FILES.put(PK_FINISH, List.of("pk_finish"));
         FILES.put(OPEN, List.of("ui_open"));
@@ -209,8 +204,7 @@ public final class Sfx {
             if (i++ > 0) sb.append(',');
             sb.append('"').append(e.getKey()).append("\":{\"sounds\":[");
             // speech isn't mastered loud like the effects: it plays as it is
-            // speech isn't mastered loud, and the Block Party music plays under its own slider (Jukebox/Note Blocks)
-            float vol = e.getKey().startsWith("voice.") ? 1f : e.getKey().startsWith("music.bp.") ? 0.7f : LOUDER_THAN_REST.getOrDefault(e.getKey(), VOLUME);
+            float vol = e.getKey().startsWith("voice.") ? 1f : LOUDER_THAN_REST.getOrDefault(e.getKey(), VOLUME);
             for (int k = 0; k < e.getValue().size(); k++)
                 sb.append(k > 0 ? "," : "").append("{\"name\":\"rlgmng:sfx/").append(e.getValue().get(k)).append("\",\"volume\":").append(vol)
                         .append((STREAM.contains(e.getKey()) || e.getKey().startsWith("music.")) ? ",\"stream\":true" : "").append('}');

@@ -138,6 +138,11 @@ public final class Christmas {
         }
         design = y.getInt("design", 1);
         layout = y.getString("layout", "islands");
+        // the plaza is laid again from scratch, snow and trees with it: decorate the new one
+        if (layout.equals("plaza") && y.getInt("plaza-version", 1) != Hub.VERSION) {
+            file.delete();
+            return;
+        }
         for (String line : y.getStringList("blocks")) {
             int i = line.indexOf(' ');
             if (i > 0) original.put(line.substring(0, i), line.substring(i + 1));
@@ -151,6 +156,7 @@ public final class Christmas {
         design = DESIGN;
         layout = Hub.on() ? "plaza" : "islands";
         y.set("layout", layout);
+        y.set("plaza-version", Hub.VERSION);
         List<String> lines = new ArrayList<>();
         original.forEach((k, v) -> lines.add(k + " " + v));
         y.set("blocks", lines);

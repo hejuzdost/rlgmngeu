@@ -1,6 +1,5 @@
 package eu.theredline.core;
 
-import eu.theredline.core.ttt.VoidGenerator;
 import org.bukkit.Bukkit;
 import org.bukkit.Difficulty;
 import org.bukkit.GameMode;

@@ -135,7 +135,7 @@ public final class LobbyTutorial implements Listener {
         stage(l, "tycoon", -4, 2, 110, "factory", false);
         stage(l, "tower", 5, 1, 130, "tower", true);
         // along the arcade of minigames and the one of worlds and building, from bay to bay
-        String[] west = {"bw", "pvp", "ttt", "pillars", "blockparty", "pg"}, east = {"survival", "skyblock", "bb", "spb", "parkour"};
+        String[] west = {"bw", "pvp", "pillars", "pg", "parkour"}, east = {"survival", "skyblock", "bb", "spb"};
         for (int i = 0; i < west.length; i++) face(l, west[i], true, 7, 60, west[i], false, i > 0);
         for (int i = 0; i < east.length; i++) face(l, east[i], false, 7, 60, east[i], false, i > 0);
         // through its last arch to the lake

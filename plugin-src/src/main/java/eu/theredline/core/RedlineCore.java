@@ -1,7 +1,6 @@
 package eu.theredline.core;
 
 import eu.theredline.core.bw.BedWars;
-import eu.theredline.core.ttt.TTT;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
@@ -22,7 +21,6 @@ public final class RedlineCore extends JavaPlugin {
     private Lobby lobby;
     private CosmeticManager cosmetics;
     private Crates crates;
-    private Games<TTT> ttt;
     private Survival survival;
     private ResourcePack pack;
     private NameTags names;
@@ -38,7 +36,6 @@ public final class RedlineCore extends JavaPlugin {
     private Games<eu.theredline.core.spb.SpeedBuilders> speedBuilders;
     private eu.theredline.core.spb.SbBuilds speedBuilds;
     private Duels duels;
-    private Games<BlockParty> blockParty;
     private Games<eu.theredline.core.spy.SpyGame> spy;
     private Games<eu.theredline.core.dis.Disasters> disasters;
     private Games<PartyGames> partyGames;
@@ -120,10 +117,9 @@ public final class RedlineCore extends JavaPlugin {
         BubbleReset bubbleReset = new BubbleReset(this);
         bubbleReset.files();
         getConfig().addDefault("welcome-coins", 100);
-        getConfig().addDefault("ttt.min-players", 3);
-        getConfig().addDefault("ttt.max-players", 12);
-        getConfig().addDefault("ttt.countdown-seconds", 20);
-        getConfig().addDefault("ttt.round-seconds", 300);
+        // the settings of Murder Mystery and where its character stood, gone from the server
+        getConfig().set("ttt", null);
+        getConfig().set("lobby.npc-spots.ttt", null);
         getConfig().addDefault("spy.min-players", 3);
         getConfig().addDefault("spy.max-players", 12);
         getConfig().addDefault("spy.round-seconds", 300);
@@ -138,7 +134,6 @@ public final class RedlineCore extends JavaPlugin {
         cosmetics = new CosmeticManager(this);
         crates = new Crates(this);
         int servers = getConfig().getInt("minigames.servers", 5);
-        ttt = new Games<>(this, "Murder Mystery", servers, id -> new TTT(this, id));
         survival = new Survival(this);
         pack = new ResourcePack(this);
         names = new NameTags(this);
@@ -155,7 +150,6 @@ public final class RedlineCore extends JavaPlugin {
         speedBuilds = new eu.theredline.core.spb.SbBuilds(this);
         speedBuilders = new Games<>(this, "Speed Builders", servers, id -> new eu.theredline.core.spb.SpeedBuilders(this, id));
         duels = new Duels(this);
-        blockParty = new Games<>(this, "Block Party", servers, id -> new BlockParty(this, id));
         disasters = new Games<>(this, "Katastrofy", 1, id -> new eu.theredline.core.dis.Disasters(this, id));
         partyGames = new Games<>(this, "Party Games", servers, id -> new PartyGames(this, id));
         // every copy builds its three towns the first time it opens, so at most two
@@ -276,7 +270,6 @@ public final class RedlineCore extends JavaPlugin {
         crateHolo.start();
         getServer().getPluginManager().registerEvents(new PremiumHint(this), this);
         cosmetics.start();
-        ttt.start();
         survival.start();
         extras.start();
         sspawn.start();
@@ -302,7 +295,6 @@ public final class RedlineCore extends JavaPlugin {
         speedBuilders.start();
         mapEdits.start();
         duels.start();
-        blockParty.start();
         disasters.start();
         partyGames.start();
         spy.start();
@@ -378,7 +370,6 @@ public final class RedlineCore extends JavaPlugin {
         safely("discord", discord, () -> discord.shutdown());
         safely("jumpRun", jumpRun, () -> jumpRun.shutdown());
         safely("tower", tower, () -> tower.shutdown());
-        safely("ttt", ttt, () -> ttt.shutdown());
         safely("bedwars", bedwars, () -> bedwars.shutdown());
         safely("buildBattle", buildBattle, () -> buildBattle.shutdown());
         safely("pillars", pillars, () -> pillars.shutdown());
@@ -505,7 +496,6 @@ public final class RedlineCore extends JavaPlugin {
     public AdminMenu admin() { return admin; }
     public CosmeticManager cosmetics() { return cosmetics; }
     public Crates crates() { return crates; }
-    public Games<TTT> ttt() { return ttt; }
     public Survival survival() { return survival; }
     public ResourcePack pack() { return pack; }
     public NameTags names() { return names; }
@@ -532,14 +522,13 @@ public final class RedlineCore extends JavaPlugin {
 
     /** The minigame server this player is waiting for, or null. */
     public Arena queuedArena(Player p) {
-        for (Games<?> g : java.util.List.of(ttt, bedwars, buildBattle, pillars, speedBuilders, blockParty, partyGames, spy)) {
+        for (Games<?> g : java.util.List.of(bedwars, buildBattle, pillars, speedBuilders, partyGames, spy)) {
             Arena a = g.of(p);
             if (a != null && a.inQueue(p)) return a;
         }
         return null;
     }
     public Duels duels() { return duels; }
-    public Games<BlockParty> blockParty() { return blockParty; }
     public Games<eu.theredline.core.dis.Disasters> disasters() { return disasters; }
     public Games<PartyGames> partyGames() { return partyGames; }
     public Games<eu.theredline.core.spy.SpyGame> spy() { return spy; }
@@ -554,13 +543,11 @@ public final class RedlineCore extends JavaPlugin {
         if (crates.inSession(p)) Lang.msg(p, "crate.wait");
         else if (survival.isSurvival(p.getWorld())) survival.leave(p);
         else if (skyblock.isSkyblock(p.getWorld())) skyblock.leave(p);
-        else if (ttt.isPlaying(p)) ttt.leaveGame(p);
         else if (bedwars.isPlaying(p)) bedwars.leaveGame(p);
         else if (buildBattle.isPlaying(p)) buildBattle.leaveGame(p);
         else if (pillars.isPlaying(p)) pillars.leaveGame(p);
         else if (speedBuilders.isPlaying(p)) speedBuilders.leaveGame(p);
         else if (duels.fighting(p)) duels.forfeit(p);
-        else if (blockParty.isPlaying(p)) blockParty.leaveGame(p);
         else if (disasters.isPlaying(p)) disasters.leaveGame(p);
         else if (partyGames.isPlaying(p)) partyGames.leaveGame(p);
         else if (spy.isPlaying(p)) spy.leaveGame(p);
@@ -573,22 +560,20 @@ public final class RedlineCore extends JavaPlugin {
     }
 
     public boolean busy(Player p) {
-        return disasters.isPlaying(p) || ttt.isPlaying(p) || bedwars.isPlaying(p) || buildBattle.isPlaying(p) || pillars.isPlaying(p) || speedBuilders.isPlaying(p) || duels.fighting(p) || blockParty.isPlaying(p) || partyGames.isPlaying(p) || spy.isPlaying(p) || parkour.inRun(p) || tower.inRun(p) || crates.inSession(p);
+        return disasters.isPlaying(p) || bedwars.isPlaying(p) || buildBattle.isPlaying(p) || pillars.isPlaying(p) || speedBuilders.isPlaying(p) || duels.fighting(p) || partyGames.isPlaying(p) || spy.isPlaying(p) || parkour.inRun(p) || tower.inRun(p) || crates.inSession(p);
     }
 
     public boolean inAnyQueue(Player p) {
-        return ttt.inQueue(p) || bedwars.inQueue(p) || buildBattle.inQueue(p) || pillars.inQueue(p) || speedBuilders.inQueue(p) || duels.inQueue(p) || blockParty.inQueue(p) || partyGames.inQueue(p) || spy.inQueue(p);
+        return bedwars.inQueue(p) || buildBattle.inQueue(p) || pillars.inQueue(p) || speedBuilders.inQueue(p) || duels.inQueue(p) || partyGames.inQueue(p) || spy.inQueue(p);
     }
 
     /** Leave every lobby queue (joining one game leaves the others). */
     public void leaveQueues(Player p) {
-        ttt.leaveQueue(p);
         bedwars.leaveQueue(p);
         buildBattle.leaveQueue(p);
         pillars.leaveQueue(p);
         speedBuilders.leaveQueue(p);
         duels.leaveQueue(p);
-        blockParty.leaveQueue(p);
         partyGames.leaveQueue(p);
         spy.leaveQueue(p);
     }
@@ -904,7 +889,7 @@ public final class RedlineCore extends JavaPlugin {
                     File f = new File(getDataFolder(), args[1]);
                     int ground = args.length > 3 ? Integer.parseInt(args[3]) : 100;
                     org.bukkit.World w = Bukkit.getWorld(args[2]);
-                    if (w == null) w = new org.bukkit.WorldCreator(args[2]).generator(new eu.theredline.core.ttt.VoidGenerator()).generateStructures(false).createWorld();
+                    if (w == null) w = new org.bukkit.WorldCreator(args[2]).generator(new VoidGenerator()).generateStructures(false).createWorld();
                     org.bukkit.World world = w;
                     try {
                         long t = System.currentTimeMillis();
@@ -1107,13 +1092,6 @@ public final class RedlineCore extends JavaPlugin {
                 }
                 return true;
             }
-            case "blockparty" -> {
-                if (sender instanceof Player p) {
-                    if (blockParty.inQueue(p)) blockParty.leaveQueue(p);
-                    else blockParty.join(p);
-                }
-                return true;
-            }
             case "skin" -> {
                 if (sender instanceof Player p) disguise.skinCommand(p, args);
                 return true;
@@ -1130,7 +1108,6 @@ public final class RedlineCore extends JavaPlugin {
                 if (!(sender instanceof Player p) || !Rank.of(p).top()) return noPerm(sender);
                 Arena a = queuedArena(p);
                 if (a != null) a.forceStart(p);
-                else if (blockParty.inQueue(p)) blockParty.forceStart(p);
                 else Lang.msg(p, "start.noqueue");
                 return true;
             }
@@ -1404,21 +1381,6 @@ public final class RedlineCore extends JavaPlugin {
                     if (r.level >= Rank.level(p) || old != null && Rank.of(old.rank).level >= Rank.level(p)) return noPerm(sender);
                 }
                 this.admin.setRank(sender.getName(), target, r);
-                return true;
-            }
-            case "ttt" -> {
-                String sub = args.length > 0 ? args[0].toLowerCase() : "join";
-                boolean mod = !(sender instanceof Player p) || Rank.level(p) >= Rank.MODERATOR;
-                switch (sub) {
-                    case "join" -> { if (sender instanceof Player p) ttt.join(p); }
-                    case "leave" -> {
-                        if (sender instanceof Player p) {
-                            if (ttt.isPlaying(p)) ttt.leaveGame(p);
-                            else ttt.leaveQueue(p);
-                        }
-                    }
-                    default -> Lang.msg(sender, "cmd.ttt.usage");
-                }
                 return true;
             }
             default -> {

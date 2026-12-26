@@ -44,9 +44,9 @@ public final class Motd implements Listener {
     }
 
     private int playing() {
-        return plugin.ttt().playingCount() + plugin.bedwars().playingCount() + plugin.buildBattle().playingCount()
+        return plugin.bedwars().playingCount() + plugin.buildBattle().playingCount()
                 + plugin.pillars().playingCount() + plugin.speedBuilders().playingCount()
-                + plugin.blockParty().playingCount() + plugin.partyGames().playingCount() + plugin.disasters().playingCount() + plugin.spy().playingCount();
+                + plugin.partyGames().playingCount() + plugin.disasters().playingCount() + plugin.spy().playingCount();
     }
 
     /** The second line, always the same, in small capitals. */

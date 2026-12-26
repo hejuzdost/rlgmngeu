@@ -22,7 +22,7 @@ import java.util.Random;
  * around it, one per attraction, plus small decorative islets and clouds. Built once by code (VERSION).
  *
  * Map (x = east, z = south, ground at y=100):
- *   centre (0,0) spawn + logo board north     TTT north (0,-82)       BedWars NE (58,-58)
+ *   centre (0,0) spawn + logo board north     an empty island north (0,-82)       BedWars NE (58,-58)
  *   Mystery Crate east (82,0)                Hall of Fame SE (58,58)  PvP colosseum south (0,82)
  *   fishing pond SW (-58,58)                 Survival/Skyblock west (-82,0)   Casino NW (-58,-58)
  */
@@ -30,7 +30,7 @@ public final class LobbyBuilder {
     public static final int VERSION = 9;
     public static final int Y = 100;
     public static final int RING = 82, DIAG = 58;
-    public static final int[] TTT = {0, -RING}, BW = {DIAG, -DIAG}, CRATE = {RING, 0}, FAME = {DIAG, DIAG},
+    public static final int[] NORTH = {0, -RING}, BW = {DIAG, -DIAG}, CRATE = {RING, 0}, FAME = {DIAG, DIAG},
             ARENA = {0, RING}, POND = {-DIAG, DIAG}, SURV = {-RING, 0}, CASINO = {-DIAG, -DIAG};
     /** Centre z of the PvP colosseum (x = 0). */
     public static final int ARENA_Z = RING;
@@ -42,7 +42,7 @@ public final class LobbyBuilder {
 
     /** Island radius by centre (the bridges arrive at 72 % of it). */
     public static double radius(int[] c) {
-        if (c == TTT || c == POND) return 22;
+        if (c == NORTH || c == POND) return 22;
         if (c == BW || c == CASINO) return 20;
         if (c == CRATE) return 17;
         if (c == FAME) return 25;
@@ -75,13 +75,12 @@ public final class LobbyBuilder {
     static {
         SPOTS.put("selector", new double[]{-2.5, 4.5});
         SPOTS.put("wardrobe", new double[]{3.5, 4.5});
-        SPOTS.put("blockparty", new double[]{-3.5, -8.5});
         SPOTS.put("parkour", new double[]{4.5, -8.5});
         SPOTS.put("pvp", new double[]{3.5, 22.5});
         SPOTS.put("tycoon", new double[]{-5.5, 1.5});
-        for (int[] c : new int[][]{TTT, BW, CASINO}) {
+        for (int[] c : new int[][]{BW, CASINO}) {
             double[] p = plaza(c);
-            SPOTS.put(c == TTT ? "ttt" : c == BW ? "bw" : "casino", new double[]{Math.floor(p[0]) + 0.5, Math.floor(p[1]) + 0.5});
+            SPOTS.put(c == BW ? "bw" : "casino", new double[]{Math.floor(p[0]) + 0.5, Math.floor(p[1]) + 0.5});
         }
         double[] s = plaza(SURV);
         SPOTS.put("survival", new double[]{Math.floor(s[0]) + 0.5, -2.5});
@@ -99,10 +98,8 @@ public final class LobbyBuilder {
             if (c == POND) { tx = POND[0] + 11.5; tz = POND[1] - 8.5; }
             PADS.add(new Pad((int) Math.round(px), (int) Math.round(pz), tx, tz, (String) o[2]));
         }
-        double[] tp = plaza(TTT);
-        PADS.add(new Pad(-12, -13, tp[0], tp[1] + 4, "ttt"));
         PADS.add(new Pad(4, 14, 0.5, ARENA_Z - 26.5, "pvp"));
-        Object[][] back = {{TTT}, {BW}, {FAME}, {CASINO}, {CRATE}, {POND}, {SURV}};
+        Object[][] back = {{BW}, {FAME}, {CASINO}, {CRATE}, {POND}, {SURV}};
         for (Object[] o : back) {
             int[] c = (int[]) o[0];
             double[] u = dir(c), p = plaza(c);
@@ -378,7 +375,7 @@ public final class LobbyBuilder {
     private void link(int[] c, double r) {
         double d = Math.hypot(c[0], c[1]), ux = c[0] / d, uz = c[1] / d;
         bridge(ux * 27, uz * 27, c[0] - ux * (r * 0.72), c[1] - uz * (r * 0.72));
-        if (c != TTT) path(ux * 11, uz * 11, ux * 28, uz * 28, 1);
+        if (c != NORTH) path(ux * 11, uz * 11, ux * 28, uz * 28, 1);
     }
 
     /** A plaza on a satellite island, on the side facing the spawn. */
@@ -400,7 +397,7 @@ public final class LobbyBuilder {
 
     private void build() {
         central();
-        island(TTT[0], TTT[1], 22, Y);
+        island(NORTH[0], NORTH[1], 22, Y);
         island(BW[0], BW[1], 20, Y);
         island(CRATE[0], CRATE[1], 17, Y);
         island(FAME[0], FAME[1], 25, Y);
@@ -418,7 +415,7 @@ public final class LobbyBuilder {
         survivalIsland();
         casinoIsland();
 
-        link(TTT, 22);
+        link(NORTH, 22);
         link(BW, 20);
         link(CRATE, 17);
         link(FAME, 25);
@@ -433,12 +430,12 @@ public final class LobbyBuilder {
         waterfall(0, 0, 337.5);
         waterfall(POND[0], POND[1], 180);
         waterfall(SURV[0], SURV[1], 200);
-        waterfall(TTT[0], TTT[1], 250);
+        waterfall(NORTH[0], NORTH[1], 250);
         waterfall(FAME[0], FAME[1], 20);
         pads();
         spots();
         forest(0, 0, 36, 40);
-        for (int[] c : new int[][]{TTT, BW, CRATE, FAME, POND, SURV, CASINO}) forest(c[0], c[1], 24, 22);
+        for (int[] c : new int[][]{NORTH, BW, CRATE, FAME, POND, SURV, CASINO}) forest(c[0], c[1], 24, 22);
         railings();
         clouds();
     }
@@ -580,7 +577,7 @@ public final class LobbyBuilder {
     }
 
     private void tttIsland() {
-        int[] p = plazaToward(TTT, 7);
+        int[] p = plazaToward(NORTH, 7);
         // a dark little manor behind the plaza
         house(-6, -95, 6, -86, 'S', "deepslate_brick", 2, true);
         lampPost(p[0] - 5, p[1] + 3);

@@ -1,6 +1,6 @@
 package eu.theredline.core.bw;
 
-import eu.theredline.core.ttt.VoidGenerator;
+import eu.theredline.core.VoidGenerator;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRules;
 import org.bukkit.Location;

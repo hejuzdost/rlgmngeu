@@ -28,7 +28,7 @@ import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 
 /**
- * Nothing in the lobby or the TTT arena can be broken, placed, burned or blown up.
+ * Nothing in the lobby or a Find the Spy town can be broken, placed, burned or blown up.
  * Players in creative mode (admins building) are the only exception.
  */
 public final class Protection implements Listener {
@@ -46,7 +46,7 @@ public final class Protection implements Listener {
     }
 
     private boolean protectedWorld(World w) {
-        return plugin.lobby().isLobby(w) || w.getName().startsWith("ttt_") || eu.theredline.core.spy.SpyGame.isWorld(w.getName());
+        return plugin.lobby().isLobby(w) || eu.theredline.core.spy.SpyGame.isWorld(w.getName());
     }
 
     private static boolean builder(Entity e) {
@@ -96,7 +96,7 @@ public final class Protection implements Listener {
         if (protectedWorld(e.getPlayer().getWorld()) && !builder(e.getPlayer()) && !(e.getRightClicked() instanceof Player)) e.setCancelled(true);
     }
 
-    /** Item frames, armor stands, paintings, animals... players are handled by the lobby/TTT code. */
+    /** Item frames, armor stands, paintings, animals... players are handled by the lobby and the games. */
     @EventHandler
     public void onEntityDamage(EntityDamageEvent e) {
         if (e.getEntity() instanceof Player || !protectedWorld(e.getEntity().getWorld())) return;

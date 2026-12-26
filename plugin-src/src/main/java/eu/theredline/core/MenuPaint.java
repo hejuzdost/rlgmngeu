@@ -36,7 +36,7 @@ public final class MenuPaint {
 
     /** The pictures a big card can have: icons of the pack and the drawn ones of {@link MenuArt} (with @). */
     static final String[] ART = {
-            "g_bw", "g_ttt", "g_pillars", "g_bp", "g_pg", "g_parkour", "g_survival", "g_skyblock", "g_bb", "g_spb", "g_fishing", "g_spy", "g_dis", "g_factory", "g_spawn", "tw_tower",
+            "g_bw", "m_knife", "g_pillars", "g_pg", "g_parkour", "g_survival", "g_skyblock", "g_bb", "g_spb", "g_fishing", "g_spy", "g_dis", "g_factory", "g_spawn", "tw_tower",
             "duels_ranked", "duels_unranked", "m_yes", "m_no", "m_crate", "m_relic", "m_shop", "m_trophy", "m_clock", "m_coins", "m_xp", "m_warp", "m_globe", "inv_party", "inv_settings", "inv_help", "inv_skin",
             "lobby_boost", "lobby_quests", "lobby_vip", "lobby_wardrobe", "lobby_daily_ready", "lobby_daily_wait", "gl_vote", "gl_rolepass", "gl_bwshop", "gl_spy", "tw_flag", "restart", "play_again", "lobby_leave",
             "tw_build", "tw_forge", "tw_help", "tw_shard", "tw_shop", "tw_stats", "tw_top", "duels_bot", "duels_stats", "duels_lobby", "m_coin_boost", "m_xp_boost",

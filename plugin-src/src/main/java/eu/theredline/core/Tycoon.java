@@ -1763,7 +1763,7 @@ public final class Tycoon implements Listener {
 
     public void enter(Player p) {
         if (plugin.busy(p) || !plugin.lobby().isLobby(p.getWorld())) {
-            Lang.msg(p, "ttt.lobbyfirst");
+            Lang.msg(p, "queue.lobbyfirst");
             return;
         }
         plugin.leaveQueues(p);

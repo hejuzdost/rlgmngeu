@@ -55,9 +55,9 @@ public final class MapEdits implements Listener {
     /** One map that can be edited: the game's tag, its name, its (first server's) world and icon. */
     public record Entry(String game, String name, String world, Material icon) {}
 
-    public static final String[] GAMES = {"bw", "ttt", "spy", "pl", "bb", "spb", "duels", "bp", "pg", "dis"};
-    public static final Material[] GAME_ICONS = {Material.RED_BED, Material.IRON_SWORD, Material.SPYGLASS, Material.BEDROCK,
-            Material.BRICKS, Material.SEA_LANTERN, Material.DIAMOND_SWORD, Material.MUSIC_DISC_CAT, Material.CAKE, Material.TNT};
+    public static final String[] GAMES = {"bw", "spy", "pl", "bb", "spb", "duels", "pg", "dis"};
+    public static final Material[] GAME_ICONS = {Material.RED_BED, Material.SPYGLASS, Material.BEDROCK,
+            Material.BRICKS, Material.SEA_LANTERN, Material.DIAMOND_SWORD, Material.CAKE, Material.TNT};
     private static final String PREFIX = "edit_";
     /** An empty edit world stays loaded this long (so you can come back), then it is thrown away. */
     private static final long KEEP_EMPTY_MS = 10 * 60_000L;
@@ -71,8 +71,6 @@ public final class MapEdits implements Listener {
         /** BedWars, per team: bed head, bed foot, spawn, generator, shop, upgrades. */
         final List<int[][]> teams = new ArrayList<>();
         final List<int[]> diamonds = new ArrayList<>(), emeralds = new ArrayList<>();
-        /** Murder Mystery: where players start and where gold appears (none = the game picks by itself). */
-        final List<int[]> mmSpawns = new ArrayList<>(), mmGold = new ArrayList<>();
         final List<TextDisplay> markers = new ArrayList<>();
         long emptySince;
 
@@ -95,19 +93,36 @@ public final class MapEdits implements Listener {
         // edit worlds left over from the last run (never loaded at startup)
         File[] old = dimensions().listFiles((d, n) -> n.startsWith(PREFIX));
         if (old != null) for (File f : old) deleteDir(f);
-        // worlds of things taken off the server (the casino): put aside once, before anything loads them
+        // worlds of things taken off the server: put aside once, before anything loads them, with the copies edited by hand
+        boolean forgot = false;
         for (String gone : REMOVED_WORLDS) {
-            File dir = folder(gone);
-            if (!dir.isDirectory()) continue;
-            File to = new File(plugin.getDataFolder(), "removed-worlds/" + gone + "-" + java.time.LocalDate.now());
-            to.getParentFile().mkdirs();
-            if (dir.renameTo(to)) plugin.getLogger().info("The world " + gone + " is gone from the server (kept in " + to.getPath() + ")");
-            else plugin.getLogger().warning("Could not put the removed world " + gone + " aside");
+            putAside(folder(gone), gone);
+            putAside(master(gone), gone + "-master");
+            if (data.contains(gone)) {
+                data.set(gone, null);
+                forgot = true;
+            }
+        }
+        File[] cached = new File(plugin.getDataFolder(), "cache").listFiles((d, n) -> n.startsWith("ttt_"));
+        if (cached != null) for (File f : cached) f.delete();
+        if (forgot) try {
+            data.save(file);
+        } catch (IOException e) {
+            plugin.getLogger().warning("Could not save map-edits.yml: " + e.getMessage());
         }
     }
 
-    /** Worlds of parts the server no longer has; their folders are moved aside on the next start. */
-    private static final String[] REMOVED_WORLDS = {"casino"};
+    private void putAside(File dir, String name) {
+        if (!dir.isDirectory()) return;
+        File to = new File(plugin.getDataFolder(), "removed-worlds/" + name + "-" + java.time.LocalDate.now());
+        to.getParentFile().mkdirs();
+        if (dir.renameTo(to)) plugin.getLogger().info("The world " + name + " is gone from the server (kept in " + to.getPath() + ")");
+        else plugin.getLogger().warning("Could not put the removed world " + name + " aside");
+    }
+
+    /** Worlds of parts the server no longer has (the casino, Murder Mystery, Block Party); their folders are moved aside on the next start. */
+    private static final String[] REMOVED_WORLDS = {"casino", "ttt_cloudtown", "ttt_cloudtown_2", "ttt_dino", "ttt_dino_2", "ttt_excavation", "ttt_excavation_2",
+            "ttt_sakura", "ttt_sakura_2", "blockparty", "blockparty_2", "bp_beach", "bp_beach_2"};
 
     public void start() {
         Bukkit.getScheduler().runTaskTimer(plugin, this::sweep, 20L * 60, 20L * 60);
@@ -210,9 +225,6 @@ public final class MapEdits implements Listener {
                 if (plugin.bedwars() != null && !plugin.bedwars().all().isEmpty())
                     for (BwLayout m : plugin.bedwars().first().maps()) l.add(new Entry(game, m.name, m.world.getName(), m.icon));
             }
-            case "ttt" -> {
-                for (eu.theredline.core.ttt.MmMap.Def d : eu.theredline.core.ttt.MmMap.ALL) l.add(new Entry(game, d.name(), "ttt_" + d.key(), d.icon()));
-            }
             case "pl" -> {
                 eu.theredline.core.pl.Pillars.Theme[] themes = eu.theredline.core.pl.Pillars.Theme.values();
                 Material[] icons = plugin.pillars() != null && !plugin.pillars().all().isEmpty() ? plugin.pillars().first().mapIcons() : new Material[0];
@@ -226,9 +238,6 @@ public final class MapEdits implements Listener {
             case "bb" -> l.add(new Entry(game, eu.theredline.core.bb.BbMap.NAME, eu.theredline.core.bb.BbMap.WORLD, Material.BRICKS));
             case "spb" -> l.add(new Entry(game, "Speed Builders", "spb_isles", Material.SEA_LANTERN));
             case "duels" -> l.add(new Entry(game, "Duels", Duels.WORLD, Material.DIAMOND_SWORD));
-            case "bp" -> {
-                for (BlockParty.Theme t : BlockParty.Theme.values()) l.add(new Entry(game, t.name, t.world, t.icon));
-            }
             case "dis" -> {
                 if (plugin.disasters() == null || plugin.disasters().all().isEmpty()) break;
                 for (String[] d : plugin.disasters().first().editable()) {
@@ -294,12 +303,10 @@ public final class MapEdits implements Listener {
     /** A round (or its countdown, with the cages up) is using this world. */
     private boolean busy(World w) {
         List<Games<? extends Arena>> all = new ArrayList<>();
-        all.add(plugin.ttt());
         all.add(plugin.bedwars());
         all.add(plugin.buildBattle());
         all.add(plugin.pillars());
         all.add(plugin.speedBuilders());
-        all.add(plugin.blockParty());
         all.add(plugin.spy());
         all.add(plugin.partyGames());
         for (Games<? extends Arena> g : all) {
@@ -439,11 +446,6 @@ public final class MapEdits implements Listener {
         p.getInventory().setItem(0, new ItemStack(Material.DEBUG_STICK));
         if (s.entry.game().equals("bw"))
             p.getInventory().setItem(2, Items.tag(Items.make(Material.RED_BED, Lang.t(p, "medit.tool.bw"), Lang.lines(p, "medit.tool.bw.lore")), "medit_bw_teams"));
-        if (s.entry.game().equals("ttt")) {
-            p.getInventory().setItem(2, Items.tag(Items.make(Material.RESPAWN_ANCHOR, Lang.t(p, "medit.mm.spawn"), Lang.lines(p, "medit.mm.spawn.lore", s.mmSpawns.size())), "medit_mm_spawn"));
-            p.getInventory().setItem(3, Items.tag(Items.make(Material.GOLD_INGOT, Lang.t(p, "medit.mm.gold"), Lang.lines(p, "medit.mm.gold.lore", s.mmGold.size())), "medit_mm_gold"));
-            p.getInventory().setItem(4, Items.tag(Items.make(Material.BARRIER, Lang.t(p, "medit.mm.remove"), Lang.lines(p, "medit.mm.remove.lore")), "medit_mm_remove"));
-        }
         if (s.entry.game().equals("duels"))
             p.getInventory().setItem(2, Items.tag(Items.make(Material.DIAMOND_SWORD, Lang.t(p, "medit.tool.duels"), Lang.lines(p, "medit.tool.duels.lore")), "medit_duels"));
         if (s.entry.game().equals("dis") && disId(s.entry).equals("lobby")) {
@@ -483,7 +485,7 @@ public final class MapEdits implements Listener {
             Lang.msg(p, "medit.copyfail", ex.getMessage());
             return null;
         }
-        World w = new WorldCreator(name).generator(new eu.theredline.core.ttt.VoidGenerator()).generateStructures(false).createWorld();
+        World w = new WorldCreator(name).generator(new VoidGenerator()).generateStructures(false).createWorld();
         if (w == null) {
             Lang.msg(p, "world.loadfail");
             return null;
@@ -613,11 +615,6 @@ public final class MapEdits implements Listener {
                 if (p.isOnline()) Lang.msg(p, "medit.savefail", ex.getMessage());
                 return;
             }
-            // Murder Mystery walks the map again for its spots
-            if (e.game().equals("ttt")) {
-                File[] spots = plugin.cache("x").getParentFile().listFiles((d, n) -> n.startsWith(e.world() + "_v") && n.endsWith(".spots"));
-                if (spots != null) for (File f : spots) f.delete();
-            }
             if (p.isOnline()) {
                 Lang.msg(p, "medit.saved", e.name());
                 Sfx.play(p, Sfx.ACHIEVEMENT, 0.7f, 1.4f);
@@ -721,12 +718,6 @@ public final class MapEdits implements Listener {
                     for (int[] d : l.emeralds) s.emeralds.add(d.clone());
                 }
             }
-            case "ttt" -> {
-                ConfigurationSection c = data.getConfigurationSection(w);
-                if (c == null) return;
-                s.mmSpawns.addAll(positions(c.getStringList("mm-spawns")));
-                s.mmGold.addAll(positions(c.getStringList("mm-gold")));
-            }
             default -> {}
         }
     }
@@ -745,10 +736,6 @@ public final class MapEdits implements Listener {
             data.set(w + ".teams", l);
             data.set(w + ".diamonds", s.diamonds.stream().map(MapEdits::pos).toList());
             data.set(w + ".emeralds", s.emeralds.stream().map(MapEdits::pos).toList());
-        }
-        if (s.entry.game().equals("ttt")) {
-            data.set(w + ".mm-spawns", s.mmSpawns.isEmpty() ? null : s.mmSpawns.stream().map(MapEdits::pos).toList());
-            data.set(w + ".mm-gold", s.mmGold.isEmpty() ? null : s.mmGold.stream().map(MapEdits::pos).toList());
         }
         data.options().setHeader(List.of("Minigame maps edited in /admin - Minigame editing. The blocks are in map-masters/<world>;",
                 "teams: BedWars per team 'bedHead bedFoot spawn generator shop upgrades'; diamonds/emeralds: generators."));
@@ -778,10 +765,6 @@ public final class MapEdits implements Listener {
                 for (int[] d : s.diamonds) label(s, d, 1.5, "<aqua><bold>" + Lang.t(Lang.Language.CS, "medit.bw.diamond"));
                 for (int[] d : s.emeralds) label(s, d, 1.5, "<green><bold>" + Lang.t(Lang.Language.CS, "medit.bw.emerald"));
             }
-            case "ttt" -> {
-                for (int i = 0; i < s.mmSpawns.size(); i++) label(s, s.mmSpawns.get(i), 2.2, "<green><bold>SPAWN " + (i + 1));
-                for (int[] g : s.mmGold) label(s, g, 1.0, "<gold><bold>GOLD");
-            }
             default -> {}
         }
     }
@@ -808,10 +791,6 @@ public final class MapEdits implements Listener {
         e.setCancelled(true);
         Session s = sessions.get(p.getWorld().getName());
         if (s == null) return;
-        if (tag.startsWith("medit_mm_")) {
-            mmTool(p, s, tag.substring(9));
-            return;
-        }
         if (tag.startsWith("medit_dis_")) {
             String what = tag.substring(10);
             plugin.disasters().first().editorSpot(what, p.getLocation());
@@ -824,51 +803,6 @@ public final class MapEdits implements Listener {
             case "medit_duels" -> plugin.duels().editMenu(p, () -> editMenu(p, s));
             default -> editMenu(p, s);
         }
-    }
-
-    /** Murder Mystery: a spawn or a gold spot where the player stands, or away with the nearest one. */
-    private void mmTool(Player p, Session s, String what) {
-        switch (what) {
-            case "spawn" -> {
-                s.mmSpawns.add(here(p));
-                Lang.msg(p, "medit.mm.added.spawn", s.mmSpawns.size());
-            }
-            case "gold" -> {
-                s.mmGold.add(here(p));
-                Lang.msg(p, "medit.mm.added.gold", s.mmGold.size());
-            }
-            default -> {
-                int[] h = here(p);
-                List<int[]> best = null;
-                int index = -1;
-                double bestD = 4 * 4;
-                for (List<int[]> l : List.of(s.mmSpawns, s.mmGold))
-                    for (int i = 0; i < l.size(); i++) {
-                        int[] g = l.get(i);
-                        double d = Math.pow(g[0] - h[0], 2) + Math.pow(g[1] - h[1], 2) + Math.pow(g[2] - h[2], 2);
-                        if (d <= bestD) {
-                            bestD = d;
-                            best = l;
-                            index = i;
-                        }
-                    }
-                if (best == null) {
-                    Lang.msg(p, "medit.mm.none");
-                    return;
-                }
-                best.remove(index);
-                Lang.msg(p, "medit.mm.removed");
-            }
-        }
-        markers(s);
-        tools(p, s);
-        Sfx.play(p, Sfx.CLICK, 0.7f, 1.3f);
-    }
-
-    /** The hand-set Murder Mystery spots of a map ("spawns" or "gold"; empty = none set). */
-    public List<int[]> mmSpots(String world, String kind) {
-        ConfigurationSection c = data.getConfigurationSection(world.replaceFirst("_\\d+$", ""));
-        return c == null ? List.of() : positions(c.getStringList(kind.equals("gold") ? "mm-gold" : "mm-spawns"));
     }
 
     /** The menu on the nether star: save, leave, and the game's own tools. */
@@ -927,35 +861,6 @@ public final class MapEdits implements Listener {
                 removeNearestGen(p, s);
             });
         }
-        if (e.game().equals("ttt")) {
-            m.set(30, Items.make(Material.RESPAWN_ANCHOR, Lang.t(p, "medit.mm.clear.spawn"), Lang.lines(p, "medit.mm.clear.lore", s.mmSpawns.size())), ev -> confirm(p, s, () -> {
-                s.mmSpawns.clear();
-                markers(s);
-                tools(p, s);
-                Lang.msg(p, "medit.mm.cleared");
-            }));
-            Runnable load = () -> {
-                List<int[]> auto = plugin.ttt().first().autoSpawns(s.entry.world(), 16);
-                if (auto.isEmpty()) {
-                    Lang.msg(p, "medit.mm.import.none");
-                    return;
-                }
-                s.mmSpawns.clear();
-                s.mmSpawns.addAll(auto);
-                markers(s);
-                tools(p, s);
-                p.closeInventory();
-                Lang.msg(p, "medit.mm.import.done", auto.size());
-            };
-            m.set(31, Items.glow(Items.make(Material.ENDER_EYE, Lang.t(p, "medit.mm.import"), Lang.lines(p, "medit.mm.import.lore"))),
-                    ev -> { if (s.mmSpawns.isEmpty()) load.run(); else confirm(p, s, load); });
-            m.set(32, Items.make(Material.GOLD_INGOT, Lang.t(p, "medit.mm.clear.gold"), Lang.lines(p, "medit.mm.clear.lore", s.mmGold.size())), ev -> confirm(p, s, () -> {
-                s.mmGold.clear();
-                markers(s);
-                tools(p, s);
-                Lang.msg(p, "medit.mm.cleared");
-            }));
-        }
         if (e.game().equals("spb"))
             m.set(31, Items.make(Material.SEA_LANTERN, "<aqua><bold>Speed Builders <gray>- " + Lang.t(p, "medit.spb.builds"), Lang.lines(p, "admin.edit.spb.lore", plugin.speedBuilds().all().size())), ev -> {
                 p.closeInventory();
@@ -975,7 +880,7 @@ public final class MapEdits implements Listener {
     /** Whether the game has its own tools here besides blocks. */
     private static boolean hasGameTools(Entry e) {
         return switch (e.game()) {
-            case "bw", "ttt", "spb", "duels" -> true;
+            case "bw", "spb", "duels" -> true;
             case "dis" -> disId(e).equals("lobby");
             default -> false;
         };

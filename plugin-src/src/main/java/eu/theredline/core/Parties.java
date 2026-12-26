@@ -160,9 +160,9 @@ public final class Parties implements Listener {
     /** Where one can send the party: id, icon, name (minigames by their queue, worlds by entering them). */
     private static final Object[][] WARPS = {
             {"bw", Material.RED_BED, "<yellow><bold>BedWars"}, 
-            {"ttt", Material.IRON_SWORD, "<red><bold>Murder Mystery"}, {"pg", Material.FIREWORK_ROCKET, "<gradient:#ff5fd2:#ffd36a><bold>Party Games"},
+            {"pg", Material.FIREWORK_ROCKET, "<gradient:#ff5fd2:#ffd36a><bold>Party Games"},
             {"pl", Material.BEDROCK, "<light_purple><bold>Pillars"},
-            {"bp", Material.MUSIC_DISC_CAT, "<light_purple><bold>Block Party"}, {"spb", Material.SEA_LANTERN, "<aqua><bold>Speed Builders"},
+            {"spb", Material.SEA_LANTERN, "<aqua><bold>Speed Builders"},
             {"bb", Material.BRICKS, "<light_purple><bold>Build Battle"}, {"spy", Material.SPYGLASS, "<aqua><bold>Find the Spy"}, {"duels", Material.DIAMOND_SWORD, "<red><bold>Duels"},
             {"survival", Material.GRASS_BLOCK, "<green><bold>Survival"}, {"bubble", Material.HEART_OF_THE_SEA, "<light_purple><bold>Bublina Survival"}, {"skyblock", Material.OAK_SAPLING, "<aqua><bold>Skyblock"},
             {"tycoon", Material.DROPPER, "<red><bold>Redline Factory"},
@@ -171,10 +171,8 @@ public final class Parties implements Listener {
     private static String alias(String s) {
         return switch (s.toLowerCase()) {
             case "bedwars" -> "bw";
-            case "mm", "murder", "murdermystery" -> "ttt";
             case "partygames", "party" -> "pg";
             case "pillars" -> "pl";
-            case "blockparty" -> "bp";
             case "speedbuilders" -> "spb";
             case "buildbattle" -> "bb";
             case "findthespy", "fts", "spion" -> "spy";
@@ -190,10 +188,8 @@ public final class Parties implements Listener {
     private Games<? extends Arena> games(String id) {
         return switch (id) {
             case "bw" -> plugin.bedwars();
-            case "ttt" -> plugin.ttt();
             case "pg" -> plugin.partyGames();
             case "pl" -> plugin.pillars();
-            case "bp" -> plugin.blockParty();
             case "spb" -> plugin.speedBuilders();
             case "bb" -> plugin.buildBattle();
             case "spy" -> plugin.spy();
@@ -296,8 +292,8 @@ public final class Parties implements Listener {
 
     private void warpMenu(Player p) {
         Menu m = Menu.look(p, MenuLook.PARTY_WARP, Lang.t(p, "party.warp.title")).icons();
-        // nine games, four worlds and the lobby, as WARPS has them
-        int[] slots = {11, 12, 13, 14, 15, 16, 17, 18, 19, 23, 24, 25, 26, 29};
+        // seven games, four worlds and the lobby, as WARPS has them
+        int[] slots = {11, 12, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24};
         for (int i = 0; i < WARPS.length && i < slots.length; i++) {
             String id = (String) WARPS[i][0];
             m.chip(slots[i], id.equals("lobby") ? 3 : 1, Items.make((Material) WARPS[i][1], id.equals("bubble") ? Lang.t(p, "server.bubble.name") : (String) WARPS[i][2], Lang.lines(p, "party.warp.lore")), e -> {

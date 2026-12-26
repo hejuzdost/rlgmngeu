@@ -1,6 +1,5 @@
 package eu.theredline.core;
 
-import eu.theredline.core.ttt.VoidGenerator;
 import org.bukkit.Difficulty;
 import org.bukkit.GameRules;
 import org.bukkit.NamespacedKey;

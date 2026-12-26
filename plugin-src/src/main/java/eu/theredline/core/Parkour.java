@@ -276,7 +276,7 @@ public final class Parkour implements Listener {
             return;
         }
         if (!plugin.lobby().isLobby(p.getWorld()) && !p.getWorld().equals(world)) {
-            Lang.msg(p, "ttt.lobbyfirst");
+            Lang.msg(p, "queue.lobbyfirst");
             return;
         }
         plugin.leaveQueues(p);

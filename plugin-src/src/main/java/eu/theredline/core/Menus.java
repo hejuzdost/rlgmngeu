@@ -120,7 +120,7 @@ public final class Menus {
     // ---------------------------------------------------------------- game menu
 
     /** The minigames people wait for in a queue, as {@link Spectate} calls them. */
-    private static final String[] QUEUED = {"bw", "ttt", "pl", "bp", "pg", "spb", "bb", "spy"};
+    private static final String[] QUEUED = {"bw", "pl", "pg", "spb", "bb", "spy"};
     private static final org.bukkit.NamespacedKey BLANK = new org.bukkit.NamespacedKey("rlgmng", "blank");
     /** How often an open compass shows who waits where again. */
     private static final long REFRESH = 40;
@@ -128,7 +128,7 @@ public final class Menus {
     /**
      * The compass: where to go, laid out like the lobby itself. Three big cards with the main games (their picture is
      * the menu's background, see {@link CompassArt}), under them Roguelike Tower, Find the Spy and "play now", then the
-     * minigames, the worlds and building, and the lobby. Left click plays, right click watches a running round; a game
+     * minigames, the worlds and the lobby. Left click plays, right click watches a running round; a game
      * somebody waits for shines and shows how many. It keeps itself up to date while it is open.
      */
     public static void game(Player p) {
@@ -177,19 +177,16 @@ public final class Menus {
         label(p, m, drawn, 27, "menu.sec.games");
         m.set(29, minigame(p, "bw", Material.RED_BED, "<yellow><bold>BedWars", Lang.lines(p, "menu.bedwars.lore", pl.bedwars().statusLine(p))), e -> pick(p, "bw", e.isRightClick()));
         m.set(30, Items.make(Material.DIAMOND_SWORD, "<red><bold>Duels", Lang.lines(p, "menu.duels.lore", pl.duels().statusLine(p))), e -> { p.closeInventory(); pl.duels().toggle(p); });
-        m.set(31, minigame(p, "ttt", Material.IRON_SWORD, Lang.t(p, "menu.ttt.name"), Lang.lines(p, "menu.ttt.lore", pl.ttt().statusLine(p))), e -> pick(p, "ttt", e.isRightClick()));
-        m.set(32, minigame(p, "pl", Material.BEDROCK, "<light_purple><bold>Pillars", Lang.lines(p, "menu.pillars.lore", pl.pillars().statusLine(p))), e -> pick(p, "pl", e.isRightClick()));
-        m.set(33, minigame(p, "bp", Material.MUSIC_DISC_CAT, "<gradient:#ff5fd2:#5fd2ff><bold>Block Party", Lang.lines(p, "menu.blockparty.lore", pl.blockParty().statusLine(p))), e -> pick(p, "bp", e.isRightClick()));
-        m.set(34, minigame(p, "pg", Material.FIREWORK_ROCKET, "<gradient:#ff5fd2:#ffd36a><bold>Party Games", Lang.lines(p, "menu.pg.lore", pl.partyGames().statusLine(p))), e -> pick(p, "pg", e.isRightClick()));
-        m.set(35, Items.make(Material.LEATHER_BOOTS, "<green><bold>Parkour", Lang.lines(p, "menu.parkour.lore")), e -> pl.parkour().menu(p));
+        m.set(31, minigame(p, "pl", Material.BEDROCK, "<light_purple><bold>Pillars", Lang.lines(p, "menu.pillars.lore", pl.pillars().statusLine(p))), e -> pick(p, "pl", e.isRightClick()));
+        m.set(32, minigame(p, "pg", Material.FIREWORK_ROCKET, "<gradient:#ff5fd2:#ffd36a><bold>Party Games", Lang.lines(p, "menu.pg.lore", pl.partyGames().statusLine(p))), e -> pick(p, "pg", e.isRightClick()));
+        m.set(33, Items.make(Material.LEATHER_BOOTS, "<green><bold>Parkour", Lang.lines(p, "menu.parkour.lore")), e -> pl.parkour().menu(p));
+        m.set(34, minigame(p, "bb", Material.BRICKS, "<light_purple><bold>Build Battle", Lang.lines(p, "menu.bb.lore", pl.buildBattle().statusLine(p))), e -> pick(p, "bb", e.isRightClick()));
+        m.set(35, minigame(p, "spb", Material.SEA_LANTERN, "<aqua><bold>Speed Builders", Lang.lines(p, "menu.spb.lore", pl.speedBuilders().statusLine(p))), e -> pick(p, "spb", e.isRightClick()));
 
-        // the worlds, and the two building games
+        // the worlds: a card for each, a slot between them
         label(p, m, drawn, 36, "menu.sec.worlds");
-        m.set(38, Items.make(Material.GRASS_BLOCK, Lang.t(p, "menu.survival.name"), Lang.lines(p, "menu.survival.lore")), e -> { p.closeInventory(); pl.survival().enter(p); });
-        m.set(39, Items.make(Material.OAK_SAPLING, Lang.t(p, "menu.skyblock.name"), Lang.lines(p, "menu.skyblock.lore")), e -> { p.closeInventory(); pl.skyblock().enter(p); });
-        label(p, m, drawn, 41, "menu.sec.build");
-        m.set(43, minigame(p, "bb", Material.BRICKS, "<light_purple><bold>Build Battle", Lang.lines(p, "menu.bb.lore", pl.buildBattle().statusLine(p))), e -> pick(p, "bb", e.isRightClick()));
-        m.set(44, minigame(p, "spb", Material.SEA_LANTERN, "<aqua><bold>Speed Builders", Lang.lines(p, "menu.spb.lore", pl.speedBuilders().statusLine(p))), e -> pick(p, "spb", e.isRightClick()));
+        card(m, drawn, 38, 1, Items.make(Material.GRASS_BLOCK, Lang.t(p, "menu.survival.name"), Lang.lines(p, "menu.survival.lore")), e -> { p.closeInventory(); pl.survival().enter(p); });
+        card(m, drawn, 42, 1, Items.make(Material.OAK_SAPLING, Lang.t(p, "menu.skyblock.name"), Lang.lines(p, "menu.skyblock.lore")), e -> { p.closeInventory(); pl.skyblock().enter(p); });
 
         // places in the lobby and what to spend coins on
         label(p, m, drawn, 45, "menu.sec.lobby");
@@ -237,7 +234,7 @@ public final class Menus {
         int waiting = Spectate.waiting(key);
         boolean queued = Spectate.queued(p, key);
         if (waiting > 0 && !queued) lore.add(lore.size() - 1, Lang.t(p, "menu.waiting", waiting));
-        lore.add(Lang.t(p, queued ? "menu.ttt.leave" : "menu.play"));
+        lore.add(Lang.t(p, queued ? "menu.queue.leave" : "menu.play"));
         if (!queued && Spectate.running(key)) lore.add(Lang.t(p, "menu.watch"));
         ItemStack it = Items.make(icon, name, lore);
         if (waiting <= 0 && !queued) return it;
@@ -277,7 +274,7 @@ public final class Menus {
         var inv = p.getInventory();
         ItemStack head = Items.make(Material.PLAYER_HEAD, "<white><bold>" + p.getName(), Lang.lines(p, "menu.profile.lore",
                 Rank.of(p).display(p), Text.fmt(d.coins), d.fishCaught, d.owned.size(), Cosmetics.collectible().size(),
-                Levels.label(d), d.tttWins + d.bwWins + d.bbWins + d.plWins + d.duelWins + d.partyWins + d.pgWins));
+                Levels.label(d), d.bwWins + d.bbWins + d.plWins + d.duelWins + d.pgWins));
         SkullMeta sm = (SkullMeta) head.getItemMeta();
         Heads.owner(sm, p);
         head.setItemMeta(sm);
@@ -352,21 +349,13 @@ public final class Menus {
 
     // ---------------------------------------------------------------- map & server pickers
 
-    /** Murder Mystery has one mode: join straight away (the map is voted in the game lobby). */
-    public static void tttMaps(Player p) {
-        RedlineCore pl = RedlineCore.get();
-        p.closeInventory();
-        if (pl.ttt().inQueue(p)) pl.ttt().leaveQueue(p);
-        else pl.ttt().join(p);
-    }
-
     /** One mode button: players waiting for it, a click joins (or leaves) it. */
     private static ItemStack modeItem(Player p, Material icon, String name, String loreKey, int waiting, boolean mine, Object... args) {
         List<String> lore = new ArrayList<>(Lang.lines(p, loreKey, args));
         lore.add("");
         lore.add(Lang.t(p, "mode.waiting", waiting));
         lore.add(Lang.t(p, "mode.vote"));
-        lore.add(Lang.t(p, mine ? "menu.ttt.leave" : "menu.ttt.join"));
+        lore.add(Lang.t(p, mine ? "menu.queue.leave" : "menu.queue.join"));
         ItemStack it = Items.make(icon, name, lore);
         return mine ? Items.glow(it) : it;
     }
@@ -574,7 +563,7 @@ public final class Menus {
     /** Puts the choice on: only the worn pieces when {@code items} is false (a gadget needs the hotbar redone too). */
     private static void refreshWorn(Player p, boolean items) {
         RedlineCore pl = RedlineCore.get();
-        boolean lobby = pl.lobby().isLobby(p.getWorld()) && !pl.ttt().isPlaying(p) && !pl.crates().inSession(p);
+        boolean lobby = pl.lobby().isLobby(p.getWorld()) && !pl.crates().inSession(p);
         if (lobby && items) pl.lobby().giveLobbyItems(p);
         else if (lobby || pl.duels().isWorld(p.getWorld()) && !pl.duels().fighting(p)) pl.cosmetics().applyAll(p);
         // the client sometimes keeps a stale armour slot: send the inventory again next tick

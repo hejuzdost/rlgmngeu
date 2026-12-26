@@ -260,9 +260,9 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
 
     public String statusLine(Player viewer) {
         return switch (phase) {
-            case IDLE -> Lang.t(viewer, "ttt.status.idle", queue.size(), min());
-            case COUNTDOWN -> Lang.t(viewer, "ttt.status.countdown", countdown);
-            case PLAYING, ENDING -> Lang.t(viewer, "ttt.status.ingame", alive.size());
+            case IDLE -> Lang.t(viewer, "queue.status.idle", queue.size(), min());
+            case COUNTDOWN -> Lang.t(viewer, "queue.status.countdown", countdown);
+            case PLAYING, ENDING -> Lang.t(viewer, "queue.status.ingame", alive.size());
         };
     }
 
@@ -301,23 +301,21 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
     public void join(Player p) {
         if (plugin.busy(p)) return;
         plugin.duels().leaveQueue(p);
-        plugin.blockParty().leaveQueue(p);
         plugin.buildBattle().leaveQueue(p);
         plugin.pillars().leaveQueue(p);
         plugin.speedBuilders().leaveQueue(p);
         plugin.partyGames().leaveQueue(p);
         plugin.spy().leaveQueue(p);
         if (!plugin.lobby().isLobby(p.getWorld())) {
-            Lang.msg(p, "ttt.lobbyfirst");
+            Lang.msg(p, "queue.lobbyfirst");
             return;
         }
         if (!queue.add(p.getUniqueId())) {
             Lang.msg(p, "bw.already");
             return;
         }
-        if (plugin.ttt().inQueue(p)) plugin.ttt().leaveQueue(p);
         Lang.msg(p, "bw.joined", queue.size(), max());
-        if (phase == Phase.PLAYING || phase == Phase.ENDING) Lang.msg(p, "ttt.next");
+        if (phase == Phase.PLAYING || phase == Phase.ENDING) Lang.msg(p, "queue.next");
         p.showBossBar(queueBars.get(Lang.of(p)));
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);
         plugin.gameLobby().enter(p);
@@ -371,13 +369,13 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
     }
 
     public void forceStart(CommandSender s) {
-        if (phase == Phase.PLAYING || phase == Phase.ENDING) { Lang.msg(s, "ttt.err.running"); return; }
+        if (phase == Phase.PLAYING || phase == Phase.ENDING) { Lang.msg(s, "queue.err.running"); return; }
         if (queue.isEmpty()) { Lang.msg(s, "bw.err.empty"); return; }
         startGame();
     }
 
     public void forceStop(CommandSender s) {
-        if (phase != Phase.PLAYING) { Lang.msg(s, "ttt.err.norun"); return; }
+        if (phase != Phase.PLAYING) { Lang.msg(s, "queue.err.norun"); return; }
         endGame(null);
     }
 
@@ -402,13 +400,13 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
                 if (queue.size() >= min()) {
                     phase = Phase.COUNTDOWN;
                     countdown = WAIT;
-                    for (Player p : queued()) Lang.msg(p, "ttt.enough", countdown);
+                    for (Player p : queued()) Lang.msg(p, "queue.enough", countdown);
                 }
             }
             case COUNTDOWN -> {
                 if (queue.size() < min()) {
                     phase = Phase.IDLE;
-                    for (Player p : queued()) Lang.msg(p, "ttt.notenough");
+                    for (Player p : queued()) Lang.msg(p, "queue.notenough");
                 } else {
                     if (queue.size() >= max() && countdown > 10) {
                         countdown = 10;
@@ -884,7 +882,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         lastHit.remove(p.getUniqueId());
         if (fin) {
             alive.remove(p.getUniqueId());
-            p.showTitle(Title.title(Text.mm(Lang.t(p, "bw.eliminated")), Text.mm(Lang.t(p, "ttt.spectating")),
+            p.showTitle(Title.title(Text.mm(Lang.t(p, "bw.eliminated")), Text.mm(Lang.t(p, "queue.spectating")),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(800))));
             checkWin();
         } else {

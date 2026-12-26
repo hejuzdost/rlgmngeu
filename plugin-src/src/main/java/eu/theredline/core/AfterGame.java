@@ -61,10 +61,8 @@ public final class AfterGame implements Listener {
     /** The game this player is playing (and can be knocked out of), or null. */
     private String gameOf(Player p) {
         if (plugin.bedwars().isPlaying(p)) return "bw";
-        if (plugin.ttt().isPlaying(p)) return "ttt";
         if (plugin.pillars().isPlaying(p)) return "pl";
         if (plugin.speedBuilders().isPlaying(p)) return "spb";
-        if (plugin.blockParty().isPlaying(p)) return "bp";
         if (plugin.partyGames().isPlaying(p)) return "pg";
         if (plugin.spy().isPlaying(p)) return "spy";
         return null;
@@ -108,10 +106,8 @@ public final class AfterGame implements Listener {
     private Games<?> games(String key) {
         return switch (key) {
             case "bw" -> plugin.bedwars();
-            case "ttt" -> plugin.ttt();
             case "pl" -> plugin.pillars();
             case "spb" -> plugin.speedBuilders();
-            case "bp" -> plugin.blockParty();
             case "pg" -> plugin.partyGames();
             case "spy" -> plugin.spy();
             default -> null;

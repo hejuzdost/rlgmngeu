@@ -106,7 +106,7 @@ public final class Disguise implements Listener {
         showTags();
     }
 
-    /** The tag is seen by whoever sees the player (not by the player, not when names are hidden, e.g. in TTT). */
+    /** The tag is seen by whoever sees the player (not by the player, not when names are hidden, e.g. in Find the Spy). */
     private void showTags() {
         tags.forEach((id, td) -> {
             Player p = Bukkit.getPlayer(id);

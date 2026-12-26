@@ -214,8 +214,8 @@ public final class SpyGame implements Arena {
 
     public String statusLine(Player viewer) {
         return switch (phase) {
-            case IDLE -> Lang.t(viewer, "ttt.status.idle", queue.size(), min());
-            case COUNTDOWN -> Lang.t(viewer, "ttt.status.countdown", countdown);
+            case IDLE -> Lang.t(viewer, "queue.status.idle", queue.size(), min());
+            case COUNTDOWN -> Lang.t(viewer, "queue.status.countdown", countdown);
             default -> Lang.t(viewer, "spy.status.ingame", spies.size());
         };
     }
@@ -237,14 +237,14 @@ public final class SpyGame implements Arena {
         }
         if (plugin.busy(p)) return;
         if (!plugin.lobby().isLobby(p.getWorld())) {
-            Lang.msg(p, "ttt.lobbyfirst");
+            Lang.msg(p, "queue.lobbyfirst");
             return;
         }
         plugin.leaveQueues(p);
         queue.add(p.getUniqueId());
         Lang.msg(p, "spy.joined", queue.size(), max());
         Lang.msg(p, "spy.wish.hint");
-        if (!open()) Lang.msg(p, "ttt.next");
+        if (!open()) Lang.msg(p, "queue.next");
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);
         p.showBossBar(queueBars.get(Lang.of(p)));
         plugin.gameLobby().enter(p);
@@ -313,7 +313,7 @@ public final class SpyGame implements Arena {
 
     public void forceStart(CommandSender s) {
         if (!open()) {
-            Lang.msg(s, "ttt.err.running");
+            Lang.msg(s, "queue.err.running");
             return;
         }
         if (queue.size() < 2) {
@@ -325,7 +325,7 @@ public final class SpyGame implements Arena {
 
     public void forceStop(CommandSender s) {
         if (phase != Phase.PLAYING && phase != Phase.HIDE) {
-            Lang.msg(s, "ttt.err.norun");
+            Lang.msg(s, "queue.err.norun");
             return;
         }
         endGame(false, "spy.reason.admin");
@@ -374,13 +374,13 @@ public final class SpyGame implements Arena {
                 if (queue.size() >= min()) {
                     phase = Phase.COUNTDOWN;
                     countdown = WAIT;
-                    for (Player p : queued()) Lang.msg(p, "ttt.enough", countdown);
+                    for (Player p : queued()) Lang.msg(p, "queue.enough", countdown);
                 }
             }
             case COUNTDOWN -> {
                 if (queue.size() < min()) {
                     phase = Phase.IDLE;
-                    for (Player p : queued()) Lang.msg(p, "ttt.notenough");
+                    for (Player p : queued()) Lang.msg(p, "queue.notenough");
                 } else {
                     if (queue.size() >= max() && countdown > 10) {
                         countdown = 10;
@@ -1963,7 +1963,7 @@ public final class SpyGame implements Arena {
         p.getInventory().setArmorContents(null);
         if (p.isOnline()) {
             plugin.lobby().sendToLobby(p, true);
-            Lang.msg(p, "ttt.leftround");
+            Lang.msg(p, "queue.leftround");
         }
         if (phase == Phase.HIDE || phase == Phase.PLAYING) for (Player o : online()) Lang.msg(o, "spy.left.other", eu.theredline.core.Disguise.shown(p));
         plugin.gameLobby().refreshVisibility();

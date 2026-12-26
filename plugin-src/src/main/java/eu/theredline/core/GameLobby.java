@@ -42,32 +42,30 @@ public final class GameLobby implements Listener {
     public static final int VERSION = 4;
     private static final int CX = -1000, CZ = 0, Y = LobbyBuilder.Y, R = 26;
     private final RedlineCore plugin;
-    /** Which "server" each player is on: lobby, ttt, bw, survival... (read by the async chat thread). */
+    /** Which "server" each player is on: lobby, bw, survival... (read by the async chat thread). */
     private final Map<UUID, String> zones = new ConcurrentHashMap<>();
     /**
      * The zone split per server: every BedWars / Pillars / ... server (arena) on its own, in the game lobby
      * too (by the server you wait for). Chat, tab, visibility and join/quit/death messages go by this.
      */
     private final Map<UUID, String> rooms = new ConcurrentHashMap<>();
-    private static final java.util.Set<String> GAMES = java.util.Set.of("ttt", "bw", "bb", "pl", "spb", "bp", "pg", "dis", "spy");
+    private static final java.util.Set<String> GAMES = java.util.Set.of("bw", "bb", "pl", "spb", "pg", "dis", "spy");
     private final Map<Language, TextDisplay> holos = new EnumMap<>(Language.class);
 
     /**
      * Helpers on the five stone stands of the stage (x, y, z of the slab top, relative to CX/CZ).
-     * The middle stand holds the game's own helper (bw/ttt share it, each seen only by that game's queue),
+     * The middle stand holds the game's own helper (the games share it, each seen only by that game's queue),
      * with "back to lobby" on its left and the map vote on its right for everyone waiting.
      */
     private record Helper(String kind, double dx, double dz, String skin, org.bukkit.Material hand) {}
     private static final Helper[] HELPERS = {
             new Helper("back", -2, -20, "guide", org.bukkit.Material.RED_DYE),
-            new Helper("ttt", 0, -21, "detective", org.bukkit.Material.NAME_TAG),
             new Helper("bw", 0, -21, "knight", org.bukkit.Material.WHITE_WOOL),
             new Helper("spy", 0, -21, "detective", org.bukkit.Material.SPYGLASS),
             new Helper("pl", 0, -21, "athlete", org.bukkit.Material.NETHER_STAR),
             new Helper("spb", 0, -21, "builder", org.bukkit.Material.SEA_LANTERN),
             new Helper("bb", 0, -21, "builder", org.bukkit.Material.BRICKS),
             new Helper("pg", 0, -21, "dj", org.bukkit.Material.CAKE),
-            new Helper("bp", 0, -21, "dj", org.bukkit.Material.MUSIC_DISC_CAT),
             new Helper("vote", 2, -20, "builder", org.bukkit.Material.FILLED_MAP),
             new Helper("stats", -5, -19, "athlete", org.bukkit.Material.BOOK),
             new Helper("top", 5, -19, "gladiator", org.bukkit.Material.GOLD_INGOT)};
@@ -78,11 +76,9 @@ public final class GameLobby implements Listener {
     private static final Map<String, GameStats> STATS = Map.of(
             "bw", new GameStats("BedWars", d -> new long[]{d.bwGames, d.bwWins, d.bwKills, d.bwFinalKills, d.bwBeds},
                     new String[]{"games", "wins", "kills", "final", "beds"}, d -> d.bwWins),
-            "ttt", new GameStats("TTT", d -> new long[]{d.tttGames, d.tttWins, d.tttKills}, new String[]{"games", "wins", "kills"}, d -> d.tttWins),
             "bb", new GameStats("Build Battle", d -> new long[]{d.bbGames, d.bbWins, d.bbPoints}, new String[]{"games", "wins", "points"}, d -> d.bbWins),
             "pl", new GameStats("Pillars", d -> new long[]{d.plGames, d.plWins, d.plKills}, new String[]{"games", "wins", "kills"}, d -> d.plWins),
             "spb", new GameStats("Speed Builders", d -> new long[]{d.sbGames, d.sbWins, d.sbPerfect}, new String[]{"games", "wins", "perfect"}, d -> d.sbWins),
-            "bp", new GameStats("Block Party", d -> new long[]{d.partyWins, d.partyRounds}, new String[]{"wins", "rounds"}, d -> d.partyWins),
             "pg", new GameStats("Party Games", d -> new long[]{d.pgGames, d.pgWins, d.pgPoints}, new String[]{"games", "wins", "points"}, d -> d.pgWins),
             "spy", new GameStats("Find the Spy", d -> new long[]{d.spyGames, d.spyWins, d.spyCatches, d.spyTasks}, new String[]{"games", "wins", "catches", "tasks"}, d -> d.spyWins));
     /** Each player's own stats card (only they see it) and the shared top 5 per game and language. */
@@ -119,7 +115,7 @@ public final class GameLobby implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
     }
 
-    /** Called after joining a TTT/BedWars queue. */
+    /** Called after joining a game's queue. */
     public void enter(Player p) {
         plugin.lobby().movementBoost(p, false);
         if (!inside(p.getLocation())) {
@@ -134,7 +130,7 @@ public final class GameLobby implements Listener {
         refreshVisibility();
     }
 
-    /** Called after leaving a TTT/BedWars queue: back to the main lobby unless they joined another game. */
+    /** Called after leaving a game's queue: back to the main lobby unless they joined another game. */
     public void exitIfIdle(Player p) {
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (p.isOnline() && inside(p.getLocation()) && !waiting(p)) plugin.lobby().sendToLobby(p, true);
@@ -344,7 +340,6 @@ public final class GameLobby implements Listener {
         Sfx.play(p, Sfx.CLICK, 0.6f, 1.2f);
         switch (kind) {
             case "bw" -> { var g = plugin.bedwars().of(p); if (g != null) g.teamMenu(p); }
-            case "ttt" -> { var g = plugin.ttt().of(p); if (g != null) g.passMenu(p); }
             case "spy" -> { var g = plugin.spy().of(p); if (g != null) g.roleMenu(p); }
             case "pl" -> { var g = plugin.pillars().of(p); if (g != null) g.modifierMenu(p); }
             case "spb" -> plugin.speedBuilders().first().styleMenu(p, false);
@@ -354,7 +349,6 @@ public final class GameLobby implements Listener {
                 for (PartyGames.Micro m : PartyGames.Micro.values()) names.add(Lang.t(p, m.key()));
                 Lang.msg(p, "wl.pg.list", names.size(), String.join("<gray>, <white>", names));
             }
-            case "bp" -> Lang.msg(p, "wl.bp.rules");
             case "vote" -> { Arena a = plugin.queuedArena(p); if (a != null) MapVote.menu(p, a); }
             case "stats", "top" -> {} // the cards above them say it all
             case "back" -> {
@@ -412,9 +406,8 @@ public final class GameLobby implements Listener {
         World world = p.getWorld();
         if (plugin.lobby().isLobby(world)) {
             if (!inside(p.getLocation())) return "lobby";
-            return plugin.ttt().inQueue(p) ? "ttt" : plugin.bedwars().inQueue(p) ? "bw" : plugin.buildBattle().inQueue(p) ? "bb" : plugin.pillars().inQueue(p) ? "pl" : plugin.speedBuilders().inQueue(p) ? "spb" : plugin.blockParty().inQueue(p) ? "bp" : plugin.partyGames().inQueue(p) ? "pg" : plugin.spy().inQueue(p) ? "spy" : "lobby";
+            return plugin.bedwars().inQueue(p) ? "bw" : plugin.buildBattle().inQueue(p) ? "bb" : plugin.pillars().inQueue(p) ? "pl" : plugin.speedBuilders().inQueue(p) ? "spb" : plugin.partyGames().inQueue(p) ? "pg" : plugin.spy().inQueue(p) ? "spy" : "lobby";
         }
-        if (world.getName().startsWith("ttt_")) return "ttt";
         if (BwMap.isWorld(world.getName())) return "bw";
         if (world.getName().startsWith("bb_")) return "bb";
         if (eu.theredline.core.pl.Pillars.isWorld(world.getName())) return "pl";
@@ -423,7 +416,6 @@ public final class GameLobby implements Listener {
         if (plugin.survival().isSurvival(world)) return "survival";
         // the parkour courses are a server of their own: their players see (and chat with) only each other
         if (plugin.parkour().isCourseWorld(world)) return "parkour";
-        if (BlockParty.isWorld(world.getName())) return "bp";
         if (eu.theredline.core.dis.Disasters.isWorld(world.getName())) return "dis";
         if (PartyGames.isWorld(world.getName())) return "pg";
         if (eu.theredline.core.spy.SpyGame.isWorld(world.getName())) return "spy";
@@ -506,12 +498,10 @@ public final class GameLobby implements Listener {
         String zone = zones.getOrDefault(p.getUniqueId(), zone(p));
         World w = p.getWorld();
         return switch (zone) {
-            case "ttt" -> "Murder Mystery";
             case "bw" -> "BedWars";
             case "bb" -> "Build Battle";
             case "pl" -> "Pillars";
             case "spb" -> "Speed Builders";
-            case "bp" -> "Block Party";
             case "pg" -> "Party Games";
             case "spy" -> "Find the Spy";
             case "dis" -> "Katastrofy";
@@ -628,7 +618,7 @@ public final class GameLobby implements Listener {
         e.quitMessage(null);
     }
 
-    /** Chat stays on the server (lobby, TTT, BedWars, survival) you are on. */
+    /** Chat stays on the server (lobby, BedWars, survival) you are on. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onChat(AsyncChatEvent e) {
         String z = roomOf(e.getPlayer());

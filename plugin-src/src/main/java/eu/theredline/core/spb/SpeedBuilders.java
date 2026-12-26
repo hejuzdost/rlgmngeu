@@ -10,7 +10,7 @@ import eu.theredline.core.RedlineCore;
 import eu.theredline.core.Sfx;
 import eu.theredline.core.Sidebar;
 import eu.theredline.core.Text;
-import eu.theredline.core.ttt.VoidGenerator;
+import eu.theredline.core.VoidGenerator;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
@@ -445,9 +445,9 @@ public final class SpeedBuilders implements Arena {
 
     public String statusLine(Player viewer) {
         return switch (phase) {
-            case IDLE -> Lang.t(viewer, "ttt.status.idle", queue.size(), min());
-            case COUNTDOWN -> Lang.t(viewer, "ttt.status.countdown", countdown);
-            default -> Lang.t(viewer, "ttt.status.ingame", alive.size());
+            case IDLE -> Lang.t(viewer, "queue.status.idle", queue.size(), min());
+            case COUNTDOWN -> Lang.t(viewer, "queue.status.countdown", countdown);
+            default -> Lang.t(viewer, "queue.status.ingame", alive.size());
         };
     }
 
@@ -495,7 +495,7 @@ public final class SpeedBuilders implements Arena {
     public void join(Player p) {
         if (plugin.busy(p)) return;
         if (!plugin.lobby().isLobby(p.getWorld())) {
-            Lang.msg(p, "ttt.lobbyfirst");
+            Lang.msg(p, "queue.lobbyfirst");
             return;
         }
         if (inQueue(p)) {
@@ -505,7 +505,7 @@ public final class SpeedBuilders implements Arena {
         plugin.leaveQueues(p);
         queue.add(p.getUniqueId());
         Lang.msg(p, "spb.joined", queue.size(), PLOTS);
-        if (!open()) Lang.msg(p, "ttt.next");
+        if (!open()) Lang.msg(p, "queue.next");
         p.showBossBar(queueBars.get(Lang.of(p)));
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.5f);
         plugin.gameLobby().enter(p);
@@ -522,13 +522,13 @@ public final class SpeedBuilders implements Arena {
     }
 
     public void forceStart(CommandSender s) {
-        if (!open()) { Lang.msg(s, "ttt.err.running"); return; }
+        if (!open()) { Lang.msg(s, "queue.err.running"); return; }
         if (queue.isEmpty()) { Lang.msg(s, "bw.err.empty"); return; }
         startGame();
     }
 
     public void forceStop(CommandSender s) {
-        if (open()) { Lang.msg(s, "ttt.err.norun"); return; }
+        if (open()) { Lang.msg(s, "queue.err.norun"); return; }
         finish();
     }
 
@@ -553,13 +553,13 @@ public final class SpeedBuilders implements Arena {
                 if (queue.size() >= min()) {
                     phase = Phase.COUNTDOWN;
                     countdown = WAIT;
-                    for (Player p : queued()) Lang.msg(p, "ttt.enough", countdown);
+                    for (Player p : queued()) Lang.msg(p, "queue.enough", countdown);
                 }
             }
             case COUNTDOWN -> {
                 if (queue.size() < min()) {
                     phase = Phase.IDLE;
-                    for (Player p : queued()) Lang.msg(p, "ttt.notenough");
+                    for (Player p : queued()) Lang.msg(p, "queue.notenough");
                 } else {
                     if (queue.size() >= PLOTS && countdown > 10) {
                         countdown = 10;

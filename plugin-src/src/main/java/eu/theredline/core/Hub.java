@@ -28,7 +28,7 @@ public final class Hub {
 
     public static final int HX = 0, HZ = -5000;
     /** Bump when HubPlaza draws something else: the plaza is laid again on the next start. */
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     private static final String KEY = "plaza_version";
     private static final int F = HubPlaza.F;
     /** The part kept loaded (NPCs and displays are not saved, so their chunks must not unload). */
@@ -61,7 +61,7 @@ public final class Hub {
         String[] stage = {"dis", "tycoon", "bubble", "tower", "spy"};
         for (int i = 0; i < stage.length; i++) s.put(stage[i], at(HubPlaza.STAGE[i][0], HubPlaza.STAGE[i][1], 0, F + 4));
         // the arcades, north to south: minigames in the west, worlds and building in the east
-        String[] west = {"bw", "pvp", "ttt", "pillars", "blockparty", "pg"}, east = {"survival", "skyblock", "bb", "spb", "parkour"};
+        String[] west = {"bw", "pvp", "pillars", "pg", "parkour"}, east = {"survival", "skyblock", "bb", "spb"};
         for (int i = 0; i < west.length; i++) s.put(west[i], at(-HubPlaza.BAY_X, HubPlaza.BAY[i], -90, F + 3));
         for (int i = 0; i < east.length; i++) s.put(east[i], at(HubPlaza.BAY_X, HubPlaza.BAY[i], 90, F + 3));
         // the stalls of the south court: the shops in the west, the community in the east

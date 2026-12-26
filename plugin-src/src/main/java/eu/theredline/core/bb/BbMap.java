@@ -1,6 +1,6 @@
 package eu.theredline.core.bb;
 
-import eu.theredline.core.ttt.VoidGenerator;
+import eu.theredline.core.VoidGenerator;
 import org.bukkit.Bukkit;
 import org.bukkit.Difficulty;
 import org.bukkit.GameRules;

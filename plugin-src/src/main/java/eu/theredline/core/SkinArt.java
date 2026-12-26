@@ -225,7 +225,7 @@ public final class SkinArt {
         su.band(LLEG, 6, 7, 0xFFF2F24C);
         m.put("survivor", su.finish());
 
-        // Murder Mystery: a detective in a trench coat and fedora
+        // Find the Spy: a detective in a trench coat and fedora
         Skin de = person(5, SKIN_LIGHT, 0xFF2A1A0A, 0xFF3A6A3A, 0xFFB8946A, 0xFF4A3A2A, 0xFF1A1A1A, false);
         de.fill(HAT, 0);
         de.top(HAT, 0xFF3A2E24);
@@ -280,7 +280,7 @@ public final class SkinArt {
         cr.front(BODY, 4, 7, 0xFFF2C94C);
         m.put("croupier", cr.finish());
 
-        // Block Party: a DJ with headphones and a neon shirt
+        // Party Games: a DJ with headphones and a neon shirt
         Skin dj = person(10, SKIN_DARK, 0xFF141414, 0xFF2A1A0A, 0xFFFF4FD2, 0xFF2A2A44, 0xFFFFFFFF, false);
         dj.fill(HAT, 0);
         dj.band(HAT, 0, 0, 0xFF1A1A1A);

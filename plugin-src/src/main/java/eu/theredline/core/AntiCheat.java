@@ -30,8 +30,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * whether it checks, and passes what it finds on to the team.
  * <ul>
  *   <li>On and off from /admin (config anticheat.enabled), as before.</li>
- *   <li>Only where cheating wins something: survival, skyblock, the factory, Duels, BedWars, Murder Mystery,
- *       Pillars, Block Party and parkour. Not the lobby (launch pads, VIP flight), Party Games, Speed Builders or
+ *   <li>Only where cheating wins something: survival, skyblock, the factory, Duels, BedWars, Pillars
+ *       and parkour. Not the lobby (launch pads, VIP flight), Party Games, Speed Builders or
  *       Katastrofy, which throw players about all the time. Elsewhere the player has grim.disabled.</li>
  *   <li>Launches and knock-ups from our own systems pause it a moment ({@link #exempt}).</li>
  *   <li>Its flags are only evidence: {@link CheatJudge} weighs them, leaving out lag, pushes and their echoes. What
@@ -97,9 +97,9 @@ public final class AntiCheat implements Listener {
     /** Where running, flying or hitting better wins something. */
     private boolean checkedWorld(World w) {
         String n = w.getName();
-        return plugin.survival().isSurvival(w) || eu.theredline.core.bw.BwMap.isWorld(n) || n.startsWith("ttt_")
+        return plugin.survival().isSurvival(w) || eu.theredline.core.bw.BwMap.isWorld(n)
                 || plugin.skyblock().isSkyblock(w) || plugin.parkour().isCourseWorld(w) || plugin.duels().isWorld(w) || eu.theredline.core.pl.Pillars.isWorld(n)
-                || BlockParty.isWorld(n) || plugin.tycoon().isTycoon(w);
+                || plugin.tycoon().isTycoon(w);
     }
 
     /** Should Grim check this player right now? */

@@ -83,9 +83,6 @@ public final class Npcs implements Listener {
                 // the spawn plaza (no game selector NPC: the compass in the hotbar opens the same menu)
                 new Def("npc:tailor", false, at("wardrobe"), 180, Material.ARMOR_STAND, Material.GOLDEN_HELMET,
                         l -> "<light_purple>" + PackIcons.title(Lang.t(l, "npc.wardrobe")) + "\n" + Lang.t(l, "npc.wardrobe.sub"), Menus::wardrobe),
-                new Def("npc:dj", false, at("blockparty"), 0, Material.MUSIC_DISC_CAT, null,
-                        l -> "<gradient:#ff5fd2:#5fd2ff>" + PackIcons.title("BLOCK PARTY") + "</gradient>\n" + Lang.t(l, "npc.playing", plugin.blockParty().playingCount()),
-                        p -> Spectate.choose(p, "bp")),
                 new Def("npc:athlete", false, at("parkour"), 0, Material.LEATHER_BOOTS, Material.CHAINMAIL_HELMET,
                         l -> "<green>" + PackIcons.title("PARKOUR") + "\n" + Lang.t(l, "npc.parkour.sub"),
                         p -> plugin.parkour().menu(p)),
@@ -96,8 +93,6 @@ public final class Npcs implements Listener {
                         l -> Lang.t(l, "npc.update") + "\n<red>" + PackIcons.title("DUELS") + "\n" + plugin.duels().npcLine(l),
                         p -> plugin.duels().toggle(p)),
                 // the islands around
-                new Def("npc:detective", false, at("ttt"), 0, Material.IRON_SWORD, null,
-                        l -> "<red>" + PackIcons.title("MURDER MYSTERY") + "\n" + Lang.t(l, "npc.playing", plugin.ttt().playingCount()), p -> Spectate.choose(p, "ttt")),
                 new Def("npc:knight", false, at("bw"), 135, Material.RED_BED, null,
                         l -> "<yellow>" + PackIcons.title("BEDWARS") + "\n" + Lang.t(l, "npc.playing", plugin.bedwars().playingCount()), p -> Spectate.choose(p, "bw")),
                 new Def("npc:miner", false, at("survival"), -90, Material.DIAMOND_PICKAXE, null,
