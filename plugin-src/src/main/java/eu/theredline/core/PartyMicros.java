@@ -93,8 +93,10 @@ final class PartyMicros {
     private ItemDisplay shown;
 
     private record FireLine(boolean alongX, int dir, int gap, int width, int every, int[] pos) {}
-    /** {@code jump[0]}: went round the end since it was last drawn, {@code jump[1]}: drawn without the slide, slide again next tick. */
-    private record Car(Display body, double x, double speed, double[] z, boolean[] jump) {}
+    /** One place in a lane; {@code body[0]} is the car that drives there now (a new one after every tunnel). */
+    private record Car(Display[] body, double x, double speed, double[] z) {}
+    /** Cars standing out of sight in a tunnel, and when to take them away. */
+    private final Map<Display, Integer> parked = new HashMap<>();
 
     PartyMicros(PartyGames g, Random rnd) {
         this.g = g;
@@ -123,6 +125,7 @@ final class PartyMicros {
         owner.clear();
         lines.clear();
         cars.clear();
+        parked.clear();
         cards.clear();
         reachedBy.clear();
         picture = null;
@@ -404,23 +407,33 @@ final class PartyMicros {
     }
 
     private void startCars() {
-        String[] kinds = {"rf_car_red", "rf_car_blue", "rf_car_white", "rf_car_police", "rf_car_van", "rf_car_junker", "rf_car_super"};
         double[] centres = {-14.5, -11.5, -8.5, -5.5, -2.5, 3.5, 6.5, 9.5, 12.5, 15.5};
         for (int lane = 0; lane < centres.length; lane++) {
             double speed = (0.2 + rnd.nextDouble() * 0.22) * (lane % 2 == 0 ? 1 : -1);
             int n = rnd.nextInt(3) == 0 ? 3 : 2;
-            double first = rnd.nextDouble() * 35;
+            double first = rnd.nextDouble() * LOOP;
             for (int i = 0; i < n; i++) {
-                double[] z = {-17.5 + (first + i * 35.0 / n) % 35};
-                // the bonnet looks the way it drives
-                Display body = g.show(kinds[rnd.nextInt(kinds.length)], new Location(w(), centres[lane], Y + 1 + CAR / 2, z[0], speed > 0 ? 0 : 180, 0), CAR);
-                body.setTeleportDuration(2);
-                displays.add(body);
-                cars.add(new Car(body, centres[lane], speed, z, new boolean[2]));
+                double[] z = {ROAD_FROM + (first + i * LOOP / n) % LOOP};
+                cars.add(new Car(new Display[]{car(centres[lane], z[0], speed)}, centres[lane], speed, z));
             }
         }
     }
 
+    private Display car(double x, double z, double speed) {
+        Display body = g.show(CAR_KINDS[rnd.nextInt(CAR_KINDS.length)], carAt(x, z, speed), CAR);
+        body.setTeleportDuration(2);
+        displays.add(body);
+        return body;
+    }
+
+    /** The bonnet of the models is at +z, which an item display turns to the back: driving to +z means yaw 180. */
+    private Location carAt(double x, double z, double speed) {
+        return new Location(w(), x, Y + 1 + CAR / 2, z, speed > 0 ? 180 : 0, 0);
+    }
+
+    private static final String[] CAR_KINDS = {"rf_car_red", "rf_car_blue", "rf_car_white", "rf_car_police", "rf_car_van", "rf_car_junker", "rf_car_super"};
+    /** From the middle of one tunnel to the middle of the other: at both ends a whole car is inside the wall. */
+    private static final double ROAD_FROM = -18, ROAD_TO = 19, LOOP = ROAD_TO - ROAD_FROM;
     /** How big the cars are (their models are two blocks long). */
     private static final float CAR = 1.8f;
 
@@ -615,25 +628,22 @@ final class PartyMicros {
         boolean draw = ticks() % 2 == 0;
         for (Car c : cars) {
             c.z[0] += c.speed * boost;
-            if (c.z[0] > 17.5) { c.z[0] -= 35; c.jump[0] = true; }
-            if (c.z[0] < -17.5) { c.z[0] += 35; c.jump[0] = true; }
-            if (!draw) {
-                // after a jump the smooth movement comes back (in a tick without a move, so the jump itself stays sharp)
-                if (c.jump[1]) {
-                    c.jump[1] = false;
-                    c.body.setTeleportDuration(2);
-                }
-                continue;
-            }
-            // round the end of the road: straight into the other tunnel, not sliding back across the whole road
-            if (c.jump[0]) {
-                c.jump[0] = false;
-                c.jump[1] = true;
-                c.body.setTeleportDuration(0);
-            }
-            Location at = new Location(w(), c.x, Y + 1 + CAR / 2, c.z[0], c.speed > 0 ? 0 : 180, 0);
-            c.body.teleport(at);
+            if (c.z[0] > ROAD_TO || c.z[0] < ROAD_FROM) {
+                // the car stays in its tunnel until every client has seen it drive in, and another one leaves the tunnel
+                // across the road; moving one car over there showed it flying back along the whole lane
+                boolean south = c.speed > 0;
+                c.body[0].teleport(carAt(c.x, south ? ROAD_TO : ROAD_FROM, c.speed));
+                parked.put(c.body[0], ticks() + 10);
+                c.z[0] += south ? -LOOP : LOOP;
+                c.body[0] = car(c.x, c.z[0], c.speed);
+            } else if (draw) c.body[0].teleport(carAt(c.x, c.z[0], c.speed));
         }
+        parked.entrySet().removeIf(e -> {
+            if (ticks() < e.getValue()) return false;
+            e.getKey().remove();
+            displays.remove(e.getKey());
+            return true;
+        });
         for (Player p : in()) {
             UUID u = p.getUniqueId();
             Location l = p.getLocation();
