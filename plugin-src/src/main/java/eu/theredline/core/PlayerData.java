@@ -50,6 +50,8 @@ public final class PlayerData {
     public String cage, badge, winSound, winAnim, music;
     /** BedWars: the mob chosen for the team's shop keepers (bw.BwNpcs), null = the villager. */
     public String bwNpc;
+    /** BedWars: the drive of the player's engine (bw.BwRedline.Drive), null = Turbo. */
+    public String bwDrive;
     /** VIP won from a crate lasts until this time (epoch ms); 0 = none. */
     public long vipUntil;
     /** Which rank the timed VIP gives: "VIP" or "VIP_PLUS". */

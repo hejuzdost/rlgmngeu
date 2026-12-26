@@ -81,7 +81,8 @@ import java.util.UUID;
 /**
  * BedWars: Solos (8 teams of 1 on the eight-island maps), Duos (4 teams of 2) and Quads (4 teams of 4) on the
  * four-island maps. Protect your bed, break theirs. Every map is a BwLayout; only blocks placed during the round
- * can be broken, and the map resets afterwards.
+ * can be broken, and the map resets afterwards. What makes it Redline's own (revs and drives, the Core, the Red Line)
+ * is in {@link BwRedline}, the gadgets are in {@link BwGear}.
  */
 public final class BedWars implements Listener, eu.theredline.core.Arena {
     public enum Phase { IDLE, COUNTDOWN, PLAYING, ENDING }
@@ -92,15 +93,20 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
     private static final int RESPAWN_SECONDS = 5;
     /** Players per team: 1 (Solos, 8 teams), 2 (Duos, 4 teams) or 4 (Quads, 4 teams); chosen in the compass. */
     private int teamSize = 2;
+    private static final int BEDS_AT = 960, END_AT = 1380;
     /** Events: seconds into the round -> language key. */
-    private static final int[] EVENT_AT = {300, 600, 900, 1200, 1500, 1800, 1950, 2100};
-    private static final String[] EVENT_KEY = {"bw.ev.diamond2", "bw.ev.emerald2", "bw.ev.diamond3", "bw.ev.emerald3", "bw.ev.beds", "bw.ev.tnt", "bw.ev.dragons", "bw.ev.end"};
+    private static final int[] EVENT_AT = {240, 420, 600, 780, BEDS_AT, BwRedline.LINE_AT, END_AT};
+    private static final String[] EVENT_KEY = {"bw.ev.diamond2", "bw.ev.emerald2", "bw.ev.diamond3", "bw.ev.emerald3", "bw.ev.beds", "bw.ev.line", "bw.ev.end"};
 
     /** Per-team upgrades and state. */
     static final class TeamState {
         boolean bed = true;
         boolean sharp, heal, heal2;
-        int prot, haste, forge, feather, dragon;
+        int prot, haste, forge, feather, nitro;
+        /** Plates on the bed (each stops one break), until when (seconds of the round) it is locked and the generator runs double. */
+        int armour, lockedUntil, overdrive;
+        /** The Core has brought the bed back already. */
+        boolean revived;
         /** Traps waiting by the bed (set off one by one), when the next may go off. */
         final List<String> traps = new ArrayList<>();
         long trapReady;
@@ -110,6 +116,9 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
     private final BwShop shop = new BwShop(this);
     /** Bed guardians, kamikaze sheep, bridge builders and traps. */
     final BwExtras extras = new BwExtras(this);
+    /** Revs and drives, the Core, the pads, the Red Line. */
+    final BwRedline redline;
+    final BwGear gear = new BwGear(this);
     private World world;
     private Phase phase = Phase.IDLE;
     private int countdown, elapsed, endTimer;
@@ -125,20 +134,22 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
     private final Map<Long, org.bukkit.block.data.BlockData> was = new HashMap<>();
     private final Map<UUID, Integer> armor = new HashMap<>(), pick = new HashMap<>(), axe = new HashMap<>();
     private final Set<UUID> shears = new HashSet<>();
-    private final Map<UUID, Material> sword = new HashMap<>();
     private final Map<UUID, Integer> kills = new HashMap<>(), finals = new HashMap<>(), beds = new HashMap<>();
     private final Map<UUID, UUID> lastHit = new HashMap<>();
     private final Map<UUID, Long> lastHitAt = new HashMap<>();
     private final List<Entity> spawned = new ArrayList<>();
     private final Map<Lang.Language, List<TextDisplay>> genLabels = new EnumMap<>(Lang.Language.class);
     private final Map<Lang.Language, BossBar> queueBars = new EnumMap<>(Lang.Language.class);
-    private long fireballCooldown;
+    private final Map<UUID, Long> fireballs = new HashMap<>(), safeUntil = new HashMap<>();
+    /** The damage being dealt right now is a gadget's, not a blow of the hand. */
+    private boolean gadgetHit;
 
     private final int id;
 
     public BedWars(RedlineCore plugin, int id) {
         this.plugin = plugin;
         this.id = id;
+        redline = new BwRedline(this);
         for (Lang.Language l : Lang.Language.values())
             queueBars.put(l, BossBar.bossBar(Component.empty(), 0f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS));
     }
@@ -146,11 +157,78 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
     public void start() {
         maps.addAll(BwLayout.loadAll(plugin, id));
         useMap(0);
+        // the Redline maps: at once while the server starts, one by one when a second server opens while people play
+        List<BwMaps.Kind> kinds = List.of(BwMaps.Kind.values());
+        for (int i = 0; i < kinds.size(); i++) {
+            BwMaps.Kind k = kinds.get(i);
+            if (id == 1) addMap(k, BwMaps.of(k));
+            else Bukkit.getScheduler().runTaskLaterAsynchronously(plugin, () -> {
+                BwMaps m = BwMaps.of(k);
+                Bukkit.getScheduler().runTask(plugin, () -> addMap(k, m));
+            }, 40L + 60L * i);
+        }
         Bukkit.getScheduler().runTaskTimer(plugin, this::second, 20L, 20L);
         extras.start();
+        redline.start();
+        gear.start();
+    }
+
+    private void addMap(BwMaps.Kind k, BwMaps m) {
+        try {
+            maps.add(BwLayout.redline(plugin, k, m, id));
+        } catch (RuntimeException e) {
+            plugin.getLogger().log(java.util.logging.Level.WARNING, "Could not load the BedWars map " + k.name, e);
+        }
     }
 
     // ---------------------------------------------------------------- for the extras
+
+    int elapsed() { return elapsed; }
+
+    /** Until the beds go for everybody the Core can still bring one back. */
+    boolean bedsCanReturn() { return elapsed < BEDS_AT; }
+
+    /** Damage by a gadget: counts for the kill, but does not turn the engine up. */
+    void hurt(Player by, Player to, double damage) {
+        if (!fighting(to)) return;
+        gadgetHit = true;
+        try {
+            to.damage(damage, by);
+        } finally {
+            gadgetHit = false;
+        }
+        blame(by, to);
+    }
+
+    /** Throws an enemy; whoever falls into the void afterwards was thrown there by {@code by}. */
+    void push(Player by, Player to, Vector v) {
+        if (!fighting(to)) return;
+        blame(by, to);
+        if (!redline.running(to, BwRedline.Drive.TITAN)) to.setVelocity(v);
+    }
+
+    private void blame(Player by, Player to) {
+        if (by.equals(to)) return;
+        lastHit.put(to.getUniqueId(), by.getUniqueId());
+        lastHitAt.put(to.getUniqueId(), System.currentTimeMillis());
+    }
+
+    /** The Core brought the bed back: it stands again and the mates who were out play on. */
+    void reviveBed(BwTeam t) {
+        state(t).bed = true;
+        for (int[] half : new int[][]{layout.bases.get(t.ordinal()).bedHead(), layout.bases.get(t.ordinal()).bedFoot()}) {
+            Block b = world.getBlockAt(half[0], half[1], half[2]);
+            gear.scrap(b);
+            placed.remove(key(b.getX(), b.getY(), b.getZ()));
+            water.remove(key(b.getX(), b.getY(), b.getZ()));
+        }
+        layout.placeBed(t);
+        for (Player p : online()) {
+            if (teamOf(p) != t || !alive.add(p.getUniqueId())) continue;
+            respawning.put(p.getUniqueId(), RESPAWN_SECONDS);
+        }
+        redline.looks();
+    }
 
     RedlineCore plugin() { return plugin; }
     BwLayout layout() { return layout; }
@@ -332,6 +410,17 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         return prefs.get(p.getUniqueId());
     }
 
+    /** The game lobby's item for choosing the engine, and its menu. */
+    public static ItemStack driveItem(Player p) {
+        BwRedline.Drive d = BwRedline.drive(p);
+        return Items.tag(BwRedline.model(Items.make(Material.PAPER, d.color + "<bold>" + BwRedline.t(p, "Motor: " + d.cs, "Engine: " + d.en) + " <gray>" + BwRedline.t(p, "(pravý klik)", "(right click)"),
+                "<gray>" + BwRedline.t(p, "Co se stane, když ho v boji vytočíš", "What happens when you rev it up"), "<gray>" + BwRedline.t(p, "na maximum a zmáčkneš F.", "to the limit and press F.")), d.model), "bw_drive");
+    }
+
+    public static void driveMenu(Player p) {
+        BwShop.drives(p, null);
+    }
+
     public void teamMenu(Player p) {
         eu.theredline.core.Menu m = eu.theredline.core.Menu.paint(p, teamsFor(teamSize) / 2 + 1, Lang.t(p, "bw.pick.title"));
         int count = teamsFor(teamSize);
@@ -440,15 +529,16 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
                         Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(500))));
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 0.7f);
             }
-            if (key.equals("bw.ev.tnt")) extras.tntRain(true);
-            else if (key.equals("bw.ev.dragons")) extras.dragons();
+            if (key.equals("bw.ev.line")) redline.line();
             else if (key.equals("bw.ev.beds")) {
                 for (BwTeam t : teams.keySet()) breakBed(t, null);
+                if (phase != Phase.PLAYING) return;
             } else if (key.equals("bw.ev.end")) {
-                endGame(null);
+                endGame(strongest());
                 return;
             }
         }
+        redline.second();
         // respawns
         for (var it = respawning.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
@@ -497,16 +587,23 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
     }
 
     private void generators() {
+        Set<BwTeam> here = java.util.EnumSet.noneOf(BwTeam.class);
+        for (Player p : online()) here.add(teamOf(p));
         for (BwTeam t : teams.keySet()) {
+            // nobody left to collect it
+            if (!here.contains(t)) continue;
             Location g = layout.generator(t);
             int forge = state(t).forge;
             int iron = forge >= 4 ? 3 : forge >= 2 ? 2 : 1;
-            for (int i = 0; i < iron; i++) drop(g, Material.IRON_INGOT, 48);
-            if (forge == 1 && elapsed % 2 == 0) drop(g, Material.IRON_INGOT, 48);
-            if (elapsed % (forge >= 2 ? 4 : 6) == 0) drop(g, Material.GOLD_INGOT, 12);
-            if (forge >= 3 && elapsed % 40 == 0) drop(g, Material.EMERALD, 2);
+            int twice = state(t).overdrive > elapsed ? 2 : 1;
+            for (int k = 0; k < twice; k++) {
+                for (int i = 0; i < iron; i++) drop(g, Material.IRON_INGOT, 48 * twice);
+                if (forge == 1 && elapsed % 2 == 0) drop(g, Material.IRON_INGOT, 48 * twice);
+                if (elapsed % (forge >= 2 ? 4 : 6) == 0) drop(g, Material.GOLD_INGOT, 12 * twice);
+                if (forge >= 3 && elapsed % 40 == 0) drop(g, Material.EMERALD, 2 * twice);
+            }
         }
-        int dt = tier(300, 900), et = tier(600, 1200);
+        int dt = tier(EVENT_AT[0], EVENT_AT[2]), et = tier(EVENT_AT[1], EVENT_AT[3]);
         int dEvery = dt == 3 ? 15 : dt == 2 ? 23 : 30, eEvery = et == 3 ? 30 : et == 2 ? 45 : 60;
         for (int[] d : layout.diamonds) if (elapsed % dEvery == 0) drop(layout.drop(d), Material.DIAMOND, 4);
         for (int[] e : layout.emeralds) if (elapsed % eEvery == 0) drop(layout.drop(e), Material.EMERALD, 2);
@@ -543,11 +640,14 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         pick.clear();
         axe.clear();
         shears.clear();
-        sword.clear();
         kills.clear();
         finals.clear();
         beds.clear();
         respawning.clear();
+        lastHit.clear();
+        lastHitAt.clear();
+        safeUntil.clear();
+        fireballs.clear();
         Collections.shuffle(ps);
         int teamCount = Math.max(2, Math.min(layout.teams(), (ps.size() + teamSize - 1) / teamSize));
         // wishes first (no team may get more than its fair share), then everyone else fills the smallest team
@@ -584,6 +684,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         phase = Phase.PLAYING;
         elapsed = 0;
         spawnShopsAndLabels();
+        redline.begin();
         for (Player p : ps) {
             BwTeam t = teamOf(p);
             p.closeInventory();
@@ -604,6 +705,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             p.showTitle(Title.title(Text.mm("<yellow>" + eu.theredline.core.PackIcons.title("BEDWARS")), Text.mm(Lang.t(p, "bw.youare", tn)),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(800))));
             Lang.msg(p, "bw.howto");
+            Lang.msg(p, "bw.howto.redline", BwRedline.t(p, BwRedline.drive(p).cs, BwRedline.drive(p).en));
             if (teamSize > 1) Lang.msg(p, "chat.team.hint");
             eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.START_BEDWARS);
         }
@@ -627,7 +729,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             List<int[]> gens = new ArrayList<>(layout.diamonds);
             gens.addAll(layout.emeralds);
             for (int[] g : gens) {
-                TextDisplay d = world.spawn(layout.drop(g).add(0, 2.2, 0), TextDisplay.class, x -> {
+                TextDisplay d = world.spawn(layout.drop(g).add(0, 2.7, 0), TextDisplay.class, x -> {
                     x.setBillboard(Display.Billboard.CENTER);
                     x.setPersistent(false);
                     x.setVisibleByDefault(false);
@@ -704,11 +806,17 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         PlayerInventory inv = p.getInventory();
         inv.clear();
         BwTeam t = teamOf(p);
-        inv.setItem(0, swordItem(t, sword.getOrDefault(p.getUniqueId(), Material.WOODEN_SWORD)));
-        if (pickTier(p) > 0) inv.addItem(Items.unbreakable(new ItemStack(PICKS[pickTier(p)])));
-        if (axeTier(p) > 0) inv.addItem(Items.unbreakable(new ItemStack(AXES[axeTier(p)])));
+        inv.setItem(0, swordItem(t, Material.WOODEN_SWORD));
+        if (pickTier(p) > 0) inv.addItem(tool(PICKS, pickTier(p)));
+        if (axeTier(p) > 0) inv.addItem(tool(AXES, axeTier(p)));
         if (shears.contains(p.getUniqueId())) inv.addItem(Items.unbreakable(new ItemStack(Material.SHEARS)));
         armorUp(p);
+    }
+
+    private static ItemStack tool(Material[] tiers, int tier) {
+        ItemStack tool = Items.unbreakable(new ItemStack(tiers[tier]));
+        tool.addUnsafeEnchantment(Enchantment.EFFICIENCY, tier >= 3 ? 2 : 1);
+        return tool;
     }
 
     private ItemStack swordItem(BwTeam t, Material m) {
@@ -741,12 +849,16 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             Lang.msg(p, "bw.shop.owned");
             return false;
         }
+        // the new one takes the place of the weaker one
+        int slot = -1;
         for (int i = 0; i < inv.getSize(); i++) {
             ItemStack it = inv.getItem(i);
-            if (it != null && it.getType() == Material.WOODEN_SWORD) inv.setItem(i, null);
+            if (it == null || it.getType() != Material.WOODEN_SWORD && !order.subList(0, order.indexOf(m)).contains(it.getType())) continue;
+            inv.setItem(i, null);
+            if (slot < 0) slot = i;
         }
-        sword.put(p.getUniqueId(), m);
-        inv.addItem(swordItem(teamOf(p), m));
+        if (slot >= 0) inv.setItem(slot, swordItem(teamOf(p), m));
+        else inv.addItem(swordItem(teamOf(p), m)).values().forEach(x -> p.getWorld().dropItem(p.getLocation(), x));
         return true;
     }
 
@@ -765,11 +877,12 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         Material[] tiers = isPick ? PICKS : AXES;
         int now = map.getOrDefault(p.getUniqueId(), 0);
         if (now >= 4) return false;
-        if (now > 0) p.getInventory().remove(tiers[now]);
+        PlayerInventory inv = p.getInventory();
+        int slot = now > 0 ? inv.first(tiers[now]) : -1;
+        if (now > 0) inv.remove(tiers[now]);
         map.put(p.getUniqueId(), now + 1);
-        ItemStack tool = Items.unbreakable(new ItemStack(tiers[now + 1]));
-        tool.addUnsafeEnchantment(Enchantment.EFFICIENCY, now + 1 >= 3 ? 2 : 1);
-        p.getInventory().addItem(tool);
+        if (slot >= 0) inv.setItem(slot, tool(tiers, now + 1));
+        else inv.addItem(tool(tiers, now + 1)).values().forEach(x -> p.getWorld().dropItem(p.getLocation(), x));
         return true;
     }
 
@@ -812,21 +925,55 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         TeamState s = state(t);
         if (!s.bed) return;
         s.bed = false;
+        s.armour = 0;
         removeBed(t);
-        world.playSound(layout.spawn(t), Sound.ENTITY_WITHER_DEATH, 1f, 1.2f);
+        redline.looks();
+        world.strikeLightningEffect(layout.bed(t));
         if (breaker != null) {
+            redline.gain(breaker, 50);
             beds.merge(breaker.getUniqueId(), 1, Integer::sum);
             plugin.gameCoins(breaker, 25, Lang.t(breaker, "bw.reason.bed"));
         }
         for (Player p : online()) {
             String tn = t.tag + "<bold>" + Lang.t(p, t.key());
+            p.playSound(p.getLocation(), teamOf(p) == t ? Sound.ENTITY_WITHER_DEATH : Sound.ENTITY_ENDER_DRAGON_GROWL, 0.5f, 1.2f);
             if (teamOf(p) == t) {
-                p.showTitle(Title.title(Text.mm(Lang.t(p, "bw.bed.lost.title")), Text.mm(Lang.t(p, "bw.bed.lost.sub")),
+                p.showTitle(Title.title(Text.mm(Lang.t(p, "bw.bed.lost.title")), Text.mm(Lang.t(p, bedsCanReturn() && !s.revived ? "bw.bed.lost.core" : "bw.bed.lost.sub")),
                         Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(800))));
             }
             Lang.msg(p, breaker == null ? "bw.bed.gone" : "bw.bed.broken", tn, breaker == null ? "" : eu.theredline.core.Disguise.shown(breaker));
         }
         checkWin();
+    }
+
+    /** A break that the plates or the Mechanic's lock stop; true = the bed holds. */
+    private boolean bedHolds(BwTeam t, Player by) {
+        TeamState s = state(t);
+        boolean locked = s.lockedUntil > elapsed;
+        if (!locked && s.armour <= 0) return false;
+        if (!locked) s.armour--;
+        Location b = layout.bed(t);
+        world.playSound(b, Sound.ITEM_SHIELD_BREAK, 1.5f, 0.8f);
+        world.spawnParticle(Particle.CRIT, b.clone().add(0, 0.6, 0), 40, 0.6, 0.4, 0.6, 0.3);
+        Vector v = by.getLocation().toVector().subtract(b.toVector()).setY(0);
+        by.setVelocity((v.lengthSquared() < 0.01 ? new Vector(0, 0, 1) : v.normalize()).multiply(0.9).setY(0.4));
+        by.sendActionBar(Text.mm(locked ? BwRedline.t(by, "<red>Postel zamkl Mechanik, ještě " + (s.lockedUntil - elapsed) + " s", "<red>A Mechanic locked the bed for " + (s.lockedUntil - elapsed) + " s more")
+                : BwRedline.t(by, "<gold>Pancíř prasknul! Zbývá: " + s.armour, "<gold>A plate broke! Left: " + s.armour)));
+        for (Player o : online()) if (teamOf(o) == t) {
+            Text.msg(o, "<red>🛡 " + BwRedline.t(o, "Někdo vám buší do postele!", "Somebody is hitting your bed!") + (locked ? "" : " <gray>" + BwRedline.t(o, "Pancíř: ", "Plates: ") + "<white>" + s.armour));
+            o.playSound(o.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.7f, 1.4f);
+        }
+        redline.looks();
+        return true;
+    }
+
+    /** The team with the most players standing (then the most health) when the time is up; null = nobody is ahead. */
+    private BwTeam strongest() {
+        Map<BwTeam, Double> score = new EnumMap<>(BwTeam.class);
+        for (Player p : online()) if (alive.contains(p.getUniqueId())) score.merge(teamOf(p), 1000 + p.getHealth(), Double::sum);
+        double best = score.values().stream().mapToDouble(d -> d).max().orElse(0);
+        List<BwTeam> top = score.keySet().stream().filter(t -> score.get(t) >= best).toList();
+        return top.size() == 1 ? top.get(0) : null;
     }
 
     private UUID recentAttacker(Player p) {
@@ -841,6 +988,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         UUID killerId = recentAttacker(p);
         Player killer = killerId == null ? null : Bukkit.getPlayer(killerId);
         boolean fin = !state(t).bed;
+        redline.died(p);
         // the killer takes your resources
         for (Material m : CURRENCY) {
             int n = 0;
@@ -853,22 +1001,11 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         // tools drop one tier, swords go back to wood
         if (pickTier(p) > 1) pick.put(p.getUniqueId(), pickTier(p) - 1);
         if (axeTier(p) > 1) axe.put(p.getUniqueId(), axeTier(p) - 1);
-        sword.remove(p.getUniqueId());
         p.getInventory().clear();
         heal(p);
         p.setGameMode(GameMode.SPECTATOR);
         p.teleport(layout.above());
-        if (killer != null && !killer.equals(p)) {
-            if (fin) {
-                finals.merge(killer.getUniqueId(), 1, Integer::sum);
-                plugin.gameCoins(killer, 15, Lang.t(killer, "bw.reason.final"));
-            } else {
-                kills.merge(killer.getUniqueId(), 1, Integer::sum);
-                plugin.gameCoins(killer, 5, Lang.t(killer, "reason.kill"));
-            }
-            eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.KILL);
-            eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.COIN, 1f, 1f);
-        }
+        if (killer != null && !killer.equals(p)) credit(killer, fin);
         for (Player o : online()) {
             String victim = t.tag + eu.theredline.core.Disguise.shown(p);
             String suffix = fin ? " " + Lang.t(o, "bw.final") : "";
@@ -890,12 +1027,46 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         }
     }
 
+    private void credit(Player killer, boolean fin) {
+        if (fin) {
+            finals.merge(killer.getUniqueId(), 1, Integer::sum);
+            plugin.gameCoins(killer, 15, Lang.t(killer, "bw.reason.final"));
+        } else {
+            kills.merge(killer.getUniqueId(), 1, Integer::sum);
+            plugin.gameCoins(killer, 5, Lang.t(killer, "reason.kill"));
+        }
+        redline.gain(killer, fin ? 40 : 25);
+        eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.KILL);
+        eu.theredline.core.Sfx.play(killer, eu.theredline.core.Sfx.COIN, 1f, 1f);
+    }
+
+    /** Somebody left in the middle of the round: a fight they ran from counts, and a team with nobody left loses its bed. */
+    private void gone(Player p) {
+        UUID u = p.getUniqueId();
+        BwTeam t = team.get(u);
+        UUID by = recentAttacker(p);
+        Player killer = by == null ? null : Bukkit.getPlayer(by);
+        if (alive.contains(u) && !respawning.containsKey(u) && killer != null && !killer.equals(p) && isPlaying(killer)) credit(killer, true);
+        lastHit.remove(u);
+        redline.leave(p);
+        alive.remove(u);
+        respawning.remove(u);
+        if (team.entrySet().stream().anyMatch(e -> e.getValue() == t && !e.getKey().equals(u) && Bukkit.getPlayer(e.getKey()) != null) || !state(t).bed) return;
+        state(t).bed = false;
+        state(t).armour = 0;
+        removeBed(t);
+        redline.looks();
+        for (Player o : online()) if (!o.equals(p)) Lang.msg(o, "bw.bed.gone", t.tag + "<bold>" + Lang.t(o, t.key()), "");
+    }
+
     private void respawn(Player p) {
         if (phase != Phase.PLAYING) return;
         p.teleport(layout.spawn(teamOf(p)));
         p.setGameMode(GameMode.SURVIVAL);
         heal(p);
         kit(p);
+        // a moment to look round; a blow of one's own ends it
+        safeUntil.put(p.getUniqueId(), System.currentTimeMillis() + 3000);
         p.showTitle(Title.title(Text.mm(Lang.t(p, "bw.respawned")), Component.empty(),
                 Title.Times.times(Duration.ZERO, Duration.ofSeconds(1), Duration.ofMillis(400))));
     }
@@ -920,6 +1091,8 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
     private void endGame(BwTeam winner) {
         phase = Phase.ENDING;
         endTimer = 10;
+        for (Player p : online()) redline.leave(p);
+        world.getWorldBorder().reset();
         for (Player p : online()) {
             boolean won = winner != null && teamOf(p) == winner;
             String title = winner == null ? Lang.t(p, "bw.draw") : won ? Lang.t(p, "bw.victory") : Lang.t(p, "bw.gameover");
@@ -960,6 +1133,8 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
 
     /** Remove everything placed during the round, put the beds back and clear items. */
     private void resetMap() {
+        redline.reset();
+        gear.clear();
         for (long k : placed) world.getBlockAt(unX(k), unY(k), unZ(k)).setType(Material.AIR, false);
         placed.clear();
         for (long k : water) {
@@ -985,10 +1160,8 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
 
     public void leaveGame(Player p) {
         if (!team.containsKey(p.getUniqueId())) return;
-        if (phase == Phase.PLAYING) {
-            alive.remove(p.getUniqueId());
-            respawning.remove(p.getUniqueId());
-        }
+        if (phase == Phase.PLAYING) gone(p);
+        redline.leave(p);
         team.remove(p.getUniqueId());
         plugin.names().setGameTag(p, null, null);
         plugin.lobby().sendToLobby(p, true);
@@ -1011,28 +1184,32 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         int at = EVENT_AT[EVENT_AT.length - 1];
         for (int i = 0; i < EVENT_AT.length; i++) if (elapsed < EVENT_AT[i]) { next = EVENT_KEY[i]; at = EVENT_AT[i]; break; }
         lines.add("<white>" + Lang.t(p, next) + " <green>" + Text.mmss(at - elapsed));
+        lines.add(redline.coreLine(p));
+        // the board has room for ten lines: eight teams go two to a line
+        boolean many = layout.teams() > 4;
         for (BwTeam t : BwTeam.values()) {
             if (t.ordinal() >= layout.teams()) break;
             String status;
             if (!teams.containsKey(t)) status = "<dark_gray>-";
-            else if (state(t).bed) status = "<green>✔";
+            else if (state(t).bed) status = "<green>✔" + (state(t).armour > 0 ? "<gold>+" + state(t).armour : "");
             else {
                 boolean any = team.entrySet().stream().anyMatch(e -> e.getValue() == t && alive.contains(e.getKey()));
                 status = any ? "<yellow>●" : "<red>✘";
             }
+            if (many) {
+                String one = t.letter() + " " + status + (teamOf(p) == t ? " <gray>" + Lang.t(p, "bw.you") : "");
+                if (t.ordinal() % 2 == 0) lines.add(one);
+                else lines.add(lines.removeLast() + "   <dark_gray>|</dark_gray>   " + one);
+                continue;
+            }
             lines.add(t.letter() + " <white>" + Lang.t(p, t.key()) + ": " + status + (teamOf(p) == t ? " <gray>" + Lang.t(p, "bw.you") : ""));
         }
-        if (layout.teams() <= 4) lines.add("  ");
+        if (many) lines.add("  ");
         BwTeam mine = teamOf(p);
-        if (layout.teams() <= 4) {
-            lines.add(Lang.t(p, "bw.sb.kills", kills.getOrDefault(p.getUniqueId(), 0)));
-            lines.add(Lang.t(p, "bw.sb.finals", finals.getOrDefault(p.getUniqueId(), 0)));
-            lines.add(Lang.t(p, "bw.sb.beds", beds.getOrDefault(p.getUniqueId(), 0)));
-            if (mine != null) lines.add(Lang.t(p, "bw.sb.traps", state(mine).traps.size(), BwExtras.MAX_TRAPS));
-        } else {
-            // eight teams: the stats in one line so the address still fits
-            lines.add(Lang.t(p, "bw.sb.short", kills.getOrDefault(p.getUniqueId(), 0), finals.getOrDefault(p.getUniqueId(), 0), beds.getOrDefault(p.getUniqueId(), 0)));
-        }
+        lines.add(Lang.t(p, "bw.sb.kills", kills.getOrDefault(p.getUniqueId(), 0)));
+        lines.add(Lang.t(p, "bw.sb.finals", finals.getOrDefault(p.getUniqueId(), 0)));
+        lines.add(Lang.t(p, "bw.sb.beds", beds.getOrDefault(p.getUniqueId(), 0)));
+        if (!many && mine != null) lines.add(Lang.t(p, "bw.sb.traps", state(mine).traps.size(), BwExtras.MAX_TRAPS));
         eu.theredline.core.Boards.gameBoard(p, layout.name + (id > 1 ? " #" + id : ""), "<yellow><bold>⚑ BEDWARS", lines);
     }
 
@@ -1090,6 +1267,10 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         Block b = e.getBlock();
         if (b.getType() == Material.TNT) {
             e.setCancelled(false);
+            // what stood there (grass, a flower, water) comes back with the reset
+            var under = e.getBlockReplacedState();
+            long at = key(b.getX(), b.getY(), b.getZ());
+            if (!under.getType().isAir() && !water.contains(at) && !placed.contains(at)) was.putIfAbsent(at, under.getBlockData().clone());
             Bukkit.getScheduler().runTask(plugin, () -> {
                 b.setType(Material.AIR);
                 world.spawn(b.getLocation().add(.5, 0, .5), TNTPrimed.class, t -> {
@@ -1157,6 +1338,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
                 Lang.msg(p, "bw.bed.own");
                 return;
             }
+            if (!state(owner).bed || bedHolds(owner, p)) return;
             breakBed(owner, p);
             return;
         }
@@ -1198,6 +1380,14 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             e.setCancelled(true);
             return;
         }
+        if (e.getCause() == EntityDamageEvent.DamageCause.FALL && redline.landsSoftly(p)) {
+            e.setCancelled(true);
+            return;
+        }
+        if (safeUntil.getOrDefault(p.getUniqueId(), 0L) > System.currentTimeMillis()) {
+            e.setCancelled(true);
+            return;
+        }
         if (e instanceof EntityDamageByEntityEvent ed) {
             Player attacker = ed.getDamager() instanceof Player a ? a
                     : ed.getDamager() instanceof Projectile pr && pr.getShooter() instanceof Player s ? s
@@ -1212,8 +1402,12 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
                     p.removePotionEffect(PotionEffectType.INVISIBILITY);
                     p.sendActionBar(Text.mm(Lang.t(p, "bw.invis.gone")));
                 }
-                lastHit.put(p.getUniqueId(), attacker.getUniqueId());
-                lastHitAt.put(p.getUniqueId(), System.currentTimeMillis());
+                blame(attacker, p);
+                safeUntil.remove(attacker.getUniqueId());
+                if (!gadgetHit && fighting(attacker) && teamOf(attacker) != teamOf(p)) {
+                    if (ed.getDamager() == attacker) e.setDamage(redline.hit(attacker, p, e.getDamage()));
+                    else if (!(ed.getDamager() instanceof TNTPrimed)) redline.gain(attacker, Math.min(8, e.getDamage()) * 1.2);
+                }
             }
             // explosions push hard but hurt little
             if (ed.getDamager() instanceof TNTPrimed || ed.getDamager() instanceof Fireball) e.setDamage(e.getDamage() * 0.35);
@@ -1231,7 +1425,37 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         Player p = e.getPlayer();
         if (!inArena(p) || e.getTo().getY() > layout.voidY) return;
         if (isPlaying(p) && alive.contains(p.getUniqueId()) && !respawning.containsKey(p.getUniqueId()) && phase == Phase.PLAYING) die(p, true);
-        else p.teleport(layout.above());
+        else if (isPlaying(p) && p.getGameMode() != GameMode.SPECTATOR) {
+            // the round is over: the winners go home, not into the air over the middle
+            p.setFallDistance(0);
+            p.teleport(layout.spawn(teamOf(p)));
+        } else p.teleport(layout.above());
+    }
+
+    /** Axes strip logs and scrape copper with a right click: not off the map. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onStrip(org.bukkit.event.entity.EntityChangeBlockEvent e) {
+        if (e.getEntity() instanceof Player p && inArena(p) && isPlaying(p)) e.setCancelled(true);
+    }
+
+    /** Iron and gold picked up at the generator go to the mates standing there too. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onShare(org.bukkit.event.entity.EntityPickupItemEvent e) {
+        if (teamSize == 1 || !(e.getEntity() instanceof Player p) || !inArena(p) || !fighting(p) || e.getItem().getThrower() != null) return;
+        ItemStack it = e.getItem().getItemStack();
+        if (it.getType() != Material.IRON_INGOT && it.getType() != Material.GOLD_INGOT) return;
+        Location g = layout.generator(teamOf(p));
+        if (e.getItem().getLocation().distanceSquared(g) > 9) return;
+        int n = it.getAmount() - e.getRemaining();
+        for (Player o : online()) if (n > 0 && !o.equals(p) && teamOf(o) == teamOf(p) && fighting(o) && o.getLocation().distanceSquared(g) < 6.25) o.getInventory().addItem(new ItemStack(it.getType(), n));
+    }
+
+    /** No throwing oneself about with pearls while carrying the Core. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPearl(org.bukkit.event.entity.ProjectileLaunchEvent e) {
+        if (!(e.getEntity() instanceof org.bukkit.entity.EnderPearl) || !(e.getEntity().getShooter() instanceof Player p) || !inArena(p) || !redline.carries(p)) return;
+        e.setCancelled(true);
+        p.sendActionBar(Text.mm(BwRedline.t(p, "<red>S Jádrem na zádech perla nefunguje", "<red>Pearls don't work with the Core")));
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -1239,14 +1463,20 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         Player p = e.getPlayer();
         if (!inArena(p) || !isPlaying(p) || e.getHand() != EquipmentSlot.HAND) return;
         ItemStack it = e.getItem();
-        if (it != null && e.getAction().isRightClick() && extras.use(p, it)) {
+        if (e.getAction() == Action.LEFT_CLICK_BLOCK && e.getClickedBlock().getType() == Material.BARRIER && fighting(p) && gear.hitTurret(p, e.getClickedBlock())) return;
+        // doors, levers and beds of the map stay as they are (and one can build against a bed); chests open
+        if (e.getAction() == Action.RIGHT_CLICK_BLOCK && phase == Phase.PLAYING) {
+            Material m = e.getClickedBlock().getType();
+            if (!m.name().endsWith("CHEST") && m != Material.BARREL && m.isInteractable()) e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+        }
+        if (it != null && e.getAction().isRightClick() && (gear.use(p, it, e.getClickedBlock(), e.getBlockFace()) || extras.use(p, it))) {
             e.setCancelled(true);
             return;
         }
         if (it != null && it.getType() == Material.FIRE_CHARGE && e.getAction().isRightClick()) {
             e.setCancelled(true);
-            if (System.currentTimeMillis() - fireballCooldown < 300) return;
-            fireballCooldown = System.currentTimeMillis();
+            if (!fighting(p) || System.currentTimeMillis() - fireballs.getOrDefault(p.getUniqueId(), 0L) < 300) return;
+            fireballs.put(p.getUniqueId(), System.currentTimeMillis());
             it.setAmount(it.getAmount() - 1);
             Fireball f = p.launchProjectile(Fireball.class);
             f.setYield(2.2f);
@@ -1306,11 +1536,11 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         queue.remove(p.getUniqueId());
         queueBars.values().forEach(p::hideBossBar);
         if (phase == Phase.PLAYING && team.containsKey(p.getUniqueId())) {
-            alive.remove(p.getUniqueId());
-            respawning.remove(p.getUniqueId());
+            gone(p);
             for (Player o : online()) if (!o.equals(p)) Lang.msg(o, "bw.quit", teamOf(p).tag + eu.theredline.core.Disguise.shown(p));
             Bukkit.getScheduler().runTask(plugin, this::checkWin);
         }
+        redline.leave(p);
         // coming back during the round they are in the lobby and may play something else
         team.remove(p.getUniqueId());
     }

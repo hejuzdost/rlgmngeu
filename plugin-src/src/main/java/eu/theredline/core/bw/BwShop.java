@@ -22,10 +22,10 @@ import java.util.function.Supplier;
 
 /** The item shop and the team upgrades menu. Items use their normal (auto-translated) names. */
 final class BwShop {
-    enum Cat { BLOCKS, MELEE, ARMOR, TOOLS, RANGED, UTILITY }
+    enum Cat { BLOCKS, MELEE, ARMOR, TOOLS, RANGED, UTILITY, GADGETS }
 
     private static final Material[] CAT_ICONS = {Material.TERRACOTTA, Material.GOLDEN_SWORD, Material.CHAINMAIL_BOOTS,
-            Material.STONE_PICKAXE, Material.BOW, Material.TNT};
+            Material.STONE_PICKAXE, Material.BOW, Material.TNT, Material.COMPARATOR};
 
     /** {@code give} returns false when the purchase isn't possible (e.g. armor you already have). */
     private record Offer(Cat cat, Supplier<ItemStack> icon, Material currency, int price, Function<Player, Boolean> give) {}
@@ -68,6 +68,13 @@ final class BwShop {
         return it;
     }
 
+    /** The stick with a kick: a studded bat. */
+    private static ItemStack bat(Player p) {
+        ItemStack it = BwRedline.model(Items.make(Material.STICK, "<gold><bold>" + BwRedline.t(p, "Odpalovací pálka", "Homerun bat"), "<gray>" + BwRedline.t(p, "Odhodí soupeře z mostu.", "Knocks enemies off a bridge.")), "pl_bat");
+        it.addUnsafeEnchantment(Enchantment.KNOCKBACK, 1);
+        return it;
+    }
+
     private static ItemStack potion(PotionEffectType type, int seconds, int amp, Color color) {
         ItemStack it = new ItemStack(Material.POTION);
         PotionMeta pm = (PotionMeta) it.getItemMeta();
@@ -92,7 +99,7 @@ final class BwShop {
         o.add(new Offer(Cat.MELEE, () -> item(Material.STONE_SWORD, 1), Material.IRON_INGOT, 10, x -> bw.giveSword(x, Material.STONE_SWORD)));
         o.add(new Offer(Cat.MELEE, () -> item(Material.IRON_SWORD, 1), Material.GOLD_INGOT, 7, x -> bw.giveSword(x, Material.IRON_SWORD)));
         o.add(new Offer(Cat.MELEE, () -> item(Material.DIAMOND_SWORD, 1), Material.EMERALD, 4, x -> bw.giveSword(x, Material.DIAMOND_SWORD)));
-        o.add(new Offer(Cat.MELEE, () -> ench(Material.STICK, Enchantment.KNOCKBACK, 1), Material.GOLD_INGOT, 5, x -> give(x, ench(Material.STICK, Enchantment.KNOCKBACK, 1))));
+        o.add(new Offer(Cat.MELEE, () -> bat(p), Material.GOLD_INGOT, 5, x -> give(x, bat(x))));
         // permanent armor
         o.add(new Offer(Cat.ARMOR, () -> item(Material.CHAINMAIL_BOOTS, 1), Material.IRON_INGOT, 24, x -> bw.upgradeArmor(x, 1)));
         o.add(new Offer(Cat.ARMOR, () -> item(Material.IRON_BOOTS, 1), Material.GOLD_INGOT, 12, x -> bw.upgradeArmor(x, 2)));
@@ -126,13 +133,14 @@ final class BwShop {
         o.add(new Offer(Cat.UTILITY, () -> potion(PotionEffectType.SPEED, 45, 1, Color.AQUA), Material.EMERALD, 1, x -> give(x, potion(PotionEffectType.SPEED, 45, 1, Color.AQUA))));
         o.add(new Offer(Cat.UTILITY, () -> potion(PotionEffectType.JUMP_BOOST, 45, 4, Color.LIME), Material.EMERALD, 1, x -> give(x, potion(PotionEffectType.JUMP_BOOST, 45, 4, Color.LIME))));
         o.add(new Offer(Cat.UTILITY, () -> potion(PotionEffectType.INVISIBILITY, 30, 0, Color.GRAY), Material.EMERALD, 2, x -> give(x, potion(PotionEffectType.INVISIBILITY, 30, 0, Color.GRAY))));
-        // the specials, priced by how strong they are
-        o.add(new Offer(Cat.UTILITY, () -> BwExtras.item(p, BwExtras.BRIDGE), Material.EMERALD, 2, x -> give(x, BwExtras.item(x, BwExtras.BRIDGE))));
-        o.add(new Offer(Cat.UTILITY, () -> BwExtras.item(p, BwExtras.SHEEP), Material.GOLD_INGOT, 8, x -> give(x, BwExtras.item(x, BwExtras.SHEEP))));
-        o.add(new Offer(Cat.UTILITY, () -> BwExtras.item(p, BwExtras.GOLEM), Material.EMERALD, 4, x -> give(x, BwExtras.item(x, BwExtras.GOLEM))));
-        o.add(new Offer(Cat.BLOCKS, () -> BwExtras.item(p, BwExtras.TOWER), Material.IRON_INGOT, 24, x -> give(x, BwExtras.item(x, BwExtras.TOWER))));
+        // Redline's own things first, priced by how strong they are
+        for (BwGear.Gadget g : BwGear.Gadget.values()) o.add(new Offer(Cat.GADGETS, () -> BwGear.item(p, g), g.currency, g.price, x -> give(x, BwGear.item(x, g))));
+        o.add(new Offer(Cat.GADGETS, () -> BwExtras.item(p, BwExtras.BRIDGE), Material.EMERALD, 2, x -> give(x, BwExtras.item(x, BwExtras.BRIDGE))));
+        o.add(new Offer(Cat.GADGETS, () -> BwExtras.item(p, BwExtras.SHEEP), Material.GOLD_INGOT, 8, x -> give(x, BwExtras.item(x, BwExtras.SHEEP))));
+        o.add(new Offer(Cat.GADGETS, () -> BwExtras.item(p, BwExtras.GOLEM), Material.EMERALD, 4, x -> give(x, BwExtras.item(x, BwExtras.GOLEM))));
+        o.add(new Offer(Cat.GADGETS, () -> BwExtras.item(p, BwExtras.TOWER), Material.IRON_INGOT, 24, x -> give(x, BwExtras.item(x, BwExtras.TOWER))));
         o.add(new Offer(Cat.UTILITY, () -> BwExtras.item(p, BwExtras.MILK), Material.GOLD_INGOT, 4, x -> give(x, BwExtras.item(x, BwExtras.MILK))));
-        o.add(new Offer(Cat.UTILITY, () -> BwExtras.item(p, BwExtras.TRACKER), Material.EMERALD, 2, x -> give(x, BwExtras.item(x, BwExtras.TRACKER))));
+        o.add(new Offer(Cat.GADGETS, () -> BwExtras.item(p, BwExtras.TRACKER), Material.EMERALD, 2, x -> give(x, BwExtras.item(x, BwExtras.TRACKER))));
         o.add(new Offer(Cat.RANGED, () -> BwExtras.item(p, BwExtras.NAPALM), Material.GOLD_INGOT, 5, x -> give(x, BwExtras.item(x, BwExtras.NAPALM))));
         return o;
     }
@@ -151,11 +159,14 @@ final class BwShop {
             ItemStack it = Items.make(CAT_ICONS[i], (c == cat ? "<green><bold>" : "<yellow>") + Lang.t(p, "bw.cat." + c.name().toLowerCase()));
             if (c == cat) Items.glow(it);
             m.button(i, 1, c == cat ? MenuPaint.GOLD : MenuPaint.GREY, it, e -> open(p, c));
-            if (c == cat) m.button(6, 3, MenuPaint.GOLD, it.clone(), null);
         }
+        // at the bottom the name of the open section and the engine
+        BwRedline.Drive d = BwRedline.drive(p);
+        m.button(50, 4, MenuPaint.RED, BwRedline.icon(p, d, true), "MOTOR|~" + d.cs.toUpperCase(), "ENGINE|~" + d.en.toUpperCase(), e -> drives(p, () -> open(p, cat)));
+        m.button(45, 5, MenuPaint.GREY, Items.make(CAT_ICONS[cat.ordinal()], "<yellow><bold>" + Lang.t(p, "bw.cat." + cat.name().toLowerCase())), null);
         int i = 0;
         for (Offer o : offers(p)) {
-            if (o.cat != cat || i >= 15) continue;
+            if (o.cat != cat || i >= 12) continue;
             ItemStack shown = o.icon.get();
             ItemMeta meta = shown.getItemMeta();
             boolean afford = count(p, o.currency) >= o.price;
@@ -184,6 +195,26 @@ final class BwShop {
         p.openInventory(m.getInventory());
     }
 
+    /** The four drives; in a round and in the game lobby. */
+    static void drives(Player p, Runnable back) {
+        Menu m = Menu.paint(p, eu.theredline.core.PackArt.Theme.SHOP, 5, BwRedline.t(p, "Vyber si motor", "Choose your engine"));
+        int[] colours = {MenuPaint.GOLD, MenuPaint.RED, MenuPaint.PURPLE, MenuPaint.GREEN};
+        BwRedline.Drive mine = BwRedline.drive(p);
+        for (BwRedline.Drive d : BwRedline.Drive.values()) {
+            int i = d.ordinal();
+            m.tile(i / 2 * 18 + i % 2 * 5, -(i % 2), d == mine ? colours[i] : MenuPaint.GREY, null, BwRedline.icon(p, d, d == mine), d.cs.toUpperCase(), d.en.toUpperCase(), d == mine ? BwRedline.t(p, "tvůj motor", "yours") : "", e -> {
+                var bw = eu.theredline.core.RedlineCore.get().bedwars().of(p);
+                if (bw != null) bw.redline.choose(p, d);
+                eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.CLICK, 0.6f, 1.2f);
+                drives(p, back);
+            });
+        }
+        if (back != null) m.back(p, back);
+        else m.close(p);
+        m.fill(Material.BLACK_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
     void upgrades(Player p) {
         BwTeam t = bw.teamOf(p);
         BedWars.TeamState s = bw.state(t);
@@ -197,7 +228,9 @@ final class BwShop {
             else s.heal = true;
         });
         up(m, p, 9, 3, Material.FEATHER, "bw.upg.feather", s.feather, 2, new int[]{2, 4}, () -> { s.feather++; bw.refreshTeamGear(t); });
-        up(m, p, 18, 9, Material.DRAGON_HEAD, "bw.upg.dragon", s.dragon, 1, new int[]{5}, () -> s.dragon++);
+        up(m, p, 18, 5, Material.BLAZE_POWDER, "bw.upg.nitro", s.nitro, 2, new int[]{2, 4}, () -> s.nitro++);
+        if (s.bed) up(m, p, 23, 4, Material.SHIELD, "bw.upg.plate", s.armour, BwRedline.MAX_ARMOUR, new int[]{3, 5}, () -> s.armour++);
+        else m.button(23, 4, MenuPaint.GREY, Items.make(Material.SHIELD, "<gray>" + Lang.t(p, "bw.upg.plate"), Lang.lines(p, "bw.upg.plate.nobed")), "PANCÍŘ|~BEZ POSTELE", "PLATES|~NO BED", null);
         // traps: up to three wait by the bed, each one goes off once
         Material[] icons = {Material.COBWEB, Material.SPIDER_EYE, Material.INK_SAC, Material.BELL};
         for (int i = 0; i < BwExtras.TRAPS.length; i++) {
@@ -234,6 +267,20 @@ final class BwShop {
         p.openInventory(m.getInventory());
     }
 
+    private boolean stale(Player p, String key, int level) {
+        BedWars.TeamState s = bw.state(bw.teamOf(p));
+        return level != switch (key) {
+            case "bw.upg.sharp" -> s.sharp ? 1 : 0;
+            case "bw.upg.prot" -> s.prot;
+            case "bw.upg.haste" -> s.haste;
+            case "bw.upg.feather" -> s.feather;
+            case "bw.upg.forge" -> s.forge;
+            case "bw.upg.heal" -> s.heal ? s.heal2 ? 2 : 1 : 0;
+            case "bw.upg.plate" -> s.bed ? s.armour : -1;
+            default -> s.nitro;
+        };
+    }
+
     private void up(Menu m, Player p, int slot, int cols, Material icon, String key, int level, int max, int[] prices, Runnable apply) {
         boolean maxed = level >= max;
         List<String> lore = new ArrayList<>(Lang.lines(p, key + ".desc"));
@@ -249,17 +296,23 @@ final class BwShop {
             case "bw.upg.feather" -> new String[]{"DOPAD", "FALLING"};
             case "bw.upg.forge" -> new String[]{"KOVÁRNA", "FORGE"};
             case "bw.upg.heal" -> new String[]{"LÉČENÍ", "HEALING"};
-            default -> new String[]{"DRAK NAVÍC", "EXTRA DRAGON"};
+            case "bw.upg.plate" -> new String[]{"PANCÍŘ", "PLATES"};
+            default -> new String[]{"NITRO", "NITRO"};
         };
         String sub = maxed ? "|~MAX" : "|~" + prices[level] + " DIA";
         m.button(slot, cols, maxed ? MenuPaint.GREEN : MenuPaint.TEAL, it, n[0] + sub, n[1] + sub, e -> {
-            if (maxed) return;
+            // a mate may have bought it (or the bed may be gone) while this menu was open
+            if (maxed || stale(p, key, level)) {
+                if (!maxed) upgrades(p);
+                return;
+            }
             if (!pay(p, Material.DIAMOND, prices[level])) {
                 eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.ERROR, 0.7f, 1f);
                 Lang.msg(p, "bw.shop.need", currency(p, Material.DIAMOND, prices[level]));
                 return;
             }
             apply.run();
+            bw.redline.looks();
             bw.teamMessage(bw.teamOf(p), "bw.upg.bought", eu.theredline.core.Disguise.shown(p), key);
             upgrades(p);
         });

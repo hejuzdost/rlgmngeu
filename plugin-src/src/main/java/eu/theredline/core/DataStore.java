@@ -93,6 +93,7 @@ public final class DataStore {
             d.winSound = s.getString("win-sound");
             d.music = s.getString("music");
             d.bwNpc = s.getString("bw-npc");
+            d.bwDrive = s.getString("bw-drive");
             d.winAnim = s.getString("win-anim");
             d.vipUntil = s.getLong("vip-until");
             d.vipRank = s.getString("vip-rank");
@@ -349,6 +350,7 @@ public final class DataStore {
             s.set("win-sound", d.winSound);
             s.set("music", d.music);
             s.set("bw-npc", d.bwNpc);
+            s.set("bw-drive", d.bwDrive);
             s.set("win-anim", d.winAnim);
             s.set("vip-until", d.vipUntil == 0 ? null : d.vipUntil);
             s.set("vip-rank", d.vipUntil == 0 ? null : d.vipRank);

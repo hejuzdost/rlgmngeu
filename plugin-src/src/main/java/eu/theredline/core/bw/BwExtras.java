@@ -63,7 +63,6 @@ final class BwExtras implements Listener {
     private final Map<UUID, UUID> sheepOwner = new HashMap<>();
     private final Map<UUID, Integer> fuse = new HashMap<>();
     private final Set<UUID> building = new HashSet<>();
-    private int ticks;
 
     BwExtras(BedWars bw) {
         this.bw = bw;
@@ -72,12 +71,11 @@ final class BwExtras implements Listener {
     void start() {
         Bukkit.getPluginManager().registerEvents(this, bw.plugin());
         Bukkit.getScheduler().runTaskTimer(bw.plugin(), this::tick, 10L, 10L);
-        Bukkit.getScheduler().runTaskTimer(bw.plugin(), this::fast, 2L, 2L);
     }
 
     void reset() {
-        tnt = false;
-        dragonIds.clear();
+        napalms.clear();
+        unseen.clear();
         milkUntil.clear();
         golems.clear();
         sheepTeam.clear();
@@ -366,7 +364,6 @@ final class BwExtras implements Listener {
     // ---------------------------------------------------------------- every half second
 
     private void tick() {
-        ticks++;
         if (!bw.inRound()) return;
         // golems: after the nearest enemy near the bed, otherwise back to it
         for (UUID u : new ArrayList<>(golems.keySet())) {
@@ -567,80 +564,6 @@ final class BwExtras implements Listener {
     @EventHandler
     public void onSpread(org.bukkit.event.block.BlockSpreadEvent e) {
         if (e.getBlock().getWorld().equals(bw.world()) && e.getNewState().getType() == Material.FIRE) e.setCancelled(true);
-    }
-
-    // ---------------------------------------------------------------- TNT rain and the dragons
-
-    private boolean tnt;
-    private final Map<UUID, BwTeam> dragonIds = new HashMap<>();
-    private final Map<UUID, Long> dragonHit = new HashMap<>();
-
-    void tntRain(boolean on) {
-        tnt = on;
-    }
-
-    /** Sudden death: every team still in the game gets a dragon (two with the Dragon upgrade). */
-    void dragons() {
-        for (BwTeam t : bw.teamsInGame()) {
-            boolean anyone = bw.players().stream().anyMatch(p -> bw.teamOf(p) == t && bw.fighting(p));
-            if (!anyone) continue;
-            int n = 1 + bw.state(t).dragon;
-            for (int i = 0; i < n; i++) {
-                Location at = bw.layout().spawn(t).clone().add(i * 4, 22, 0);
-                org.bukkit.entity.EnderDragon d = bw.world().spawn(at, org.bukkit.entity.EnderDragon.class, x -> {
-                    x.setAI(false);
-                    x.setPersistent(false);
-                    x.setSilent(false);
-                    x.addScoreboardTag("bw_dragon");
-                    x.customName(Text.mm(t.tag + "<bold>🐉 " + Lang.t(Lang.Language.CS, "bw.dragon.name")));
-                    x.setCustomNameVisible(true);
-                });
-                bw.track(d);
-                dragonIds.put(d.getUniqueId(), t);
-            }
-        }
-        for (Player p : bw.players()) p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 1f, 1f);
-    }
-
-    /** Ten times a second: the dragons hunt, the TNT falls. */
-    private void fast() {
-        if (!bw.inRound()) return;
-        for (UUID u : new ArrayList<>(dragonIds.keySet())) {
-            Entity e = Bukkit.getEntity(u);
-            if (!(e instanceof org.bukkit.entity.EnderDragon d) || !d.isValid()) {
-                dragonIds.remove(u);
-                continue;
-            }
-            BwTeam t = dragonIds.get(u);
-            Player target = nearestEnemy(t, d.getLocation(), 1000);
-            Location at = d.getLocation();
-            Vector to;
-            if (target != null) {
-                to = target.getLocation().add(0, 2.5 + Math.sin(ticks * 0.4 + u.hashCode()) * 2, 0).toVector().subtract(at.toVector());
-            } else to = bw.layout().spawn(t).clone().add(0, 20, 0).toVector().subtract(at.toVector());
-            double len = to.length();
-            if (len > 0.1) to.multiply(Math.min(0.9, len) / len);
-            Location next = at.clone().add(to);
-            // the model looks the other way round
-            next.setYaw((float) Math.toDegrees(Math.atan2(to.getX(), -to.getZ())));
-            d.teleport(next);
-            // smashes through what players built
-            for (int x = -2; x <= 2; x++) for (int y = -1; y <= 2; y++) for (int z = -2; z <= 2; z++) bw.breakPlaced(next.getBlock().getRelative(x, y, z));
-            if (target != null && target.getLocation().distanceSquared(next) < 16 && dragonHit.getOrDefault(target.getUniqueId(), 0L) < System.currentTimeMillis()) {
-                dragonHit.put(target.getUniqueId(), System.currentTimeMillis() + 1500);
-                target.damage(5, d);
-                target.setVelocity(target.getLocation().toVector().subtract(next.toVector()).normalize().multiply(1.2).setY(0.6));
-                bw.world().playSound(next, Sound.ENTITY_ENDER_DRAGON_HURT, 1.5f, 1.2f);
-            }
-            if (ticks % 3 == 0 && Math.random() < 0.15) bw.world().playSound(next, Sound.ENTITY_ENDER_DRAGON_FLAP, 2f, 1f);
-        }
-        // TNT from the sky over the middle part of the map, a few every second
-        if (tnt && Math.random() < 0.35) {
-            BwLayout l = bw.layout();
-            int x = l.minX + (int) (Math.random() * (l.maxX - l.minX)), z = l.minZ + (int) (Math.random() * (l.maxZ - l.minZ));
-            Location sky = new Location(bw.world(), x + 0.5, l.buildTop + 5, z + 0.5);
-            bw.world().spawn(sky, org.bukkit.entity.TNTPrimed.class, tp -> tp.setFuseTicks(80));
-        }
     }
 
     private Player nearestEnemy(BwTeam t, Location from, double range) {

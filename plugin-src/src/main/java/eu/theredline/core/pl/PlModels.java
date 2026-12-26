@@ -21,12 +21,12 @@ public final class PlModels {
 
     // ================================================================ the kit
 
-    private enum Stuff { WOOD, METAL, STONE, GEM, CLOTH, LEATHER, BONE, GLASS, GLOW }
+    public enum Stuff { WOOD, METAL, STONE, GEM, CLOTH, LEATHER, BONE, GLASS, GLOW }
 
-    private record Mat(Stuff stuff, int rgb) {}
+    public record Mat(Stuff stuff, int rgb) {}
 
     /** How a model is shown in the hand and in a slot. */
-    private enum Hold { TOOL, FLAT, GUN, HAND, BLOCK }
+    public enum Hold { TOOL, FLAT, GUN, HAND, BLOCK }
 
     private static final class Box {
         final double[] a, b;
@@ -45,59 +45,61 @@ public final class PlModels {
         }
     }
 
-    static final class Model {
+    public static final class Model {
         private final Hold hold;
         private final List<Box> boxes = new ArrayList<>();
         private Box last;
         BufferedImage texture;
 
-        private Model(Hold hold) {
+        public BufferedImage texture() { return texture; }
+
+        public Model(Hold hold) {
             this.hold = hold;
         }
 
-        private Model box(double x1, double y1, double z1, double x2, double y2, double z2, Mat m) {
+        public Model box(double x1, double y1, double z1, double x2, double y2, double z2, Mat m) {
             last = new Box(new double[]{x1, y1, z1}, new double[]{x2, y2, z2}, m);
             boxes.add(last);
             return this;
         }
 
         /** A box round the upright axis: so wide (x) and deep (z), from y1 to y2. */
-        private Model mid(double w, double d, double y1, double y2, Mat m) {
+        public Model mid(double w, double d, double y1, double y2, Mat m) {
             return box(8 - w / 2, y1, 8 - d / 2, 8 + w / 2, y2, 8 + d / 2, m);
         }
 
         /** The same box on both sides (mirrored in x). */
-        private Model pair(double x1, double y1, double z1, double x2, double y2, double z2, Mat m) {
+        public Model pair(double x1, double y1, double z1, double x2, double y2, double z2, Mat m) {
             box(x1, y1, z1, x2, y2, z2, m);
             return box(16 - x2, y1, z1, 16 - x1, y2, z2, m);
         }
 
         /** The same box in all four corners. */
-        private Model quad(double x1, double y1, double z1, double x2, double y2, double z2, Mat m) {
+        public Model quad(double x1, double y1, double z1, double x2, double y2, double z2, Mat m) {
             pair(x1, y1, z1, x2, y2, z2, m);
             return pair(x1, y1, 16 - z2, x2, y2, 16 - z1, m);
         }
 
-        private Model turn(String axis, double angle, double ox, double oy, double oz) {
+        public Model turn(String axis, double angle, double ox, double oy, double oz) {
             last.axis = axis;
             last.angle = angle;
             last.origin = new double[]{ox, oy, oz};
             return this;
         }
 
-        private Model glow(int light) {
+        public Model glow(int light) {
             last.light = light;
             return this;
         }
 
         /** Pixels over the given sides of the last box (0 north, 1 south, 2 east, 3 west, 4 up, 5 down), one letter to a unit. */
-        private Model art(int[] sides, String... rows) {
+        public Model art(int[] sides, String... rows) {
             for (int s : sides) last.art.put(s, rows);
             return this;
         }
 
         /** A picture made of boxes: rows from the top, each letter {@code u} wide, between z1 and z2. Runs of one letter are one box. */
-        private Model pixels(double x, double top, double u, double z1, double z2, Map<Character, Mat> mats, int light, String... rows) {
+        public Model pixels(double x, double top, double u, double z1, double z2, Map<Character, Mat> mats, int light, String... rows) {
             for (int r = 0; r < rows.length; r++) for (int c = 0; c < rows[r].length(); ) {
                 char k = rows[r].charAt(c);
                 int e = c;
@@ -133,13 +135,13 @@ public final class PlModels {
 
     private static final int[] ALL = {0, 1, 2, 3, 4, 5}, AROUND = {0, 1, 2, 3}, FRONT = {0, 1};
 
-    private static Mat wood(int rgb) { return new Mat(Stuff.WOOD, rgb); }
-    private static Mat metal(int rgb) { return new Mat(Stuff.METAL, rgb); }
-    private static Mat stone(int rgb) { return new Mat(Stuff.STONE, rgb); }
-    private static Mat gem(int rgb) { return new Mat(Stuff.GEM, rgb); }
-    private static Mat cloth(int rgb) { return new Mat(Stuff.CLOTH, rgb); }
-    private static Mat glass(int rgb) { return new Mat(Stuff.GLASS, rgb); }
-    private static Mat light(int rgb) { return new Mat(Stuff.GLOW, rgb); }
+    public static Mat wood(int rgb) { return new Mat(Stuff.WOOD, rgb); }
+    public static Mat metal(int rgb) { return new Mat(Stuff.METAL, rgb); }
+    public static Mat stone(int rgb) { return new Mat(Stuff.STONE, rgb); }
+    public static Mat gem(int rgb) { return new Mat(Stuff.GEM, rgb); }
+    public static Mat cloth(int rgb) { return new Mat(Stuff.CLOTH, rgb); }
+    public static Mat glass(int rgb) { return new Mat(Stuff.GLASS, rgb); }
+    public static Mat light(int rgb) { return new Mat(Stuff.GLOW, rgb); }
 
     private static final Mat OAK = wood(0xa87a45), DARK = wood(0x553620), IRON = metal(0xc0c6d0), STEEL = metal(0x5c6270), BLACK = metal(0x2b2e38), GOLD = metal(0xf2bd3e),
             BRASS = metal(0xc98d3a), LEATHER = new Mat(Stuff.LEATHER, 0x7a4a2a), RED = metal(0xd12a34), ROCK = stone(0x6d7078), BONE = new Mat(Stuff.BONE, 0xe8e0c8);
@@ -158,7 +160,7 @@ public final class PlModels {
         return new int[]{Math.max(1, (int) Math.round(w * D)), Math.max(1, (int) Math.round(h * D))};
     }
 
-    private static void paint(Model s, long seed) {
+    public static void paint(Model s, long seed) {
         List<int[]> todo = new ArrayList<>();
         for (int i = 0; i < s.boxes.size(); i++) for (int f = 0; f < 6; f++) {
             int[] q = size(s.boxes.get(i), f);
@@ -276,8 +278,13 @@ public final class PlModels {
     private static final String[] SIDES = {"north", "south", "east", "west", "up", "down"};
 
     static String json(String id, Model s) {
+        return json("pillars", id, s);
+    }
+
+    /** {@code folder}: where under item/ the game keeps its textures. */
+    public static String json(String folder, String id, Model s) {
         double k = 16.0 / s.texture.getWidth();
-        StringBuilder sb = new StringBuilder("{\"textures\":{\"0\":\"rlgmng:item/pillars/").append(id).append("\",\"particle\":\"rlgmng:item/pillars/").append(id).append("\"},\"elements\":[");
+        StringBuilder sb = new StringBuilder("{\"textures\":{\"0\":\"rlgmng:item/").append(folder).append("/").append(id).append("\",\"particle\":\"rlgmng:item/").append(folder).append("/").append(id).append("\"},\"elements\":[");
         for (int i = 0; i < s.boxes.size(); i++) {
             Box b = s.boxes.get(i);
             if (i > 0) sb.append(',');
@@ -363,11 +370,16 @@ public final class PlModels {
 
     /** Everything the resource pack needs for these models: path -> json text or picture. */
     public static Map<String, Object> files() {
+        return files("pillars", all());
+    }
+
+    /** The same for another game drawing with this kit (painted models). */
+    public static Map<String, Object> files(String folder, Map<String, Model> models) {
         Map<String, Object> out = new LinkedHashMap<>();
-        all().forEach((id, s) -> {
-            out.put("assets/rlgmng/items/" + id + ".json", "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"rlgmng:item/pillars/" + id + "\"}}");
-            out.put("assets/rlgmng/models/item/pillars/" + id + ".json", json(id, s));
-            out.put("assets/rlgmng/textures/item/pillars/" + id + ".png", s.texture);
+        models.forEach((id, s) -> {
+            out.put("assets/rlgmng/items/" + id + ".json", "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"rlgmng:item/" + folder + "/" + id + "\"}}");
+            out.put("assets/rlgmng/models/item/" + folder + "/" + id + ".json", json(folder, id, s));
+            out.put("assets/rlgmng/textures/item/" + folder + "/" + id + ".png", s.texture);
         });
         return out;
     }

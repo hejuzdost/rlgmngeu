@@ -64,6 +64,9 @@ public final class BwLayout {
     public final World world;
     public final List<Base> bases = new ArrayList<>();
     public final List<int[]> diamonds = new ArrayList<>(), emeralds = new ArrayList<>();
+    /** Launch pads (x, y, z, to x, to y, to z), only on the Redline maps. */
+    public final List<int[]> pads = new ArrayList<>();
+    private int[] core;
     public int voidY, buildTop, minX, maxX, minZ, maxZ;
     /** False while an imported map is still being pasted. */
     volatile boolean ready = true;
@@ -109,6 +112,59 @@ public final class BwLayout {
         }
         for (BwLayout l : out) plugin.mapEdits().applyBw(l);
         return out;
+    }
+
+    /** A Redline map (BwMaps). While the server starts it is built at once, later in small pieces. */
+    static BwLayout redline(RedlineCore plugin, BwMaps.Kind k, BwMaps m, int id) {
+        World w = new WorldCreator(eu.theredline.core.MapEdits.restore(k.world + (id > 1 ? "_" + id : ""))).generator(new VoidGenerator()).generateStructures(false).createWorld();
+        BwMap.prepare(w, k.time);
+        w.setSpawnLocation(0, BwMaps.Y + 20, 0);
+        BwLayout l = new BwLayout(k.name, k.icon, w);
+        l.bases.addAll(m.bases);
+        l.diamonds.addAll(m.diamonds);
+        l.emeralds.addAll(m.emeralds);
+        l.pads.addAll(m.pads);
+        l.core = m.core;
+        l.voidY = 45;
+        l.buildTop = BwMaps.Y + 32;
+        l.minX = l.minZ = -m.limit;
+        l.maxX = l.maxZ = m.limit;
+        plugin.mapEdits().applyBw(l);
+        org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey(plugin, "bw_redline_version");
+        Integer built = w.getPersistentDataContainer().get(key, org.bukkit.persistence.PersistentDataType.INTEGER);
+        if (eu.theredline.core.MapEdits.edited(w.getName()) || built != null && built == k.version) return l;
+        long t = System.currentTimeMillis();
+        List<Runnable> jobs = new ArrayList<>();
+        // an older version goes first (a new world is empty)
+        if (built != null) for (int x = -BwMaps.R; x <= BwMaps.R; x++) {
+            int xx = x;
+            jobs.add(() -> {
+                for (int z = -BwMaps.R; z <= BwMaps.R; z++) for (int y = BwMaps.MIN; y <= BwMaps.MAX; y++) if (!m.plan.containsKey(BwMaps.key(xx, y, z)) && !world(w, xx, y, z).getType().isAir()) world(w, xx, y, z).setType(Material.AIR, false);
+            });
+        }
+        java.util.Map<String, org.bukkit.block.data.BlockData> same = new java.util.HashMap<>();
+        // chunk by chunk, from below
+        List<Long> keys = new ArrayList<>(m.plan.keySet());
+        keys.sort(java.util.Comparator.comparingLong((Long q) -> (long) (BwMaps.x(q) >> 4) * 4096 + (BwMaps.z(q) >> 4)).thenComparingInt(BwMaps::y));
+        for (int i = 0; i < keys.size(); i += 400) {
+            List<Long> part = keys.subList(i, Math.min(keys.size(), i + 400));
+            jobs.add(() -> {
+                for (long q : part) world(w, BwMaps.x(q), BwMaps.y(q), BwMaps.z(q)).setBlockData(same.computeIfAbsent(m.plan.get(q), s -> Bukkit.createBlockData("minecraft:" + s)), false);
+            });
+        }
+        l.ready = false;
+        eu.theredline.core.Worlds.spread(plugin, jobs, id == 1, () -> {
+            for (BwTeam team : BwTeam.values()) l.placeBed(team);
+            w.getPersistentDataContainer().set(key, org.bukkit.persistence.PersistentDataType.INTEGER, k.version);
+            w.save();
+            l.ready = true;
+            plugin.getLogger().info("Built the BedWars map " + k.name + " (#" + id + ") in " + (System.currentTimeMillis() - t) + " ms");
+        });
+        return l;
+    }
+
+    private static org.bukkit.block.Block world(World w, int x, int y, int z) {
+        return w.getBlockAt(x, y, z);
     }
 
     /** The four-team layout shared by the maps built by code. */
@@ -244,6 +300,36 @@ public final class BwLayout {
 
     public Location drop(int[] gen) {
         return new Location(world, gen[0] + .5, gen[1] + .2, gen[2] + .5);
+    }
+
+    /** Where the Core rises: set by the map, else the free spot nearest to the middle at the height of the emeralds. */
+    public Location core() {
+        if (core == null) {
+            int y0 = emeralds.isEmpty() ? spawnY() : emeralds.stream().mapToInt(e -> e[1]).min().orElse(spawnY());
+            double best = 1e9;
+            for (int x = -14; x <= 14; x++) for (int z = -14; z <= 14; z++) for (int y = y0 - 2; y <= y0 + 3; y++) {
+                double d = Math.hypot(x, z) + Math.abs(y - y0) * 2;
+                if (d >= best || !stands(x, y, z)) continue;
+                boolean free = true;
+                for (int[] e : emeralds) free &= Math.abs(e[0] - x) > 2 || Math.abs(e[2] - z) > 2;
+                // room to walk round it
+                int open = 0;
+                for (int[] o : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (stands(x + o[0], y, z + o[1])) open++;
+                if (!free || open < 3) continue;
+                best = d;
+                core = new int[]{x, y, z};
+            }
+            if (core == null) core = emeralds.isEmpty() ? new int[]{0, y0, 0} : emeralds.get(0).clone();
+        }
+        return new Location(world, core[0] + .5, core[1], core[2] + .5);
+    }
+
+    private int spawnY() {
+        return bases.isEmpty() ? BED_Y : bases.get(0).spawn()[1];
+    }
+
+    private boolean stands(int x, int y, int z) {
+        return world.getBlockAt(x, y - 1, z).getType().isOccluding() && world.getBlockAt(x, y, z).isPassable() && !world.getBlockAt(x, y, z).isLiquid() && world.getBlockAt(x, y + 1, z).isPassable() && world.getBlockAt(x, y + 2, z).isPassable();
     }
 
     /** Where the dead and the watchers float. */

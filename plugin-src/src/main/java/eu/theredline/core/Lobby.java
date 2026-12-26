@@ -396,6 +396,7 @@ public final class Lobby implements Listener {
                         team == null ? Lang.t(p, "item.teampick.name") : Lang.t(p, "item.teampick.chosen", team.tag + Lang.t(p, team.key())),
                         Lang.lines(p, "item.teampick.lore")), "team_pick"));
                 inv.setItem(2, Items.tag(PackIcons.model(Items.make(Material.VILLAGER_SPAWN_EGG, Lang.t(p, "item.bwnpc.name"), Lang.lines(p, "item.bwnpc.lore")), "gl_bwshop"), "bw_npc"));
+                inv.setItem(3, eu.theredline.core.bw.BedWars.driveItem(p));
             }
             if (plugin.speedBuilders().inQueue(p)) inv.setItem(0, Items.tag(plugin.speedBuilders().first().styleItem(p, false), "spb_style"));
             if (plugin.buildBattle().inQueue(p)) inv.setItem(0, Items.tag(plugin.speedBuilders().first().styleItem(p, true), "bb_style"));
@@ -658,6 +659,7 @@ public final class Lobby implements Listener {
                     case "spy_role" -> { var g = plugin.spy().of(p); if (g != null) g.roleMenu(p); }
                     case "team_pick" -> { var g = plugin.bedwars().of(p); if (g != null) g.teamMenu(p); }
                     case "bw_npc" -> eu.theredline.core.bw.BwNpcs.menu(p);
+                    case "bw_drive" -> eu.theredline.core.bw.BedWars.driveMenu(p);
                     case "spb_style" -> plugin.speedBuilders().first().styleMenu(p, false);
                     case "bb_style" -> plugin.speedBuilders().first().styleMenu(p, true);
                     case "pl_mod" -> { var g = plugin.pillars().of(p); if (g != null) g.modifierMenu(p); }
