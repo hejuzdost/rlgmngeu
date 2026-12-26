@@ -460,7 +460,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
                 respawn(p);
             } else {
                 e.setValue(left);
-                p.showTitle(Title.title(Text.mm(Lang.t(p, "ttt.died")), Text.mm(Lang.t(p, "bw.respawn.in", left)),
+                p.showTitle(Title.title(Text.mm(Lang.t(p, "bw.died")), Text.mm(Lang.t(p, "bw.respawn.in", left)),
                         Title.Times.times(Duration.ZERO, Duration.ofMillis(1100), Duration.ZERO)));
             }
         }

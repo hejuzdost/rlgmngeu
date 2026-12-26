@@ -1068,7 +1068,7 @@ public final class PartyGames implements Arena {
                 // later the word is written in another colour: the word is what counts
                 String ink = WOOL_TAGS[cycle >= 12 ? rnd.nextInt(WOOL.length) : called];
                 for (Player p : online(playing)) {
-                    p.showTitle(Title.title(Text.mm(ink + "<bold>" + Lang.t(p, "bp.color." + WOOL_KEYS[called]).toUpperCase()), Component.empty(),
+                    p.showTitle(Title.title(Text.mm(ink + "<bold>" + Lang.t(p, "pg.color." + WOOL_KEYS[called]).toUpperCase()), Component.empty(),
                             Title.Times.times(Duration.ZERO, Duration.ofMillis(cycleTicks * 50L), Duration.ofMillis(200))));
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 2f);
                     if (in.contains(p.getUniqueId())) for (int i = 0; i < 9; i++)
