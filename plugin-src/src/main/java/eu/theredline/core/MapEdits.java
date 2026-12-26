@@ -277,7 +277,7 @@ public final class MapEdits implements Listener {
     }
 
     private void confirmDisDelete(Player p, Entry e, Runnable back) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "build.delete.title", e.name()));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "build.delete.title", e.name()));
         m.set(11, Items.make(Material.LIME_DYE, Lang.t(p, "build.delete.no")), ev -> menu(p, "dis", back));
         m.set(15, Items.glow(Items.make(Material.TNT, Lang.t(p, "build.delete.yes"), Lang.lines(p, "build.delete.warn", e.name()))), ev -> {
             Session s = sessions.get(PREFIX + e.world());
@@ -321,7 +321,7 @@ public final class MapEdits implements Listener {
      * edited and what can be changed in it; below, the game settings that are not about one map.
      */
     public void gamesMenu(Player p, Runnable back) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 5, Lang.t(p, "admin.edit.name"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 5, Lang.t(p, "admin.edit.name"));
         m.set(4, Items.make(Material.KNOWLEDGE_BOOK, Lang.t(p, "medit.hub.info"), Lang.lines(p, "medit.hub.info.lore")), ev -> {});
         int[] slots = {10, 11, 12, 13, 14, 15, 16, 21, 22, 23};
         for (int i = 0; i < GAMES.length && i < slots.length; i++) {
@@ -351,7 +351,7 @@ public final class MapEdits implements Listener {
     public void menu(Player p, String game, Runnable back) {
         List<Entry> list = maps(game);
         int rows = Math.min(6, Math.max(game.equals("dis") ? 4 : 3, (list.size() + 8) / 9 + 2));
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, rows, Lang.t(p, "medit.maps.title", Lang.t(p, "medit.game." + game)));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, rows, Lang.t(p, "medit.maps.title", Lang.t(p, "medit.game." + game)));
         m.set(4, Items.make(Material.KNOWLEDGE_BOOK, "<gold><bold>" + Lang.t(p, "medit.game." + game),
                 Lang.lines(p, "medit.maps.info", Lang.t(p, "medit.what." + game))), ev -> {});
         int slot = 10;
@@ -874,7 +874,7 @@ public final class MapEdits implements Listener {
     /** The menu on the nether star: save, leave, and the game's own tools. */
     private void editMenu(Player p, Session s) {
         Entry e = s.entry;
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 5, Lang.t(p, "medit.title", e.name()));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 5, Lang.t(p, "medit.title", e.name()));
         // top: what this map is and what can be changed in it
         String edited = data.getString(e.world() + ".edited");
         m.set(4, Items.make(e.icon(), "<gold><bold>" + e.name() + " <gray>- " + Lang.t(p, "medit.game." + e.game()),
@@ -982,7 +982,7 @@ public final class MapEdits implements Listener {
     }
 
     private void confirm(Player p, Session s, Runnable then) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.confirm.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.confirm.title"));
         m.set(11, Items.make(Material.LIME_CONCRETE, Lang.t(p, "admin.confirm.yes")), e -> { p.closeInventory(); then.run(); });
         m.set(15, Items.make(Material.RED_CONCRETE, Lang.t(p, "admin.confirm.no")), e -> editMenu(p, s));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
@@ -1019,7 +1019,7 @@ public final class MapEdits implements Listener {
     }
 
     private void teamsMenu(Player p, Session s) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "medit.bw.teams"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "medit.bw.teams"));
         int[] slots = {10, 11, 12, 13, 14, 15, 16, 4};
         for (int i = 0; i < s.teams.size() && i < slots.length; i++) {
             BwTeam t = BwTeam.values()[i];
@@ -1034,7 +1034,7 @@ public final class MapEdits implements Listener {
     private void teamMenu(Player p, Session s, int index) {
         BwTeam t = BwTeam.values()[index];
         int[][] b = s.teams.get(index);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, t.tag + "<bold>" + Lang.t(p, t.key()));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, t.tag + "<bold>" + Lang.t(p, t.key()));
         m.set(10, Items.make(t.bed(), Lang.t(p, "medit.bw.setbed"), Lang.lines(p, "medit.bw.setbed.lore", pos(b[0]))), e -> {
             p.closeInventory();
             moveBed(p, s, index);

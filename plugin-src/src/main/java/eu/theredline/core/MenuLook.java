@@ -135,6 +135,23 @@ public enum MenuLook {
             if (on) CompassArt.rect(i, 1, 5, 14, 1, 0xFFE2FFD8);
             m.put(on ? "ui_bar_on" : "ui_bar_off", i);
         }
+        // locked (or not there yet), and nothing here
+        BufferedImage lock = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB), none = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        String[] l = {"....OOOOOO......", "...OsssssSO.....", "..OssOOOOsSO....", "..OsO....OsO....", "..OsO....OsO....", ".OOOOOOOOOOOO...", ".OggggggggggGO..", ".OgGGGGGGGGGDO..", ".OgGGGOOGGGGDO..", ".OgGGGOOGGGGDO..", ".OgGGGGOGGGGDO..", ".OgGGGGGGGGGDO..", ".OGDDDDDDDDDDO..", "..OOOOOOOOOOO..."};
+        for (int y = 0; y < l.length; y++) for (int x = 0; x < l[y].length(); x++) switch (l[y].charAt(x)) {
+            case 'O' -> CompassArt.px(lock, x + 1, y + 1, 0xFF14101A);
+            case 's' -> CompassArt.px(lock, x + 1, y + 1, 0xFFC4CCD8);
+            case 'S' -> CompassArt.px(lock, x + 1, y + 1, 0xFF8A94A4);
+            case 'g' -> CompassArt.px(lock, x + 1, y + 1, 0xFFB4BCC8);
+            case 'G' -> CompassArt.px(lock, x + 1, y + 1, 0xFF8C95A4);
+            case 'D' -> CompassArt.px(lock, x + 1, y + 1, 0xFF5E6878);
+            default -> {}
+        }
+        CompassArt.ball(none, 8, 8, 7, 0xFF14101A, 0xFF14101A, 0xFF14101A);
+        CompassArt.ball(none, 8, 8, 6, 0xFFA0A8B6, 0xFF7E8696, 0xFF565E6C);
+        CompassArt.rect(none, 4, 7, 8, 2, 0xFFFFFFFF);
+        m.put("ui_lock", lock);
+        m.put("ui_none", none);
         return m;
     }
 

@@ -384,7 +384,7 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
 
     public void themeMenu(Player p) {
         if (phase != Phase.THEME || !players.containsKey(p.getUniqueId())) return;
-        Menu m = new Menu(3, Lang.t(p, "bb.theme.title"));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "bb.theme.title"));
         Integer mine = themeVotes.get(p.getUniqueId());
         for (int i = 0; i < themeChoices.size(); i++) {
             int t = themeChoices.get(i);

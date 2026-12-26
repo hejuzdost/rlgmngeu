@@ -155,7 +155,7 @@ final class BubbleStory {
     }
 
     void menu(Player p) {
-        Menu m = new Menu(4, Lang.t(p, "bub.story.title"));
+        Menu m = Menu.paint(p, 4, Lang.t(p, "bub.story.title"));
         int stage = stage(p);
         int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23};
         for (int i = 0; i < chapters.size(); i++) {

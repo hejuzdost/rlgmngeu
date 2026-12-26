@@ -177,7 +177,7 @@ final class FactoryStory {
     /** The tablet's story page: every chapter, done / now / locked, with the goals of the current one. */
     void menu(Player p) {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 4, Lang.t(p, "rf.st.menu"));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 4, Lang.t(p, "rf.st.menu"));
         for (int i = 0; i < CHAPTERS.size(); i++) {
             int n = i + 1;
             boolean done = o.story > n, now = o.story == n;
@@ -194,6 +194,7 @@ final class FactoryStory {
             }
             ItemStack it = Items.make(done ? Material.ENCHANTED_BOOK : now ? Material.WRITABLE_BOOK : Material.BOOK,
                     Lang.t(p, "rf.st.chapter", n, Lang.t(p, "rf.st." + n + ".title")), lore);
+            m.label(i < 5 ? 11 + i : 15 + i, n + ". " + Lang.t(p, "rf.st." + n + ".title"));
             m.set(i < 5 ? 11 + i : 15 + i, it, e -> {
                 if (!now && !done) return;
                 p.closeInventory();

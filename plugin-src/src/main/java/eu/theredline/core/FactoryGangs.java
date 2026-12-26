@@ -285,7 +285,7 @@ final class FactoryGangs {
         }
         Tycoon.Profile o = ty.profile(p.getUniqueId());
         boolean leader = g.leader.equals(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 6, Lang.t(p, "rf.gang.title", g.tag));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 6, Lang.t(p, "rf.gang.title", g.tag));
         m.set(4, Items.glow(Items.make(Material.RED_BANNER, "<" + g.color + "><bold>[" + g.tag + "] " + g.name,
                 Lang.lines(p, "rf.gang.info", g.members.size(), MAX_MEMBERS, g.level, MAX_LEVEL, (int) Math.round(g.level * 4), g.points, Tycoon.money(g.bank)))));
         int slot = 10;
@@ -306,6 +306,7 @@ final class FactoryGangs {
             });
         }
         // the bank: put in a tenth or half of your cash
+        m.label(28, "VLOŽIT|10 %", "PUT IN|10 %").label(29, "VLOŽIT|50 %", "PUT IN|50 %");
         m.set(28, Items.make(Material.GOLD_NUGGET, Lang.t(p, "rf.gang.deposit", "10 %"), Lang.lines(p, "rf.gang.deposit.lore", Tycoon.money(o.cash * 0.1))), e -> deposit(p, g, 0.1));
         m.set(29, Items.make(Material.GOLD_INGOT, Lang.t(p, "rf.gang.deposit", "50 %"), Lang.lines(p, "rf.gang.deposit.lore", Tycoon.money(o.cash * 0.5))), e -> deposit(p, g, 0.5));
         // the gang level, bought from the bank by the leader
@@ -360,7 +361,7 @@ final class FactoryGangs {
 
     private void noGang(Player p) {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.gang.none.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.gang.none.title"));
         long price = createPrice();
         m.set(11, Items.make(Material.WHITE_BANNER, Lang.t(p, "rf.gang.create"), Lang.lines(p, "rf.gang.create.lore", (o.cash >= price ? "<green>" : "<red>") + Tycoon.money(price))), e -> {
             if (o.cash < price) {
@@ -381,7 +382,7 @@ final class FactoryGangs {
                 }
                 join(p, ig);
             });
-        } else m.set(13, Items.make(Material.GRAY_DYE, Lang.t(p, "rf.gang.noinvite"), Lang.lines(p, "rf.gang.noinvite.lore")));
+        } else m.set(13, PackIcons.model(Items.make(Material.PAPER, Lang.t(p, "rf.gang.noinvite"), Lang.lines(p, "rf.gang.noinvite.lore")), "ui_none"));
         m.set(15, Items.make(Material.GOLD_BLOCK, Lang.t(p, "rf.gang.top"), Lang.lines(p, "rf.gang.top.lore")), e -> top(p));
         m.set(18, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> ty.menus.tablet(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
@@ -472,7 +473,7 @@ final class FactoryGangs {
 
     /** The leader invites players in the factory world who are in no gang. */
     private void invite(Player p, Gang g) {
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 6, Lang.t(p, "rf.gang.invite"));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 6, Lang.t(p, "rf.gang.invite"));
         int slot = 0;
         for (Player other : ty.world.getPlayers()) {
             if (other.equals(p) || of(other.getUniqueId()) != null || slot >= 45) continue;
@@ -485,7 +486,7 @@ final class FactoryGangs {
                 p.closeInventory();
             });
         }
-        if (slot == 0) m.set(22, Items.make(Material.BARRIER, Lang.t(p, "rf.gang.invite.nobody")));
+        if (slot == 0) m.set(22, Menu.none(Lang.t(p, "rf.gang.invite.nobody")));
         m.set(49, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> menu(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
@@ -493,7 +494,7 @@ final class FactoryGangs {
 
     /** Gangs with someone online: click one to declare war. */
     private void wars(Player p, Gang g) {
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 6, Lang.t(p, "rf.gang.war"));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 6, Lang.t(p, "rf.gang.war"));
         int slot = 0;
         long now = System.currentTimeMillis();
         for (Gang e : gangs.values()) {
@@ -510,7 +511,7 @@ final class FactoryGangs {
                 p.closeInventory();
             });
         }
-        if (slot == 0) m.set(22, Items.make(Material.BARRIER, Lang.t(p, "rf.gang.war.nobody")));
+        if (slot == 0) m.set(22, Menu.none(Lang.t(p, "rf.gang.war.nobody")));
         m.set(49, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> menu(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
@@ -543,7 +544,7 @@ final class FactoryGangs {
     }
 
     void top(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 4, Lang.t(p, "rf.gang.top"));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 4, Lang.t(p, "rf.gang.top"));
         List<Gang> l = new ArrayList<>(gangs.values());
         l.sort((x, y) -> Long.compare(y.points, x.points));
         for (int i = 0; i < Math.min(10, l.size()); i++) {
@@ -552,7 +553,7 @@ final class FactoryGangs {
             m.set(10 + i + (i >= 5 ? 4 : 0), Items.make(mat, "<gold>#" + (i + 1) + " <" + g.color + ">[" + g.tag + "] " + g.name,
                     Lang.lines(p, "rf.gang.top.line", g.points, g.members.size(), g.level, name(g.leader))));
         }
-        if (l.isEmpty()) m.set(13, Items.make(Material.BARRIER, Lang.t(p, "rf.gang.top.empty")));
+        if (l.isEmpty()) m.set(13, Menu.none(Lang.t(p, "rf.gang.top.empty")));
         m.set(27, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> menu(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());

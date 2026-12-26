@@ -329,7 +329,7 @@ public final class Jobs implements Listener {
     public void menu(Player p) {
         PlayerData d = plugin.data(p);
         Lang.Language l = Lang.of(p);
-        Menu m = new Menu(4, Lang.t(p, "jobs.title"));
+        Menu m = Menu.paint(p, 4, Lang.t(p, "jobs.title"));
         int[] slots = {10, 11, 12, 14, 15, 16};
         Job[] all = Job.values();
         for (int i = 0; i < all.length; i++) {

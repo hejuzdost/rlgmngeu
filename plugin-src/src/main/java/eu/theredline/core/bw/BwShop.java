@@ -3,6 +3,7 @@ package eu.theredline.core.bw;
 import eu.theredline.core.Items;
 import eu.theredline.core.Lang;
 import eu.theredline.core.Menu;
+import eu.theredline.core.MenuPaint;
 import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -142,18 +143,19 @@ final class BwShop {
     }
 
     void open(Player p, Cat cat) {
-        Menu m = Menu.themed(eu.theredline.core.PackArt.Theme.SHOP, 6, Lang.t(p, "bw.shop.title"));
+        Menu m = Menu.paint(p, eu.theredline.core.PackArt.Theme.SHOP, 6, Lang.t(p, "bw.shop.title"));
         Cat[] cats = Cat.values();
+        // the sections on top, the name of the open one next to them; below each thing with its price
         for (int i = 0; i < cats.length; i++) {
             Cat c = cats[i];
             ItemStack it = Items.make(CAT_ICONS[i], (c == cat ? "<green><bold>" : "<yellow>") + Lang.t(p, "bw.cat." + c.name().toLowerCase()));
             if (c == cat) Items.glow(it);
-            m.set(1 + i, it, e -> open(p, c));
+            m.button(i, 1, c == cat ? MenuPaint.GOLD : MenuPaint.GREY, it, e -> open(p, c));
+            if (c == cat) m.button(6, 3, MenuPaint.GOLD, it.clone(), null);
         }
-        int[] grid = {19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34};
         int i = 0;
         for (Offer o : offers(p)) {
-            if (o.cat != cat || i >= grid.length) continue;
+            if (o.cat != cat || i >= 15) continue;
             ItemStack shown = o.icon.get();
             ItemMeta meta = shown.getItemMeta();
             boolean afford = count(p, o.currency) >= o.price;
@@ -161,7 +163,9 @@ final class BwShop {
                     eu.theredline.core.Text.item(""),
                     eu.theredline.core.Text.item(Lang.t(p, afford ? "bw.shop.click" : "bw.shop.poor"))));
             shown.setItemMeta(meta);
-            m.set(grid[i++], shown, e -> {
+            String[] cur = switch (o.currency) { case IRON_INGOT -> new String[]{"ŽELEZO", "IRON"}; case GOLD_INGOT -> new String[]{"ZLATO", "GOLD"}; case DIAMOND -> new String[]{"DIAMANT", "DIAMOND"}; default -> new String[]{"SMARAGD", "EMERALD"}; };
+            int colour = !afford ? MenuPaint.GREY : switch (o.currency) { case GOLD_INGOT -> MenuPaint.GOLD; case DIAMOND -> MenuPaint.TEAL; case EMERALD -> MenuPaint.GREEN; default -> MenuPaint.BLUE; };
+            m.button(9 + 3 * i++, 3, colour, shown, o.price + "|~" + cur[0], o.price + "|~" + cur[1], e -> {
                 if (count(p, o.currency) < o.price) {
                     eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.ERROR, 0.7f, 1f);
                     Lang.msg(p, "bw.shop.need", currency(p, o.currency, o.price));
@@ -183,17 +187,17 @@ final class BwShop {
     void upgrades(Player p) {
         BwTeam t = bw.teamOf(p);
         BedWars.TeamState s = bw.state(t);
-        Menu m = Menu.themed(eu.theredline.core.PackArt.Theme.SHOP, 4, Lang.t(p, "bw.upg.title"));
-        up(m, p, 10, Material.IRON_SWORD, "bw.upg.sharp", s.sharp ? 1 : 0, 1, new int[]{4}, () -> { s.sharp = true; bw.refreshTeamGear(t); });
-        up(m, p, 11, Material.IRON_CHESTPLATE, "bw.upg.prot", s.prot, 4, new int[]{2, 4, 8, 16}, () -> { s.prot++; bw.refreshTeamGear(t); });
-        up(m, p, 12, Material.GOLDEN_PICKAXE, "bw.upg.haste", s.haste, 2, new int[]{2, 4}, () -> s.haste++);
-        up(m, p, 14, Material.FURNACE, "bw.upg.forge", s.forge, 4, new int[]{2, 4, 6, 8}, () -> s.forge++);
-        up(m, p, 15, Material.BEACON, "bw.upg.heal", s.heal ? s.heal2 ? 2 : 1 : 0, 2, new int[]{1, 3}, () -> {
+        Menu m = Menu.paint(p, eu.theredline.core.PackArt.Theme.SHOP, 6, Lang.t(p, "bw.upg.title"));
+        up(m, p, 0, 3, Material.IRON_SWORD, "bw.upg.sharp", s.sharp ? 1 : 0, 1, new int[]{4}, () -> { s.sharp = true; bw.refreshTeamGear(t); });
+        up(m, p, 3, 3, Material.IRON_CHESTPLATE, "bw.upg.prot", s.prot, 4, new int[]{2, 4, 8, 16}, () -> { s.prot++; bw.refreshTeamGear(t); });
+        up(m, p, 6, 3, Material.GOLDEN_PICKAXE, "bw.upg.haste", s.haste, 2, new int[]{2, 4}, () -> s.haste++);
+        up(m, p, 12, 3, Material.FURNACE, "bw.upg.forge", s.forge, 4, new int[]{2, 4, 6, 8}, () -> s.forge++);
+        up(m, p, 15, 3, Material.BEACON, "bw.upg.heal", s.heal ? s.heal2 ? 2 : 1 : 0, 2, new int[]{1, 3}, () -> {
             if (s.heal) s.heal2 = true;
             else s.heal = true;
         });
-        up(m, p, 13, Material.FEATHER, "bw.upg.feather", s.feather, 2, new int[]{2, 4}, () -> { s.feather++; bw.refreshTeamGear(t); });
-        up(m, p, 16, Material.DRAGON_HEAD, "bw.upg.dragon", s.dragon, 1, new int[]{5}, () -> s.dragon++);
+        up(m, p, 9, 3, Material.FEATHER, "bw.upg.feather", s.feather, 2, new int[]{2, 4}, () -> { s.feather++; bw.refreshTeamGear(t); });
+        up(m, p, 18, 9, Material.DRAGON_HEAD, "bw.upg.dragon", s.dragon, 1, new int[]{5}, () -> s.dragon++);
         // traps: up to three wait by the bed, each one goes off once
         Material[] icons = {Material.COBWEB, Material.SPIDER_EYE, Material.INK_SAC, Material.BELL};
         for (int i = 0; i < BwExtras.TRAPS.length; i++) {
@@ -203,7 +207,9 @@ final class BwShop {
             List<String> lore = new ArrayList<>(Lang.lines(p, "bw.trap." + trap + ".desc"));
             lore.add("");
             lore.add(full ? Lang.t(p, "bw.trap.full") : Lang.t(p, "bw.shop.cost", currency(p, Material.DIAMOND, price)));
-            m.set(19 + i, Items.make(icons[i], "<red><bold>" + Lang.t(p, "bw.trap." + trap), lore), e -> {
+            String[][] shorts = {{"SÍŤ", "SLOW"}, {"JED", "POISON"}, {"SLEPOTA", "BLIND"}, {"ALARM", "ALARM"}};
+            m.button(27 + (i / 2 * 9) + (i % 2 == 0 ? 2 : 5), i % 2 == 0 ? 3 : 4, full ? MenuPaint.GREY : MenuPaint.RED, Items.make(icons[i], "<red><bold>" + Lang.t(p, "bw.trap." + trap), lore),
+                    shorts[i][0] + "|~" + price + " DIA", shorts[i][1] + "|~" + price + " DIA", e -> {
                 if (s.traps.size() >= BwExtras.MAX_TRAPS) {
                     eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.ERROR, 0.7f, 1f);
                     Lang.msg(p, "bw.trap.fullmsg");
@@ -222,12 +228,13 @@ final class BwShop {
         List<String> queue = new ArrayList<>();
         for (int i = 0; i < BwExtras.MAX_TRAPS; i++)
             queue.add(i < s.traps.size() ? "<white>" + (i + 1) + ". " + Lang.t(p, "bw.trap." + s.traps.get(i)) : "<dark_gray>" + (i + 1) + ". " + Lang.t(p, "bw.trap.empty"));
-        m.set(24, Items.make(Material.TRIPWIRE_HOOK, Lang.t(p, "bw.trap.queue"), queue), e -> {});
+        m.tag(27, 2, MenuPaint.RED, "PASTI", "TRAPS");
+        m.button(45, 9, MenuPaint.GREY, Items.make(Material.TRIPWIRE_HOOK, Lang.t(p, "bw.trap.queue"), queue), null);
         m.fill(org.bukkit.Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
 
-    private void up(Menu m, Player p, int slot, Material icon, String key, int level, int max, int[] prices, Runnable apply) {
+    private void up(Menu m, Player p, int slot, int cols, Material icon, String key, int level, int max, int[] prices, Runnable apply) {
         boolean maxed = level >= max;
         List<String> lore = new ArrayList<>(Lang.lines(p, key + ".desc"));
         lore.add("");
@@ -235,7 +242,17 @@ final class BwShop {
         lore.add(maxed ? Lang.t(p, "bw.upg.maxed") : Lang.t(p, "bw.shop.cost", currency(p, Material.DIAMOND, prices[level])));
         ItemStack it = Items.make(icon, "<aqua><bold>" + Lang.t(p, key), lore);
         if (level > 0) Items.glow(it);
-        m.set(slot, it, e -> {
+        String[] n = switch (key) {
+            case "bw.upg.sharp" -> new String[]{"MEČE", "SWORDS"};
+            case "bw.upg.prot" -> new String[]{"BRNĚNÍ", "ARMOR"};
+            case "bw.upg.haste" -> new String[]{"KOPÁNÍ", "MINING"};
+            case "bw.upg.feather" -> new String[]{"DOPAD", "FALLING"};
+            case "bw.upg.forge" -> new String[]{"KOVÁRNA", "FORGE"};
+            case "bw.upg.heal" -> new String[]{"LÉČENÍ", "HEALING"};
+            default -> new String[]{"DRAK NAVÍC", "EXTRA DRAGON"};
+        };
+        String sub = maxed ? "|~MAX" : "|~" + prices[level] + " DIA";
+        m.button(slot, cols, maxed ? MenuPaint.GREEN : MenuPaint.TEAL, it, n[0] + sub, n[1] + sub, e -> {
             if (maxed) return;
             if (!pay(p, Material.DIAMOND, prices[level])) {
                 eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.ERROR, 0.7f, 1f);

@@ -48,7 +48,7 @@ final class BubbleVoice {
 
     org.bukkit.inventory.ItemStack icon(Player p) {
         boolean quiet = plugin.data(p).bubbleQuiet;
-        return Items.make(quiet ? org.bukkit.Material.GRAY_DYE : org.bukkit.Material.NOTE_BLOCK,
+        return Items.make(quiet ? org.bukkit.Material.BARRIER : org.bukkit.Material.NOTE_BLOCK,
                 Lang.t(p, quiet ? "bub.menu.voice.off" : "bub.menu.voice.on"), Lang.lines(p, "bub.menu.voice.lore"));
     }
 

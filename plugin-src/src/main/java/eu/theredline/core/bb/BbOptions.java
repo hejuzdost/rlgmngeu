@@ -112,7 +112,7 @@ final class BbOptions {
     // ---------------------------------------------------------------- menus
 
     void open(Player p, int plot) {
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 3, Lang.t(p, "bb.opt.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.CRATE, 3, Lang.t(p, "bb.opt.title"));
         m.set(10, Items.make(Material.GRASS_BLOCK, Lang.t(p, "bb.opt.floor"), Lang.lines(p, "bb.opt.floor.lore")), e -> { click(p); floors(p, plot); });
         int n = emitters.getOrDefault(plot, List.of()).size();
         m.set(12, Items.make(Material.BLAZE_POWDER, Lang.t(p, "bb.opt.particles"), Lang.lines(p, "bb.opt.particles.lore", n, MAX_PARTICLES)), e -> { click(p); particles(p, plot); });
@@ -123,7 +123,7 @@ final class BbOptions {
     }
 
     private void floors(Player p, int plot) {
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 5, Lang.t(p, "bb.opt.floor"));
+        Menu m = Menu.paint(p, PackArt.Theme.CRATE, 5, Lang.t(p, "bb.opt.floor"));
         for (int i = 0; i < FLOORS.length && i < 36; i++) {
             Material mat = FLOORS[i];
             ItemStack icon = new ItemStack(mat == Material.WATER ? Material.WATER_BUCKET : mat == Material.LAVA ? Material.LAVA_BUCKET : mat);
@@ -139,7 +139,7 @@ final class BbOptions {
     }
 
     private void particles(Player p, int plot) {
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 4, Lang.t(p, "bb.opt.particles"));
+        Menu m = Menu.paint(p, PackArt.Theme.CRATE, 4, Lang.t(p, "bb.opt.particles"));
         for (int i = 0; i < PARTICLES.length; i++) {
             Particle pt = PARTICLES[i];
             m.set(i, Items.make(PARTICLE_ICONS[i], "<white>" + pretty(pt.name()), Lang.t(p, "bb.opt.particle.lore")), e -> {
@@ -177,7 +177,7 @@ final class BbOptions {
 
     /** Heads go straight into the inventory (creative), placed like any block. */
     private void heads(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 5, Lang.t(p, "bb.opt.heads"));
+        Menu m = Menu.paint(p, PackArt.Theme.CRATE, 5, Lang.t(p, "bb.opt.heads"));
         int slot = 0;
         for (Material mob : MOB_HEADS) {
             ItemStack it = new ItemStack(mob);
@@ -194,7 +194,7 @@ final class BbOptions {
     }
 
     private void time(Player p, int plot) {
-        Menu m = Menu.themed(PackArt.Theme.CRATE, 3, Lang.t(p, "bb.opt.time"));
+        Menu m = Menu.paint(p, PackArt.Theme.CRATE, 3, Lang.t(p, "bb.opt.time"));
         Material[] icons = {Material.SUNFLOWER, Material.GLOWSTONE, Material.ORANGE_DYE, Material.BLACK_DYE};
         for (int i = 0; i < TIMES.length; i++) {
             long t = TIMES[i];

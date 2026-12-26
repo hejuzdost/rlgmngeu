@@ -145,7 +145,7 @@ final class FactoryDrone implements Listener {
     /** The tablet's drone page: buy, upgrade, send home / call back. */
     void menu(Player p) {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.dr.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.dr.title"));
         for (int lvl = 1; lvl <= MAX; lvl++) {
             int l = lvl;
             boolean have = o.drone >= l, next = o.drone == l - 1;
@@ -171,7 +171,7 @@ final class FactoryDrone implements Listener {
                 menu(p);
             });
         }
-        if (o.drone > 0) m.set(22, Items.make(o.droneOff ? Material.LIME_DYE : Material.GRAY_DYE, Lang.t(p, o.droneOff ? "rf.dr.on" : "rf.dr.off")), e -> {
+        if (o.drone > 0) m.set(22, Items.make(o.droneOff ? Material.LIME_DYE : Material.BARRIER, Lang.t(p, o.droneOff ? "rf.dr.on" : "rf.dr.off")), e -> {
             o.droneOff = !o.droneOff;
             ty.dirty();
             if (o.droneOff) remove(p);

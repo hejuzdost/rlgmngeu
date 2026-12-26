@@ -3,6 +3,7 @@ package eu.theredline.core.spy;
 import eu.theredline.core.Items;
 import eu.theredline.core.Lang;
 import eu.theredline.core.Menu;
+import eu.theredline.core.MenuPaint;
 import eu.theredline.core.RedlineCore;
 import eu.theredline.core.Sfx;
 import org.bukkit.Bukkit;
@@ -112,7 +113,8 @@ final class SpyTasks {
 
     private static Menu wires(Run run) {
         Player p = run.p;
-        Menu m = new Menu(4, Lang.t(p, "spy.task.wires.title"));
+        Menu m = Menu.paint(p, 4, Lang.t(p, "spy.task.wires.title")).still();
+        for (int r = 0; r < 4; r++) m.wells(MenuPaint.BLUE, r * 9 + 1, 1).wells(MenuPaint.GREY, r * 9 + 2, 5).wells(MenuPaint.BLUE, r * 9 + 7, 1);
         List<Integer> pool = new ArrayList<>(List.of(0, 1, 2, 3, 4, 5));
         Collections.shuffle(pool, R);
         int[] left = new int[4];
@@ -130,9 +132,9 @@ final class SpyTasks {
             m.set(r * 9 + 1, Items.make(WOOL[left[r]], Lang.t(p, "spy.task.wires.left")), e -> {
                 if (doneL[r]) return;
                 run.hit();
-                if (sel[0] >= 0 && !doneL[sel[0]]) m.getInventory().setItem(sel[0] * 9 + 1, Items.make(WOOL[left[sel[0]]], Lang.t(p, "spy.task.wires.left")));
+                if (sel[0] >= 0 && !doneL[sel[0]]) m.show(sel[0] * 9 + 1, Items.make(WOOL[left[sel[0]]], Lang.t(p, "spy.task.wires.left")));
                 sel[0] = r;
-                m.getInventory().setItem(r * 9 + 1, Items.glow(Items.make(WOOL[left[r]], Lang.t(p, "spy.task.wires.picked"))));
+                m.show(r * 9 + 1, Items.glow(Items.make(WOOL[left[r]], Lang.t(p, "spy.task.wires.picked"))));
                 Sfx.play(p, Sfx.CLICK, 0.5f, 1.5f);
             });
             m.set(r * 9 + 7, Items.make(WOOL[right.get(r)], Lang.t(p, "spy.task.wires.right")), e -> {
@@ -142,14 +144,14 @@ final class SpyTasks {
                 sel[0] = -1;
                 if (right.get(r) != left[l]) {
                     run.wrong();
-                    m.getInventory().setItem(l * 9 + 1, Items.make(WOOL[left[l]], Lang.t(p, "spy.task.wires.left")));
+                    m.show(l * 9 + 1, Items.make(WOOL[left[l]], Lang.t(p, "spy.task.wires.left")));
                     return;
                 }
                 doneL[l] = true;
                 doneR[r] = true;
-                for (int c = 2; c <= 6; c++) m.getInventory().setItem(l * 9 + c, Items.filler(GLASS[left[l]]));
-                m.getInventory().setItem(l * 9 + 1, Items.make(WOOL[left[l]], Lang.t(p, "spy.task.wires.ok")));
-                m.getInventory().setItem(r * 9 + 7, Items.glow(Items.make(WOOL[right.get(r)], Lang.t(p, "spy.task.wires.ok"))));
+                for (int c = 2; c <= 6; c++) m.show(l * 9 + c, Items.filler(GLASS[left[l]]));
+                m.show(l * 9 + 1, Items.make(WOOL[left[l]], Lang.t(p, "spy.task.wires.ok")));
+                m.show(r * 9 + 7, Items.glow(Items.make(WOOL[right.get(r)], Lang.t(p, "spy.task.wires.ok"))));
                 run.ok();
                 if (++count[0] == 4) run.finish();
             });
@@ -161,7 +163,7 @@ final class SpyTasks {
 
     private static Menu code(Run run) {
         Player p = run.p;
-        Menu m = new Menu(5, Lang.t(p, "spy.task.code.title"));
+        Menu m = Menu.paint(p, 5, Lang.t(p, "spy.task.code.title")).still().wells(MenuPaint.GOLD, 10, 2).wells(MenuPaint.GOLD, 13, 2).wells(MenuPaint.GREY, 21, 3).wells(MenuPaint.GREY, 30, 3).wells(MenuPaint.GREY, 39, 3);
         int[] code = new int[4];
         int[] typed = {0};
         boolean[] hidden = {false};
@@ -170,12 +172,12 @@ final class SpyTasks {
             for (int i = 0; i < 4; i++) code[i] = 1 + R.nextInt(9);
             typed[0] = 0;
             hidden[0] = false;
-            for (int i = 0; i < 4; i++) m.getInventory().setItem(11 + i + (i >= 2 ? 1 : 0) - 1, named(Material.PAPER, "<yellow><bold>" + code[i], code[i]));
-            m.getInventory().setItem(4 + 9 * 0, Items.make(Material.CLOCK, Lang.t(p, "spy.task.code.remember")));
+            for (int i = 0; i < 4; i++) m.show(11 + i + (i >= 2 ? 1 : 0) - 1, named(Material.PAPER, "<yellow><bold>" + code[i], code[i]));
+            m.show(4 + 9 * 0, Items.make(Material.CLOCK, Lang.t(p, "spy.task.code.remember")));
             run.later(50, () -> {
                 hidden[0] = true;
-                for (int i = 0; i < 4; i++) m.getInventory().setItem(11 + i + (i >= 2 ? 1 : 0) - 1, Items.make(Material.GRAY_STAINED_GLASS_PANE, "<gray>?"));
-                m.getInventory().setItem(4, Items.make(Material.IRON_DOOR, Lang.t(p, "spy.task.code.type")));
+                for (int i = 0; i < 4; i++) m.show(11 + i + (i >= 2 ? 1 : 0) - 1, Items.make(Material.GRAY_STAINED_GLASS_PANE, "<gray>?"));
+                m.show(4, Items.make(Material.IRON_DOOR, Lang.t(p, "spy.task.code.type")));
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.6f, 1f);
             });
         };
@@ -192,7 +194,7 @@ final class SpyTasks {
                     return;
                 }
                 int i = typed[0]++;
-                m.getInventory().setItem(11 + i + (i >= 2 ? 1 : 0) - 1, named(Material.LIME_STAINED_GLASS_PANE, "<green><bold>" + digit, digit));
+                m.show(11 + i + (i >= 2 ? 1 : 0) - 1, named(Material.LIME_STAINED_GLASS_PANE, "<green><bold>" + digit, digit));
                 if (typed[0] == 4) run.finish();
             });
         }
@@ -204,7 +206,7 @@ final class SpyTasks {
 
     private static Menu order(Run run) {
         Player p = run.p;
-        Menu m = new Menu(3, Lang.t(p, "spy.task.order.title"));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "spy.task.order.title")).still().wells(MenuPaint.BLUE, 0, 27);
         int[] next = {1};
         Runnable deal = new Runnable() {
             @Override
@@ -239,7 +241,8 @@ final class SpyTasks {
 
     private static Menu memory(Run run) {
         Player p = run.p;
-        Menu m = new Menu(3, Lang.t(p, "spy.task.memory.title"));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "spy.task.memory.title")).still();
+        for (int i = 0; i < 12; i++) m.wells(MenuPaint.PURPLE, (i / 4) * 9 + 1 + (i % 4) * 2, 1);
         Material[] faces = {Material.DIAMOND, Material.EMERALD, Material.GOLD_INGOT, Material.REDSTONE, Material.LAPIS_LAZULI, Material.AMETHYST_SHARD};
         List<Material> cards = new ArrayList<>();
         for (Material f : faces) {
@@ -258,7 +261,7 @@ final class SpyTasks {
             m.set(slots[c], Items.make(Material.PAPER, "<gray>?"), e -> {
                 if (busy[0] || found[c] || first[0] == c) return;
                 run.hit();
-                m.getInventory().setItem(slots[c], Items.make(cards.get(c), "<white>" + cards.get(c).name().toLowerCase().replace('_', ' ')));
+                m.show(slots[c], Items.make(cards.get(c), "<white>" + cards.get(c).name().toLowerCase().replace('_', ' ')));
                 p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 0.6f, 1.3f);
                 if (first[0] < 0) {
                     first[0] = c;
@@ -275,8 +278,8 @@ final class SpyTasks {
                 }
                 busy[0] = true;
                 run.later(14, () -> {
-                    m.getInventory().setItem(slots[a], Items.make(Material.PAPER, "<gray>?"));
-                    m.getInventory().setItem(slots[c], Items.make(Material.PAPER, "<gray>?"));
+                    m.show(slots[a], Items.make(Material.PAPER, "<gray>?"));
+                    m.show(slots[c], Items.make(Material.PAPER, "<gray>?"));
                     busy[0] = false;
                 });
             });
@@ -288,7 +291,7 @@ final class SpyTasks {
 
     private static Menu catcher(Run run) {
         Player p = run.p;
-        Menu m = new Menu(4, Lang.t(p, "spy.task.catch.title"));
+        Menu m = Menu.paint(p, 4, Lang.t(p, "spy.task.catch.title")).still().wells(MenuPaint.GREY, 0, 27).wells(MenuPaint.GREEN, 27, 9);
         int need = 6;
         int[] hits = {0}, at = {-1};
         for (int i = 0; i < 27; i++) m.set(i, Items.filler(Material.GRAY_STAINED_GLASS_PANE));
@@ -326,7 +329,7 @@ final class SpyTasks {
 
     private static Menu simon(Run run) {
         Player p = run.p;
-        Menu m = new Menu(3, Lang.t(p, "spy.task.simon.title"));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "spy.task.simon.title")).still().wells(MenuPaint.RED, 10, 1).wells(MenuPaint.GREEN, 12, 1).wells(MenuPaint.BLUE, 14, 1).wells(MenuPaint.GOLD, 16, 1);
         int[] slots = {10, 12, 14, 16};
         List<Integer> seq = new ArrayList<>();
         int[] at = {0}, round = {0};
@@ -337,18 +340,18 @@ final class SpyTasks {
             showing[0] = true;
             at[0] = 0;
             while (seq.size() < 3 + round[0]) seq.add(R.nextInt(4));
-            m.getInventory().setItem(4, Items.make(Material.CLOCK, Lang.t(p, "spy.task.simon.watch", round[0] + 1)));
+            m.show(4, Items.make(Material.CLOCK, Lang.t(p, "spy.task.simon.watch", round[0] + 1)));
             for (int i = 0; i < seq.size(); i++) {
                 int k = seq.get(i), step = i;
                 run.later(14L + i * 14L, () -> {
-                    m.getInventory().setItem(slots[k], Items.glow(Items.make(LAMP_ON[k], " ")));
+                    m.show(slots[k], Items.glow(Items.make(LAMP_ON[k], " ")));
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.7f, 0.8f + k * 0.3f);
                 });
                 run.later(24L + i * 14L, () -> {
-                    m.getInventory().setItem(slots[k], Items.make(LAMP_OFF[k], " "));
+                    m.show(slots[k], Items.make(LAMP_OFF[k], " "));
                     if (step == seq.size() - 1) {
                         showing[0] = false;
-                        m.getInventory().setItem(4, Items.make(Material.LEVER, Lang.t(p, "spy.task.simon.now")));
+                        m.show(4, Items.make(Material.LEVER, Lang.t(p, "spy.task.simon.now")));
                     }
                 });
             }
@@ -380,29 +383,29 @@ final class SpyTasks {
 
     private static Menu tune(Run run) {
         Player p = run.p;
-        Menu m = new Menu(4, Lang.t(p, "spy.task.tune.title"));
+        Menu m = Menu.paint(p, 4, Lang.t(p, "spy.task.tune.title")).still().wells(MenuPaint.TEAL, 9, 9).wells(MenuPaint.PURPLE, 18, 9);
         int[] dial = {R.nextInt(9)}, goal = {R.nextInt(9)}, done = {0};
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         Runnable draw = () -> {
             // the dial (row 2), the signal strength (row 1): the closer, the more green
-            for (int i = 0; i < 9; i++) m.getInventory().setItem(18 + i, Items.make(i == dial[0] ? Material.AMETHYST_SHARD : Material.GRAY_STAINED_GLASS_PANE, i == dial[0] ? Lang.t(p, "spy.task.tune.dial") : " "));
+            for (int i = 0; i < 9; i++) m.show(18 + i, Items.make(i == dial[0] ? Material.AMETHYST_SHARD : Material.GRAY_STAINED_GLASS_PANE, i == dial[0] ? Lang.t(p, "spy.task.tune.dial") : " "));
             int strength = 8 - Math.abs(dial[0] - goal[0]);
-            for (int i = 0; i < 9; i++) m.getInventory().setItem(9 + i, Items.make(i <= strength ? (strength == 8 ? Material.LIME_STAINED_GLASS_PANE : Material.YELLOW_STAINED_GLASS_PANE) : Material.GRAY_STAINED_GLASS_PANE, Lang.t(p, "spy.task.tune.signal")));
-            m.getInventory().setItem(4, Items.make(Material.DAYLIGHT_DETECTOR, Lang.t(p, "spy.task.tune.left", 3 - done[0])));
+            for (int i = 0; i < 9; i++) m.show(9 + i, Items.make(i <= strength ? (strength == 8 ? Material.LIME_STAINED_GLASS_PANE : Material.YELLOW_STAINED_GLASS_PANE) : Material.GRAY_STAINED_GLASS_PANE, Lang.t(p, "spy.task.tune.signal")));
+            m.show(4, Items.make(Material.DAYLIGHT_DETECTOR, Lang.t(p, "spy.task.tune.left", 3 - done[0])));
         };
-        m.set(29, Items.make(Material.ARROW, Lang.t(p, "spy.task.tune.down")), e -> {
+        m.button(27, 3, MenuPaint.BLUE, Items.make(Material.SPECTRAL_ARROW, Lang.t(p, "spy.task.tune.down")), "NÍŽ", "LOWER", e -> {
             run.hit();
             if (dial[0] > 0) dial[0]--;
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.5f, 0.6f + dial[0] * 0.1f);
             draw.run();
         });
-        m.set(33, Items.make(Material.ARROW, Lang.t(p, "spy.task.tune.up")), e -> {
+        m.button(33, 3, MenuPaint.BLUE, Items.make(Material.SPECTRAL_ARROW, Lang.t(p, "spy.task.tune.up")), "VÝŠ", "HIGHER", e -> {
             run.hit();
             if (dial[0] < 8) dial[0]++;
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.5f, 0.6f + dial[0] * 0.1f);
             draw.run();
         });
-        m.set(31, Items.make(Material.LIME_DYE, Lang.t(p, "spy.task.tune.lock")), e -> {
+        m.button(30, 3, MenuPaint.GREEN, Items.make(Material.LIME_CONCRETE, Lang.t(p, "spy.task.tune.lock")), "ZACHYTIT", "LOCK IN", e -> {
             run.hit();
             if (dial[0] != goal[0]) {
                 run.wrong();
@@ -424,7 +427,7 @@ final class SpyTasks {
 
     private static Menu fuses(Run run) {
         Player p = run.p;
-        Menu m = new Menu(3, Lang.t(p, "spy.task.fuses.title"));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "spy.task.fuses.title")).still().wells(MenuPaint.ORANGE, 11, 5);
         boolean[] on = new boolean[5];
         java.util.Arrays.fill(on, true);
         // scrambled from the solved state, so it can always be solved
@@ -468,7 +471,7 @@ final class SpyTasks {
 
     private static Menu spot(Run run) {
         Player p = run.p;
-        Menu m = new Menu(3, Lang.t(p, "spy.task.spot.title"));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "spy.task.spot.title")).still().wells(MenuPaint.GREY, 0, 27);
         int[] round = {0};
         Runnable[] deal = new Runnable[1];
         deal[0] = () -> {
@@ -500,15 +503,15 @@ final class SpyTasks {
 
     private static Menu sort(Run run) {
         Player p = run.p;
-        Menu m = new Menu(4, Lang.t(p, "spy.task.sort.title"));
+        Menu m = Menu.paint(p, 4, Lang.t(p, "spy.task.sort.title")).still().wells(MenuPaint.GREY, 9, 9).wells(MenuPaint.RED, 28, 1).wells(MenuPaint.BLUE, 30, 1).wells(MenuPaint.GOLD, 32, 1).wells(MenuPaint.GREEN, 34, 1);
         int need = 8;
         int[] sorted = {0}, now = {R.nextInt(PARCELS.length)};
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         Runnable draw = () -> {
-            m.getInventory().setItem(4, Items.make(PARCELS[now[0]], Lang.t(p, "spy.task.sort.parcel")));
+            m.show(4, Items.make(PARCELS[now[0]], Lang.t(p, "spy.task.sort.parcel")));
             for (int i = 0; i < need; i++)
-                m.getInventory().setItem(9 + i, Items.filler(i < sorted[0] ? Material.LIME_STAINED_GLASS_PANE : Material.GRAY_STAINED_GLASS_PANE));
-            m.getInventory().setItem(17, Items.make(Material.PAPER, Lang.t(p, "spy.task.sort.left", need - sorted[0])));
+                m.show(9 + i, Items.filler(i < sorted[0] ? Material.LIME_STAINED_GLASS_PANE : Material.GRAY_STAINED_GLASS_PANE));
+            m.show(17, Items.make(Material.PAPER, Lang.t(p, "spy.task.sort.left", need - sorted[0])));
         };
         for (int b = 0; b < BINS.length; b++) {
             int bin = b;
@@ -542,7 +545,7 @@ final class SpyTasks {
 
     private static Menu count(Run run) {
         Player p = run.p;
-        Menu m = new Menu(5, Lang.t(p, "spy.task.count.title"));
+        Menu m = Menu.paint(p, 5, Lang.t(p, "spy.task.count.title")).still().wells(MenuPaint.GREY, 0, 27).wells(MenuPaint.BLUE, 31, 1).wells(MenuPaint.GREEN, 37, 1).wells(MenuPaint.GREEN, 39, 1).wells(MenuPaint.GREEN, 41, 1).wells(MenuPaint.GREEN, 43, 1);
         int[] round = {0}, answer = {0};
         boolean[] asking = {false};
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
@@ -601,7 +604,7 @@ final class SpyTasks {
 
     private static Menu lock(Run run) {
         Player p = run.p;
-        Menu m = new Menu(5, Lang.t(p, "spy.task.lock.title"));
+        Menu m = Menu.paint(p, 5, Lang.t(p, "spy.task.lock.title")).still().wells(MenuPaint.GREY, 0, 36);
         int pins = 4;
         int[] spot = new int[pins], cur = {0}, pos = {0}, dir = {1}, tick = {0};
         for (int i = 0; i < pins; i++) spot[i] = 1 + R.nextInt(7);
@@ -614,10 +617,10 @@ final class SpyTasks {
                     else if (r == cur[0] && c == pos[0]) it = Items.glow(Items.make(Material.TRIPWIRE_HOOK, Lang.t(p, "spy.task.lock.pick")));
                     else if (c == spot[r]) it = Items.make(r == cur[0] ? Material.LIME_STAINED_GLASS_PANE : Material.GREEN_STAINED_GLASS_PANE, Lang.t(p, "spy.task.lock.spot"));
                     else it = Items.make(r == cur[0] ? Material.WHITE_STAINED_GLASS_PANE : Material.GRAY_STAINED_GLASS_PANE, Lang.t(p, "spy.task.lock.pin"));
-                    m.getInventory().setItem(r * 9 + c, it);
+                    m.show(r * 9 + c, it);
                 }
         };
-        m.set(40, Items.make(Material.IRON_INGOT, Lang.t(p, "spy.task.lock.lift")), e -> {
+        m.button(36, 9, MenuPaint.GREEN, Items.make(Material.IRON_INGOT, Lang.t(p, "spy.task.lock.lift")), "ZVEDNOUT KOLÍK", "LIFT THE PIN", e -> {
             run.hit();
             if (pos[0] != spot[cur[0]]) {
                 // slipped: every pin drops again

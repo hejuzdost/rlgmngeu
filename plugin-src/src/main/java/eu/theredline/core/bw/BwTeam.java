@@ -22,6 +22,19 @@ public enum BwTeam {
     /** Centre of the team's base island on the maps built by code (the first four teams). */
     public final int x, z;
 
+    /** The colour of the team's buttons in menus. */
+    public int paint() {
+        return switch (this) {
+            case RED -> eu.theredline.core.MenuPaint.RED;
+            case BLUE -> eu.theredline.core.MenuPaint.BLUE;
+            case GREEN -> eu.theredline.core.MenuPaint.GREEN;
+            case YELLOW -> eu.theredline.core.MenuPaint.GOLD;
+            case AQUA -> eu.theredline.core.MenuPaint.TEAL;
+            case PINK -> eu.theredline.core.MenuPaint.PINK;
+            default -> eu.theredline.core.MenuPaint.GREY;
+        };
+    }
+
     BwTeam(String tag, NamedTextColor color, Color armor, String dye, int x, int z) {
         this.tag = tag;
         this.color = color;

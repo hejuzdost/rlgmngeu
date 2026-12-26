@@ -217,7 +217,7 @@ public final class Bugs {
         ItemStack[] c = p.getInventory().getContents();
         for (int i = 0; i < c.length; i++) if (c[i] != null && !c[i].getType().isAir()) inv.add(i + ":" + item(c[i]));
         o.add("Inventory: " + (inv.isEmpty() ? "empty" : String.join(", ", inv)));
-        o.add("Open menu: " + p.getOpenInventory().getType() + " \"" + net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(p.getOpenInventory().title()) + "\"");
+        o.add("Open menu: " + p.getOpenInventory().getType() + " \"" + net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(p.getOpenInventory().title()).replaceAll("[\\x{4E00}-\\x{9FFF}\\x{E000}-\\x{F8FF}]", "") + "\"");
         Map<String, Integer> near = new java.util.TreeMap<>();
         for (Entity e : p.getNearbyEntities(12, 8, 12)) near.merge(e.getType().name().toLowerCase(), 1, Integer::sum);
         o.add("Entities within 12 blocks: " + (near.isEmpty() ? "-" : near.toString()));

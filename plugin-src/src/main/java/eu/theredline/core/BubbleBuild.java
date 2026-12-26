@@ -380,7 +380,7 @@ final class BubbleBuild {
     }
 
     void menu(Player p, Bubble.Buddy b) {
-        Menu m = new Menu(3, Lang.t(p, "bub.build.title"));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "bub.build.title"));
         int level = BubbleLevels.level(plugin.data(p));
         int[] slots = {11, 13, 15};
         Material[] icons = {Material.OAK_PLANKS, Material.OAK_DOOR, Material.COBBLESTONE_WALL};

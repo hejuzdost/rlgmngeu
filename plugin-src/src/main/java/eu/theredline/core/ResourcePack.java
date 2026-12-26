@@ -316,6 +316,11 @@ public final class ResourcePack implements Listener {
             // the compass menu's own background, with the names of the games in it
             for (Lang.Language l : Lang.Language.values()) put(z, "assets/redline/textures/font/" + CompassArt.file(l) + ".png", png(CompassArt.image(l, flat)));
             for (MenuLook look : MenuLook.values()) for (Lang.Language l : Lang.Language.values()) put(z, "assets/redline/textures/font/" + look.file(l) + ".png", png(look.image(l, flat)));
+            // the pieces every other menu is painted from while it opens
+            put(z, "assets/rlgmng/font/menu.json", MenuPaint.font());
+            var pictures = new java.util.HashMap<>(flat);
+            pictures.putAll(FactoryArt.icons());
+            for (var piece : MenuPaint.textures(pictures).entrySet()) put(z, "assets/rlgmng/textures/menu/" + piece.getKey() + ".png", png(piece.getValue()));
             for (var icon : flat.entrySet()) {
                 put(z, "assets/rlgmng/items/" + icon.getKey() + ".json",
                         "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"rlgmng:item/icons/" + icon.getKey() + "\"}}");

@@ -206,8 +206,10 @@ final class FactoryCombat implements Listener {
     /** The armoury: swords, guns, armour; bought ones are kept until the next rebirth. */
     void armory(Player p) {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 6, Lang.t(p, "rf.arm.title"));
-        int[] next = {10, 19, 28};
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 5, Lang.t(p, "rf.arm.title"));
+        m.tag(0, MenuPaint.RED, "MEČE", "SWORDS").wells(MenuPaint.RED, 2, 7).tag(9, MenuPaint.ORANGE, "ZBRANĚ", "GUNS").wells(MenuPaint.ORANGE, 11, 7);
+        m.tag(18, MenuPaint.BLUE, "BRNĚNÍ", "ARMOUR").wells(MenuPaint.BLUE, 20, 7).tag(27, MenuPaint.GOLD, "AUTA", "CARS").wells(MenuPaint.GOLD, 29, 7);
+        int[] next = {2, 11, 20};
         for (Gear g : GEAR) {
             if (g.stage() == 0 || g.slot().equals("car")) continue;
             int row = g.slot().equals("sword") ? 0 : g.slot().equals("gun") ? 1 : 2;
@@ -249,7 +251,7 @@ final class FactoryCombat implements Listener {
                 armory(p);
             });
         }
-        int slot = 37;
+        int slot = 29;
         for (FactoryCars.Car car : FactoryCars.CARS) {
             Gear g = gear(car.id());
             boolean owned = o.gear.contains(g.id());
@@ -271,7 +273,7 @@ final class FactoryCombat implements Listener {
                 armory(p);
             });
         }
-        m.set(49, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> ty.menus.tablet(p));
+        m.back(p, () -> ty.menus.tablet(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }

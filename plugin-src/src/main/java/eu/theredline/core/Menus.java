@@ -401,7 +401,7 @@ public final class Menus {
     /** Survival: choose a server. */
     public static void survivalServers(Player p) {
         RedlineCore pl = RedlineCore.get();
-        Menu m = new Menu(3, Lang.t(p, "servers.title")).icons();
+        Menu m = Menu.paint(p, 3, Lang.t(p, "servers.title")).icons();
         m.set(11, Items.make(Material.GRASS_BLOCK, Lang.t(p, "server.survival1.name"),
                 Lang.lines(p, "server.survival1.lore", pl.survival().classicCount())), e -> {
             click(p);

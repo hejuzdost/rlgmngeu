@@ -255,7 +255,7 @@ public final class Shop implements Listener {
 
     public void open(Player p) {
         if (!allowed(p)) return;
-        Menu m = Menu.themed(PackArt.Theme.SHOP, 5, Lang.t(p, "shop.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.SHOP, 5, Lang.t(p, "shop.title"));
         m.set(4, balance(p));
         int[] slots = {19, 20, 21, 22, 23, 24, 25};
         Cat[] cats = Cat.values();
@@ -275,7 +275,7 @@ public final class Shop implements Listener {
     }
 
     private void category(Player p, Cat c) {
-        Menu m = Menu.themed(PackArt.Theme.SHOP, 6, Lang.t(p, "shop.title") + " <dark_gray>» " + Lang.t(p, c.key()));
+        Menu m = Menu.paint(p, PackArt.Theme.SHOP, 6, Lang.t(p, "shop.title") + " <dark_gray>» " + Lang.t(p, c.key()));
         List<Entry> list = CATALOG.get(c);
         for (int i = 0; i < list.size() && i < 45; i++) {
             Entry en = list.get(i);

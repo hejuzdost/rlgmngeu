@@ -33,7 +33,7 @@ final class FactoryCustom {
 
     void menu(Player p) {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 5, Lang.t(p, "rf.cu.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 5, Lang.t(p, "rf.cu.title"));
         for (int i = 0; i < FACADES.length; i++) {
             String id = FACADES[i];
             boolean locked = id.equals("rf_wall_gold") && o.rebirths < GOLD_REBIRTHS;

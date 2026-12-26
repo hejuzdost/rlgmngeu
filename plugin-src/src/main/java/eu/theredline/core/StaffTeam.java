@@ -67,12 +67,12 @@ public final class StaffTeam {
             case PLAY -> Comparator.comparingInt((Member m) -> -m.month()[StaffActivity.PLAY]).thenComparing(byRank);
             case REPORTS -> Comparator.comparingInt((Member m) -> -m.month()[StaffActivity.REPORTS]).thenComparing(byRank);
         });
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.team.title", team.size()));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.team.title", team.size()));
         for (int i = 0; i < Math.min(45, team.size()); i++) {
             Member t = team.get(i);
             m.set(i, head(p, t.id(), t.data(), "admin.team.click"), e -> detail(p, t.id()));
         }
-        if (team.isEmpty()) m.set(22, Items.make(Material.GRAY_DYE, Lang.t(p, "admin.team.empty")));
+        if (team.isEmpty()) m.set(22, Menu.none(Lang.t(p, "admin.team.empty")));
         m.set(49, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> plugin.admin().open(p));
         m.set(51, Items.make(Material.HOPPER, Lang.t(p, "admin.team.sort"), Lang.lines(p, "admin.team.sort.lore", Lang.t(p, "admin.team.sort." + sort.name().toLowerCase()))), e -> {
             sorts.put(p.getUniqueId(), Sort.values()[(sort.ordinal() + 1) % Sort.values().length]);
@@ -107,7 +107,7 @@ public final class StaffTeam {
         }
         StaffActivity a = plugin.staffActivity();
         int[] today = a.sum(d.name, 1), week = a.sum(d.name, 7), month = a.sum(d.name, StaffActivity.DAYS);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.team.detail.title", d.name));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.team.detail.title", d.name));
         m.set(4, head(p, u, d, null));
         List<String> played = new ArrayList<>(periods(p, true, StaffActivity.PLAY, today, week, month));
         played.addAll(Lang.lines(p, "admin.team.play.total", time(d.playMinutes)));
@@ -122,13 +122,13 @@ public final class StaffTeam {
                 e -> plugin.staffTools().ranks(p, u, () -> detail(p, u)));
         m.set(16, Items.make(Material.BOOK, Lang.t(p, "staff.profile.name"), Lang.lines(p, "staff.profile.name.lore")),
                 e -> plugin.staffTools().profile(p, u, () -> detail(p, u)));
-        // the 30 days, today first
+        // the last 27 days, today first
         LocalDate now = LocalDate.now();
-        for (int i = 0; i < StaffActivity.DAYS; i++) {
+        for (int i = 0; i < 27; i++) {
             LocalDate day = now.minusDays(i);
             int[] v = a.day(d.name, day);
             int active = v[StaffActivity.PLAY] - v[StaffActivity.AFK];
-            ItemStack it = Items.make(active >= 60 ? Material.LIME_DYE : active >= 10 ? Material.YELLOW_DYE : Material.GRAY_DYE,
+            ItemStack it = Items.make(active >= 60 ? Material.LIME_DYE : active >= 10 ? Material.YELLOW_DYE : Material.LIGHT_GRAY_DYE,
                     "<white><bold>" + (i == 0 ? Lang.t(p, "admin.team.today") : day.format(DAY)),
                     Lang.lines(p, "admin.team.day", time(v[StaffActivity.PLAY]), time(v[StaffActivity.AFK]), time(v[StaffActivity.DUTY]),
                             v[StaffActivity.REPORTS], v[StaffActivity.TICKETS], v[StaffActivity.PUNISH]));
@@ -150,18 +150,18 @@ public final class StaffTeam {
         if (!can(p)) return;
         List<Reports.Report> list = plugin.reports().closed().stream().filter(r -> name.equalsIgnoreCase(r.handledBy))
                 .sorted(Comparator.comparingLong((Reports.Report r) -> -r.closedAt())).limit(45).toList();
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.team.reports.title", name));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.team.reports.title", name));
         SimpleDateFormat fmt = new SimpleDateFormat("dd.MM. HH:mm");
         for (int i = 0; i < list.size(); i++) {
             Reports.Report r = list.get(i);
-            m.set(i, Items.make("report.rejected".equals(r.result) ? Material.GRAY_DYE : Material.LIME_DYE, "<red>#" + r.id + " <white>" + r.targetName,
+            m.set(i, Items.make("report.rejected".equals(r.result) ? Material.RED_DYE : Material.LIME_DYE, "<red>#" + r.id + " <white>" + r.targetName,
                     Lang.lines(p, "admin.team.report", r.reporterName, Punishments.reasonText(Lang.of(p), r.reason), fmt.format(new Date(r.time)),
                             fmt.format(new Date(r.closedAt())), r.result == null ? "?" : Lang.t(p, r.result))), e -> {
                 p.closeInventory();
                 plugin.reports().printLogs(p, r);
             });
         }
-        if (list.isEmpty()) m.set(22, Items.make(Material.GRAY_DYE, Lang.t(p, "admin.team.reports.none")));
+        if (list.isEmpty()) m.set(22, Menu.none(Lang.t(p, "admin.team.reports.none")));
         m.set(49, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> detail(p, u));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());

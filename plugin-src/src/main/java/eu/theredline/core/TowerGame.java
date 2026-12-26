@@ -418,7 +418,7 @@ public final class TowerGame implements Listener {
 /** Picking (or buying with shards) the class for the next runs. */
     void classMenu(Player p) {
         TowerData.Stats st = data.of(p);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, tr(p, "Vyber třídu", "Pick a class"));
+        Menu m = Menu.paint(p, 3, tr(p, "Vyber třídu", "Pick a class"));
         int[] slots = {10, 12, 14, 16};
         TowerData.Klass[] all = TowerData.Klass.values();
         for (int i = 0; i < all.length; i++) {
@@ -466,7 +466,7 @@ public final class TowerGame implements Listener {
 
     /** The Archivist: everything about records in one menu. */
     void recordsMenu(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, tr(p, "Archivář · Síň rekordů", "Archivist · Hall of Records"));
+        Menu m = Menu.paint(p, 3, tr(p, "Archivář · Síň rekordů", "Archivist · Hall of Records"));
         m.set(11, PackIcons.model(Items.make(Material.WRITABLE_BOOK, tr(p, "<aqua><bold>Moje statistiky", "<aqua><bold>My stats"), tr(p, "<gray>Rekordy, střepy a historie runů", "<gray>Records, shards and run history")), "tw_stats"), e -> statsMenu(p));
         m.set(15, PackIcons.model(Items.make(Material.GOLDEN_HELMET, tr(p, "<yellow><bold>Žebříčky", "<yellow><bold>Leaderboards"), tr(p, "<gray>Dnes, tento týden a navždy", "<gray>Today, this week and all time")), "tw_top"), e -> topMenu(p));
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
@@ -594,7 +594,7 @@ public final class TowerGame implements Listener {
     // ================================================================ starting a run
 
     void startMenu(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, tr(p, "Roguelike Tower", "Roguelike Tower"));
+        Menu m = Menu.paint(p, 6, tr(p, "Roguelike Tower", "Roguelike Tower"));
         TowerData.Stats st = data.of(p);
         Long ds = data.dailyScore(p.getUniqueId());
         List<String> dl = new ArrayList<>();
@@ -609,7 +609,7 @@ public final class TowerGame implements Listener {
         dl.add(tr(p, "<gray>Hraješ sám: na žebříček.", "<gray>Play alone to be on the board."));
         dl.add("");
         dl.add(tr(p, "<green>▶ Klikni pro start", "<green>▶ Click to start"));
-        m.set(11, Items.glow(Items.make(Material.CLOCK, tr(p, "<gradient:#ff3b3b:#ffb03b><bold>Denní výzva", "<gradient:#ff3b3b:#ffb03b><bold>Daily Challenge"), dl)), e -> {
+        m.big(0, 0, 3, MenuPaint.RED, "clock", Items.make(Material.CLOCK, tr(p, "<gradient:#ff3b3b:#ffb03b><bold>Denní výzva", "<gradient:#ff3b3b:#ffb03b><bold>Daily Challenge"), dl), e -> {
             p.closeInventory();
             begin(p, Mode.DAILY, 1);
         });
@@ -620,7 +620,7 @@ public final class TowerGame implements Listener {
         fl.add(tr(p, "<gray>Nejvyšší patro: <white>", "<gray>Highest floor: <white>") + st.bestFree);
         fl.add("");
         fl.add(tr(p, "<green>▶ Klikni pro start (patro 1)", "<green>▶ Click to start (floor 1)"));
-        m.set(15, Items.make(Material.IRON_SWORD, tr(p, "<aqua><bold>Volný výstup", "<aqua><bold>Free Climb"), fl), e -> {
+        m.big(5, -1, 3, MenuPaint.BLUE, "tw_tower", Items.make(Material.IRON_SWORD, tr(p, "<aqua><bold>Volný výstup", "<aqua><bold>Free Climb"), fl), e -> {
             p.closeInventory();
             begin(p, Mode.FREE, 1);
         });
@@ -628,23 +628,25 @@ public final class TowerGame implements Listener {
         for (int i = 1; i <= 3; i++) {
             int startPhase = i + 1, f = i * PHASE_LEN + 1;
             boolean ok = lift >= i;
-            m.set(22 + (i - 2) * 1 + (i == 1 ? -1 : i == 3 ? 1 : 0), Items.make(ok ? Material.LADDER : Material.GRAY_DYE,
+            m.button(24 + 3 * i, 3, ok ? MenuPaint.TEAL : MenuPaint.GREY, Items.make(ok ? Material.LADDER : Material.GRAY_DYE,
                     (ok ? "<aqua>" : "<dark_gray>") + tr(p, "Výtah: fáze ", "Lift: phase ") + startPhase,
                     ok ? List.of(tr(p, "<gray>Volný výstup od patra ", "<gray>Free Climb from floor ") + f, tr(p, "<gray>(přeskočená patra nedávají coiny)", "<gray>(skipped floors give no coins)"), "", tr(p, "<green>▶ Klikni", "<green>▶ Click"))
-                            : List.of(tr(p, "<gray>Odemkni vylepšením <white>Výtah<gray> (úroveň ", "<gray>Unlock with the <white>Lift<gray> upgrade (level ") + i + ")")), e -> {
+                            : List.of(tr(p, "<gray>Odemkni vylepšením <white>Výtah<gray> (úroveň ", "<gray>Unlock with the <white>Lift<gray> upgrade (level ") + i + ")")),
+                    "VÝTAH|~PATRO " + f, "LIFT|~FLOOR " + f, e -> {
                 if (!ok) return;
                 p.closeInventory();
                 begin(p, Mode.FREE, f);
             });
         }
         Set<UUID> party = plugin.parties().partyOf(p);
-        m.set(4, Items.make(Material.CAKE, tr(p, "<light_purple><bold>Party", "<light_purple><bold>Party"),
+        m.button(45, 9, MenuPaint.PINK, PackIcons.model(Items.make(Material.CAKE, tr(p, "<light_purple><bold>Party", "<light_purple><bold>Party"),
                 party.size() > 1 ? List.of(tr(p, "<gray>Spolu s tebou půjdou členové party,", "<gray>Party members at the tower spawn"), tr(p, "<gray>kteří stojí na spawnu věže (max 4).", "<gray>go with you (up to 4)."), tr(p, "<gray>Run s party není na žebříčku.", "<gray>Party runs are not on the board."))
-                        : List.of(tr(p, "<gray>Se svou party můžete jít spolu (max 4).", "<gray>You can climb with your party (up to 4)."), tr(p, "<gray>Založ ji u NPC v lobby nebo /party.", "<gray>Make one at the lobby NPC or /party."))));
-        m.set(31, Items.make(Material.KNOWLEDGE_BOOK, tr(p, "<green><bold>Jak hrát", "<green><bold>How to play")), e -> help(p));
+                        : List.of(tr(p, "<gray>Se svou party můžete jít spolu (max 4).", "<gray>You can climb with your party (up to 4)."), tr(p, "<gray>Založ ji u NPC v lobby nebo /party.", "<gray>Make one at the lobby NPC or /party."))), "inv_party"),
+                party.size() > 1 ? "JDEŠ S PARTOU" : "S PARTOU MŮŽETE JÍT SPOLU", party.size() > 1 ? "YOUR PARTY COMES ALONG" : "CLIMB WITH YOUR PARTY", null);
+        m.button(42, 3, MenuPaint.GREEN, PackIcons.model(Items.make(Material.KNOWLEDGE_BOOK, tr(p, "<green><bold>Jak hrát", "<green><bold>How to play")), "tw_help"), e -> help(p));
         TowerData.Klass kl = st.klass();
-        m.set(29, Items.glow(Items.make(kl.icon, tr(p, "<gold><bold>Třída: ", "<gold><bold>Class: ") + (cs(p) ? kl.cs : kl.en),
-                "<white>" + (cs(p) ? kl.dcs : kl.den), "", tr(p, "<green>▶ Klikni pro změnu třídy", "<green>▶ Click to change class"))), e -> classMenu(p));
+        m.button(36, 3, MenuPaint.GOLD, Items.make(kl.icon, tr(p, "<gold><bold>Třída: ", "<gold><bold>Class: ") + (cs(p) ? kl.cs : kl.en),
+                "<white>" + (cs(p) ? kl.dcs : kl.den), "", tr(p, "<green>▶ Klikni pro změnu třídy", "<green>▶ Click to change class")), "TŘÍDA|~" + (kl.cs.length() > 9 ? kl.cs.substring(0, 7) + "." : kl.cs), "CLASS|~" + (kl.en.length() > 9 ? kl.en.substring(0, 7) + "." : kl.en), e -> classMenu(p));
         List<String> al = new ArrayList<>();
         if (st.ascMax == 0) {
             al.add(tr(p, "<gray>Zdolej 25. patro ve Volném výstupu", "<gray>Clear floor 25 in a Free Climb"));
@@ -656,7 +658,9 @@ public final class TowerGame implements Listener {
             al.add("");
             al.add(tr(p, "<green>▶ Klikni pro změnu", "<green>▶ Click to change"));
         }
-        m.set(33, Items.make(st.ascMax == 0 ? Material.GRAY_DYE : Material.END_CRYSTAL, "<light_purple><bold>Ascension" + (st.ascSel > 0 ? " " + st.ascSel : ""), al), e -> {
+        String asc = "ASCENSION|~" + (st.ascMax == 0 ? "" : st.ascSel > 0 ? "A" + st.ascSel : tr(p, "VYPNUTÁ", "OFF"));
+        m.button(39, 3, st.ascMax == 0 ? MenuPaint.GREY : MenuPaint.PURPLE, Items.make(st.ascMax == 0 ? Material.GRAY_DYE : Material.END_CRYSTAL, "<light_purple><bold>Ascension" + (st.ascSel > 0 ? " " + st.ascSel : ""), al),
+                st.ascMax == 0 ? "ASCENSION" : asc, st.ascMax == 0 ? "ASCENSION" : asc, e -> {
             if (st.ascMax == 0) return;
             st.ascSel = (st.ascSel + 1) % (st.ascMax + 1);
             data.markDirty();
@@ -2178,8 +2182,7 @@ public final class TowerGame implements Listener {
         freshen(p, h);
         if (h.offer == null) return;
         int waiting = h.pending();
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, tr(p, "Vyber vylepšení", "Pick an upgrade") + (waiting > 1 ? " · " + waiting + tr(p, " k výběru", " waiting") : ""));
-        int[] slots = {11, 13, 15};
+        Menu m = Menu.paint(p, 4, tr(p, "Vyber vylepšení", "Pick an upgrade") + (waiting > 1 ? " · " + waiting + tr(p, " k výběru", " waiting") : ""));
         for (int i = 0; i < h.offer.size(); i++) {
             Up u = h.offer.get(i);
             int lv = h.lv(u);
@@ -2198,17 +2201,17 @@ public final class TowerGame implements Listener {
             lore.add("");
             lore.add(tr(p, "<green>▶ Klikni pro výběr", "<green>▶ Click to pick"));
             ItemStack it = Items.make(u.icon, u.rarity.color + "<bold>" + u.name(p), lore);
-            if (u.rarity.ordinal() >= Rarity.EPIC.ordinal()) Items.glow(it);
-            m.set(slots[i], it, e -> {
+            // the colour of the card is how rare it is
+            int colour = switch (u.rarity) { case COMMON -> MenuPaint.GREY; case RARE -> MenuPaint.BLUE; case EPIC -> MenuPaint.PURPLE; case LEGENDARY -> MenuPaint.GOLD; default -> MenuPaint.RED; };
+            m.big(3 * i, 3, 3, colour, MenuPaint.art(it), it, e -> {
                 p.closeInventory();
                 pick(p, r, h, u);
             });
-            m.set(slots[i] - 9, Items.filler(u.rarity.pane));
-            m.set(slots[i] + 9, Items.filler(u.rarity.pane));
         }
-        m.set(27, buildItem(p, h));
+        m.button(27, h.rerolls > 0 ? 5 : 9, MenuPaint.GREY, PackIcons.model(buildItem(p, h), "tw_build"), "TVŮJ BUILD", "YOUR BUILD", null);
         if (h.rerolls > 0)
-            m.set(35, Items.make(Material.ENDER_EYE, tr(p, "<light_purple><bold>Přehodit nabídku", "<light_purple><bold>Reroll the offer"), tr(p, "<gray>Zbývá: <white>", "<gray>Left: <white>") + h.rerolls), e -> {
+            m.button(32, 4, MenuPaint.TEAL, Items.make(Material.ENDER_EYE, tr(p, "<light_purple><bold>Přehodit nabídku", "<light_purple><bold>Reroll the offer"), tr(p, "<gray>Zbývá: <white>", "<gray>Left: <white>") + h.rerolls),
+                    "PŘEHODIT|~ZBÝVÁ " + h.rerolls, "REROLL|~" + h.rerolls + " LEFT", e -> {
                 h.rerolls--;
                 h.offer = TowerUps.offer(new Random(), h.ups, luck(r, p), r.afterBoss, Rarity.COMMON, r.floor);
                 if (r.mode == Mode.DAILY) r.ranked = false;
@@ -2570,7 +2573,7 @@ public final class TowerGame implements Listener {
             Sfx.play(p, Sfx.ERROR, 0.7f, 1f);
             return;
         }
-        Menu m = Menu.themed(PackArt.Theme.SHOP, 6, tr(p, "Kupec věže · ", "Tower trader · ") + Math.round(h.pot) + " ⛁");
+        Menu m = Menu.paint(p, PackArt.Theme.SHOP, 6, tr(p, "Kupec věže · ", "Tower trader · ") + Math.round(h.pot) + " ⛁");
         // row 1: healing and arrows
         buy(m, p, r, h, 10, Material.POTION, tr(p, "<red><bold>Lektvar léčení", "<red><bold>Healing potion"), tr(p, "<gray>Okamžité léčení II (vypij).", "<gray>Instant Health II (drink).") + "\n" + stockLine(p, stockLeft(h, "potion", 3), 3), price(p, r, 9), () -> {
             if (stockLeft(h, "potion", 3) <= 0) return false;
@@ -2632,11 +2635,13 @@ public final class TowerGame implements Listener {
         for (int i = 0; i < 4; i++) {
             int piece = i, cur = armourTier(r, h, i), slot = 28 + i;
             if (cur >= 3) {
+                m.label(slot, names[i][cs(p) ? 0 : 1].toUpperCase().replace("HRUDNÍ ", "").replace("PLATE", "") + "|~MAX");
                 m.set(slot, Items.glow(Items.make(ARMOUR[i][3], "<gold>" + names[i][cs(p) ? 0 : 1], tr(p, "<gray>Už máš netheritové.", "<gray>Netherite already."))));
                 continue;
             }
             int next = cur + 1;
             if (next > mostArmour(ph, i)) {
+                m.label(slot, names[i][cs(p) ? 0 : 1].toUpperCase().replace("HRUDNÍ ", "").replace("PLATE", ""));
                 m.set(slot, Items.make(ARMOUR[i][cur], "<gray><bold>" + names[i][cs(p) ? 0 : 1] + " <gray>(" + tiers[cur][cs(p) ? 0 : 1] + ")",
                         tr(p, "<gray>Lepší kupec přiveze v další fázi.", "<gray>The trader brings better ones in the next phase.")));
                 continue;
@@ -2697,6 +2702,25 @@ public final class TowerGame implements Listener {
         lore.add("");
         lore.add(tr(p, "<gray>Cena: ", "<gray>Price: ") + (can ? "<gold>" : "<red>") + cost + " ⛁");
         lore.add(can ? tr(p, "<green>▶ Klikni pro koupi", "<green>▶ Click to buy") : tr(p, "<red>Nemáš dost coinů z runu", "<red>Not enough run coins"));
+        String[] n = switch (slot) {
+            case 10 -> new String[]{"LÉČENÍ", "HEALING"};
+            case 11 -> new String[]{"REGEN.", "REGEN"};
+            case 12 -> new String[]{"JABLKO", "APPLE"};
+            case 13 -> new String[]{"VYLÉČIT", "FULL HP"};
+            case 15 -> new String[]{"16 ŠÍPŮ", "ARROWS"};
+            case 16 -> new String[]{"48 ŠÍPŮ", "48 PACK"};
+            case 19 -> new String[]{"MEČ", "SWORD"};
+            case 21 -> new String[]{"OSTROST", "SHARP"};
+            case 22 -> new String[]{"OCHRANA", "PROTECT"};
+            case 23 -> new String[]{"LUK +1", "BOW +1"};
+            case 24 -> new String[]{"ŽÁR", "FIRE"};
+            case 25 -> new String[]{"PLAMEN", "FLAME"};
+            case 28 -> new String[]{"HELMA", "HELMET"};
+            case 29 -> new String[]{"PLÁT", "CHEST"};
+            case 30 -> new String[]{"KALHOTY", "LEGS"};
+            default -> new String[]{"BOTY", "BOOTS"};
+        };
+        m.label(slot, n[0] + "|~" + cost + " ¤", n[1] + "|~" + cost + " ¤");
         m.set(slot, Items.make(icon, name, lore), e -> {
             if (byPlayer.get(p.getUniqueId()) != r || h.pot < cost) {
                 Sfx.play(p, Sfx.ERROR, 0.7f, 1f);
@@ -3446,7 +3470,7 @@ public final class TowerGame implements Listener {
 
     private void eventMenu(Player p, Run r, Hero h) {
         Room room = r.room;
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, kindName(p, room.spec));
+        Menu m = Menu.paint(p, 3, kindName(p, room.spec));
         switch (room.spec.event()) {
             case ALTAR -> {
                 m.set(11, Items.make(Material.REDSTONE, tr(p, "<red><bold>Obětovat 2 srdce", "<red><bold>Sacrifice 2 hearts"),
@@ -3559,7 +3583,7 @@ public final class TowerGame implements Listener {
         Run r = byPlayer.get(p.getUniqueId());
         if (r == null) return;
         Hero h = r.heroes.get(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, tr(p, "Tvůj build · patro ", "Your build · floor ") + r.floor);
+        Menu m = Menu.paint(p, 3, tr(p, "Tvůj build · patro ", "Your build · floor ") + r.floor);
         int slot = 0;
         for (Map.Entry<Up, Integer> e : h.ups.entrySet()) {
             if (slot >= 18) break;
@@ -3576,7 +3600,7 @@ public final class TowerGame implements Listener {
         if (r == null) return;
         Hero h = r.heroes.get(p.getUniqueId());
         boolean full = r.afterBoss && r.state == State.READY;
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, tr(p, "Opustit run?", "Leave the run?"));
+        Menu m = Menu.paint(p, 3, tr(p, "Opustit run?", "Leave the run?"));
         long est = Math.round(h.pot * (full ? 1 : 0.75));
         m.set(11, Items.make(Material.LIME_CONCRETE, tr(p, "<green><bold>Ano, odejít", "<green><bold>Yes, leave"),
                 tr(p, "<gray>Odměna: <gold>~", "<gray>Reward: <gold>~") + est + " ⛁ " + (full ? tr(p, "<green>(plná)", "<green>(full)") : tr(p, "<yellow>(75 %)", "<yellow>(75%)"))), e -> {
@@ -3590,7 +3614,7 @@ public final class TowerGame implements Listener {
 
     void statsMenu(Player p) {
         TowerData.Stats st = data.of(p);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, tr(p, "Statistiky věže", "Tower stats"));
+        Menu m = Menu.paint(p, 4, tr(p, "Statistiky věže", "Tower stats"));
         Long ds = data.dailyScore(p.getUniqueId()), ws = data.weeklyScore(p.getUniqueId());
         m.set(11, Items.make(Material.NETHER_STAR, tr(p, "<gold><bold>Rekordy", "<gold><bold>Records"),
                 tr(p, "<gray>Nejvyšší patro (Volný výstup): <white>", "<gray>Highest floor (Free Climb): <white>") + st.bestFree,
@@ -3628,7 +3652,7 @@ public final class TowerGame implements Listener {
     }
 
     void topMenu(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, tr(p, "Žebříčky věže", "Tower leaderboards"));
+        Menu m = Menu.paint(p, 3, tr(p, "Žebříčky věže", "Tower leaderboards"));
         m.set(11, Items.make(Material.CLOCK, tr(p, "<gold><bold>Dnes · Denní výzva", "<gold><bold>Today · Daily Challenge"), board(p, data.top(false, 10), TowerData.DAILY_PRIZE)));
         m.set(13, Items.make(Material.GOLDEN_HELMET, tr(p, "<yellow><bold>Tento týden", "<yellow><bold>This week"), board(p, data.top(true, 10), TowerData.WEEKLY_PRIZE)));
         m.set(15, Items.make(Material.NETHER_STAR, tr(p, "<aqua><bold>Navždy · Volný výstup", "<aqua><bold>All time · Free Climb"), board(p, data.topFree(10), null)));
@@ -3685,7 +3709,7 @@ public final class TowerGame implements Listener {
 
     void perkMenu(Player p) {
         TowerData.Stats st = data.of(p);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, tr(p, "Vylepšení věže", "Tower upgrades"));
+        Menu m = Menu.paint(p, 4, tr(p, "Vylepšení věže", "Tower upgrades"));
         int[] slots = {10, 11, 12, 13, 14, 15, 16, 20, 21, 22, 23, 24};
         Perk[] perks = Perk.values();
         for (int i = 0; i < perks.length; i++) {
@@ -3713,6 +3737,8 @@ public final class TowerGame implements Listener {
             lore.add("");
             lore.add(ok ? tr(p, "<green>▶ Klikni pro koupi", "<green>▶ Click to buy") : tr(p, "<red>Zatím zamčeno", "<red>Locked for now"));
             it = Items.make(ok ? k.icon : Material.GRAY_DYE, (ok ? "<aqua><bold>" : "<dark_gray><bold>") + (cs(p) ? k.cs : k.en), lore);
+            m.label(slots[i], tr(p, k.cs, k.en).split(" ")[0] + (ok ? "|~" + Text.fmt(cost) + " ◆" : ""));
+            if (tr(p, k.cs, k.en).contains(" ") && !ok) m.label(slots[i], tr(p, k.cs, k.en));
             m.set(slots[i], it, e -> {
                 if (ok) confirmPerk(p, k, lv, cost);
             });
@@ -3726,7 +3752,7 @@ public final class TowerGame implements Listener {
     }
 
     private void confirmPerk(Player p, Perk k, int lv, long cost) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, tr(p, "Potvrdit nákup", "Confirm purchase"));
+        Menu m = Menu.paint(p, 3, tr(p, "Potvrdit nákup", "Confirm purchase"));
         m.set(11, Items.make(Material.LIME_CONCRETE, tr(p, "<green><bold>Koupit ", "<green><bold>Buy ") + (cs(p) ? k.cs : k.en) + " " + roman(lv + 1), tr(p, "<gray>Cena: <aqua>", "<gray>Price: <aqua>") + Text.fmt(cost) + " ⬢"), e -> {
             TowerData.Stats st = data.of(p);
             if (st.perk(k) != lv || inRun(p)) {

@@ -621,7 +621,7 @@ final class FactoryLogistics implements Listener {
     void menu(Player p) {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
         Tycoon.Site s = ty.sites.get(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.truck.menu"));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.truck.menu"));
         m.set(10, PackIcons.model(Items.make(Material.PAPER, Lang.t(p, o.truckOff ? "rf.tab.truck.off" : "rf.tab.truck.on"), Lang.lines(p, "rf.tab.truck.lore")),
                 o.bought.contains("armor1") ? "rf_truck_armored" : "rf_truck"), e -> {
             o.truckOff = !o.truckOff;
@@ -634,6 +634,8 @@ final class FactoryLogistics implements Listener {
             ItemStack it = Items.make(r == 0 ? Material.COMPASS : r == 1 ? Material.RAIL : Material.MAP, Lang.t(p, "rf.truck.route." + r),
                     List.of(Lang.t(p, "rf.truck.route." + r + ".lore"), "", Lang.t(p, o.route == r ? "rf.cu.chosen" : "rf.cu.pick")));
             if (o.route == r) Items.glow(it);
+            String[][] names = {{"NÁHODNÁ|TRASA", "RANDOM|ROUTE"}, {"HLAVNÍ|ULICE", "MAIN|STREET"}, {"ZADNÍ|ULICE", "BACK|STREET"}};
+            m.label(12 + r, names[r][0], names[r][1]);
             m.set(12 + r, it, e -> {
                 o.route = route;
                 ty.dirty();

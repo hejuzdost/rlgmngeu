@@ -447,7 +447,7 @@ public final class Duels implements Listener {
     public void editMenu(Player p, Runnable back) {
         if (world == null) return;
         spawnEditors.add(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 5, Lang.t(p, "duels.ed.title"));
+        Menu m = Menu.paint(p, 5, Lang.t(p, "duels.ed.title"));
         for (int i = 0; i < pvpArenas.size() && i < 7; i++) {
             int idx = i;
             m.set(10 + i, arenaIcon(p, "pvp", i, pvpArenas.get(i), Material.DIAMOND_SWORD), e -> arenaMenu(p, "pvp", idx, back));
@@ -483,7 +483,7 @@ public final class Duels implements Listener {
         if (i >= list.size()) return;
         Arena a = list.get(i);
         String key = ek(kind, i);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, Lang.t(p, "duels.ed.arena.title", a.name()));
+        Menu m = Menu.paint(p, 4, Lang.t(p, "duels.ed.arena.title", a.name()));
         m.set(10, Items.make(Material.RED_CONCRETE, Lang.t(p, "duels.ed.tp.a"), xyz(a.a())), e -> { p.closeInventory(); p.teleport(a.a()); });
         m.set(11, Items.make(Material.BLUE_CONCRETE, Lang.t(p, "duels.ed.tp.b"), xyz(a.b())), e -> { p.closeInventory(); p.teleport(a.b()); });
         m.set(12, Items.make(Material.ENDER_PEARL, Lang.t(p, "duels.ed.tp.mid")), e -> {
@@ -708,7 +708,7 @@ public final class Duels implements Listener {
 
     /** Mode grid; then the combat style. {@code target} set = a challenge to that player. */
     public void modeMenu(Player p, boolean ranked, Player target) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 5, Lang.t(p, target != null ? "duels.title.challenge" : ranked ? "duels.title.ranked" : "duels.title.unranked", target == null ? "" : target.getName()));
+        Menu m = Menu.paint(p, 5, Lang.t(p, target != null ? "duels.title.challenge" : ranked ? "duels.title.ranked" : "duels.title.unranked", target == null ? "" : target.getName()));
         PlayerData d = plugin.data(p);
         int all = 0;
         for (var en : queues.entrySet()) if (en.getKey().ranked() == ranked) all += en.getValue().size();
@@ -740,7 +740,7 @@ public final class Duels implements Listener {
     }
 
     private void styleMenu(Player p, Mode mode, boolean ranked, Player target) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "duels.title.style", mode.name));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "duels.title.style", mode.name));
         m.set(4, Items.make(mode.icon, "<red><bold>" + mode.name, Lang.lines(p, "duels.mode." + mode.key() + ".lore")));
         m.set(18, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> modeMenu(p, ranked, target));
         m.set(11, Items.make(Material.GOLDEN_SWORD, Lang.t(p, "duels.style.old"), Lang.lines(p, "duels.style.old.lore",
@@ -787,7 +787,7 @@ public final class Duels implements Listener {
     /** Statistics: a summary on top, then one tile per number - wins, losses, win rate, ranked, the AI. */
     private void stats(Player p) {
         PlayerData d = plugin.data(p);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 5, Lang.t(p, "duels.title.stats"));
+        Menu m = Menu.paint(p, 5, Lang.t(p, "duels.title.stats"));
         int games = d.duelWins + d.duelLosses;
         int rate = games == 0 ? 0 : (int) Math.round(d.duelWins * 100.0 / games);
         int bars = rate / 10;
@@ -802,6 +802,7 @@ public final class Duels implements Listener {
         m.set(20, Items.make(Material.RED_DYE, Lang.t(p, "duels.st.losses", d.duelLosses), Lang.lines(p, "duels.st.losses.lore")));
         m.set(21, Items.make(Material.PAPER, Lang.t(p, "duels.st.rate", rate), List.of(bar)));
         m.set(23, Items.make(Material.DIAMOND_SWORD, Lang.t(p, "duels.st.ranked", d.duelRankedWins), Lang.lines(p, "duels.st.ranked.lore", d.rankedGames)));
+        m.label(24, "RANK|~" + DuelRank.label(p, d));
         m.set(24, Items.make(Material.NETHER_STAR, Lang.t(p, "rank.menu.name", rankText(p, d)), Lang.lines(p, "rank.menu.lore")));
         m.set(25, Items.make(Material.ZOMBIE_HEAD, Lang.t(p, "duels.st.bot", d.duelBotWins, d.duelBotLosses), Lang.lines(p, "duels.st.bot.lore")));
         m.set(40, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
@@ -1420,7 +1421,7 @@ public final class Duels implements Listener {
 
     /** A station's figure was clicked: this mode normal, ranked or against the AI. */
     public void stationMenu(Player p, Mode mode) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "duels.hall.menu.title", mode.name));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "duels.hall.menu.title", mode.name));
         PlayerData d = plugin.data(p);
         List<String> info = new ArrayList<>(Lang.lines(p, "duels.mode." + mode.key() + ".lore"));
         info.add("");
@@ -1442,7 +1443,7 @@ public final class Duels implements Listener {
         });
         if (java.util.Arrays.asList(BOT_MODES).contains(mode))
             m.set(15, Items.make(Material.ZOMBIE_HEAD, Lang.t(p, "duels.hall.menu.bot"), Lang.lines(p, "duels.hall.menu.bot.lore", d.duelBotWins, d.duelBotLosses)), e -> botLevelMenu(p, mode));
-        else m.set(15, Items.make(Material.GRAY_DYE, Lang.t(p, "duels.hall.menu.nobot"), Lang.lines(p, "duels.hall.menu.nobot.lore")));
+        else m.set(15, PackIcons.model(Items.make(Material.PAPER, Lang.t(p, "duels.hall.menu.nobot"), Lang.lines(p, "duels.hall.menu.nobot.lore")), "ui_none"));
         if (inQueue(p)) m.set(22, Items.make(Material.RED_DYE, Lang.t(p, "duels.item.leavequeue")), e -> {
             p.closeInventory();
             leaveQueue(p);
@@ -1687,7 +1688,7 @@ public final class Duels implements Listener {
 
     /** Step one: the mode. */
     public void botMenu(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 5, Lang.t(p, "duels.title.bot"));
+        Menu m = Menu.paint(p, 5, Lang.t(p, "duels.title.bot"));
         PlayerData d = plugin.data(p);
         m.set(4, Items.make(Material.ZOMBIE_HEAD, Lang.t(p, "duels.bot.info"), Lang.lines(p, "duels.bot.info.lore", d.duelBotWins, d.duelBotLosses)));
         int[] slots = {19, 20, 21, 22, 23, 24, 25, 29, 30, 32, 33};
@@ -1705,7 +1706,7 @@ public final class Duels implements Listener {
 
     /** Step two: how good the AI is (and the combat style). */
     private void botLevelMenu(Player p, Mode mode) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, Lang.t(p, "duels.title.botlevel", mode.name));
+        Menu m = Menu.paint(p, 4, Lang.t(p, "duels.title.botlevel", mode.name));
         Material[] icons = {Material.LIME_CONCRETE, Material.YELLOW_CONCRETE, Material.ORANGE_CONCRETE, Material.RED_CONCRETE, Material.PURPLE_CONCRETE};
         DuelBot.Level[] levels = DuelBot.Level.values();
         for (int i = 0; i < levels.length; i++) {

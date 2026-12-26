@@ -171,7 +171,7 @@ public final class DevMode implements Listener {
             World w = Bukkit.getWorld(n);
             if (w != null) spots.put(n, new Object[]{Material.COMPASS, w.getSpawnLocation()});
         }
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "dev.worlds.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "dev.worlds.title"));
         int slot = 0;
         for (var e : spots.entrySet()) {
             Location to = (Location) e.getValue()[1];

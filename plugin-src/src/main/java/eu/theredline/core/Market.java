@@ -180,7 +180,7 @@ public final class Market {
         List<Listing> all = active();
         int pages = Math.max(1, (all.size() + PAGE - 1) / PAGE);
         int pg = Math.max(0, Math.min(page, pages - 1));
-        Menu m = Menu.themed(PackArt.Theme.SHOP, 6, Lang.t(p, "market.title", pg + 1, pages));
+        Menu m = Menu.paint(p, PackArt.Theme.SHOP, 6, Lang.t(p, "market.title", pg + 1, pages));
         for (int i = 0; i < PAGE && pg * PAGE + i < all.size(); i++) {
             Listing l = all.get(pg * PAGE + i);
             boolean own = l.seller.equals(p.getUniqueId());
@@ -201,7 +201,8 @@ public final class Market {
     }
 
     private void confirm(Player p, Listing l, int page) {
-        Menu m = Menu.themed(PackArt.Theme.SHOP, 3, Lang.t(p, "market.confirm.title", Text.fmt(l.price)));
+        Menu m = Menu.paint(p, PackArt.Theme.SHOP, 3, Lang.t(p, "market.confirm.title", Text.fmt(l.price)));
+        m.label(13, l.item.getAmount() + " KS|~" + Text.fmt(l.price) + " ¤", l.item.getAmount() + " PCS|~" + Text.fmt(l.price) + " ¤");
         m.set(13, icon(p, l, "market.lore"));
         m.set(11, Items.make(Material.LIME_CONCRETE, Lang.t(p, "market.confirm.yes", Text.fmt(l.price))), e -> {
             buy(p, l);
@@ -255,7 +256,7 @@ public final class Market {
     /** Your active listings and the items waiting for you. */
     private void mine(Player p) {
         expire();
-        Menu m = Menu.themed(PackArt.Theme.SHOP, 6, Lang.t(p, "market.mine"));
+        Menu m = Menu.paint(p, PackArt.Theme.SHOP, 6, Lang.t(p, "market.mine"));
         int slot = 0;
         for (Listing l : new ArrayList<>(listings)) {
             if (!l.seller.equals(p.getUniqueId()) || slot >= 45) continue;
@@ -278,7 +279,7 @@ public final class Market {
                 });
             }
         }
-        if (slot == 0) m.set(22, Items.make(Material.BARRIER, Lang.t(p, "market.mine.empty")));
+        if (slot == 0) m.set(22, Menu.none(Lang.t(p, "market.mine.empty")));
         m.set(49, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> browse(p, 0));
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());

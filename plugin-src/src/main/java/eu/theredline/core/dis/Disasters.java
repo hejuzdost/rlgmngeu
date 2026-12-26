@@ -430,7 +430,7 @@ public final class Disasters implements Arena {
 
     /** Left click buys one; right click picks up to three for a pack, the buttons below buy it or start over. */
     private void orderMenu(Player p) {
-        eu.theredline.core.Menu m = eu.theredline.core.Menu.themed(eu.theredline.core.PackArt.Theme.SHOP, 6, Lang.t(p, "dis.buy.title"));
+        eu.theredline.core.Menu m = eu.theredline.core.Menu.paint(p, eu.theredline.core.PackArt.Theme.SHOP, 6, Lang.t(p, "dis.buy.title"));
         UUID u = p.getUniqueId();
         List<DisEvent.Kind> picked = picking.getOrDefault(u, List.of());
         int slot = 9;

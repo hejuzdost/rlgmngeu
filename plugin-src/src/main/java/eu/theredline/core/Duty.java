@@ -185,7 +185,7 @@ public final class Duty implements Listener {
 
     private void playerList(Player p) {
         List<Player> list = survivors(p);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "duty.list.title", list.size()));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "duty.list.title", list.size()));
         for (int i = 0; i < list.size() && i < 54; i++) {
             Player t = list.get(i);
             Location l = t.getLocation();
@@ -212,7 +212,7 @@ public final class Duty implements Listener {
      * island inventory is ever touched by the staff tools.
      */
     private void goMenu(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "duty.go.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "duty.go.title"));
         m.set(11, Items.make(Material.PLAYER_HEAD, Lang.t(p, "duty.go.players"), Lang.lines(p, "duty.go.players.lore", Bukkit.getOnlinePlayers().size())), e -> allPlayers(p));
         m.set(13, Items.make(Material.DIAMOND_SWORD, Lang.t(p, "duty.go.games"), Lang.lines(p, "duty.go.games.lore", Spectate.allRounds().size())), e -> games(p));
         m.set(15, Items.make(Material.GRASS_BLOCK, Lang.t(p, "duty.go.islands"), Lang.lines(p, "duty.go.islands.lore", plugin.skyblock().onlineIslands().size())), e -> islands(p));
@@ -236,7 +236,7 @@ public final class Duty implements Listener {
         List<Player> list = new ArrayList<>();
         for (Player o : Bukkit.getOnlinePlayers()) if (!o.equals(p) && !isOnDuty(o)) list.add(o);
         list.sort(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER));
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "duty.go.players.title", list.size()));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "duty.go.players.title", list.size()));
         for (int i = 0; i < list.size() && i < 45; i++) {
             Player t = list.get(i);
             ItemStack head = Items.make(Material.PLAYER_HEAD, "<white>" + t.getName(), Lang.lines(p, "duty.go.player.lore", plugin.gameLobby().serverName(t), t.getWorld().getName()));
@@ -251,8 +251,8 @@ public final class Duty implements Listener {
 
     private void games(Player p) {
         List<Object[]> rounds = Spectate.allRounds();
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, Lang.t(p, "duty.go.games"));
-        if (rounds.isEmpty()) m.set(13, Items.make(Material.GRAY_DYE, Lang.t(p, "duty.go.none")));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 4, Lang.t(p, "duty.go.games"));
+        if (rounds.isEmpty()) m.set(13, Menu.none(Lang.t(p, "duty.go.none")));
         for (int i = 0; i < rounds.size() && i < 27; i++) {
             Object[] r = rounds.get(i);
             Player t = (Player) r[2];
@@ -265,8 +265,8 @@ public final class Duty implements Listener {
 
     private void islands(Player p) {
         var list = new ArrayList<>(plugin.skyblock().onlineIslands().entrySet());
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "duty.go.islands"));
-        if (list.isEmpty()) m.set(22, Items.make(Material.GRAY_DYE, Lang.t(p, "duty.go.none")));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "duty.go.islands"));
+        if (list.isEmpty()) m.set(22, Menu.none(Lang.t(p, "duty.go.none")));
         for (int i = 0; i < list.size() && i < 45; i++) {
             var en = list.get(i);
             Player t = en.getValue();

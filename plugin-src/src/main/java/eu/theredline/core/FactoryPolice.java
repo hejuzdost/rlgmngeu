@@ -232,7 +232,7 @@ final class FactoryPolice implements Listener {
 
     /** The most wanted: everyone wanted right now, with their bounty. */
     void menu(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 4, Lang.t(p, "rf.wanted.menu"));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 4, Lang.t(p, "rf.wanted.menu"));
         int slot = 10;
         for (Player x : ty.world.getPlayers()) {
             Tycoon.Profile o = ty.profiles.get(x.getUniqueId());

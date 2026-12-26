@@ -104,7 +104,7 @@ final class BubbleSoul {
     }
 
     void personalityMenu(Player p) {
-        Menu m = new Menu(3, Lang.t(p, "bub.soul.title"));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "bub.soul.title"));
         PlayerData d = plugin.data(p);
         Personality now = personality(d.bubblePersonality);
         for (int i = 0; i < PERSONALITIES.size(); i++) {

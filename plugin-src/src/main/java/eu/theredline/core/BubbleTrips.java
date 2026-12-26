@@ -137,7 +137,7 @@ final class BubbleTrips {
     }
 
     void menu(Player p, Bubble.Buddy b) {
-        Menu m = new Menu(3, Lang.t(p, "bub.trip.title"));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "bub.trip.title"));
         if (away(p)) {
             m.set(13, Items.make(Material.BELL, Lang.t(p, "bub.trip.recall.name"), Lang.lines(p, "bub.trip.recall.lore", minutesLeft(p))), e -> recall(p, b));
         } else {

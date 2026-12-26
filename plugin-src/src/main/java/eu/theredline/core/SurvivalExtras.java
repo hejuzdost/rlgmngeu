@@ -294,7 +294,7 @@ public final class SurvivalExtras implements Listener {
     public void homesMenu(Player p) {
         if (!inSurvival(p)) return;
         Map<String, Location> m = homesFor(p).getOrDefault(p.getUniqueId(), Map.of());
-        Menu menu = new Menu(3, Lang.t(p, "home.title", m.size(), maxHomes(p)));
+        Menu menu = Menu.paint(p, 3, Lang.t(p, "home.title", m.size(), maxHomes(p)));
         int slot = 10;
         for (var e : m.entrySet()) {
             Location l = e.getValue();
@@ -306,7 +306,7 @@ public final class SurvivalExtras implements Listener {
             });
             if (slot == 17) break;
         }
-        if (m.isEmpty()) menu.set(13, Items.make(Material.BARRIER, Lang.t(p, "home.none")));
+        if (m.isEmpty()) menu.set(13, Menu.none(Lang.t(p, "home.none")));
         menu.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(menu.getInventory());
     }
@@ -325,7 +325,7 @@ public final class SurvivalExtras implements Listener {
             warmup(p, l, "warp.tp", args[0].toLowerCase());
             return;
         }
-        Menu m = new Menu(3, Lang.t(p, "warp.title"));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "warp.title"));
         m.set(10, Items.make(Material.LODESTONE, "<green><bold>Spawn", Lang.lines(p, "warp.lore.spawn")), e -> {
             p.closeInventory();
             warmup(p, plugin.survival().spawnOf(p.getWorld()), "warp.tp", "spawn");

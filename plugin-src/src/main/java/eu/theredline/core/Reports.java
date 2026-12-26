@@ -343,7 +343,7 @@ public final class Reports implements Listener {
         }
         List<Report> open = new ArrayList<>(open());
         java.util.Collections.reverse(open);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "report.list.title", open.size()));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "report.list.title", open.size()));
         SimpleDateFormat fmt = new SimpleDateFormat("dd.MM. HH:mm");
         for (int i = 0; i < open.size() && i < 45; i++) {
             Report r = open.get(i);
@@ -366,7 +366,7 @@ public final class Reports implements Listener {
 
     private void manage(Player p, Report r) {
         if (r.open) touch(r);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "report.manage.title", r.id, r.targetName));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "report.manage.title", r.id, r.targetName));
         Player t = Bukkit.getPlayer(r.target);
         m.set(4, Items.make(Material.PAPER, "<white>" + r.targetName, Lang.lines(p, "report.manage.lore", r.reporterName, Punishments.reasonText(Lang.of(p), r.reason))));
         List<String> preview = new ArrayList<>();
@@ -413,7 +413,7 @@ public final class Reports implements Listener {
             plugin.admin().player(p, t);
         });
         m.set(15, Items.make(Material.LIME_DYE, Lang.t(p, "report.resolve")), e -> close(p, r, "report.resolved"));
-        m.set(16, Items.make(Material.GRAY_DYE, Lang.t(p, "report.reject")), e -> close(p, r, "report.rejected"));
+        m.set(16, Items.make(Material.BARRIER, Lang.t(p, "report.reject")), e -> close(p, r, "report.rejected"));
         if (r.reporter != null) m.set(14, Items.make(Material.GOLD_INGOT, Lang.t(p, "reward.button"), Lang.lines(p, "reward.button.lore", r.reporterName)),
                 e -> plugin.staffRewards().menu(p, r.reporter, r.reporterName, StaffRewards.Kind.REPORT));
         m.set(22, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> list(p));

@@ -365,7 +365,7 @@ public final class Skyblock implements Listener {
             enter(p);
             return;
         }
-        Menu m = new Menu(3, Lang.t(p, "sb.menu.title", is.ownerName));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "sb.menu.title", is.ownerName));
         m.set(10, Items.make(Material.RED_BED, Lang.t(p, "sb.menu.home")), e -> { p.closeInventory(); p.teleport(is.home); });
         m.set(11, Items.make(Material.COMPASS, Lang.t(p, "sb.menu.sethome")), e -> { p.closeInventory(); setHome(p, is); });
         List<String> names = new ArrayList<>();
@@ -378,12 +378,13 @@ public final class Skyblock implements Listener {
         m.set(14, Items.make(Material.WRITABLE_BOOK, Lang.t(p, "sb.menu.invite"), Lang.lines(p, "sb.menu.invite.lore")),
                 e -> plugin.chat().ask(p, "sb.ask.invite", n -> invite(p, is, n.trim())));
         m.set(15, Items.make(Material.GOLD_INGOT, Lang.t(p, "sb.menu.shop")), e -> plugin.shop().open(p));
+        m.label(12, "LEVEL " + is.level).label(11, "DOMOV|SEM", "HOME|HERE");
         m.set(12, Items.make(Material.EXPERIENCE_BOTTLE, Lang.t(p, "sb.menu.level", is.level), Lang.lines(p, "sb.menu.level.lore")), e -> { p.closeInventory(); countLevel(p, is); });
         m.set(20, Items.make(Material.ANVIL, Lang.t(p, "sb.menu.upgrades"), Lang.lines(p, "sb.menu.upgrades.lore")), e -> upgrades(p, is));
         m.set(24, Items.make(Material.WRITABLE_BOOK, Lang.t(p, "sb.menu.challenges"), Lang.lines(p, "sb.menu.challenges.lore",
                 plugin.data(p).skyChallenges.size(), CHALLENGES.length)), e -> challenges(p));
         m.set(4, Items.make(Material.GOLDEN_HELMET, Lang.t(p, "sb.menu.top"), Lang.lines(p, "sb.menu.top.lore")), e -> top(p));
-        m.set(16, Items.make(Material.TNT, Lang.t(p, "sb.menu.reset"), Lang.lines(p, "sb.menu.reset.lore")), e -> confirmReset(p, is));
+        m.set(26, Items.make(Material.TNT, Lang.t(p, "sb.menu.reset"), Lang.lines(p, "sb.menu.reset.lore")), e -> confirmReset(p, is));
         m.set(22, Items.make(Material.OAK_DOOR, Lang.t(p, "sb.menu.lobby")), e -> { p.closeInventory(); leave(p); });
         m.fill(Material.LIGHT_BLUE_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
@@ -428,7 +429,7 @@ public final class Skyblock implements Listener {
 
     private void upgrades(Player p, Island is) {
         if (is == null) { enter(p); return; }
-        Menu m = new Menu(3, Lang.t(p, "sb.up.title"));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "sb.up.title"));
         List<String> genLore = new ArrayList<>(Lang.lines(p, "sb.up.gen.lore", is.gen));
         for (Object[] o : GEN[Math.min(is.gen, 5)]) genLore.add("<gray>- <white>" + ((Material) o[0]).name().toLowerCase().replace("_ore", "").replace('_', ' ') + " <dark_gray>" + ((int) o[1]) / 10.0 + "%");
         genLore.add("");
@@ -482,7 +483,7 @@ public final class Skyblock implements Listener {
 
     private void challenges(Player p) {
         PlayerData d = plugin.data(p);
-        Menu m = new Menu(3, Lang.t(p, "sb.ch.title", d.skyChallenges.size(), CHALLENGES.length));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "sb.ch.title", d.skyChallenges.size(), CHALLENGES.length));
         for (int i = 0; i < CHALLENGES.length; i++) {
             Object[] c = CHALLENGES[i];
             String id = (String) c[0];
@@ -493,6 +494,8 @@ public final class Skyblock implements Listener {
             ItemStack it = Items.make(done ? Material.LIME_DYE : (Material) c[1], (done ? "<green>✔ " : "<yellow>") + Lang.t(p, "sb.ch.name", amount, name),
                     Lang.lines(p, done ? "sb.ch.done" : "sb.ch.lore", coins, count(p, need), amount));
             if (done) Items.glow(it);
+            // the picture says what, the button how many and for how much
+            m.label(i < 7 ? 10 + i : 12 + i, done ? "HOTOVO" : amount + " KS|~" + coins + " ¤", done ? "DONE" : amount + " PCS|~" + coins + " ¤");
             m.set(i < 7 ? 10 + i : 12 + i, it, e -> {
                 if (d.skyChallenges.contains(id)) return;
                 if (count(p, need) < amount) {
@@ -597,7 +600,7 @@ public final class Skyblock implements Listener {
     private void top(Player p) {
         List<Island> list = new ArrayList<>(islands.values());
         list.sort((a, b) -> b.level - a.level);
-        Menu m = new Menu(3, Lang.t(p, "sb.top.title"));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "sb.top.title"));
         for (int i = 0; i < Math.min(10, list.size()); i++) {
             Island is = list.get(i);
             ItemStack head = Items.make(Material.PLAYER_HEAD, "<gold>#" + (i + 1) + " <white>" + is.ownerName, Lang.lines(p, "sb.top.lore", is.level, is.members.size() + 1));
@@ -651,7 +654,7 @@ public final class Skyblock implements Listener {
 
     /** Leaving your own (empty) island for the one you were invited to. */
     private void confirmSwitch(Player p, Island old, Island is) {
-        Menu m = new Menu(3, Lang.t(p, "sb.switch.title", is.ownerName));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "sb.switch.title", is.ownerName));
         m.set(11, Items.make(Material.LIME_CONCRETE, Lang.t(p, "sb.switch.yes", is.ownerName), Lang.lines(p, "sb.switch.yes.lore")), e -> {
             p.closeInventory();
             if (!islands.containsKey(is.id)) { Lang.msg(p, "sb.noinvite"); return; }
@@ -694,7 +697,7 @@ public final class Skyblock implements Listener {
 
     private void confirmReset(Player p, Island is) {
         if (is == null || !is.owner.equals(p.getUniqueId())) { Lang.msg(p, "sb.owneronly"); return; }
-        Menu m = new Menu(3, Lang.t(p, "sb.reset.title"));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "sb.reset.title"));
         m.set(11, Items.make(Material.LIME_CONCRETE, Lang.t(p, "sb.reset.yes")), e -> {
             p.closeInventory();
             // the old island is abandoned; a fresh one is made at a new spot

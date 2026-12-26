@@ -1347,7 +1347,7 @@ public final class SpeedBuilders implements Arena {
     }
 
     private void listMenu(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "spb.ed.list"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "spb.ed.list"));
         List<SbBuilds.Build> all = builds().all();
         for (int i = 0; i < all.size() && i < 45; i++) {
             SbBuilds.Build b = all.get(i);

@@ -26,6 +26,66 @@ final class MenuArt {
         };
     }
 
+    /** The same as it is, an icon twice as big and nothing cut off (for {@link MenuPaint}, which places it itself). */
+    static BufferedImage big(String art, Map<String, BufferedImage> icons) {
+        return switch (art) {
+            case "@person" -> person(false);
+            case "@people" -> person(true);
+            case "@heart" -> heart();
+            case "@shield" -> shield();
+            default -> {
+                if (art.startsWith("@")) yield picture(art, 52, 24, icons);
+                BufferedImage s = icons.get(art);
+                yield s == null ? null : s.getWidth() > 16 ? s : big(s, 0, s.getHeight());
+            }
+        };
+    }
+
+    private static BufferedImage person(boolean more) {
+        BufferedImage i = empty(more ? 34 : 24, 26);
+        for (int k = more ? 2 : 0; k >= 0; k--) {
+            int x = more ? new int[]{10, 0, 20}[k] : 5, y = more && k > 0 ? 5 : 2, shirt = new int[]{0xFF3F8CFF, 0xFFE8424E, 0xFF3CCB5A}[k];
+            rect(i, x, y, 14, 11, 0xFF14101A);
+            rect(i, x + 1, y + 1, 12, 4, 0xFF5A3418);
+            rect(i, x + 1, y + 4, 12, 6, 0xFFF0C8A0);
+            rect(i, x + 1, y + 4, 1, 2, 0xFF5A3418);
+            rect(i, x + 12, y + 4, 1, 2, 0xFF5A3418);
+            for (int e : new int[]{3, 9}) {
+                rect(i, x + e, y + 6, 2, 2, 0xFFFFFFFF);
+                rect(i, x + e + (e == 3 ? 1 : 0), y + 6, 1, 2, 0xFF283A8A);
+            }
+            rect(i, x - 1, y + 11, 16, 13 - (y - 2), 0xFF14101A);
+            rect(i, x, y + 12, 14, 12 - (y - 2), shirt);
+            rect(i, x, y + 12, 14, 1, CompassArt.mix(shirt, 0xFFFFFFFF, 0.4));
+        }
+        return i;
+    }
+
+    private static BufferedImage heart() {
+        BufferedImage i = empty(24, 22);
+        for (int y = 0; y < 10; y++) for (int side = 0; side < 2; side++) for (int x = 0; x < 11; x++) {
+            boolean in = y < 5 ? Math.hypot(x - 5.5, y - 4.0) < 5.4 && y > 0 : x >= y - 4 + 0.5;
+            if (in) rect(i, side == 0 ? x + 1 : 22 - x, y * 2 + 1, 1, 2, y < 3 && side == 0 && x > 2 && x < 6 ? 0xFFFFC0C8 : y > 6 ? 0xFFB81428 : 0xFFF0384C);
+        }
+        return i;
+    }
+
+    private static BufferedImage shield() {
+        BufferedImage i = empty(22, 24);
+        for (int y = 0; y < 24; y++) {
+            int half = y < 13 ? 11 : 11 - (y - 12);
+            if (half <= 0) break;
+            rect(i, 11 - half, y, 2 * half, 1, 0xFF14101A);
+            if (y > 0 && half > 1) {
+                rect(i, 12 - half, y, half - 1, 1, 0xFF6AA8F0);
+                rect(i, 11, y, half - 1, 1, 0xFF2E62B8);
+            }
+        }
+        rect(i, 9, 4, 4, 12, 0xFFF4F4F4);
+        rect(i, 5, 7, 12, 4, 0xFFF4F4F4);
+        return i;
+    }
+
     private static BufferedImage empty(int w, int h) {
         return new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
     }
@@ -51,7 +111,7 @@ final class MenuArt {
         return o;
     }
 
-    private static boolean clear(BufferedImage s, int y) {
+    static boolean clear(BufferedImage s, int y) {
         for (int x = 0; x < s.getWidth(); x++) if ((s.getRGB(x, y) >>> 24) > 127) return false;
         return true;
     }

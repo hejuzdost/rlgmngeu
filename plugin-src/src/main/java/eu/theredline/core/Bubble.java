@@ -2095,7 +2095,7 @@ public final class Bubble implements Listener {
     void menu(Player p) {
         Buddy b = buddies.get(p.getUniqueId());
         if (b == null || !active(p)) return;
-        Menu m = new Menu(4, Lang.t(p, "bub.menu.title"));
+        Menu m = Menu.paint(p, 4, Lang.t(p, "bub.menu.title"));
         ItemStack head = icon("<light_purple><bold>" + nameOf(p), Lang.lines(p, "bub.menu.info", b.energy, maxEnergy(p), aiLeft(p), extraPrice(),
                 BubbleLevels.level(plugin.data(p)), Lang.t(p, "bub.mood." + mood.stage(p).id()), story.goal(p), Lang.t(p, "bub.doing." + doing(p, b))));
         skinItem(head, plugin.data(p).bubbleSkin);
@@ -2120,7 +2120,7 @@ public final class Bubble implements Listener {
 
     /** What she can be told to do: work on top, looking for things and small tricks below. */
     private void workMenu(Player p, Buddy b) {
-        Menu m = new Menu(4, Lang.t(p, "bub.menu.work.title"));
+        Menu m = Menu.paint(p, 4, Lang.t(p, "bub.menu.work.title"));
         task(m, p, b, 10, Material.OAK_LOG, "wood", "wood", "none");
         task(m, p, b, 11, Material.COBBLESTONE, "stone", "mine", "stone");
         task(m, p, b, 12, Material.WHEAT, "farm", "farm", "none");
@@ -2141,7 +2141,7 @@ public final class Bubble implements Listener {
     void settingsMenu(Player p) {
         Buddy b = buddies.get(p.getUniqueId());
         if (b == null || !active(p)) return;
-        Menu m = new Menu(3, Lang.t(p, "bub.menu.settings.title"));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "bub.menu.settings.title"));
         m.set(10, soul.nameIcon(p), e -> soul.askName(p));
         m.set(11, soul.personalityIcon(p), e -> soul.personalityMenu(p));
         m.set(13, voice.icon(p), e -> {
@@ -2170,7 +2170,7 @@ public final class Bubble implements Listener {
     // ---------------------------------------------------------------- what can be bought for her
 
     private void lookMenu(Player p) {
-        Menu m = new Menu(3, Lang.t(p, "bub.look.title"));
+        Menu m = Menu.paint(p, 3, Lang.t(p, "bub.look.title"));
         PlayerData d = plugin.data(p);
         BubbleLook.Skin skin = BubbleLook.skin(d.bubbleSkin);
         m.set(11, Items.tag(icon(Lang.t(p, "bub.look.skins"), Lang.lines(p, "bub.look.now", Lang.t(p, "bub.skin." + skin.id()))), "x"), e -> skinMenu(p));
@@ -2224,7 +2224,7 @@ public final class Bubble implements Listener {
     }
 
     private void skinMenu(Player p) {
-        Menu m = new Menu(4, Lang.t(p, "bub.look.skins"));
+        Menu m = Menu.paint(p, 4, Lang.t(p, "bub.look.skins"));
         PlayerData d = plugin.data(p);
         String now = BubbleLook.skin(d.bubbleSkin).id();
         int slot = 0;
@@ -2247,7 +2247,7 @@ public final class Bubble implements Listener {
     }
 
     private void hatMenu(Player p) {
-        Menu m = new Menu(4, Lang.t(p, "bub.look.hats"));
+        Menu m = Menu.paint(p, 4, Lang.t(p, "bub.look.hats"));
         PlayerData d = plugin.data(p);
         int slot = 0;
         for (BubbleLook.Hat h : BubbleLook.HATS) {
@@ -2277,7 +2277,7 @@ public final class Bubble implements Listener {
     }
 
     private void trailMenu(Player p) {
-        Menu m = new Menu(4, Lang.t(p, "bub.look.trails"));
+        Menu m = Menu.paint(p, 4, Lang.t(p, "bub.look.trails"));
         PlayerData d = plugin.data(p);
         int slot = 0;
         for (BubbleLook.Trail t : BubbleLook.TRAILS) {

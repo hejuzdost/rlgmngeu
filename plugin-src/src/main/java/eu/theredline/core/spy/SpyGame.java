@@ -733,7 +733,7 @@ public final class SpyGame implements Arena {
                     giveSword(q);
                     return true;
                 }),
-                new Offer(12, Material.GRAY_DYE, "spy.offer.smoke", 1, this::smoke),
+                new Offer(12, Material.GUNPOWDER, "spy.offer.smoke", 1, this::smoke),
                 new Offer(13, Material.LEATHER_CHESTPLATE, "spy.offer.disguise", 2, this::redress),
                 new Offer(14, Material.NOTE_BLOCK, "spy.offer.decoy", 1, this::decoy),
                 new Offer(15, Material.REDSTONE_TORCH, "spy.offer.jammer", 3, q -> {
@@ -765,7 +765,7 @@ public final class SpyGame implements Arena {
     /** A shop menu: the wallet on top, the offers in the middle row. */
     private void offers(Player p, String title, Map<UUID, Integer> wallet, String walletKey, Material coin, java.util.function.BooleanSupplier allowed, List<Offer> list) {
         UUID u = p.getUniqueId();
-        Menu m = new Menu(3, Lang.t(p, title));
+        Menu m = Menu.paint(p, 3, Lang.t(p, title));
         m.set(4, Items.make(coin, Lang.t(p, walletKey, wallet.getOrDefault(u, 0)), Lang.lines(p, walletKey + ".lore")));
         for (Offer o : list) {
             m.set(o.slot(), Items.make(o.icon(), Lang.t(p, o.key()), Lang.lines(p, o.key() + ".lore", o.price())), e -> {

@@ -134,7 +134,7 @@ public final class AdminMenu {
             rows.add(new Object[]{Material.REDSTONE_TORCH, "admin.sec.server", server});
         }
 
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, rows.size() + 2, Lang.t(p, "admin.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, rows.size() + 2, Lang.t(p, "admin.title"));
         Runtime rt = Runtime.getRuntime();
         long used = (rt.totalMemory() - rt.freeMemory()) / 1048576, max = rt.maxMemory() / 1048576;
         long up = java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime() / 60000;
@@ -143,16 +143,20 @@ public final class AdminMenu {
                 used, max, (up / 60) + "h " + (up % 60) + "m"));
         info.add("");
         info.addAll(Lang.lines(p, "admin.info.rank", Rank.of(p).display(p)));
-        m.set(4, Items.make(Material.NETHER_STAR, Lang.t(p, "admin.info.name"), info));
+        m.button(0, 9, MenuPaint.GREY, Items.make(Material.NETHER_STAR, Lang.t(p, "admin.info.name"), info), "ONLINE " + Bukkit.getOnlinePlayers().size() + " / TPS " + String.format(java.util.Locale.ROOT, "%.1f", Math.min(20, Bukkit.getTPS()[0])),
+                "ONLINE " + Bukkit.getOnlinePlayers().size() + " / TPS " + String.format(java.util.Locale.ROOT, "%.1f", Math.min(20, Bukkit.getTPS()[0])), null);
+        String[][] names = {{"HRÁČI", "PLAYERS"}, {"CHAT", "CHAT"}, {"HRY", "GAMES"}, {"SERVER", "SERVER"}};
+        int[] colours = {MenuPaint.RED, MenuPaint.BLUE, MenuPaint.ORANGE, MenuPaint.PURPLE};
         for (int r = 0; r < rows.size(); r++) {
             Object[] row = rows.get(r);
             int base = (r + 1) * 9;
-            m.set(base, Items.make((Material) row[0], Lang.t(p, (String) row[1]), Lang.lines(p, row[1] + ".lore")));
+            m.head(base, colours[r % 4], Items.make((Material) row[0], Lang.t(p, (String) row[1]), Lang.lines(p, row[1] + ".lore")), names[r % 4][0], names[r % 4][1]).wells(colours[r % 4], base + 2, 7);
             @SuppressWarnings("unchecked") List<Btn> btns = (List<Btn>) row[2];
-            int first = base + (btns.size() > 7 ? 1 : 2); // a full row starts right beside its name
-            for (int i = 0; i < btns.size() && i < 8; i++) m.set(first + i, btns.get(i).item(), btns.get(i).action());
+            for (int i = 0; i < btns.size() && i < 7; i++) m.set(base + 2 + i, btns.get(i).item(), btns.get(i).action());
+            // the eighth has its place next to the way out
+            if (btns.size() > 7) m.button((rows.size() + 1) * 9 + 3, 6, colours[r % 4], btns.get(7).item(), btns.get(7).action());
         }
-        m.set((rows.size() + 1) * 9 + 4, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
+        m.close(p);
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
@@ -163,7 +167,7 @@ public final class AdminMenu {
     }
 
     private void teleports(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.tp.name"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.tp.name"));
         Object[][] spots = {
                 {Material.LODESTONE, "Lobby", plugin.lobby().spawn()},
                 {Material.GRASS_BLOCK, "Survival spawn", plugin.survival().spawn()},
@@ -188,7 +192,7 @@ public final class AdminMenu {
 
     /** The latest anticheat flags; click one to open that player. */
     private void acLog(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.ac.name"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.ac.name"));
         List<AntiCheat.Flag> list = new ArrayList<>(plugin.antiCheat().recent());
         java.util.Collections.reverse(list);
         java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("HH:mm:ss");
@@ -215,7 +219,7 @@ public final class AdminMenu {
 
     /** Are you sure? Everything when there is no player given, else just theirs. */
     private void acClear(Player p, java.util.UUID target, String name) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, name == null ? Lang.t(p, "admin.ac.clear.title.all") : Lang.t(p, "admin.ac.clear.title", name));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, name == null ? Lang.t(p, "admin.ac.clear.title.all") : Lang.t(p, "admin.ac.clear.title", name));
         m.set(11, Items.make(Material.LIME_DYE, Lang.t(p, "admin.ac.clear.no")), e -> { click(p); acLog(p); });
         m.set(15, Items.glow(Items.make(Material.TNT, Lang.t(p, "admin.ac.clear.yes"), Lang.lines(p, "admin.ac.clear.warn"))), e -> {
             if (!can(p, Rank.ADMINISTRATOR)) return;
@@ -247,7 +251,7 @@ public final class AdminMenu {
     public void players(Player p) {
         List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
         online.sort(Comparator.comparingInt((Player o) -> -Rank.of(o).level).thenComparing(Player::getName, String.CASE_INSENSITIVE_ORDER));
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.playerlist.title", online.size()));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.playerlist.title", online.size()));
         for (int i = 0; i < Math.min(45, online.size()); i++) {
             Player t = online.get(i);
             m.set(i, head(p, t, "admin.head.lore", Rank.of(t).display(p), langName(p, t), t.getWorld().getName(), t.getPing()),
@@ -266,10 +270,10 @@ public final class AdminMenu {
             return;
         }
         PlayerData d = plugin.data(t);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 5, Lang.t(p, "admin.player.title", t.getName()));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.player.title", t.getName()));
         boolean muted = plugin.punishments().mute(t.getUniqueId()) != null;
-        m.set(4, head(p, t, "admin.player.lore", Rank.of(t).display(p), langName(p, t), Text.fmt(d.coins), d.warnings,
-                Lang.t(p, muted ? "word.yes" : "word.no"), t.getWorld().getName()));
+        m.button(0, 9, MenuPaint.GREY, head(p, t, "admin.player.lore", Rank.of(t).display(p), langName(p, t), Text.fmt(d.coins), d.warnings,
+                Lang.t(p, muted ? "word.yes" : "word.no"), t.getWorld().getName()), null);
         // only what this staff member may do to this player: punishing needs a lower rank than yours
         boolean over = p.equals(t) || Rank.level(t) < Rank.level(p) || Rank.level(p) >= 100;
         boolean admin = Rank.level(p) >= Rank.ADMINISTRATOR;
@@ -330,14 +334,11 @@ public final class AdminMenu {
             }));
         }
         // the rows' headers: what the buttons beside them are for (a click on the account one opens the profile)
-        m.set(18, Items.make(Material.IRON_SWORD, Lang.t(p, "admin.sec.punish"), Lang.lines(p, "admin.sec.punish.lore")), e -> {});
-        for (int i = 0; i < act.size() && i < 8; i++) m.set(19 + i, act.get(i).item(), act.get(i).action());
-        m.set(27, Items.make(Material.CHEST, Lang.t(p, "admin.sec.account"), Lang.lines(p, "admin.sec.account.lore")), e -> {
-            click(p);
-            plugin.staffTools().profile(p, t.getUniqueId(), () -> player(p, t));
-        });
-        for (int i = 0; i < acc.size() && i < 8; i++) m.set(28 + i, acc.get(i).item(), acc.get(i).action());
-        m.set(40, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> players(p));
+        // three beside each other, each with its name; the account in blue below
+        for (int i = 0; i < act.size() && i < 9; i++) m.button(9 + 3 * i, 3, i == 0 ? MenuPaint.GREEN : MenuPaint.RED, act.get(i).item(), act.get(i).action());
+        int from = 9 + (act.size() + 2) / 3 * 9;
+        for (int i = 0; i < acc.size() && i < 5; i++) m.button(i < 3 ? from + 3 * i : from + 11 + 3 * (i - 3), i == 4 ? 4 : 3, MenuPaint.BLUE, acc.get(i).item(), acc.get(i).action());
+        m.back(p, () -> players(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
@@ -346,7 +347,7 @@ public final class AdminMenu {
 
     /** Double coins and XP for everyone: what runs now on top, the lengths in the middle, off and back below. */
     private void eventBoost(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 4, Lang.t(p, "admin.boost.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 4, Lang.t(p, "admin.boost.title"));
         long ev = plugin.eventBoostLeft();
         m.set(4, Items.make(ev > 0 ? Material.BEACON : Material.GLASS_BOTTLE, Lang.t(p, ev > 0 ? "admin.boost.now.on" : "admin.boost.now.off"),
                 ev > 0 ? Lang.lines(p, "admin.boost.now.lore", Boosts.left(ev)) : List.of()));
@@ -376,7 +377,7 @@ public final class AdminMenu {
     void cosmetics(Player p, UUID u, Runnable back) {
         PlayerData d = plugin.dataStore().peek(u);
         if (d == null || !can(p, Rank.ADMINISTRATOR)) return;
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.cos.title", d.name));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.cos.title", d.name));
         for (int i = 0; i < Menus.KINDS.length; i++) {
             Cosmetics.Kind k = Menus.KINDS[i];
             List<Cosmetics.Cosmetic> all = Cosmetics.ofKind(k);
@@ -395,7 +396,7 @@ public final class AdminMenu {
         if (d == null) return;
         Language l = Lang.of(p);
         List<Cosmetics.Cosmetic> list = Cosmetics.ofKind(kind);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.cos.title", d.name));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.cos.title", d.name));
         int[] grid = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43};
         for (int i = 0; i < Math.min(list.size(), grid.length); i++) {
             Cosmetics.Cosmetic c = list.get(i);
@@ -474,7 +475,7 @@ public final class AdminMenu {
         if (d == null || !can(p, Rank.ADMINISTRATOR)) return;
         Rank tier = vipTier.getOrDefault(p.getUniqueId(), Rank.VIP);
         boolean bought = !vipGift.contains(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 5, Lang.t(p, "admin.vip.title", d.name));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 5, Lang.t(p, "admin.vip.title", d.name));
         Rank shown = Rank.of(d.rank) == Rank.DEFAULT ? Rank.timedVip(d) : Rank.of(d.rank);
         m.set(4, plugin.staffTools().head(u, "<" + shown.color + ">" + d.name, Lang.lines(p, "admin.vip.head", vipStatus(p, d))));
         // what to give
@@ -518,7 +519,7 @@ public final class AdminMenu {
 
     /** The punishment follows from the reason and how many times it happened before, so that it is the same from everyone. */
     private void templateMenu(Player p, Player t) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.template.title", t.getName()));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.template.title", t.getName()));
         Material[] icons = {Material.DIAMOND_SWORD, Material.MAGMA_CREAM, Material.PAPER, Material.OAK_SIGN, Material.FLINT_AND_STEEL, Material.ARMOR_STAND};
         Language l = Lang.of(p);
         for (int i = 0; i < Punishments.REASONS.size(); i++) {
@@ -545,7 +546,7 @@ public final class AdminMenu {
 
     /** Pick a preset reason, or type a custom one in chat ({@code back}: the arrow). */
     void reason(Player p, Runnable back, String actionKey, Consumer<String> then) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.reason.title", Lang.t(p, actionKey).replaceAll("<[^>]+>", "")));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.reason.title", Lang.t(p, actionKey).replaceAll("<[^>]+>", "")));
         Material[] icons = {Material.DIAMOND_SWORD, Material.MAGMA_CREAM, Material.PAPER, Material.OAK_SIGN, Material.FLINT_AND_STEEL, Material.ARMOR_STAND};
         for (int i = 0; i < Punishments.REASONS.size(); i++) {
             String key = Punishments.REASONS.get(i);
@@ -559,7 +560,7 @@ public final class AdminMenu {
     }
 
     void duration(Player p, Consumer<Dur> then) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.duration.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.duration.title"));
         Language l = Lang.of(p);
         Material[] icons = {Material.CLOCK, Material.CLOCK, Material.SUNFLOWER, Material.COMPASS, Material.RECOVERY_COMPASS, Material.BEDROCK};
         Dur[] durs = Dur.values();
@@ -572,13 +573,13 @@ public final class AdminMenu {
     }
 
     private void ranks(Player p, Player t) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.rankmenu.title", t.getName()));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.rankmenu.title", t.getName()));
         Rank current = Rank.of(t);
         Rank[] all = Rank.values();
         for (int i = 0; i < all.length; i++) {
             Rank r = all[i];
             boolean allowed = Rank.level(p) >= 100 || r.level < Rank.level(p) && Rank.level(t) < Rank.level(p);
-            ItemStack it = Items.make(r.icon, r.display(p) + (r.tag.isEmpty() ? "" : "  " + r.tag),
+            ItemStack it = Items.make(r.icon, r.display(p),
                     Lang.lines(p, r == current ? "admin.rank.current" : "admin.rank.click"));
             if (r == current) Items.glow(it);
             m.set(i < 9 ? i : 9 + i, it, e -> {
@@ -616,7 +617,7 @@ public final class AdminMenu {
     // ---------------------------------------------------------------- punishments list
 
     public void punishments(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.puns.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.puns.title"));
         Language l = Lang.of(p);
         List<Entry> all = new ArrayList<>(plugin.punishments().activeBans());
         all.addAll(plugin.punishments().activeMutes());
@@ -644,7 +645,7 @@ public final class AdminMenu {
     // ---------------------------------------------------------------- announcements
 
     public void announcements(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.ann.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.ann.title"));
         m.set(11, item(p, Material.OAK_SIGN, "admin.ann.chat.name", "admin.ann.chat.lore"),
                 e -> plugin.chat().ask(p, "input.what.announcement", text -> announce(text, false)));
         m.set(15, item(p, Material.GLOW_ITEM_FRAME, "admin.ann.title.name", "admin.ann.title.lore"),
@@ -678,7 +679,7 @@ public final class AdminMenu {
     // ---------------------------------------------------------------- server
 
     public void server(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.server.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.server.title"));
         boolean maint = plugin.getConfig().getBoolean("maintenance");
         m.set(11, item(p, maint ? Material.REDSTONE_BLOCK : Material.IRON_BLOCK, "admin.maint.name", "admin.maint.lore",
                 Lang.t(p, maint ? "word.on" : "word.off")), e -> {
@@ -701,7 +702,7 @@ public final class AdminMenu {
     }
 
     private void confirm(Player p, Runnable then) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.confirm.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.confirm.title"));
         m.set(11, Items.make(Material.LIME_CONCRETE, Lang.t(p, "admin.confirm.yes")), e -> { p.closeInventory(); then.run(); });
         m.set(15, Items.make(Material.RED_CONCRETE, Lang.t(p, "admin.confirm.no")), e -> server(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);

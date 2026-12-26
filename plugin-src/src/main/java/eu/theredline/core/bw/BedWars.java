@@ -335,16 +335,14 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
     }
 
     public void teamMenu(Player p) {
-        eu.theredline.core.Menu m = new eu.theredline.core.Menu(3, Lang.t(p, "bw.pick.title"));
+        eu.theredline.core.Menu m = eu.theredline.core.Menu.paint(p, teamsFor(teamSize) / 2 + 1, Lang.t(p, "bw.pick.title"));
         int count = teamsFor(teamSize);
-        int[] slots = count > 4 ? new int[]{9, 10, 11, 12, 14, 15, 16, 17} : new int[]{10, 12, 14, 16};
         for (int i = 0; i < count; i++) {
             BwTeam t = BwTeam.values()[i];
-            int slot = slots[i];
             long wanting = prefs.values().stream().filter(x -> x == t).count();
             ItemStack it = Items.make(t.wool(), t.tag + "<bold>" + Lang.t(p, t.key()), Lang.lines(p, "bw.pick.lore", wanting));
             if (prefs.get(p.getUniqueId()) == t) Items.glow(it);
-            m.set(slot, it, e -> {
+            m.button(i / 2 * 9 + i % 2 * 5, i % 2 == 0 ? 5 : 4, t.paint(), it, e -> {
                 prefs.put(p.getUniqueId(), t);
                 p.closeInventory();
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.4f);
@@ -352,7 +350,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
                 plugin.lobby().giveLobbyItems(p);
             });
         }
-        m.set(22, Items.make(Material.BARRIER, Lang.t(p, "bw.pick.random")), e -> {
+        m.button(count / 2 * 9, 9, eu.theredline.core.MenuPaint.GREY, eu.theredline.core.PackIcons.model(Items.make(Material.PAPER, Lang.t(p, "bw.pick.random")), "restart"), e -> {
             prefs.remove(p.getUniqueId());
             p.closeInventory();
             Lang.msg(p, "bw.pick.randomset");

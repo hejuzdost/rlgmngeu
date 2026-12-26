@@ -45,7 +45,7 @@ final class BubbleTop {
 
     void menu(Player p, int which) {
         Board board = BOARDS.get(which);
-        Menu m = new Menu(5, Lang.t(p, "bub.top.title." + board.id()));
+        Menu m = Menu.paint(p, 5, Lang.t(p, "bub.top.title." + board.id()));
         for (int i = 0; i < BOARDS.size(); i++) {
             Board b = BOARDS.get(i);
             int pick = i;

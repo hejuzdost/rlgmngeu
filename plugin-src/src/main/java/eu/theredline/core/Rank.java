@@ -16,7 +16,7 @@ public enum Rank {
     STREAMER(30, "<dark_purple><bold>STREAMER</bold>", NamedTextColor.LIGHT_PURPLE, Material.PURPLE_CONCRETE),
     VIP_PLUS(20, "<gold><bold>VIP+</bold>", NamedTextColor.GOLD, Material.GOLD_INGOT),
     VIP(10, "<green><bold>VIP</bold>", NamedTextColor.GREEN, Material.EMERALD_BLOCK),
-    DEFAULT(0, "", NamedTextColor.GRAY, Material.GRAY_DYE);
+    DEFAULT(0, "", NamedTextColor.GRAY, Material.PLAYER_HEAD);
 
     /** Staff levels used for permissions. */
     public static final int STAFF = 50, MODERATOR = 70, ADMINISTRATOR = 90;

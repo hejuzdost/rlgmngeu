@@ -94,7 +94,7 @@ public final class StaffRewards implements Listener {
 
     /** Choose the reason (if not given) and the amount. */
     public void menu(Player staff, UUID target, String name, Kind kind) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(staff, "reward.title", name));
+        Menu m = Menu.paint(staff, PackArt.Theme.ADMIN, 3, Lang.t(staff, "reward.title", name));
         long left = waitLeft(target);
         if (left > 0) {
             m.set(4, Items.make(Material.CLOCK, Lang.t(staff, "reward.cooldown.name"), Lang.lines(staff, "reward.cooldown.lore", (left + 59_999) / 60_000)));

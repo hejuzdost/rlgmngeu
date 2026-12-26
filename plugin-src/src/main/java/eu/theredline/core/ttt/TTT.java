@@ -267,12 +267,14 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
 
     public void passMenu(Player p) {
         Role has = passes.get(p.getUniqueId());
-        eu.theredline.core.Menu m = new eu.theredline.core.Menu(3, Lang.t(p, "ttt.pass.title"));
-        m.set(11, Items.make(Material.IRON_SWORD, Lang.t(p, "ttt.pass.killer"), Lang.lines(p, has == Role.KILLER ? "ttt.pass.owned" : "ttt.pass.lore", eu.theredline.core.Vip.discount(p, KILLER_PASS))),
+        eu.theredline.core.Menu m = eu.theredline.core.Menu.paint(p, 4, Lang.t(p, "ttt.pass.title"));
+        m.big(0, 0, 3, eu.theredline.core.MenuPaint.RED, "iron_sword", Items.make(Material.IRON_SWORD, Lang.t(p, "ttt.pass.killer"), Lang.lines(p, has == Role.KILLER ? "ttt.pass.owned" : "ttt.pass.lore", eu.theredline.core.Vip.discount(p, KILLER_PASS))),
+                "PRŮKAZ VRAHA|~" + (has == Role.KILLER ? "MÁŠ KOUPENO" : eu.theredline.core.Vip.discount(p, KILLER_PASS) + " ¤"), "KILLER PASS|~" + (has == Role.KILLER ? "BOUGHT" : eu.theredline.core.Vip.discount(p, KILLER_PASS) + " ¤"),
                 e -> buyPass(p, Role.KILLER, eu.theredline.core.Vip.discount(p, KILLER_PASS)));
-        m.set(15, Items.make(Material.BOW, Lang.t(p, "ttt.pass.detective"), Lang.lines(p, has == Role.DETECTIVE ? "ttt.pass.owned" : "ttt.pass.lore", eu.theredline.core.Vip.discount(p, DETECTIVE_PASS))),
+        m.big(5, -1, 3, eu.theredline.core.MenuPaint.BLUE, "bow", Items.make(Material.BOW, Lang.t(p, "ttt.pass.detective"), Lang.lines(p, has == Role.DETECTIVE ? "ttt.pass.owned" : "ttt.pass.lore", eu.theredline.core.Vip.discount(p, DETECTIVE_PASS))),
+                "PRŮKAZ DETEKTIVA|~" + (has == Role.DETECTIVE ? "MÁŠ KOUPENO" : eu.theredline.core.Vip.discount(p, DETECTIVE_PASS) + " ¤"), "DETECTIVE PASS|~" + (has == Role.DETECTIVE ? "BOUGHT" : eu.theredline.core.Vip.discount(p, DETECTIVE_PASS) + " ¤"),
                 e -> buyPass(p, Role.DETECTIVE, eu.theredline.core.Vip.discount(p, DETECTIVE_PASS)));
-        m.set(13, Items.make(Material.GOLD_INGOT, Lang.t(p, "shop.balance", Text.fmt(plugin.data(p).coins))));
+        m.button(27, 9, eu.theredline.core.MenuPaint.GOLD, Items.make(Material.GOLD_INGOT, Lang.t(p, "shop.balance", Text.fmt(plugin.data(p).coins))), null);
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
@@ -1023,7 +1025,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
     }
 
     private void shop(Player p) {
-        eu.theredline.core.Menu m = new eu.theredline.core.Menu(4, Lang.t(p, "ttt.shop.title"));
+        eu.theredline.core.Menu m = eu.theredline.core.Menu.paint(p, 4, Lang.t(p, "ttt.shop.title")).accent(eu.theredline.core.MenuPaint.RED);
         m.set(4, Items.make(Material.REDSTONE, Lang.t(p, "ttt.shop.points", killerPoints), Lang.lines(p, "ttt.shop.points.lore")));
         perk(m, p, 10, Material.TNT, "c4", 3, (int) C4_RADIUS, () -> {
             if (c4 != null || has(p, "ttt_c4") || has(p, "ttt_detonator")) return false;
@@ -1062,7 +1064,7 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
             p.getInventory().addItem(Items.tag(Items.make(Material.ENDER_PEARL, Lang.t(p, "ttt.shop.tp.name"), Lang.lines(p, "ttt.tp.lore", TELEPORT_RANGE)), "ttt_tp"));
             return true;
         });
-        perk(m, p, 20, Material.GRAY_DYE, "smoke", 1, SMOKE_SECONDS, () -> {
+        perk(m, p, 20, Material.GUNPOWDER, "smoke", 1, SMOKE_SECONDS, () -> {
             if (has(p, "ttt_smoke")) return false;
             p.getInventory().addItem(Items.tag(Items.make(Material.GRAY_DYE, Lang.t(p, "ttt.shop.smoke.name"), Lang.lines(p, "ttt.smoke.lore")), "ttt_smoke"));
             return true;
@@ -1185,6 +1187,20 @@ public final class TTT implements Listener, eu.theredline.core.Arena {
 
     /** One shop button; {@code buy} hands the perk over, or says no (already owned). */
     private void perk(eu.theredline.core.Menu m, Player p, int slot, Material icon, String key, int cost, Object arg, java.util.function.BooleanSupplier buy) {
+        String[] n = switch (key) {
+            case "c4" -> new String[]{"BOMBA", "BOMB"};
+            case "invis" -> new String[]{"NŮŽ", "KNIFE"};
+            case "disguise" -> new String[]{"PŘEVLEK", "DISGUISE"};
+            case "fakebow" -> new String[]{"LUK", "BOW"};
+            case "speed" -> new String[]{"SPRINT", "SPEED"};
+            case "blackout" -> new String[]{"TMA", "BLACKOUT"};
+            case "tp" -> new String[]{"TELEPORT", "TELEPORT"};
+            case "smoke" -> new String[]{"DÝM", "SMOKE"};
+            case "radar" -> new String[]{"RADAR", "RADAR"};
+            case "swap" -> new String[]{"VÝMĚNA", "SWAP"};
+            default -> new String[]{"NÁVNADA", "DECOY"};
+        };
+        m.label(slot, n[0] + "|~" + cost + (cost == 1 ? " BOD" : " BODY"), n[1] + "|~" + cost + (cost == 1 ? " POINT" : " POINTS"));
         List<String> lore = new ArrayList<>(Lang.lines(p, "ttt.shop." + key + ".lore", arg));
         lore.add("");
         lore.add(Lang.t(p, killerPoints >= cost ? "ttt.shop.cost" : "ttt.shop.cost.no", cost));

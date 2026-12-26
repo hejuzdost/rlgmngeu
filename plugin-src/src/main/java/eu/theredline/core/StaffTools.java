@@ -128,7 +128,7 @@ public final class StaffTools implements Listener {
         List<Map.Entry<UUID, PlayerData>> list = byName.values().stream()
                 .sorted(java.util.Comparator.comparingLong((Map.Entry<UUID, PlayerData> e) -> -e.getValue().lastSeen)).limit(OFFLINE).toList();
         boolean admin = Rank.level(p) >= Rank.ADMINISTRATOR;
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.offline.title", list.size()));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "admin.offline.title", list.size()));
         for (int i = 0; i < list.size(); i++) {
             UUID u = list.get(i).getKey();
             PlayerData d = list.get(i).getValue();
@@ -143,7 +143,7 @@ public final class StaffTools implements Listener {
                 else profile(p, u, () -> offline(p));
             });
         }
-        if (list.isEmpty()) m.set(22, Items.make(Material.GRAY_DYE, Lang.t(p, "admin.offline.empty")));
+        if (list.isEmpty()) m.set(22, Menu.none(Lang.t(p, "admin.offline.empty")));
         m.set(51, Items.make(Material.RECOVERY_COMPASS, Lang.t(p, "staff.search.name"), Lang.lines(p, "staff.search.lore")), e -> search(p));
         m.set(53, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> plugin.admin().open(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
@@ -181,7 +181,7 @@ public final class StaffTools implements Listener {
         Player online = Bukkit.getPlayer(u);
         Rank rank = Rank.of(d.rank) == Rank.DEFAULT ? Rank.timedVip(d) : Rank.of(d.rank);
         Punishments.Entry ban = plugin.punishments().ban(u), mute = plugin.punishments().mute(u);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 5, Lang.t(p, "staff.profile.title", name));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 5, Lang.t(p, "staff.profile.title", name));
         m.set(4, head(u, "<" + rank.color + ">" + name, Lang.lines(p, "staff.profile.lore", rank == Rank.DEFAULT ? "-" : rank.display(p),
                 Text.fmt(d.coins), d.level, DuelRank.label(p, d), d.playMinutes / 60 + "h " + d.playMinutes % 60 + "m", seen(p, u, d),
                 d.warnings, ban == null ? Lang.t(p, "word.no") : "<red>" + Punishments.remaining(Lang.of(p), ban),
@@ -245,13 +245,13 @@ public final class StaffTools implements Listener {
             back.run();
             return;
         }
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.rankmenu.title", name(u)));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "admin.rankmenu.title", name(u)));
         Rank current = Rank.of(d.rank);
         Rank[] all = Rank.values();
         for (int i = 0; i < all.length; i++) {
             Rank r = all[i];
             boolean allowed = Rank.level(p) >= 100 || r.level < Rank.level(p) && current.level < Rank.level(p);
-            ItemStack it = Items.make(r.icon, r.display(p) + (r.tag.isEmpty() ? "" : "  " + r.tag), Lang.lines(p, r == current ? "admin.rank.current" : "admin.rank.click"));
+            ItemStack it = Items.make(r.icon, r.display(p), Lang.lines(p, r == current ? "admin.rank.current" : "admin.rank.click"));
             if (r == current) Items.glow(it);
             m.set(i < 9 ? i : 9 + i, it, e -> {
                 if (!allowed) {
@@ -275,7 +275,7 @@ public final class StaffTools implements Listener {
 
     private void notes(Player p, UUID u, Runnable back) {
         PlayerData d = plugin.dataStore().peek(u);
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "staff.notes.title", name(u)));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "staff.notes.title", name(u)));
         for (int i = 0; i < Math.min(45, d.notes.size()); i++) {
             int index = d.notes.size() - 1 - i;
             String[] n = note(d.notes.get(index));
@@ -324,7 +324,7 @@ public final class StaffTools implements Listener {
 
     public void events(Player p) {
         if (!can(p, Rank.ADMINISTRATOR)) return;
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "staff.events.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "staff.events.title"));
         m.set(10, Items.make(Material.GOLD_NUGGET, Lang.t(p, "staff.drop.name"), Lang.lines(p, "staff.drop.lore")), e -> {
             click(p);
             p.closeInventory();
@@ -356,7 +356,7 @@ public final class StaffTools implements Listener {
     // ---- a tournament in any game
 
     private void tourGames(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "tour.menu.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "tour.menu.title"));
         int slot = 9;
         for (Tournaments.Game g : plugin.tournaments().games()) {
             m.set(slot++, Items.make(g.icon(), "<white><bold>" + g.name(), Lang.lines(p, "tour.menu.game")), e -> { click(p); tourRounds(p, g); });
@@ -367,7 +367,7 @@ public final class StaffTools implements Listener {
     }
 
     private void tourRounds(Player p, Tournaments.Game g) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "tour.menu.rounds", g.name()));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "tour.menu.rounds", g.name()));
         int[] counts = {1, 3, 5};
         for (int i = 0; i < counts.length; i++) {
             int n = counts[i];
@@ -551,7 +551,7 @@ public final class StaffTools implements Listener {
     private Tour tour;
 
     private void tourModes(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "staff.tour.mode"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "staff.tour.mode"));
         Duels.Mode[] modes = Duels.Mode.values();
         for (int i = 0; i < modes.length; i++) {
             Duels.Mode mode = modes[i];
@@ -732,7 +732,7 @@ public final class StaffTools implements Listener {
 
     public void restartMenu(Player p) {
         if (!can(p, Rank.ADMINISTRATOR)) return;
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "staff.restart.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "staff.restart.title"));
         int[] mins = {1, 5, 15, 30};
         for (int i = 0; i < mins.length; i++) {
             int min = mins[i];

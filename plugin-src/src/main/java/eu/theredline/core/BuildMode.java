@@ -296,7 +296,7 @@ public final class BuildMode implements Listener {
 
     /** All maps (click to go there) and a new one. */
     public void menu(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 6, Lang.t(p, "build.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "build.title"));
         int slot = 0;
         for (BuildMap b : maps.values()) {
             if (slot >= 45) break;
@@ -329,7 +329,7 @@ public final class BuildMode implements Listener {
                 Lang.msg(p, "build.badname");
                 return;
             }
-            Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "build.kind.title"));
+            Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "build.kind.title"));
             String[] kinds = {"void", "flat", "normal"};
             Material[] icons = {Material.GLASS, Material.GRASS_BLOCK, Material.OAK_SAPLING};
             for (int i = 0; i < kinds.length; i++) {
@@ -365,7 +365,7 @@ public final class BuildMode implements Listener {
 
     /** Inside a map: save, finish for a minigame, spawn point, other maps, leave. */
     public void mapMenu(Player p, BuildMap b) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "build.title") + " <dark_gray>- " + b.name);
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "build.title") + " <dark_gray>- " + b.name);
         m.set(10, Items.make(Material.WRITABLE_BOOK, Lang.t(p, "build.save"), Lang.lines(p, "build.save.lore")), e -> {
             p.getWorld().save();
             if (!"ready".equals(b.status)) b.status = "saved";
@@ -399,7 +399,7 @@ public final class BuildMode implements Listener {
             Sfx.play(p, Sfx.ERROR);
             return;
         }
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "build.delete.title", b.name));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "build.delete.title", b.name));
         m.set(11, Items.make(Material.LIME_DYE, Lang.t(p, "build.delete.no")), e -> menu(p));
         m.set(15, Items.glow(Items.make(Material.TNT, Lang.t(p, "build.delete.yes"), Lang.lines(p, "build.delete.warn", b.name))), e -> {
             p.closeInventory();
@@ -440,7 +440,7 @@ public final class BuildMode implements Listener {
 
     /** Finished: which minigame is this map for? Saved with that tag, to be wired into the game. */
     private void gameMenu(Player p, BuildMap b) {
-        Menu m = Menu.themed(PackArt.Theme.ADMIN, 3, Lang.t(p, "build.game.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 3, Lang.t(p, "build.game.title"));
         int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24};
         for (int i = 0; i < GAMES.length; i++) {
             String g = GAMES[i];

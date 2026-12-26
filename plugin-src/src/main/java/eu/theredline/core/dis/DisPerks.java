@@ -472,7 +472,8 @@ final class DisPerks {
                 Items.make(Material.COMPASS, Lang.t(p, "dis.menu.missions")), Items.make(Material.BOOK, Lang.t(p, "dis.menu.diary"))};
         for (int i = 0; i < 4; i++) {
             int n = i;
-            m.set(row + 1 + i * 2, i == here ? Items.glow(icons[i]) : icons[i], e -> open(p, n));
+            String[][] names = {{"SKILLY", "SKILLS"}, {"VÝBAVA", "GEAR"}, {"MISE", "MISSIONS"}, {"DENÍK", "DIARY"}};
+            m.foot(row + i * 2, i == here, icons[i], names[i][0], names[i][1], e -> open(p, n));
         }
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
@@ -493,7 +494,7 @@ final class DisPerks {
     }
 
     private void skills(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.SHOP, 5, Lang.t(p, "dis.menu.skills.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.SHOP, 5, Lang.t(p, "dis.menu.skills.title"));
         int points = points(p);
         m.set(4, Items.make(Material.EXPERIENCE_BOTTLE, Lang.t(p, "dis.skill.points", points), Lang.lines(p, "dis.skill.points.lore", progress(p))));
         int[] slots = {10, 11, 12, 13, 14, 15, 16, 20, 21, 23, 24};
@@ -502,6 +503,7 @@ final class DisPerks {
             boolean full = r >= s.max, locked = level(p) < s.level();
             String state = full ? Lang.t(p, "dis.skill.full") : locked ? Lang.t(p, "dis.skill.locked", s.level()) : Lang.t(p, points >= s.cost(r + 1) ? "dis.skill.buy" : "dis.skill.poor", s.cost(r + 1));
             ItemStack it = Items.make(s.icon, Lang.t(p, s.key()) + " <gray>" + r + "/" + s.max, Lang.lines(p, "dis.skill.lore", Lang.t(p, s.key() + ".lore"), state));
+            if (s.name().startsWith("FIRE")) m.label(slots[s.ordinal()], "OHEŇ " + r + "/" + s.max, "FIRE " + r + "/" + s.max);
             m.set(slots[s.ordinal()], r > 0 ? Items.glow(it) : it, e -> {
                 int now = rank(p, s);
                 if (now >= s.max || level(p) < s.level() || points(p) < s.cost(now + 1)) no(p);
@@ -530,7 +532,7 @@ final class DisPerks {
 
     /** Left click: buy for good, or pack and unpack what one owns. Right click: for one round. */
     private void gear(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.SHOP, 4, Lang.t(p, "dis.menu.gear.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.SHOP, 4, Lang.t(p, "dis.menu.gear.title"));
         PlayerData d = plugin.data(p);
         List<Gear> packed = loadout(p);
         m.set(4, Items.make(Material.CHEST, Lang.t(p, "dis.gear.slots", packed.size(), slots(p)), Lang.lines(p, slots(p) == 1 ? "dis.gear.slots.lore" : "dis.gear.slots.lore2", SECOND_SLOT)));
@@ -598,7 +600,7 @@ final class DisPerks {
     }
 
     private void missionsMenu(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.SHOP, 4, Lang.t(p, "dis.menu.missions.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.SHOP, 4, Lang.t(p, "dis.menu.missions.title"));
         PlayerData d = plugin.data(p);
         int l = level(d);
         m.set(4, Items.make(Material.EXPERIENCE_BOTTLE, Lang.t(p, "dis.profile", l, title(p, l)), Lang.lines(p, "dis.profile.lore",
@@ -618,7 +620,7 @@ final class DisPerks {
     }
 
     private void diary(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.SHOP, 6, Lang.t(p, "dis.menu.diary.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.SHOP, 6, Lang.t(p, "dis.menu.diary.title"));
         PlayerData d = plugin.data(p);
         int slot = 9, seen = 0, gold = 0;
         for (DisEvent.Kind k : DisEvent.Kind.values()) {

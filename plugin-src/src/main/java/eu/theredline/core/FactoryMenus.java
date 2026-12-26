@@ -46,32 +46,33 @@ final class FactoryMenus implements Listener {
     void tablet(Player p) {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
         questsFor(o);
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 6, Lang.t(p, "rf.tab.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 6, Lang.t(p, "rf.tab.title"));
         Tycoon.Site mine = ty.sites.get(p.getUniqueId());
         // the overview
-        m.set(4, Items.glow(icon("rf_ic_cash", Lang.t(p, "rf.tab.head", Disguise.shown(p)), Lang.lines(p, "rf.tab.head.lore", Tycoon.money(o.cash), Tycoon.money(ty.income(o)),
-                Tycoon.money(o.vault), o.rebirths, o.tokens, o.protect > 0 ? Text.mmss(o.protect) : Lang.t(p, "word.off")))), e -> {});
+        m.button(0, 9, MenuPaint.GREEN, icon("rf_ic_cash", Lang.t(p, "rf.tab.head", Disguise.shown(p)), Lang.lines(p, "rf.tab.head.lore", Tycoon.money(o.cash), Tycoon.money(ty.income(o)),
+                Tycoon.money(o.vault), o.rebirths, o.tokens, o.protect > 0 ? Text.mmss(o.protect) : Lang.t(p, "word.off"))),
+                Tycoon.money(o.cash) + "|~VÝDĚLEK " + Tycoon.money(ty.income(o)) + "/S", Tycoon.money(o.cash) + "|~INCOME " + Tycoon.money(ty.income(o)) + "/S", null);
         // the factory
-        m.set(9, section(Material.ORANGE_STAINED_GLASS_PANE, Lang.t(p, "rf.tab.sec.factory")));
-        m.set(10, icon("rf_ic_research", Lang.t(p, "rf.tab.research"), Lang.lines(p, o.bought.contains("office") ? "rf.tab.research.lore" : "rf.tab.research.locked")), e -> {
+        m.tag(9, MenuPaint.ORANGE, "TOVÁRNA", "FACTORY").wells(MenuPaint.ORANGE, 11, 7);
+        m.set(11, icon("rf_ic_research", Lang.t(p, "rf.tab.research"), Lang.lines(p, o.bought.contains("office") ? "rf.tab.research.lore" : "rf.tab.research.locked")), e -> {
             click(p);
             if (o.bought.contains("office")) research(p);
             else Lang.msg(p, "rf.research.need");
         });
-        m.set(11, icon("rf_ic_rebirth", Lang.t(p, "rf.tab.perks"), Lang.lines(p, "rf.tab.perks.lore", o.tokens, o.rebirths)), e -> { click(p); perks(p); });
-        m.set(12, icon("rf_ic_custom", Lang.t(p, "rf.tab.custom"), Lang.lines(p, "rf.tab.custom.lore")), e -> { click(p); ty.custom.menu(p); });
-        m.set(13, PackIcons.model(Items.make(Material.PAPER, Lang.t(p, "rf.tab.drone"), Lang.lines(p, "rf.tab.drone.lore", o.drone, FactoryDrone.MAX)), "rf_pet_c0"),
+        m.set(12, icon("rf_ic_rebirth", Lang.t(p, "rf.tab.perks"), Lang.lines(p, "rf.tab.perks.lore", o.tokens, o.rebirths)), e -> { click(p); perks(p); });
+        m.set(13, icon("rf_ic_custom", Lang.t(p, "rf.tab.custom"), Lang.lines(p, "rf.tab.custom.lore")), e -> { click(p); ty.custom.menu(p); });
+        m.set(14, PackIcons.model(Items.make(Material.PAPER, Lang.t(p, "rf.tab.drone"), Lang.lines(p, "rf.tab.drone.lore", o.drone, FactoryDrone.MAX)), "rf_pet_c0"),
                 e -> { click(p); ty.drone.menu(p); });
         if (mine != null) {
             boolean gateOpen = ty.combat.gateKeptOpen(mine);
-            m.set(14, icon(gateOpen ? "rf_ic_gate_open" : "rf_ic_gate", Lang.t(p, gateOpen ? "rf.tab.gate.open" : "rf.tab.gate.locked"), Lang.lines(p, "rf.tab.gate.lore")), e -> {
+            m.set(15, icon(gateOpen ? "rf_ic_gate_open" : "rf_ic_gate", Lang.t(p, gateOpen ? "rf.tab.gate.open" : "rf.tab.gate.locked"), Lang.lines(p, "rf.tab.gate.lore")), e -> {
                 click(p);
                 ty.combat.toggleGate(p, mine);
                 tablet(p);
             });
         }
         if (mine != null && o.bought.contains("truck")) {
-            m.set(15, PackIcons.model(Items.make(Material.PAPER, Lang.t(p, o.truckOff ? "rf.tab.truck.off" : "rf.tab.truck.on"), Lang.lines(p, "rf.tab.truck.lore")),
+            m.set(16, PackIcons.model(Items.make(Material.PAPER, Lang.t(p, o.truckOff ? "rf.tab.truck.off" : "rf.tab.truck.on"), Lang.lines(p, "rf.tab.truck.lore")),
                     o.bought.contains("armor1") ? "rf_truck_armored" : "rf_truck"), e -> {
                 click(p);
                 ty.logistics.menu(p);
@@ -82,40 +83,39 @@ final class FactoryMenus implements Listener {
             boolean ready = now >= mine.turboReady;
             ItemStack turbo = icon("rf_ic_turbo", Lang.t(p, "rf.tab.turbo"), Lang.lines(p, "rf.tab.turbo.lore", Tycoon.TURBO_MS / 1000,
                     ready ? Lang.t(p, "rf.tab.turbo.ready") : Text.mmss((int) ((mine.turboReady - now) / 1000))));
-            m.set(16, ready ? Items.glow(turbo) : turbo, e -> {
+            m.set(17, ready ? Items.glow(turbo) : turbo, e -> {
                 p.closeInventory();
                 ty.startTurbo(p, mine);
             });
         }
         // progress
-        m.set(18, section(Material.YELLOW_STAINED_GLASS_PANE, Lang.t(p, "rf.tab.sec.progress")));
+        m.tag(18, MenuPaint.GOLD, "POSTUP", "PROGRESS").wells(MenuPaint.GOLD, 20, 7);
         long open = o.quests.stream().filter(q -> !q.done).count();
         ItemStack quests = icon("rf_ic_quests", Lang.t(p, "rf.tab.quests"), Lang.lines(p, "rf.tab.quests.lore", open));
-        m.set(19, open > 0 ? Items.glow(quests) : quests, e -> { click(p); quests(p); });
-        m.set(20, icon("rf_ic_story", Lang.t(p, "rf.tab.story"), Lang.lines(p, "rf.tab.story.lore", Math.max(1, Math.min(o.story, FactoryStory.CHAPTERS.size())), FactoryStory.CHAPTERS.size())),
+        m.set(20, open > 0 ? Items.glow(quests) : quests, e -> { click(p); quests(p); });
+        m.set(21, icon("rf_ic_story", Lang.t(p, "rf.tab.story"), Lang.lines(p, "rf.tab.story.lore", Math.max(1, Math.min(o.story, FactoryStory.CHAPTERS.size())), FactoryStory.CHAPTERS.size())),
                 e -> { click(p); ty.story.menu(p); });
-        m.set(21, icon("rf_ic_ach", Lang.t(p, "rf.tab.ach"), Lang.lines(p, "rf.tab.ach.lore", o.achievements.size(), ACH.size())), e -> { click(p); achievements(p); });
-        m.set(22, icon("rf_ic_stats", Lang.t(p, "rf.tab.stats"), Lang.lines(p, "rf.tab.stats.lore", Tycoon.money(o.lifetime), Tycoon.money(ty.income(o)),
+        m.set(22, icon("rf_ic_ach", Lang.t(p, "rf.tab.ach"), Lang.lines(p, "rf.tab.ach.lore", o.achievements.size(), ACH.size())), e -> { click(p); achievements(p); });
+        m.set(23, icon("rf_ic_stats", Lang.t(p, "rf.tab.stats"), Lang.lines(p, "rf.tab.stats.lore", Tycoon.money(o.lifetime), Tycoon.money(ty.income(o)),
                 o.stat("products"), o.stat("golden"), o.stat("events"), o.likes, Tycoon.money(o.stat("stolen")))), e -> {});
         // fighting
-        m.set(27, section(Material.RED_STAINED_GLASS_PANE, Lang.t(p, "rf.tab.sec.fight")));
-        m.set(28, icon("rf_ic_armory", Lang.t(p, "rf.tab.armory"), Lang.lines(p, "rf.tab.armory.lore")), e -> { click(p); ty.combat.armory(p); });
+        m.tag(27, MenuPaint.RED, "BOJ", "FIGHT").wells(MenuPaint.RED, 29, 7);
+        m.set(29, icon("rf_ic_armory", Lang.t(p, "rf.tab.armory"), Lang.lines(p, "rf.tab.armory.lore")), e -> { click(p); ty.combat.armory(p); });
         FactoryGangs.Gang gang = ty.gangs.of(p.getUniqueId());
-        m.set(29, icon("rf_ic_gang", Lang.t(p, "rf.tab.gang"), Lang.lines(p, "rf.tab.gang.lore",
+        m.set(30, icon("rf_ic_gang", Lang.t(p, "rf.tab.gang"), Lang.lines(p, "rf.tab.gang.lore",
                 gang == null ? Lang.t(p, "rf.tab.gang.none") : "<" + gang.color + ">[" + gang.tag + "] " + gang.name)), e -> { click(p); ty.gangs.menu(p); });
         long wanted = ty.world.getPlayers().stream().map(x -> ty.profiles.get(x.getUniqueId())).filter(x -> x != null && ty.police.wanted(x)).count();
-        m.set(30, icon("rf_ic_wanted", Lang.t(p, "rf.tab.wanted"), Lang.lines(p, "rf.tab.wanted.lore", wanted, o.heat, FactoryPolice.WANTED_HEAT)),
+        m.set(31, icon("rf_ic_wanted", Lang.t(p, "rf.tab.wanted"), Lang.lines(p, "rf.tab.wanted.lore", wanted, o.heat, FactoryPolice.WANTED_HEAT)),
                 e -> { click(p); ty.police.menu(p); });
         // the town
-        m.set(36, section(Material.LIME_STAINED_GLASS_PANE, Lang.t(p, "rf.tab.sec.town")));
-        m.set(37, icon("rf_ic_visit", Lang.t(p, "rf.tab.visit"), Lang.lines(p, "rf.tab.visit.lore")), e -> { click(p); visit(p); });
-        m.set(38, icon("rf_ic_top", Lang.t(p, "rf.tab.top"), Lang.lines(p, "rf.tab.top.lore")), e -> { click(p); top(p); });
-        if (mine != null) m.set(39, icon("rf_ic_home", Lang.t(p, "rf.tab.home"), Lang.lines(p, "rf.tab.home.lore")), e -> travel(p, ty.gate(mine)));
+        m.tag(36, MenuPaint.GREEN, "MĚSTO", "TOWN").wells(MenuPaint.GREEN, 38, 7);
+        m.set(38, icon("rf_ic_visit", Lang.t(p, "rf.tab.visit"), Lang.lines(p, "rf.tab.visit.lore")), e -> { click(p); visit(p); });
+        m.set(39, icon("rf_ic_top", Lang.t(p, "rf.tab.top"), Lang.lines(p, "rf.tab.top.lore")), e -> { click(p); top(p); });
+        if (mine != null) m.set(40, icon("rf_ic_home", Lang.t(p, "rf.tab.home"), Lang.lines(p, "rf.tab.home.lore")), e -> travel(p, ty.gate(mine)));
         int here = Math.min(Tycoon.districtOf(p.getLocation()), ty.districts.size() - 1);
-        m.set(40, icon("rf_ic_plaza", Lang.t(p, "rf.tab.plaza"), Lang.lines(p, "rf.tab.plaza.lore")), e -> travel(p, ty.spawn(here)));
+        m.set(41, icon("rf_ic_plaza", Lang.t(p, "rf.tab.plaza"), Lang.lines(p, "rf.tab.plaza.lore")), e -> travel(p, ty.spawn(here)));
         // help, close
-        m.set(48, icon("rf_ic_help", Lang.t(p, "rf.tab.help"), Lang.lines(p, "rf.tab.help.lore")), e -> {});
-        m.set(50, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
+        m.close(p).button(48, 6, MenuPaint.BLUE, icon("rf_ic_help", Lang.t(p, "rf.tab.help"), Lang.lines(p, "rf.tab.help.lore")), null);
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
         Sfx.play(p, Sfx.OPEN, 0.6f, 1f);
@@ -126,11 +126,6 @@ final class FactoryMenus implements Listener {
         if (!ty.mayTravel(p)) return;
         p.teleport(to);
         p.playSound(to, Sound.ENTITY_ENDERMAN_TELEPORT, 0.6f, 1.2f);
-    }
-
-    /** A row's coloured name tag. */
-    private static ItemStack section(Material pane, String name) {
-        return Items.make(pane, name);
     }
 
     // ---------------------------------------------------------------- research
@@ -146,7 +141,7 @@ final class FactoryMenus implements Listener {
 
     void research(Player p) {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.research.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.research.title"));
         for (int i = 0; i < RESEARCH.length; i++) {
             String id = (String) RESEARCH[i][0];
             double base = (double) RESEARCH[i][1];
@@ -159,6 +154,7 @@ final class FactoryMenus implements Listener {
             lore.add(max ? Lang.t(p, "rf.research.max") : Lang.t(p, "rf.research.price", (o.cash >= price ? "<green>" : "<red>") + Tycoon.money(price)));
             ItemStack it = icon("rf_ic_r_" + id, Lang.t(p, "rf.r." + id), lore);
             if (lvl > 0) Items.glow(it);
+            m.label(10 + i + (i >= 3 ? 1 : 0), Lang.t(p, "rf.r." + id));
             m.set(10 + i + (i >= 3 ? 1 : 0), it, e -> {
                 if (max) return;
                 if (o.cash < price) {
@@ -188,7 +184,7 @@ final class FactoryMenus implements Listener {
 
     void perks(Player p) {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.perks.title", o.tokens));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.perks.title", o.tokens));
         for (int i = 0; i < PERKS.length; i++) {
             String id = (String) PERKS[i][0];
             int max = (int) PERKS[i][1], cost = (int) PERKS[i][2], lvl = o.perk(id);
@@ -275,7 +271,7 @@ final class FactoryMenus implements Listener {
     void quests(Player p) {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
         questsFor(o);
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.quest.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.quest.title"));
         for (int i = 0; i < o.quests.size(); i++) {
             Tycoon.Quest q = o.quests.get(i);
             String goal = q.id.equals("collect") ? Tycoon.money(q.goal) : String.valueOf((long) q.goal);
@@ -284,7 +280,8 @@ final class FactoryMenus implements Listener {
             List<String> lore = List.of("", Lang.t(p, "rf.quest.progress", prog, goal), "<green>" + "■".repeat(bar) + "<dark_gray>" + "■".repeat(10 - bar), "",
                     q.done ? Lang.t(p, "rf.quest.claimed") : Lang.t(p, "rf.quest.reward"));
             ItemStack it = Items.make(q.done ? Material.LIME_DYE : Material.PAPER, Lang.t(p, "rf.q." + q.id, goal), lore);
-            m.set(11 + i * 2, it, e -> {});
+            it = q.done ? it : PackIcons.model(it, "rf_ic_quests");
+            m.set(11 + i * 2, it);
         }
         m.set(22, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> { click(p); tablet(p); });
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
@@ -346,7 +343,7 @@ final class FactoryMenus implements Listener {
 
     void achievements(Player p) {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 6, Lang.t(p, "rf.ach.menu", o.achievements.size(), ACH.size()));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 6, Lang.t(p, "rf.ach.menu", o.achievements.size(), ACH.size()));
         for (int i = 0; i < ACH.size(); i++) {
             Ach a = ACH.get(i);
             boolean got = o.achievements.contains(a.id());
@@ -363,7 +360,7 @@ final class FactoryMenus implements Listener {
     // ---------------------------------------------------------------- visiting
 
     void visit(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 5, Lang.t(p, "rf.visit.menu"));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 5, Lang.t(p, "rf.visit.menu"));
         int n = 0;
         for (Tycoon.Site s : ty.sites.values()) {
             if (!s.active || n >= 21) continue;
@@ -395,7 +392,7 @@ final class FactoryMenus implements Listener {
     private static final Comparator<Tycoon.Profile> BY_LIKES = (a, b) -> b.likes - a.likes;
 
     void top(Player p) {
-        Menu m = Menu.themed(PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.top.title"));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.top.title"));
         List<String> weekly = new ArrayList<>(board(p, byWeek(), o -> ty.madeThisWeek(o) + " ⚙"));
         weekly.add("");
         weekly.addAll(Lang.lines(p, "rf.top.week.lore", Tycoon.WEEK_PRIZES[0], Tycoon.WEEK_PRIZES[1], Tycoon.WEEK_PRIZES[2], ty.madeThisWeek(ty.profile(p.getUniqueId()))));

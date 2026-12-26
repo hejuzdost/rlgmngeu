@@ -417,7 +417,7 @@ public final class Claims implements Listener {
             Lang.msg(p, "claim.onlysurvival");
             return;
         }
-        Menu m = new Menu(5, Lang.t(p, "claim.title"));
+        Menu m = Menu.paint(p, 5, Lang.t(p, "claim.title"));
         List<Claim> mine = here(p);
         int[] slots = {11, 12, 13, 14, 15};
         for (int i = 0; i < mine.size() && i < slots.length; i++) {
@@ -456,7 +456,7 @@ public final class Claims implements Listener {
     }
 
     public void claimMenu(Player p, Claim c) {
-        Menu m = new Menu(5, Lang.t(p, "claim.manage.title", c.name));
+        Menu m = Menu.paint(p, 5, Lang.t(p, "claim.manage.title", c.name));
         m.set(10, Items.make(Material.ENDER_PEARL, Lang.t(p, "claim.btn.tp")), e -> {
             World w = Bukkit.getWorld(c.world);
             // never across survivals: the player would arrive with the wrong inventory
@@ -508,7 +508,7 @@ public final class Claims implements Listener {
         m.set(28, Items.make(Material.LIME_DYE, Lang.t(p, "claim.btn.trust"), Lang.lines(p, "claim.btn.trust.lore")),
                 e -> plugin.chat().ask(p, "claim.ask.player", name -> trust(p, c, name)));
         m.set(34, Items.make(Material.TNT, Lang.t(p, "claim.btn.delete"), Lang.lines(p, "claim.btn.delete.lore")), e -> {
-            Menu confirm = new Menu(3, Lang.t(p, "admin.confirm.title"));
+            Menu confirm = Menu.paint(p, 3, Lang.t(p, "admin.confirm.title"));
             confirm.set(11, Items.make(Material.LIME_CONCRETE, Lang.t(p, "admin.confirm.yes")), x -> {
                 claims.remove(c);
                 save();
