@@ -4,6 +4,7 @@ import eu.theredline.core.Arena;
 import eu.theredline.core.Items;
 import eu.theredline.core.Lang;
 import eu.theredline.core.Menu;
+import eu.theredline.core.MenuPaint;
 import eu.theredline.core.PackArt;
 import eu.theredline.core.PlayerData;
 import eu.theredline.core.RedlineCore;
@@ -26,7 +27,6 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
-import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Bisected;
@@ -45,10 +45,8 @@ import org.bukkit.block.data.type.TrapDoor;
 import org.bukkit.block.data.type.TurtleEgg;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Display;
-import org.bukkit.entity.ElderGuardian;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
-import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
@@ -104,23 +102,29 @@ import java.util.UUID;
  * Speed Builders: up to 8 players on islands round a giant Elder Guardian. Each round a 7 x 7 build (blocks and
  * mobs that stand still) is shown on every island for a few seconds, then it vanishes and everyone rebuilds it
  * from memory with the blocks and spawn eggs they are given; the time gets shorter every round. Then the
- * Guardian judges: it inspects every island, sweeps its gaze from island to island and finally fires its laser
- * at the least accurate build (ties: the slowest), which crumbles into the void. The last builder standing wins.
+ * Guardian ({@link SbGuardian}) judges, in six to eight seconds: who is safe, the best first, a look between the last
+ * two, and the island of the least accurate build (ties: the slowest) goes down in one of several ways ({@link SbDoom}).
+ * Some rounds have a whim of the Guardian ({@link SbTwist}), the queue votes how often ({@link SbMode}), and everyone can
+ * ask him for help three times ({@link SbPower}). With two or three players everybody has two lives.
+ * The last builder standing wins.
  */
 public final class SpeedBuilders implements Arena {
     public enum Phase { IDLE, COUNTDOWN, SHOW, BUILD, JUDGE, ENDING }
 
     public static final String NAME = "Guardian Isles";
     static final int Y = 100;
-    private static final int PLOTS = 8, RADIUS = 28, ISLAND = 7, VERSION = 3;
+    static final int ISLAND = 7;
+    private static final int PLOTS = 8, RADIUS = 28, VERSION = 3;
     /** Seconds to look at an easy, a medium and a hard build: three times the blocks need more than the same ten seconds. */
     private static final int[] SHOW_SECONDS = {10, 13, 16};
     /** Half the build area (it runs from centre - H to centre + H). */
     private static final int H = SbBuilds.SIZE / 2;
     /** The admin's editing island, away from the game. */
     private static final int EDIT_X = 0, EDIT_Z = 200;
-    /** Tags: mobs of the builds (+ "spb_p" + island), mobs on the editor island, the score labels, the crumbling island. */
-    private static final String MOB = "spb_mob", EDIT_MOB = "spb_edit", HOLO = "spb_holo", DEBRIS = "spb_debris";
+    /** Tags: mobs of the builds (+ "spb_p" + island), mobs on the editor island, the score labels, what a helper shows; the helper item. */
+    private static final String MOB = "spb_mob", EDIT_MOB = "spb_edit", HOLO = "spb_holo", GHOST = "spb_ghost", POWER = "spb_power";
+    /** The last slot of the hotbar is the helper's. */
+    private static final int POWER_SLOT = 8;
 
     private final RedlineCore plugin;
     private final int id;
@@ -130,7 +134,8 @@ public final class SpeedBuilders implements Arena {
     private int countdown, endTimer, round;
     private SbBuilds.Build build;
     private final List<String> usedBuilds = new ArrayList<>();
-    private ElderGuardian guardian;
+    private SbGuardian guardian;
+    private SbDoom doom;
 
     private final LinkedHashSet<UUID> queue = new LinkedHashSet<>();
     /** Everyone in the round -> their island. */
@@ -144,12 +149,29 @@ public final class SpeedBuilders implements Arena {
     /** Admins in the build editor. */
     private final Set<UUID> editors = new HashSet<>();
 
-    /** The player the Guardian eliminates this round (null = nobody), their island and name. */
-    private UUID judged;
-    private int judgedPlot = -1;
-    private String judgedName = "?";
-    /** The steps of the judging show, cancelled when the game ends early. */
-    private final List<BukkitTask> judgeTasks = new ArrayList<>();
+    /** Who the Guardian goes for this round, the worst first (empty = nobody), and what they were called. */
+    private final List<UUID> judged = new ArrayList<>();
+    private final Map<UUID, String> names = new HashMap<>();
+    /** Things that happen a few ticks later in the same part of the round, cancelled when the game ends early. */
+    private final List<BukkitTask> steps = new ArrayList<>();
+    private SbDoom.Kind lastDoom;
+
+    /** What the queue voted for and what is played now. */
+    private final Map<UUID, SbMode> modeVotes = new HashMap<>();
+    private SbMode mode = SbMode.WHIMS;
+    /** This round's whim (null = none) and those the game has had. */
+    private SbTwist twist;
+    private final Set<SbTwist> hadTwists = new HashSet<>();
+    /** How many rounds this game can last at most, how long this round's look and building were at the start. */
+    private int rounds, total;
+    /** Lives everyone starts with. */
+    private int hearts = 1;
+    private final Map<UUID, Integer> lives = new HashMap<>();
+    /** The helpers a player still has (the first one is in their hand), and when they last used or changed one. */
+    private final Map<UUID, List<SbPower>> powers = new HashMap<>();
+    private final Map<UUID, Long> powerClick = new HashMap<>();
+    /** Who has looked enough and wants to build. */
+    private final Set<UUID> ready = new HashSet<>();
 
     public SpeedBuilders(RedlineCore plugin, int id) {
         this.plugin = plugin;
@@ -168,7 +190,9 @@ public final class SpeedBuilders implements Arena {
 
     public void start() {
         world = load();
+        doom = new SbDoom(plugin, world);
         Bukkit.getScheduler().runTaskTimer(plugin, this::second, 20L, 20L);
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> { if (guardian != null) guardian.tick(); }, 20L, SbGuardian.STEP);
         Bukkit.getScheduler().runTaskTimer(plugin, this::editorFrame, 40L, 10L);
     }
 
@@ -219,7 +243,7 @@ public final class SpeedBuilders implements Arena {
         return w;
     }
 
-    private static int[] center(int i) {
+    static int[] center(int i) {
         double a = Math.PI * 2 * i / PLOTS;
         return new int[]{(int) Math.round(Math.cos(a) * RADIUS), (int) Math.round(Math.sin(a) * RADIUS)};
     }
@@ -250,7 +274,7 @@ public final class SpeedBuilders implements Arena {
         Random r = new Random(9);
         for (Entity e : w.getEntities()) {
             Set<String> t = e.getScoreboardTags();
-            if ((t.contains(MOB) && !t.contains(EDIT_MOB)) || t.contains(HOLO) || t.contains(DEBRIS)) e.remove();
+            if ((t.contains(MOB) && !t.contains(EDIT_MOB)) || t.contains(HOLO) || t.contains(GHOST) || t.contains(SbDoom.DEBRIS)) e.remove();
         }
         // only the islands change in a game (their builds, styles, one crumbles every round): each one laid afresh
         for (int i = 0; i < PLOTS; i++) {
@@ -291,8 +315,12 @@ public final class SpeedBuilders implements Arena {
     }
 
     private Location middle(int plot) {
+        return middle(world, plot);
+    }
+
+    static Location middle(World w, int plot) {
         int[] c = center(plot);
-        return new Location(world, c[0] + 0.5, Y + 1, c[1] + 0.5);
+        return new Location(w, c[0] + 0.5, Y + 1, c[1] + 0.5);
     }
 
     private boolean inArea(int plot, Block b) {
@@ -311,11 +339,26 @@ public final class SpeedBuilders implements Arena {
         for (Entity e : mobs("spb_p" + plot)) e.remove();
     }
 
-    private void paste(int plot, SbBuilds.Build b) {
-        clearArea(plot);
-        int[] c = corner(plot);
-        pasteAt(c[0], c[1], b, "spb_p" + plot);
-        floorAt(c[0], c[1], b);
+    /** The build grows on the islands from the ground up, its mobs come last. */
+    private void grow(SbBuilds.Build b) {
+        int s = SbBuilds.SIZE, top = b.blocks().keySet().stream().mapToInt(i -> i / (s * s)).max().orElse(0);
+        for (UUID u : alive) {
+            int plot = players.get(u);
+            clearArea(plot);
+            floorAt(corner(plot)[0], corner(plot)[1], b);
+        }
+        for (int layer = 0; layer <= top; layer++) {
+            int y = layer;
+            later(Phase.SHOW, 2 + y * 2, () -> {
+                for (UUID u : alive) {
+                    int[] c = corner(players.get(u));
+                    b.blocks().forEach((i, d) -> { if (i / (s * s) == y) world.getBlockAt(c[0] + i % s, Y + y, c[1] + (i / s) % s).setBlockData(d, false); });
+                    world.spawnParticle(Particle.END_ROD, middle(players.get(u)).add(0, y - 0.5, 0), 8, 2, 0.1, 2, 0.01);
+                    world.playSound(middle(players.get(u)), Sound.BLOCK_AMETHYST_BLOCK_PLACE, 1f, 0.7f + y * 0.15f);
+                }
+            });
+        }
+        later(Phase.SHOW, 4 + top * 2, () -> { for (UUID u : alive) mobsAt(corner(players.get(u))[0], corner(players.get(u))[1], b, "spb_p" + players.get(u)); });
     }
 
     /** The island floor under the area: the build's own floor, grass where it has none. */
@@ -332,6 +375,11 @@ public final class SpeedBuilders implements Arena {
     private void pasteAt(int x0, int z0, SbBuilds.Build b, String tag) {
         int s = SbBuilds.SIZE;
         b.blocks().forEach((i, d) -> world.getBlockAt(x0 + i % s, Y + i / (s * s), z0 + (i / s) % s).setBlockData(d, false));
+        mobsAt(x0, z0, b, tag);
+    }
+
+    private void mobsAt(int x0, int z0, SbBuilds.Build b, String tag) {
+        int s = SbBuilds.SIZE;
         b.mobs().forEach((i, t) -> spawnMob(new Location(world, x0 + i % s + 0.5, Y + i / (s * s), z0 + (i / s) % s + 0.5, rnd.nextInt(4) * 90f, 0), t, tag));
     }
 
@@ -390,7 +438,7 @@ public final class SpeedBuilders implements Arena {
     // ---------------------------------------------------------------- blocks and their items
 
     /** The second half of a two-block block (a door's top, a bed's head, a tall flower's top) - not a block of its own. */
-    private static boolean secondary(BlockData d) {
+    static boolean secondary(BlockData d) {
         if (d instanceof Bed b) return b.getPart() == Bed.Part.HEAD;
         if (d instanceof Bisected b && !(d instanceof Stairs) && !(d instanceof TrapDoor)) return b.getHalf() == Bisected.Half.TOP;
         return false;
@@ -467,12 +515,6 @@ public final class SpeedBuilders implements Arena {
         return queue.stream().map(Bukkit::getPlayer).filter(Objects::nonNull).toList();
     }
 
-    /** Who builds on an island. */
-    private UUID owner(int plot) {
-        for (Map.Entry<UUID, Integer> e : players.entrySet()) if (e.getValue() == plot) return e.getKey();
-        return null;
-    }
-
     private String name(UUID u) {
         Player p = u == null ? null : Bukkit.getPlayer(u);
         return p == null ? "?" : eu.theredline.core.Disguise.shown(p);
@@ -480,14 +522,15 @@ public final class SpeedBuilders implements Arena {
 
     // ---------------------------------------------------------------- times
 
-    /** Shorter every round; bigger builds get a little more. */
+    /** Shorter every round; bigger builds get more, and nobody needs a minute for seven blocks. */
     private int buildSeconds() {
         int start = plugin.getConfig().getInt("speedbuilders.build-seconds", 40);
         int step = plugin.getConfig().getInt("speedbuilders.shorter-by", 2);
         int min = plugin.getConfig().getInt("speedbuilders.min-seconds", 15);
         int units = build.mobs().size();
         for (BlockData d : build.blocks().values()) if (!secondary(d)) units++;
-        return Math.max(min, start - step * (round - 1)) + Math.min(25, units / 10);
+        double s = Math.min(Math.max(min, start - step * (round - 1)) + Math.min(25, units / 6.0), 15 + units * 0.9);
+        return Math.max(min, (int) Math.round(s * mode.build) + (twist == SbTwist.GLIMPSE ? 6 : 0));
     }
 
     // ---------------------------------------------------------------- queue
@@ -514,6 +557,7 @@ public final class SpeedBuilders implements Arena {
 
     public void leaveQueue(Player p) {
         if (!queue.remove(p.getUniqueId())) return;
+        modeVotes.remove(p.getUniqueId());
         queueBars.values().forEach(p::hideBossBar);
         Lang.msg(p, "spb.leftqueue");
         plugin.lobby().giveLobbyItems(p);
@@ -578,12 +622,12 @@ public final class SpeedBuilders implements Arena {
                 if (--countdown <= 0) startBuilding();
                 else for (Player p : online()) {
                     if (!alive.contains(p.getUniqueId())) continue;
-                    p.sendActionBar(Text.mm(Lang.t(p, "spb.bar.show", countdown)));
+                    p.sendActionBar(Text.mm(Lang.t(p, ready.contains(p.getUniqueId()) ? "spb.bar.ready" : "spb.bar.show", countdown, ready.size(), alive.size())));
                     if (countdown <= 3) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.8f, 1.2f);
                 }
             }
             case BUILD -> building();
-            case JUDGE -> { } // the judging show runs on its own steps
+            case JUDGE -> { } // the judging runs on its own steps
             case ENDING -> { if (--endTimer <= 0) finish(); }
         }
         if (!open() && phase != Phase.ENDING) for (Player p : online()) sidebar(p);
@@ -599,13 +643,22 @@ public final class SpeedBuilders implements Arena {
             return;
         }
         Collections.shuffle(ps, rnd);
-        cancelJudge();
+        cancelSteps();
         players.clear();
         alive.clear();
         usedBuilds.clear();
+        hadTwists.clear();
+        lives.clear();
+        powers.clear();
         round = 0;
+        mode = voted();
+        modeVotes.clear();
+        // few players: a second chance, so that the game isn't over after a single round
+        hearts = ps.size() <= plugin.getConfig().getInt("speedbuilders.two-lives-up-to", 3) ? 2 : 1;
+        rounds = Math.max(1, ps.size() * hearts - 1);
         build(world);
-        spawnGuardian();
+        if (guardian != null) guardian.remove();
+        guardian = new SbGuardian(plugin, world);
         // spread the islands out when only a few play
         List<Integer> plots = new ArrayList<>();
         int step = ps.size() <= 2 ? 4 : ps.size() <= 4 ? 2 : 1;
@@ -624,6 +677,9 @@ public final class SpeedBuilders implements Arena {
             queueBars.values().forEach(p::hideBossBar);
             players.put(p.getUniqueId(), plots.get(i));
             alive.add(p.getUniqueId());
+            lives.put(p.getUniqueId(), hearts);
+            if (mode.powers) powers.put(p.getUniqueId(), new ArrayList<>(List.of(SbPower.values())));
+            guardian.crystal(plots.get(i), middle(plots.get(i)));
             p.closeInventory();
             plugin.cosmetics().stopMorph(p);
             p.teleport(spawn(plots.get(i)));
@@ -633,6 +689,8 @@ public final class SpeedBuilders implements Arena {
             p.setHealth(Math.min(20, p.getHealth() + 20));
             p.setFoodLevel(20);
             Lang.msg(p, "spb.howto");
+            Lang.msg(p, "spb.mode.now", Lang.t(p, mode.key()), Lang.t(p, mode.key() + ".lore").replace("\n", " "));
+            if (hearts > 1) Lang.msg(p, "spb.life.start", hearts);
         }
         for (Player p : online()) {
             PlayerData d = plugin.data(p);
@@ -696,29 +754,80 @@ public final class SpeedBuilders implements Arena {
         p.openInventory(m.getInventory());
     }
 
-    private void spawnGuardian() {
-        for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains("spb_guardian")) e.remove();
-        guardian = world.spawn(new Location(world, 0.5, Y + 6, 0.5), ElderGuardian.class, g -> {
-            g.setAI(false);
-            g.setGravity(false);
-            g.setSilent(true);
-            g.setInvulnerable(true);
-            g.setPersistent(false);
-            g.setRemoveWhenFarAway(false);
-            g.addScoreboardTag("spb_guardian");
-            g.customName(Text.mm("<dark_aqua><bold>GUARDIAN"));
-            g.setCustomNameVisible(true);
-            var sc = g.getAttribute(Attribute.SCALE);
-            if (sc != null) sc.setBaseValue(3);
+    // ---------------------------------------------------------------- the vote about the mode
+
+    /** Most votes win, a tie is decided at random; nobody voted: the usual game. */
+    private SbMode voted() {
+        Map<SbMode, Integer> n = tally();
+        if (n.isEmpty()) return SbMode.WHIMS;
+        int best = Collections.max(n.values());
+        List<SbMode> top = n.entrySet().stream().filter(e -> e.getValue() == best).map(Map.Entry::getKey).toList();
+        return top.get(rnd.nextInt(top.size()));
+    }
+
+    private Map<SbMode, Integer> tally() {
+        Map<SbMode, Integer> n = new EnumMap<>(SbMode.class);
+        modeVotes.forEach((u, m) -> {
+            Player p = Bukkit.getPlayer(u);
+            if (p != null && queue.contains(u)) n.merge(m, eu.theredline.core.MapVote.weightOf(p), Integer::sum);
         });
+        return n;
+    }
+
+    /** The hotbar button in the game lobby. */
+    public ItemStack modeItem(Player p) {
+        SbMode mine = modeVotes.get(p.getUniqueId());
+        return Items.make(mine == null ? Material.COMPARATOR : mine.icon, Lang.t(p, "spb.mode.item"), Lang.lines(p, "spb.mode.item.lore", mine == null ? Lang.t(p, "spb.mode.none") : Lang.t(p, mine.key())));
+    }
+
+    public void modeMenu(Player p) {
+        Menu m = Menu.paint(p, 3, Lang.t(p, "spb.mode.title"));
+        Map<SbMode, Integer> n = tally();
+        for (SbMode mo : SbMode.values()) {
+            List<String> lore = new ArrayList<>(Lang.lines(p, mo.key() + ".lore"));
+            lore.add("");
+            lore.add(Lang.t(p, "spb.mode.votes", n.getOrDefault(mo, 0)));
+            ItemStack it = Items.make(mo.icon, "<aqua><bold>" + Lang.t(p, mo.key()), lore);
+            m.set(10 + 2 * mo.ordinal(), modeVotes.get(p.getUniqueId()) == mo ? Items.glow(it) : it, e -> {
+                if (!queue.contains(p.getUniqueId())) {
+                    p.closeInventory();
+                    return;
+                }
+                if (modeVotes.put(p.getUniqueId(), mo) != mo) for (Player o : queued()) Lang.msg(o, "spb.mode.voted", eu.theredline.core.Disguise.shown(p), Lang.t(o, mo.key()));
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.4f);
+                if ("spb_mode".equals(Items.tag(p.getInventory().getItem(1)))) p.getInventory().setItem(1, Items.tag(modeItem(p), "spb_mode"));
+                modeMenu(p);
+            });
+        }
+        p.openInventory(m.getInventory());
+    }
+
+    /** What the Guardian feels like this round (null = nothing); every whim once before one comes again. */
+    private SbTwist whim() {
+        if (mode == SbMode.WHIMS && round == 1 || rnd.nextDouble() >= mode.whims) return null;
+        List<SbTwist> can = new ArrayList<>(List.of(SbTwist.values()));
+        if (alive.size() < 2) can.removeAll(List.of(SbTwist.SWAP, SbTwist.IMPATIENT));
+        // two at once only while enough are left, and never two lives
+        if (alive.size() < 5 || lives.values().stream().anyMatch(l -> l > 1)) can.remove(SbTwist.HUNGRY);
+        List<SbTwist> fresh = new ArrayList<>(can);
+        fresh.removeAll(hadTwists);
+        if (fresh.isEmpty()) {
+            hadTwists.clear();
+            fresh = can;
+        }
+        SbTwist t = fresh.get(rnd.nextInt(fresh.size()));
+        hadTwists.add(t);
+        return t;
     }
 
     private void nextRound() {
         round++;
         removeHolos();
-        laserOff();
-        // harder as the game goes on: easy builds first, then medium, then hard (or the nearest that is left)
-        int want = round <= 2 ? 0 : round <= 4 ? 1 : 2;
+        guardian.rest();
+        guardian.watch(List.of());
+        // harder as the game goes on, whatever its length: easy builds first, medium in its middle, hard at the end (or the nearest that is left)
+        double part = rounds <= 1 ? 0 : (round - 1) / (double) (rounds - 1);
+        int want = part < 0.3 ? 0 : part < 0.7 ? 1 : 2;
         List<SbBuilds.Build> pool = new ArrayList<>(builds().all());
         pool.removeIf(b -> usedBuilds.contains(b.name()));
         if (pool.isEmpty()) {
@@ -737,11 +846,26 @@ public final class SpeedBuilders implements Arena {
         usedBuilds.add(build.name());
         accuracy.clear();
         perfectAt.clear();
-        judged = null;
-        judgedPlot = -1;
+        judged.clear();
+        ready.clear();
+        twist = whim();
         phase = Phase.SHOW;
-        countdown = SHOW_SECONDS[builds().difficulty(build)];
-        for (UUID u : alive) paste(players.get(u), build);
+        total = countdown = Math.max(4, (int) Math.round(SHOW_SECONDS[builds().difficulty(build)] * mode.look * (twist == SbTwist.GLIMPSE ? 0.5 : 1)));
+        for (UUID u : alive) guardian.score(players.get(u), -1);
+        grow(build);
+        SbTwist whim = twist;
+        if (whim != null) {
+            for (Player p : online()) Lang.msg(p, "spb.whim.now", Lang.t(p, twist.key()), Lang.t(p, twist.key() + ".how"));
+            guardian.say("whim", 3);
+            // (a short look isn't covered by one more title)
+            if (whim != SbTwist.GLIMPSE) later(Phase.SHOW, 34, () -> {
+                for (Player p : online()) {
+                    p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.whim.title", Lang.t(p, twist.key()))), Text.mm("<gray>" + Lang.t(p, twist.key() + ".how")),
+                            Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1700), Duration.ofMillis(200))));
+                    p.playSound(p.getLocation(), Sound.ENTITY_ILLUSIONER_CAST_SPELL, 0.7f, 1.2f);
+                }
+            });
+        }
         for (Player p : online()) {
             p.getInventory().clear();
             boolean in = alive.contains(p.getUniqueId());
@@ -752,15 +876,16 @@ public final class SpeedBuilders implements Arena {
                 p.setVelocity(new Vector());
                 p.setFallDistance(0);
             }
-            p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.show.title", round)), Text.mm(Lang.t(p, "spb.show.sub", SbBuilds.label(p, build.name())) + " " + Lang.t(p, "spb.diff." + builds().difficulty(build))),
-                    Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(400))));
+            p.showTitle(Title.title(Text.mm(whim == SbTwist.GLIMPSE ? Lang.t(p, "spb.whim.title", Lang.t(p, whim.key())) : Lang.t(p, "spb.show.title", round)), Text.mm(Lang.t(p, "spb.show.sub", SbBuilds.label(p, build.name())) + " " + Lang.t(p, "spb.diff." + builds().difficulty(build))),
+                    Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1400), Duration.ofMillis(200))));
             p.playSound(p.getLocation(), Sound.ENTITY_ELDER_GUARDIAN_AMBIENT, 0.7f, 1.2f);
         }
     }
 
     private void startBuilding() {
         phase = Phase.BUILD;
-        countdown = buildSeconds();
+        cancelSteps();
+        total = countdown = buildSeconds();
         roundStart = System.currentTimeMillis();
         // the blocks the build needs, as items (a door or a bed once, not per half); buckets once
         Map<Material, Integer> need = new LinkedHashMap<>();
@@ -774,8 +899,17 @@ public final class SpeedBuilders implements Arena {
             Material egg = SbBuilds.egg(t);
             if (egg != null) need.merge(egg, 1, Integer::sum);
         }
+        List<ItemStack> kit = new ArrayList<>();
+        need.forEach((m, n) -> kit.add(new ItemStack(m, n)));
+        if (twist == SbTwist.JUNK) {
+            kit.addAll(junk(need.keySet()));
+            Collections.shuffle(kit, rnd);
+        }
+        if (twist == SbTwist.NIGHT) world.setTime(18000);
+        guardian.watch(alive.stream().map(u -> middle(players.get(u))).toList());
         for (UUID u : alive) {
             clearArea(players.get(u));
+            world.spawnParticle(Particle.POOF, middle(players.get(u)).add(0, 1.5, 0), 40, 2, 2, 2, 0.03);
             Player p = Bukkit.getPlayer(u);
             if (p == null) continue;
             p.setGameMode(GameMode.SURVIVAL);
@@ -786,7 +920,13 @@ public final class SpeedBuilders implements Arena {
             }
             p.setAllowFlight(true);
             p.getInventory().clear();
-            need.forEach((m, n) -> p.getInventory().addItem(new ItemStack(m, n)));
+            // the helper first: then no material takes its slot
+            powerItem(p, POWER_SLOT);
+            for (ItemStack it : kit) p.getInventory().addItem(it.clone());
+            if (twist == SbTwist.MOON) {
+                p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.JUMP_BOOST, 20 * 90, 3, false, false));
+                p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOW_FALLING, 20 * 90, 0, false, false));
+            }
             p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.build.title")), Text.mm(Lang.t(p, "spb.build.sub", countdown)),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(300))));
             Sfx.play(p, Sfx.GAME_START);
@@ -795,13 +935,21 @@ public final class SpeedBuilders implements Arena {
 
     private void building() {
         countdown--;
+        whimSecond();
         boolean allPerfect = true;
         for (UUID u : alive) {
             int acc = score(players.get(u));
             accuracy.put(u, acc);
+            guardian.score(players.get(u), acc);
             Player p = Bukkit.getPlayer(u);
             if (acc >= 100 && !perfectAt.containsKey(u)) {
                 perfectAt.put(u, System.currentTimeMillis() - roundStart);
+                guardian.cheer(middle(players.get(u)));
+                guardian.say("perfect", 3, name(u));
+                if (twist == SbTwist.IMPATIENT && countdown > 10) {
+                    countdown = 10;
+                    for (Player o : online()) Lang.msg(o, "spb.whim.impatient.now", name(u));
+                }
                 if (p != null) {
                     PlayerData d = plugin.data(p);
                     d.sbPerfect++;
@@ -820,6 +968,266 @@ public final class SpeedBuilders implements Arena {
         }
         if (countdown <= 5 && countdown > 0) for (Player p : online()) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.5f);
         if (countdown <= 0 || allPerfect) startJudging();
+        else if (countdown == 10 && total > 18) {
+            guardian.hurry();
+            guardian.say("hurry", 3);
+        } else if (countdown > 12 && (total - countdown) % 11 == 6) {
+            UUID worst = Collections.min(alive, (a, b) -> Integer.compare(accuracy.getOrDefault(a, 0), accuracy.getOrDefault(b, 0)));
+            if (total - countdown > 15 && rnd.nextBoolean()) guardian.say("worst", 3, name(worst));
+            else guardian.say("build", 7);
+        }
+    }
+
+    // ---------------------------------------------------------------- the Guardian's whims
+
+    /** What a whim does while everyone builds, once a second. */
+    private void whimSecond() {
+        int past = total - countdown;
+        if (twist == SbTwist.SHUFFLE && past % 8 == 0 && countdown > 2) for (UUID u : builders()) {
+            Player p = Bukkit.getPlayer(u);
+            List<ItemStack> bar = new ArrayList<>();
+            List<Integer> slots = new ArrayList<>();
+            for (int i = 0; i < 9; i++) if (!POWER.equals(Items.tag(p.getInventory().getItem(i)))) {
+                slots.add(i);
+                bar.add(p.getInventory().getItem(i));
+            }
+            Collections.shuffle(bar, rnd);
+            for (int i = 0; i < slots.size(); i++) p.getInventory().setItem(slots.get(i), bar.get(i));
+            p.playSound(p.getLocation(), Sound.ITEM_BUNDLE_DROP_CONTENTS, 1f, 1.2f);
+        }
+        if (twist == SbTwist.SNEEZE && (past == total * 2 / 5 || past == total * 3 / 4)) guardian.sneeze(this::sneeze);
+        if (twist == SbTwist.SWAP && past == total * 9 / 20) swap();
+    }
+
+    /** Those still building, online, by their islands. */
+    private List<UUID> builders() {
+        List<UUID> l = new ArrayList<>();
+        for (UUID u : alive) if (!perfectAt.containsKey(u) && Bukkit.getPlayer(u) != null) l.add(u);
+        l.sort((a, b) -> Integer.compare(players.get(a), players.get(b)));
+        return l;
+    }
+
+    /** Up to three blocks fly off every build and are back in the inventories. */
+    private void sneeze() {
+        if (phase != Phase.BUILD) return;
+        for (UUID u : builders()) {
+            Player p = Bukkit.getPlayer(u);
+            int[] c = corner(players.get(u));
+            List<Block> loose = new ArrayList<>();
+            for (int x = 0; x < SbBuilds.SIZE; x++) for (int y = 0; y < SbBuilds.SIZE; y++) for (int z = 0; z < SbBuilds.SIZE; z++) {
+                Block b = world.getBlockAt(c[0] + x, Y + y, c[1] + z);
+                // only what nothing stands on: a torch without its block would be lost
+                if (b.getType().isAir() || b.isLiquid() || secondary(b.getBlockData()) || parts(b).size() > 1 || !b.getRelative(BlockFace.UP).getType().isAir()) continue;
+                loose.add(b);
+            }
+            Collections.shuffle(loose, rnd);
+            int[] mid = center(players.get(u));
+            double len = Math.hypot(mid[0], mid[1]);
+            for (Block b : loose.subList(0, Math.min(3, loose.size()))) {
+                BlockData d = b.getBlockData();
+                for (ItemStack it : items(d)) p.getInventory().addItem(it);
+                b.setType(Material.AIR, false);
+                doom.blowOff(b.getLocation().add(0.5, 0, 0.5), d, mid[0] / len, mid[1] / len);
+            }
+            if (!loose.isEmpty()) p.sendActionBar(Text.mm(Lang.t(p, "spb.whim.sneeze.now", Math.min(3, loose.size()))));
+        }
+    }
+
+    /** Everyone still building goes on with the next one's island, and with what is left of its blocks. */
+    private void swap() {
+        List<UUID> l = builders();
+        int n = l.size();
+        if (n < 2) return;
+        List<Integer> plots = l.stream().map(players::get).toList();
+        List<ItemStack[]> bags = new ArrayList<>();
+        for (UUID u : l) {
+            ItemStack[] bag = Bukkit.getPlayer(u).getInventory().getStorageContents();
+            for (int i = 0; i < bag.length; i++) if (POWER.equals(Items.tag(bag[i]))) bag[i] = null;
+            bags.add(bag);
+        }
+        for (int i = 0; i < n; i++) players.put(l.get(i), plots.get((i + 1) % n));
+        for (int i = 0; i < n; i++) {
+            Player p = Bukkit.getPlayer(l.get(i));
+            p.getInventory().clear();
+            powerItem(p, POWER_SLOT);
+            for (ItemStack it : bags.get((i + 1) % n)) if (it != null) p.getInventory().addItem(it);
+            p.teleport(spawn(plots.get((i + 1) % n)));
+            p.setVelocity(new Vector());
+            p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.whim.swap.title")), Text.mm(Lang.t(p, "spb.whim.swap.sub", name(l.get((i + 1) % n)))),
+                    Title.Times.times(Duration.ZERO, Duration.ofMillis(1600), Duration.ofMillis(300))));
+            p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 0.8f);
+        }
+        removeGhosts();
+    }
+
+    /** Four materials that aren't in the build, the same thing in another colour where there is one. */
+    private List<ItemStack> junk(Set<Material> need) {
+        List<Material> pool = new ArrayList<>();
+        for (Material m : need) for (String colour : List.of("WHITE", "RED", "YELLOW", "LIME", "LIGHT_BLUE", "PINK", "GRAY", "BLACK", "ORANGE", "PURPLE"))
+            for (String thing : List.of("WOOL", "CONCRETE", "TERRACOTTA", "STAINED_GLASS")) if (m.name().endsWith(thing)) pool.add(Material.matchMaterial(colour + "_" + thing));
+        Collections.shuffle(pool, rnd);
+        List<Material> any = new ArrayList<>(List.of(Material.OAK_PLANKS, Material.SPRUCE_PLANKS, Material.BIRCH_PLANKS, Material.COBBLESTONE, Material.STONE_BRICKS, Material.BRICKS, Material.SANDSTONE,
+                Material.GLASS, Material.OAK_FENCE, Material.PUMPKIN, Material.HAY_BLOCK, Material.BOOKSHELF));
+        Collections.shuffle(any, rnd);
+        pool.addAll(Math.min(3, pool.size()), any);
+        List<ItemStack> out = new ArrayList<>();
+        Set<Material> had = new HashSet<>(need);
+        for (Material m : pool) if (m != null && out.size() < 4 && had.add(m)) out.add(new ItemStack(m, 2 + rnd.nextInt(5)));
+        return out;
+    }
+
+    private void endWhim() {
+        world.setTime(6000);
+        for (Player p : online()) endWhim(p);
+    }
+
+    private static void endWhim(Player p) {
+        p.removePotionEffect(org.bukkit.potion.PotionEffectType.JUMP_BOOST);
+        p.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOW_FALLING);
+    }
+
+    // ---------------------------------------------------------------- the helpers
+
+    /** Puts the helper in hand into this slot (nothing when all are used up). */
+    private void powerItem(Player p, int slot) {
+        List<SbPower> l = powers.get(p.getUniqueId());
+        if (l == null || l.isEmpty()) {
+            p.getInventory().setItem(slot, null);
+            return;
+        }
+        SbPower w = l.get(0);
+        p.getInventory().setItem(slot, Items.tag(Items.make(w.icon, Lang.t(p, "spb.power.item", Lang.t(p, w.key())), Lang.lines(p, w.key() + ".lore")), POWER));
+    }
+
+    /** Right click: the helper does its work, once in a game. Left click: the next one. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onPower(PlayerInteractEvent e) {
+        Player p = e.getPlayer();
+        if (!inArena(p) || e.getAction() == Action.PHYSICAL || !POWER.equals(Items.tag(e.getItem()))) return;
+        e.setCancelled(true);
+        UUID u = p.getUniqueId();
+        List<SbPower> l = powers.get(u);
+        // (a click on a block comes twice: for the block and for the item)
+        long now = System.currentTimeMillis();
+        if (l == null || l.isEmpty() || phase != Phase.BUILD || !alive.contains(u) || perfectAt.containsKey(u) || now - powerClick.getOrDefault(u, 0L) < 350) return;
+        powerClick.put(u, now);
+        int slot = p.getInventory().getHeldItemSlot();
+        if (e.getAction() == Action.LEFT_CLICK_AIR || e.getAction() == Action.LEFT_CLICK_BLOCK) {
+            Collections.rotate(l, -1);
+            powerItem(p, slot);
+            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1.5f);
+            return;
+        }
+        if (!help(p, l.get(0))) return;
+        l.remove(0);
+        powerItem(p, slot);
+    }
+
+    /** False when there was nothing to help with: then it isn't used up. */
+    private boolean help(Player p, SbPower w) {
+        int plot = players.get(p.getUniqueId()), s = SbBuilds.SIZE;
+        int[] c = corner(plot);
+        List<Integer> missing = new ArrayList<>();
+        List<Block> wrong = new ArrayList<>();
+        for (int i = 0; i < s * s * s; i++) {
+            Block b = world.getBlockAt(c[0] + i % s, Y + i / (s * s), c[1] + (i / s) % s);
+            BlockData want = build.blocks().get(i);
+            if (!b.getType().isAir() && (want == null || !same(want, b.getBlockData()))) wrong.add(b);
+            else if (want != null && b.getType().isAir()) missing.add(i);
+        }
+        switch (w) {
+            case PEEK -> {
+                if (missing.isEmpty()) {
+                    p.sendActionBar(Text.mm(Lang.t(p, "spb.power.nothing")));
+                    return false;
+                }
+                for (int i : missing) ghost(p, world.getBlockAt(c[0] + i % s, Y + i / (s * s), c[1] + (i / s) % s), build.blocks().get(i), 0.86f, null, 60);
+                p.sendActionBar(Text.mm(Lang.t(p, "spb.power.peek.done")));
+                p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.8f, 1.6f);
+            }
+            case CHECK -> {
+                for (Block b : wrong) ghost(p, b, Material.RED_STAINED_GLASS.createBlockData(), 1.04f, Color.RED, 100);
+                p.sendActionBar(Text.mm(Lang.t(p, "spb.power.check.done", wrong.size(), missing.size())));
+                p.playSound(p.getLocation(), wrong.isEmpty() ? Sound.ENTITY_PLAYER_LEVELUP : Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 1.2f);
+            }
+            case HELP -> {
+                int done = 0;
+                for (int i : missing) {
+                    if (done >= 5) break;
+                    BlockData d = build.blocks().get(i);
+                    List<ItemStack> cost = items(d);
+                    Block b = world.getBlockAt(c[0] + i % s, Y + i / (s * s), c[1] + (i / s) % s);
+                    if (secondary(d) || cost.isEmpty() || mobIn(b) != null) continue;
+                    boolean has = true;
+                    for (ItemStack it : cost) has &= p.getInventory().containsAtLeast(new ItemStack(it.getType()), it.getAmount());
+                    if (!has) continue;
+                    // both halves of a door or a bed, if the other one's place is free
+                    b.setBlockData(d, false);
+                    List<Block> both = parts(b);
+                    if (both.size() > 1) {
+                        Block o = both.get(1);
+                        BlockData od = build.blocks().get(SbBuilds.Build.index(o.getX() - c[0], o.getY() - Y, o.getZ() - c[1]));
+                        if (od == null || !o.getType().isAir()) {
+                            b.setType(Material.AIR, false);
+                            continue;
+                        }
+                        o.setBlockData(od, false);
+                    }
+                    for (ItemStack it : cost) if (!it.getType().name().endsWith("BUCKET")) p.getInventory().removeItem(it);
+                    world.spawnParticle(Particle.HAPPY_VILLAGER, b.getLocation().add(0.5, 0.5, 0.5), 6, 0.4, 0.4, 0.4);
+                    done++;
+                }
+                if (done == 0) {
+                    p.sendActionBar(Text.mm(Lang.t(p, "spb.power.nothing")));
+                    return false;
+                }
+                Location m = middle(plot);
+                guardian.rest();
+                guardian.face(m, false);
+                guardian.beam(m);
+                guardian.act(20, t -> { if (t == 18) guardian.rest(); });
+                p.sendActionBar(Text.mm(Lang.t(p, "spb.power.help.done", done)));
+                world.playSound(m, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 2f, 1f);
+            }
+        }
+        return true;
+    }
+
+    /** A block only this player sees, for so many ticks. */
+    private void ghost(Player p, Block at, BlockData d, float size, Color glow, int ticks) {
+        float o = (1 - size) / 2;
+        org.bukkit.entity.BlockDisplay g = world.spawn(at.getLocation(), org.bukkit.entity.BlockDisplay.class, x -> {
+            x.setVisibleByDefault(false);
+            x.setPersistent(false);
+            x.setBlock(d);
+            x.setBrightness(new Display.Brightness(15, 15));
+            x.setTransformation(new Transformation(new Vector3f(o, o, o), new AxisAngle4f(), new Vector3f(size, size, size), new AxisAngle4f()));
+            if (glow != null) {
+                x.setGlowing(true);
+                x.setGlowColorOverride(glow);
+            }
+            x.addScoreboardTag(GHOST);
+        });
+        p.showEntity(plugin, g);
+        Bukkit.getScheduler().runTaskLater(plugin, g::remove, ticks);
+    }
+
+    private void removeGhosts() {
+        for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(GHOST)) e.remove();
+    }
+
+    /** Looked enough? Sneak: once everyone has, the building starts at once. */
+    @EventHandler
+    public void onSneak(org.bukkit.event.player.PlayerToggleSneakEvent e) {
+        Player p = e.getPlayer();
+        if (e.isSneaking() && inArena(p)) ready(p);
+    }
+
+    private void ready(Player p) {
+        if (phase != Phase.SHOW || total - countdown < 2 || !alive.contains(p.getUniqueId()) || !ready.add(p.getUniqueId())) return;
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 1.8f);
+        if (ready.containsAll(alive)) countdown = Math.min(countdown, 1);
+        p.sendActionBar(Text.mm(Lang.t(p, "spb.bar.ready", countdown, ready.size(), alive.size())));
     }
 
     /**
@@ -854,6 +1262,8 @@ public final class SpeedBuilders implements Arena {
     /** Same block, facing the same way (connections, leaves' distance, a crop's age etc. don't matter). */
     private static boolean same(BlockData want, BlockData have) {
         if (want.getMaterial() != have.getMaterial()) return false;
+        // a closed gate looks the same from both sides
+        if (want instanceof org.bukkit.block.data.type.Gate a && have instanceof org.bukkit.block.data.type.Gate b) return a.getFacing() == b.getFacing() || a.getFacing() == b.getFacing().getOppositeFace();
         if (want instanceof Directional a && have instanceof Directional b && a.getFacing() != b.getFacing()) return false;
         if (want instanceof Bisected a && have instanceof Bisected b && a.getHalf() != b.getHalf()) return false;
         if (want instanceof Bed a && have instanceof Bed b && a.getPart() != b.getPart()) return false;
@@ -863,148 +1273,129 @@ public final class SpeedBuilders implements Arena {
         return !(want instanceof Rotatable a && have instanceof Rotatable b && a.getRotation().getDirection().dot(b.getRotation().getDirection()) < 0.7);
     }
 
-    // ---------------------------------------------------------------- judging: the Guardian's show
+    // ---------------------------------------------------------------- judging
 
-    private void later(int ticks, Runnable r) {
-        judgeTasks.add(Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (phase == Phase.JUDGE) r.run();
+    /** In so many ticks, if this part of the round is still on by then. */
+    private void later(Phase in, int ticks, Runnable r) {
+        steps.add(Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (phase == in) r.run();
         }, Math.max(1, ticks)));
     }
 
-    private void cancelJudge() {
-        for (BukkitTask t : judgeTasks) t.cancel();
-        judgeTasks.clear();
+    private void later(int ticks, Runnable r) {
+        later(Phase.JUDGE, ticks, r);
+    }
+
+    private void cancelSteps() {
+        for (BukkitTask t : steps) t.cancel();
+        steps.clear();
     }
 
     /**
-     * The judging, ~15-20 s: time's up -> the Guardian inspects island after island and its score appears above
-     * it -> the results in chat -> its gaze sweeps from island to island, slower and slower, and stops on the
-     * worst one -> it charges and fires its laser -> the island crumbles into the void.
+     * The judging, 6 to 8 s: the Guardian leaps and roars, turns to everyone who is safe, the best first, looks between
+     * the last two (three, when he takes two) and stops at the worst. Their island goes down, or a life of theirs.
      */
     private void startJudging() {
         phase = Phase.JUDGE;
-        cancelJudge();
-        for (UUID u : alive) accuracy.put(u, score(players.get(u)));
+        cancelSteps();
+        endWhim();
+        removeGhosts();
+        guardian.watch(List.of());
+        guardian.timeUp();
+        for (UUID u : alive) {
+            accuracy.put(u, score(players.get(u)));
+            guardian.score(players.get(u), accuracy.get(u));
+            names.put(u, name(u));
+        }
         for (Player p : online()) {
             p.getInventory().clear();
-            if (alive.contains(p.getUniqueId())) {
-                // time is up: everyone watches the judging as a spectator, free to fly round the islands
-                p.setGameMode(GameMode.SPECTATOR);
-            }
+            // time is up: everyone watches the judging as a spectator, free to fly round the islands
+            if (alive.contains(p.getUniqueId())) p.setGameMode(GameMode.SPECTATOR);
             p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.judge.timeup.title")), Text.mm(Lang.t(p, "spb.judge.timeup.sub")),
-                    Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1600), Duration.ofMillis(300))));
+                    Title.Times.times(Duration.ZERO, Duration.ofMillis(800), Duration.ofMillis(150))));
             p.playSound(p.getLocation(), Sound.ENTITY_ELDER_GUARDIAN_CURSE, 0.6f, 1f);
             p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 1f, 0.7f);
         }
-        // all perfect: the Guardian takes the slowest of them
-        boolean allPerfect = alive.size() > 1 && alive.stream().allMatch(u -> accuracy.getOrDefault(u, 0) >= 100);
-        if (allPerfect) for (Player p : online()) Lang.msg(p, "spb.judge.allperfect");
-        // the worst build; on a tie the slowest (unfinished counts as slowest)
-        judged = null;
-        judgedPlot = -1;
-        if (alive.size() > 1) {
-            List<UUID> order = new ArrayList<>(alive);
-            Collections.shuffle(order, rnd);
-            order.sort((a, b) -> {
-                int c = Integer.compare(accuracy.getOrDefault(a, 0), accuracy.getOrDefault(b, 0));
-                if (c != 0) return c;
-                return Long.compare(perfectAt.getOrDefault(b, Long.MAX_VALUE), perfectAt.getOrDefault(a, Long.MAX_VALUE));
-            });
-            judged = order.get(0);
-            judgedPlot = players.get(judged);
-            judgedName = name(judged);
-        }
-        // the islands in a circle
-        List<UUID> ring = new ArrayList<>(alive);
-        ring.sort((a, b) -> Integer.compare(players.get(a), players.get(b)));
-        int n = ring.size();
-        int per = Math.max(20, Math.min(36, 160 / Math.max(1, n)));
-        int t = 40;
-        for (UUID u : ring) {
-            int plot = players.get(u);
-            for (int k = 0; k < per - 6; k += 3) {
-                int kk = k;
-                later(t + k, () -> scan(plot, kk / (double) (per - 6), kk == 0));
-            }
-            later(t + per - 6, () -> reveal(plot, u));
-            t += per;
-        }
-        later(t + 5, this::results);
-        t += 30;
-        if (judged != null) {
+        if (alive.size() > 1 && alive.stream().allMatch(u -> accuracy.getOrDefault(u, 0) >= 100)) for (Player p : online()) Lang.msg(p, "spb.judge.allperfect");
+        // the worst build first; on a tie the slowest (unfinished counts as slowest)
+        List<UUID> order = new ArrayList<>(alive);
+        Collections.shuffle(order, rnd);
+        order.sort((a, b) -> {
+            int c = Integer.compare(accuracy.getOrDefault(a, 0), accuracy.getOrDefault(b, 0));
+            return c != 0 ? c : Long.compare(perfectAt.getOrDefault(b, Long.MAX_VALUE), perfectAt.getOrDefault(a, Long.MAX_VALUE));
+        });
+        int n = order.size(), take = n < 2 ? 0 : Math.min(twist == SbTwist.HUNGRY ? 2 : 1, n - 1);
+        judged.clear();
+        judged.addAll(order.subList(0, take));
+        List<UUID> last = take == 0 ? List.of() : List.copyOf(order.subList(0, take + 1));
+        int t = 18;
+        for (int i = n - 1; i >= last.size(); i--) {
+            UUID u = order.get(i);
             later(t, () -> {
-                for (Player p : online()) {
-                    p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.judge.deciding.title")), Text.mm(Lang.t(p, "spb.judge.deciding.sub")),
-                            Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(1500), Duration.ofMillis(200))));
-                    p.playSound(p.getLocation(), Sound.ENTITY_ELDER_GUARDIAN_AMBIENT, 1f, 0.6f);
-                }
+                reveal(u);
+                guardian.face(middle(players.getOrDefault(u, 0)), false);
             });
-            t += 30;
-            // the gaze: round the circle, slower and slower, ending on the worst island
-            List<Integer> plots = ring.stream().map(players::get).toList();
-            int end = plots.indexOf(judgedPlot), s = rnd.nextInt(n);
-            int hops = Math.floorMod(end - s, n) + 1;
-            while (hops < 12) hops += n;
-            for (int i = 0; i < hops; i++) {
-                int plot = plots.get((s + i) % n);
-                boolean last = i == hops - 1;
-                later(t, () -> gaze(plot, last));
-                t += 2 + (int) Math.round(16.0 * i * i / ((double) hops * hops));
+            t += n > 5 ? 6 : 8;
+        }
+        if (take == 0) {
+            later(t, this::results);
+            later(t + 30, this::afterJudge);
+            return;
+        }
+        t += 4;
+        int[] hops = {4, 4, 5, 6, 8};
+        for (int i = 0; i < hops.length; i++) {
+            UUID u = last.get(Math.floorMod(hops.length - 1 - i, last.size()));
+            boolean end = i == hops.length - 1;
+            later(t, () -> gaze(u, end));
+            t += hops[i];
+        }
+        t += 4;
+        later(t, () -> chosen(last));
+        t += 8;
+        int longest = 0;
+        for (int i = 0; i < take; i++) {
+            UUID u = judged.get(i);
+            int plot = players.get(u);
+            boolean first = i == 0;
+            if (lives.getOrDefault(u, 1) > 1) {
+                later(t, () -> doom.zap(plot, guardian, this::later));
+                later(t + 10, () -> loseLife(u));
+                longest = Math.max(longest, 24);
+                continue;
             }
-            t += 22;
-            later(t, this::chosen);
-            for (int k = 0; k < 34; k += 2) {
-                int kk = k;
-                later(t + k, () -> charge(kk));
-            }
-            t += 34;
-            for (int k = 0; k < 14; k += 2) later(t + k, () -> laser(middle(judgedPlot), true));
-            t += 10;
-            later(t, () -> out(judged));
-            for (int wave = 0; wave < 6; wave++) {
-                int w = wave;
-                later(t + wave * 4, () -> crumble(judgedPlot, w));
-            }
-            t += 24 + 50;
-        } else t += 10;
-        later(t, this::afterJudge);
+            // the Guardian himself can only be in one place: the second island goes by itself
+            SbDoom.Kind kind = first ? nextDoom() : SbDoom.Kind.METEOR;
+            later(t, () -> doom.run(kind, plot, first ? guardian : null, this::later));
+            later(t + kind.hit, () -> out(u, plot));
+            longest = Math.max(longest, kind.ticks);
+        }
+        later(t + longest + 10, this::afterJudge);
     }
 
-    /** The Guardian turns to a place (yaw only: it hovers above everything). */
-    private void face(Location to) {
-        if (guardian == null || !guardian.isValid()) return;
-        Location from = guardian.getEyeLocation();
-        float yaw = (float) Math.toDegrees(Math.atan2(-(to.getX() - from.getX()), to.getZ() - from.getZ()));
-        guardian.setRotation(yaw, 20);
-        guardian.setBodyYaw(yaw);
+    /** Never the same end twice in a row. */
+    private SbDoom.Kind nextDoom() {
+        List<SbDoom.Kind> l = new ArrayList<>(List.of(SbDoom.Kind.values()));
+        l.remove(lastDoom);
+        return lastDoom = l.get(rnd.nextInt(l.size()));
     }
 
-    /** A line of particles from the Guardian's eye. */
-    private void beam(Location to, Color color, float size, double step) {
-        if (guardian == null || !guardian.isValid()) return;
-        Location from = guardian.getEyeLocation();
-        Vector dir = to.toVector().subtract(from.toVector());
-        double len = dir.length();
-        dir.normalize();
-        Particle.DustOptions dust = new Particle.DustOptions(color, size);
-        for (double d = 0; d < len; d += step) world.spawnParticle(Particle.DUST, from.clone().add(dir.clone().multiply(d)), 1, 0.03, 0.03, 0.03, dust);
+    private static String colour(int acc) {
+        return acc >= 100 ? "<green>" : acc >= 70 ? "<yellow>" : "<red>";
     }
 
-    /** Inspecting: a scanning line moves over the island, the beam follows it. */
-    private void scan(int plot, double progress, boolean first) {
-        int[] c = corner(plot);
-        double x = c[0] + progress * SbBuilds.SIZE;
-        face(middle(plot));
-        for (double z = c[1]; z <= c[1] + SbBuilds.SIZE; z += 0.5)
-            for (int y = 0; y < SbBuilds.SIZE; y += 2) world.spawnParticle(Particle.END_ROD, x, Y + y + 0.2, z, 1, 0, 0, 0, 0);
-        beam(new Location(world, x, Y + 1, c[1] + SbBuilds.SIZE / 2.0), Color.fromRGB(0x7FFFD4), 0.8f, 1.2);
-        if (first) world.playSound(middle(plot), Sound.BLOCK_BEACON_AMBIENT, 2f, 1.6f);
+    /** A score as everyone sees it, with the time of those who finished. */
+    private String result(UUID u) {
+        int acc = accuracy.getOrDefault(u, 0);
+        Long at = perfectAt.get(u);
+        return colour(acc) + "<bold>" + acc + " %</bold>" + (at == null ? "" : " <gray>" + String.format("%.1f", at / 1000.0) + " s");
     }
 
     /** The island's score above it, for everyone to see. */
-    private void reveal(int plot, UUID u) {
+    private void reveal(UUID u) {
+        Integer plot = players.get(u);
+        if (plot == null) return;
         int acc = accuracy.getOrDefault(u, 0);
-        String col = acc >= 100 ? "<green>" : acc >= 70 ? "<yellow>" : "<red>";
         Location at = middle(plot).add(0, SbBuilds.SIZE + 1.5, 0);
         world.spawn(at, TextDisplay.class, d -> {
             d.addScoreboardTag(HOLO);
@@ -1012,14 +1403,18 @@ public final class SpeedBuilders implements Arena {
             d.setBillboard(Display.Billboard.CENTER);
             d.setShadowed(true);
             d.setBackgroundColor(Color.fromARGB(110, 0, 0, 0));
-            d.text(Text.mm("<white>" + name(u) + "\n" + col + "<bold>" + acc + " %"));
+            d.text(Text.mm("<white>" + names.getOrDefault(u, "?") + "\n" + result(u)));
             d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(2.2f, 2.2f, 2.2f), new AxisAngle4f()));
         });
         world.spawnParticle(acc >= 100 ? Particle.HAPPY_VILLAGER : Particle.CRIT, at, 25, 1.2, 0.6, 1.2, 0.05);
         float pitch = 0.6f + acc / 100f;
         for (Player p : online()) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.6f, pitch);
         Player o = Bukkit.getPlayer(u);
-        if (o != null) o.sendActionBar(Text.mm(Lang.t(o, "spb.judge.score", col + "<bold>" + acc + " %")));
+        if (o != null) {
+            boolean safe = !judged.contains(u);
+            o.sendActionBar(Text.mm(Lang.t(o, safe ? "spb.judge.safe" : "spb.judge.score", result(u))));
+            if (safe) Sfx.play(o, Sfx.LEVELUP, 0.6f, 1.6f);
+        }
     }
 
     /** The round's results in chat. */
@@ -1029,106 +1424,69 @@ public final class SpeedBuilders implements Arena {
         for (Player p : online()) {
             Text.msg(p, "<dark_gray>-----------------------------------");
             Lang.msg(p, "spb.judge.head", round, SbBuilds.label(p, build.name()));
-            for (UUID u : ranked) {
-                int acc = accuracy.getOrDefault(u, 0);
-                Text.msg(p, (acc >= 100 ? "<green>" : acc >= 70 ? "<yellow>" : "<red>") + acc + " % <gray>- <white>" + name(u));
-            }
+            for (UUID u : ranked) Text.msg(p, result(u) + " <gray>- <white>" + names.getOrDefault(u, "?"));
             Text.msg(p, "<dark_gray>-----------------------------------");
         }
     }
 
-    /** One hop of the Guardian's gaze; everyone sees whose island it is looking at. */
-    private void gaze(int plot, boolean last) {
+    /** One look of the Guardian between the last ones; everyone sees whose island it is. */
+    private void gaze(UUID u, boolean last) {
+        Integer plot = players.get(u);
+        if (plot == null) return;
         Location m = middle(plot);
-        face(m);
-        beam(m, last ? Color.fromRGB(0xFF3030) : Color.WHITE, last ? 1.4f : 0.7f, 1.0);
-        world.spawnParticle(Particle.END_ROD, m.clone().add(0, SbBuilds.SIZE, 0), 12, 2, 0.5, 2, 0.01);
-        UUID u = owner(plot);
+        guardian.face(m, false);
+        guardian.beam(m);
+        if (last) world.spawnParticle(Particle.DUST, m.clone().add(0, 2, 0), 60, 3, 2, 3, 0, new Particle.DustOptions(Color.RED, 2f));
         for (Player p : online()) {
             boolean mine = p.getUniqueId().equals(u);
-            p.showTitle(Title.title(Text.mm(last ? "<dark_red><bold>⚠" : "<dark_aqua>?"), Text.mm((mine ? "<red><bold>" : "<white>") + name(u)),
-                    Title.Times.times(Duration.ZERO, Duration.ofMillis(last ? 1500 : 600), Duration.ofMillis(last ? 200 : 0))));
-            if (last) p.playSound(p.getLocation(), Sound.ENTITY_ELDER_GUARDIAN_CURSE, 0.8f, 0.8f);
-            else p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.8f);
+            p.showTitle(Title.title(Text.mm(last ? "<dark_red><bold>⚠" : "<dark_aqua>?"), Text.mm((mine ? "<red><bold>" : "<white>") + names.getOrDefault(u, "?")),
+                    Title.Times.times(Duration.ZERO, Duration.ofMillis(last ? 900 : 500), Duration.ZERO)));
+            p.playSound(p.getLocation(), last ? Sound.ENTITY_ELDER_GUARDIAN_CURSE : Sound.BLOCK_NOTE_BLOCK_HAT, last ? 0.7f : 1f, last ? 1f : 1.8f);
             if (mine) p.playSound(p.getLocation(), Sound.ENTITY_WARDEN_HEARTBEAT, 1f, 1f);
         }
     }
 
-    /** The Guardian has chosen: everyone learns who is out, the others are safe. */
-    private void chosen() {
+    /** The Guardian has chosen: the last scores show and everyone learns who it is. */
+    private void chosen(List<UUID> last) {
+        for (UUID u : last) reveal(u);
+        results();
+        guardian.beamOff();
+        String who = String.join("<gray>, </gray>", judged.stream().map(u -> names.getOrDefault(u, "?")).toList());
         for (Player p : online()) {
-            boolean me = p.getUniqueId().equals(judged);
-            p.showTitle(Title.title(Text.mm(me ? Lang.t(p, "spb.judge.you.title") : Lang.t(p, "spb.judge.chosen.title", judgedName)),
+            boolean me = judged.contains(p.getUniqueId());
+            p.showTitle(Title.title(Text.mm(me ? Lang.t(p, "spb.judge.you.title") : Lang.t(p, "spb.judge.chosen.title", who)),
                     Text.mm(me ? Lang.t(p, "spb.judge.you.sub") : Lang.t(p, "spb.judge.chosen.sub")),
-                    Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(400))));
-            if (!me && alive.contains(p.getUniqueId())) {
-                p.sendActionBar(Text.mm(Lang.t(p, "spb.judge.safe")));
-                eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.LEVELUP, 0.6f, 1.6f);
-            }
-        }
-        // the Guardian's real beam at the builder
-        Player target = judged == null ? null : Bukkit.getPlayer(judged);
-        if (target != null && guardian != null && guardian.isValid() && target.getWorld().equals(world)) {
-            try {
-                guardian.setTarget(target);
-                guardian.setLaser(true);
-            } catch (RuntimeException ignored) {
-                // no laser: the particles still show it
-            }
-        }
-        world.playSound(middle(judgedPlot), Sound.ENTITY_ELDER_GUARDIAN_CURSE, 2f, 0.5f);
-    }
-
-    /** The laser charging: particles spiral in on the island, louder and louder. */
-    private void charge(int k) {
-        Location m = middle(judgedPlot);
-        face(m);
-        double r = 6 - k * 0.15;
-        for (int i = 0; i < 10; i++) {
-            double a = k * 0.4 + i * Math.PI * 2 / 10;
-            world.spawnParticle(Particle.DUST, m.clone().add(Math.cos(a) * r, 0.5 + k * 0.08, Math.sin(a) * r), 2, 0, 0, 0,
-                    new Particle.DustOptions(Color.fromRGB(0xFF2020), 1.2f + k / 20f));
-        }
-        beam(m, Color.fromRGB(0xFF6060), 0.6f + k / 30f, 0.8);
-        if (k % 8 == 0) world.playSound(m, Sound.ENTITY_GUARDIAN_ATTACK, 2f, 0.6f + k / 40f);
-    }
-
-    /** The Guardian's beam from its eye to the island. */
-    private void laser(Location to, boolean sound) {
-        face(to);
-        beam(to, Color.fromRGB(0x40E0D0), 1.8f, 0.4);
-        world.spawnParticle(Particle.ELECTRIC_SPARK, to, 20, 1, 1, 1, 0.2);
-        if (sound) world.playSound(to, Sound.ENTITY_GUARDIAN_ATTACK, 1.5f, 0.8f);
-    }
-
-    private void laserOff() {
-        if (guardian == null || !guardian.isValid()) return;
-        try {
-            guardian.setLaser(false);
-            guardian.setTarget(null);
-        } catch (RuntimeException ignored) {
-            // nothing to switch off
+                    Title.Times.times(Duration.ZERO, Duration.ofMillis(1300), Duration.ofMillis(300))));
         }
     }
 
-    /** The builder is out: lightning, a title; they fall with their island and then watch as a spectator. */
-    private void out(UUID who) {
-        laserOff();
-        if (who == null) return;
+    /** A second chance used up: the island and the builder stay. */
+    private void loseLife(UUID who) {
+        int left = lives.merge(who, -1, Integer::sum);
+        guardian.say("spare", 2, names.getOrDefault(who, "?"));
+        Player p = Bukkit.getPlayer(who);
+        if (p != null && alive.contains(who)) {
+            Sfx.play(p, Sfx.OUT, 0.6f, 1.3f);
+            p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.life.title")), Text.mm(Lang.t(p, "spb.life.sub", left)),
+                    Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(200))));
+        }
+        for (Player o : online()) if (o != p) Lang.msg(o, "spb.life.other", names.getOrDefault(who, "?"), left);
+    }
+
+    /** The builder is out: lightning, a title; from now on they watch as a spectator. */
+    private void out(UUID who, int plot) {
+        guardian.shatter(plot);
+        for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(HOLO) && e.getLocation().distanceSquared(middle(plot)) < 200) e.remove();
+        world.strikeLightningEffect(middle(plot));
         alive.remove(who);
         Player p = Bukkit.getPlayer(who);
         if (p != null && players.containsKey(who)) {
-            world.strikeLightningEffect(p.getLocation());
-            eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.OUT, 0.8f, 1f);
+            Sfx.play(p, Sfx.OUT, 0.8f, 1f);
             p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.out.title")), Text.mm(Lang.t(p, "spb.out.sub", round)),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(500))));
             plugin.gameCoins(p, 15 + 4L * Math.min(round, 10), Lang.t(p, "reason.participation"));
-            // if the fall doesn't take them away (stood on the frame...)
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (p.isOnline() && players.containsKey(who) && !alive.contains(who) && p.getWorld().equals(world) && p.getGameMode() != GameMode.SPECTATOR) toSpectator(p);
-            }, 50L);
         }
-        for (Player o : online()) if (o != p) Lang.msg(o, "spb.out.other", judgedName);
+        for (Player o : online()) if (o != p) Lang.msg(o, "spb.out.other", names.getOrDefault(who, "?"));
     }
 
     /** Still in the game (a spectator only for a while: a perfect build, the judging). */
@@ -1141,48 +1499,6 @@ public final class SpeedBuilders implements Arena {
         p.teleport(viewpoint());
     }
 
-    /** One wave of the island crumbling, from the middle outwards: blocks fly off and fall into the void. */
-    private void crumble(int plot, int wave) {
-        int[] c = center(plot);
-        double band = (ISLAND + 2) / 6.0, from = wave * band, to = wave == 5 ? 99 : (wave + 1) * band;
-        if (wave == 0) {
-            for (Entity e : mobs("spb_p" + plot)) {
-                world.spawnParticle(Particle.POOF, e.getLocation().add(0, 0.5, 0), 10, 0.3, 0.3, 0.3, 0.02);
-                e.remove();
-            }
-            for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(HOLO) && e.getLocation().distanceSquared(middle(plot)) < 400) e.remove();
-        }
-        int debris = 0;
-        for (int dx = -ISLAND - 1; dx <= ISLAND + 1; dx++) for (int dz = -ISLAND - 1; dz <= ISLAND + 1; dz++) {
-            double d = Math.hypot(dx, dz);
-            if (d < from || d >= to) continue;
-            for (int y = Y + SbBuilds.SIZE; y >= Y - 12; y--) {
-                Block b = world.getBlockAt(c[0] + dx, y, c[1] + dz);
-                if (b.getType().isAir()) continue;
-                BlockData data = b.getBlockData();
-                b.setType(Material.AIR, false);
-                if (debris < 45 && (y >= Y - 2 || rnd.nextInt(3) == 0)) {
-                    debris++;
-                    FallingBlock fb = world.spawn(b.getLocation().add(0.5, 0, 0.5), FallingBlock.class, f -> {
-                        f.setBlockData(data);
-                        f.setDropItem(false);
-                        f.setCancelDrop(true);
-                        f.setHurtEntities(false);
-                        f.setPersistent(false);
-                        f.addScoreboardTag(DEBRIS);
-                    });
-                    double len = Math.max(0.5, d);
-                    fb.setVelocity(new Vector(dx / len * (0.15 + rnd.nextDouble() * 0.2), 0.25 + rnd.nextDouble() * 0.45, dz / len * (0.15 + rnd.nextDouble() * 0.2)));
-                }
-            }
-        }
-        Location m = middle(plot);
-        world.spawnParticle(wave == 0 ? Particle.EXPLOSION_EMITTER : Particle.EXPLOSION, m, wave == 0 ? 2 : 6, from + 1, 1, from + 1);
-        world.spawnParticle(Particle.CLOUD, m, 30, from + 1, 1.5, from + 1, 0.05);
-        world.playSound(m, Sound.ENTITY_GENERIC_EXPLODE, 2f - wave * 0.2f, 0.6f + wave * 0.08f);
-        if (wave == 5) world.playSound(m, Sound.BLOCK_GRAVEL_BREAK, 2f, 0.5f);
-    }
-
     private void removeHolos() {
         if (world == null) return;
         for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(HOLO)) e.remove();
@@ -1190,7 +1506,6 @@ public final class SpeedBuilders implements Arena {
 
     private void afterJudge() {
         removeHolos();
-        laserOff();
         if (alive.size() <= 1) {
             endGame(alive.isEmpty() ? null : alive.iterator().next());
             return;
@@ -1199,8 +1514,13 @@ public final class SpeedBuilders implements Arena {
     }
 
     private void endGame(UUID winner) {
-        cancelJudge();
-        laserOff();
+        cancelSteps();
+        endWhim();
+        removeGhosts();
+        if (guardian != null) {
+            guardian.rest();
+            guardian.watch(List.of());
+        }
         phase = Phase.ENDING;
         endTimer = 8;
         Player w = winner == null ? null : Bukkit.getPlayer(winner);
@@ -1220,7 +1540,8 @@ public final class SpeedBuilders implements Arena {
     }
 
     private void finish() {
-        cancelJudge();
+        cancelSteps();
+        endWhim();
         for (Player p : online()) {
             p.setGameMode(GameMode.ADVENTURE);
             plugin.lobby().sendToLobby(p, true);
@@ -1229,19 +1550,33 @@ public final class SpeedBuilders implements Arena {
         alive.clear();
         accuracy.clear();
         perfectAt.clear();
-        judged = null;
-        judgedPlot = -1;
+        judged.clear();
+        names.clear();
+        lives.clear();
+        powers.clear();
+        powerClick.clear();
+        ready.clear();
+        twist = null;
         build(world);
         if (guardian != null) guardian.remove();
+        guardian = null;
         phase = Phase.IDLE;
     }
 
     public void leaveGame(Player p) {
         if (!players.containsKey(p.getUniqueId())) return;
-        players.remove(p.getUniqueId());
-        alive.remove(p.getUniqueId());
+        gone(p);
+        endWhim(p);
         plugin.lobby().sendToLobby(p, true);
         checkLast();
+    }
+
+    /** Takes a player out of the round: the crystal of a builder goes too. */
+    private boolean gone(Player p) {
+        Integer plot = players.remove(p.getUniqueId());
+        if (alive.remove(p.getUniqueId()) && guardian != null && plot != null) guardian.shatter(plot);
+        ready.remove(p.getUniqueId());
+        return plot != null;
     }
 
     private void checkLast() {
@@ -1250,7 +1585,7 @@ public final class SpeedBuilders implements Arena {
     }
 
     public void shutdown() {
-        cancelJudge();
+        cancelSteps();
         for (Player p : online()) p.teleport(plugin.lobby().spawn());
         for (UUID u : editors) { Player p = Bukkit.getPlayer(u); if (p != null) p.teleport(plugin.lobby().spawn()); }
         if (guardian != null) guardian.remove();
@@ -1266,7 +1601,13 @@ public final class SpeedBuilders implements Arena {
         if (phase == Phase.BUILD) lines.add(Lang.t(p, "spb.sb.time", countdown));
         lines.add(" ");
         lines.add(Lang.t(p, "spb.sb.alive", alive.size()));
-        if (alive.contains(p.getUniqueId())) lines.add(Lang.t(p, "spb.sb.acc", accuracy.getOrDefault(p.getUniqueId(), 0)));
+        if (alive.contains(p.getUniqueId())) {
+            lines.add(Lang.t(p, "spb.sb.acc", accuracy.getOrDefault(p.getUniqueId(), 0)));
+            int left = lives.getOrDefault(p.getUniqueId(), 1);
+            if (hearts > 1) lines.add(Lang.t(p, "spb.sb.lives", "<red>" + "❤".repeat(left) + "<dark_gray>" + "❤".repeat(Math.max(0, 2 - left))));
+        }
+        lines.add(Lang.t(p, "spb.sb.mode", Lang.t(p, mode.key())));
+        if (twist != null) lines.add(Lang.t(p, "spb.sb.whim", Lang.t(p, twist.key())));
         eu.theredline.core.Boards.gameBoard(p, NAME + (id > 1 ? " #" + id : ""), "<aqua><bold>⌂ SPEED BUILDERS", lines);
     }
 
@@ -1347,8 +1688,13 @@ public final class SpeedBuilders implements Arena {
     }
 
     private void listMenu(Player p) {
+        listMenu(p, 0);
+    }
+
+    /** One page for every difficulty. */
+    private void listMenu(Player p, int level) {
         Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "spb.ed.list"));
-        List<SbBuilds.Build> all = builds().all();
+        List<SbBuilds.Build> all = builds().all().stream().filter(b -> builds().difficulty(b) == level).toList();
         for (int i = 0; i < all.size() && i < 45; i++) {
             SbBuilds.Build b = all.get(i);
             int d = builds().difficulty(b);
@@ -1360,11 +1706,11 @@ public final class SpeedBuilders implements Arena {
                 if (e.isRightClick() && !e.isShiftClick()) {
                     int nd = builds().nextDifficulty(b);
                     Lang.msg(p, "spb.ed.diff.done", b.name(), Lang.t(p, "spb.diff." + nd));
-                    listMenu(p);
+                    listMenu(p, level);
                 } else if (e.isShiftClick() && e.isRightClick()) {
                     builds().remove(b.name());
                     Lang.msg(p, "spb.ed.deleted", b.name());
-                    listMenu(p);
+                    listMenu(p, level);
                 } else {
                     loadEdit(b);
                     p.closeInventory();
@@ -1372,8 +1718,11 @@ public final class SpeedBuilders implements Arena {
                 }
             });
         }
-        m.set(49, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
-        m.fill(Material.GRAY_STAINED_GLASS_PANE);
+        for (int i = 0; i < 3; i++) {
+            int to = i;
+            m.button(48 + i * 2, 2, i == level ? List.of(MenuPaint.GREEN, MenuPaint.GOLD, MenuPaint.RED).get(i) : MenuPaint.GREY, Items.make(List.of(Material.LIME_DYE, Material.YELLOW_DYE, Material.RED_DYE).get(i), Lang.t(p, "spb.diff." + i)), SbBuilds.LEVELS[i], SbBuilds.LEVELS[i], e -> listMenu(p, to));
+        }
+        m.close(p);
         p.openInventory(m.getInventory());
     }
 
@@ -1639,8 +1988,9 @@ public final class SpeedBuilders implements Arena {
         queue.remove(p.getUniqueId());
         queueBars.values().forEach(p::hideBossBar);
         editors.remove(p.getUniqueId());
-        if (players.remove(p.getUniqueId()) != null) {
-            alive.remove(p.getUniqueId());
+        modeVotes.remove(p.getUniqueId());
+        if (gone(p)) {
+            endWhim(p);
             for (Player o : online()) Lang.msg(o, "mg.quit", eu.theredline.core.Disguise.shown(p));
             Bukkit.getScheduler().runTask(plugin, this::checkLast);
         }

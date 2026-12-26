@@ -22,19 +22,12 @@ import java.util.Map;
  */
 public final class SbBuilds {
     public static final int SIZE = 7;
-    /** Raised when the built-in builds change: they then replace the saved ones of the same name. */
-    private static final int DEFAULTS = 2;
-
-    /** English names of the built-in builds (their own names are Czech); builds made in the editor keep their name. */
-    private static final Map<String, String> ENGLISH = Map.ofEntries(Map.entry("Strom", "Tree"), Map.entry("Houba", "Mushroom"),
-            Map.entry("Fontána", "Fountain"), Map.entry("Sněhulák", "Snowman"), Map.entry("Barevná věž", "Colourful Tower"),
-            Map.entry("Květinový záhon", "Flower Bed"), Map.entry("Lampa", "Lamp"), Map.entry("Domeček", "Little House"),
-            Map.entry("Dýňové pole", "Pumpkin Patch"), Map.entry("Ohniště", "Campfire"), Map.entry("Studna", "Well"),
-            Map.entry("Tržní stánek", "Market Stall"), Map.entry("Hřbitov", "Graveyard"));
+    /** Raised when built-in builds are added: a file from before gets the new ones, what admins changed or deleted stays so. */
+    private static final int DEFAULTS = 3;
 
     /** A build's name in the viewer's language. */
     public static String label(org.bukkit.command.CommandSender viewer, String name) {
-        return eu.theredline.core.Lang.of(viewer) == eu.theredline.core.Lang.Language.EN ? ENGLISH.getOrDefault(name, name) : name;
+        return (eu.theredline.core.Lang.of(viewer) == eu.theredline.core.Lang.Language.EN ? SbCatalog.ENGLISH : SbCatalog.CZECH).getOrDefault(name, name);
     }
 
     /**
@@ -87,12 +80,24 @@ public final class SbBuilds {
 
     public static final String[] LEVELS = {"EASY", "MEDIUM", "HARD"};
 
-    /** 0 easy, 1 medium, 2 hard: as set in the editor, else guessed from how many blocks and mobs it has. */
+    /** 0 easy, 1 medium, 2 hard: as set in the editor, else guessed from how much there is to remember and to place. */
     public int difficulty(Build b) {
         Integer set = difficulty.get(b.name());
         if (set != null) return set;
-        int n = b.blocks().size() + 2 * b.mobs().size();
-        return n <= 22 ? 0 : n <= 45 ? 1 : 2;
+        int n = effort(b);
+        return n <= 38 ? 0 : n <= 68 ? 1 : 2;
+    }
+
+    /** What has to be placed, more for every material, and for everything that has to face the right way. */
+    static int effort(Build b) {
+        java.util.Set<Object> kinds = new java.util.HashSet<>(b.mobs().values());
+        double n = b.mobs().size() * 2;
+        for (BlockData d : b.blocks().values()) {
+            if (SpeedBuilders.secondary(d)) continue;
+            kinds.add(d.getMaterial());
+            n += d instanceof org.bukkit.block.data.Directional ? 1.5 : 1;
+        }
+        return (int) Math.round(n + 3 * Math.max(0, kinds.size() - 1));
     }
 
     public boolean difficultySet(Build b) {
@@ -110,10 +115,18 @@ public final class SbBuilds {
     public SbBuilds(Plugin plugin) {
         this.file = new File(plugin.getDataFolder(), "speedbuilders.yml");
         int version = load();
-        if (builds.isEmpty() || version < DEFAULTS) {
-            for (Build b : defaults()) builds.put(b.name(), b);
-            save();
-        }
+        if (upgrade(version)) save();
+    }
+
+    /** Adds the built-in builds this file has never had; true when something changed. */
+    private boolean upgrade(int version) {
+        boolean fresh = builds.isEmpty();
+        if (!fresh && version >= DEFAULTS) return false;
+        if (fresh) for (Build b : defaults()) builds.put(b.name(), b);
+        for (SbCatalog.Entry e : SbCatalog.all()) if (builds.putIfAbsent(e.build().name(), e.build()) == null) difficulty.put(e.build().name(), e.level());
+        // the older ones sorted anew (admins can still change it in the editor)
+        for (String name : builds.keySet()) if (SbCatalog.LEVEL.containsKey(name)) difficulty.put(name, SbCatalog.LEVEL.get(name));
+        return true;
     }
 
     public List<Build> all() {

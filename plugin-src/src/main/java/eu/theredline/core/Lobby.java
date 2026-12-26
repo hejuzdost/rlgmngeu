@@ -399,6 +399,7 @@ public final class Lobby implements Listener {
                 inv.setItem(3, eu.theredline.core.bw.BedWars.driveItem(p));
             }
             if (plugin.speedBuilders().inQueue(p)) inv.setItem(0, Items.tag(plugin.speedBuilders().first().styleItem(p, false), "spb_style"));
+            if (plugin.speedBuilders().inQueue(p)) inv.setItem(1, Items.tag(plugin.speedBuilders().of(p).modeItem(p), "spb_mode"));
             if (plugin.buildBattle().inQueue(p)) inv.setItem(0, Items.tag(plugin.speedBuilders().first().styleItem(p, true), "bb_style"));
             if (plugin.pillars().inQueue(p) && plugin.pillars().of(p) != null) {
                 inv.setItem(0, Items.tag(plugin.pillars().of(p).modifierItem(p), "pl_mod"));
@@ -661,6 +662,7 @@ public final class Lobby implements Listener {
                     case "bw_npc" -> eu.theredline.core.bw.BwNpcs.menu(p);
                     case "bw_drive" -> eu.theredline.core.bw.BedWars.driveMenu(p);
                     case "spb_style" -> plugin.speedBuilders().first().styleMenu(p, false);
+                    case "spb_mode" -> { var g = plugin.speedBuilders().of(p); if (g != null) g.modeMenu(p); }
                     case "bb_style" -> plugin.speedBuilders().first().styleMenu(p, true);
                     case "pl_mod" -> { var g = plugin.pillars().of(p); if (g != null) g.modifierMenu(p); }
                     case "pl_prog" -> eu.theredline.core.pl.PlMenus.open(plugin, p);
