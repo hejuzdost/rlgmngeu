@@ -79,6 +79,7 @@ public final class SurvivalExtras implements Listener {
 
     public void start() {
         load();
+        Bukkit.getScheduler().runTaskTimer(plugin, this::prepare, 400L, 40L);
         World w = overworld();
         if (w == null) return;
         removeSpawnTown(w);
@@ -126,6 +127,7 @@ public final class SurvivalExtras implements Listener {
     public int clearBubble() {
         int gone = bubbleHomes.values().stream().mapToInt(Map::size).sum();
         bubbleHomes.clear();
+        readySpots.remove(Survival.B_WORLD);
         int warpsBefore = warps.size();
         warps.values().removeIf(l -> l.getWorld() == null || l.getWorld().getName().startsWith("bublina"));
         gone += warpsBefore - warps.size();
@@ -384,13 +386,14 @@ public final class SurvivalExtras implements Listener {
         }
         used.put(p.getUniqueId(), now);
         searching.put(p.getUniqueId(), now);
-        Lang.msg(p, "rtp.searching");
-        find(p, 0);
+        World w = bubble(p) ? Bukkit.getWorld(Survival.B_WORLD) : overworld();
+        int[] ready = w == null ? null : pollReady(w);
+        if (ready == null) Lang.msg(p, "rtp.searching");
+        find(p, w, ready, 0);
     }
 
-    /** Tries random spots 400-4000 blocks from spawn until one is safe (dry, solid ground). */
-    private void find(Player p, int attempt) {
-        World w = bubble(p) ? Bukkit.getWorld(Survival.B_WORLD) : overworld();
+    /** Looks at a prepared chunk (or, when there is none, at random ones) until one has a safe spot. */
+    private void find(Player p, World w, int[] ready, int attempt) {
         if (w == null || attempt >= 10 || !p.isOnline()) {
             searching.remove(p.getUniqueId());
             if (!p.isOnline()) return;
@@ -399,24 +402,116 @@ public final class SurvivalExtras implements Listener {
             rtpCooldown.remove(p.getUniqueId());
             return;
         }
-        ThreadLocalRandom r = ThreadLocalRandom.current();
-        double a = r.nextDouble() * Math.PI * 2, d = 400 + r.nextDouble() * 3600;
-        Location s = w.getSpawnLocation();
-        int x = (int) (s.getX() + Math.cos(a) * d), z = (int) (s.getZ() + Math.sin(a) * d);
-        w.getChunkAtAsync(x >> 4, z >> 4).thenAccept(chunk -> {
-            Block top = w.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
-            Material m = top.getType();
-            boolean bad = top.isLiquid() || m == Material.MAGMA_BLOCK || m == Material.CACTUS || m == Material.POWDER_SNOW || top.getY() < w.getSeaLevel() - 2;
-            if (bad) {
-                find(p, attempt + 1);
+        int[] c = ready != null ? ready : randomChunk(w);
+        // urgent: a player is waiting, so this chunk goes before everything else being generated
+        w.getChunkAtAsync(c[0], c[1], true, true).whenComplete((chunk, err) -> {
+            Location to = err != null || chunk == null ? null : safeSpot(w, c[0], c[1]);
+            if (to == null) {
+                find(p, w, pollReady(w), attempt + 1);
                 return;
             }
-            Location to = top.getLocation().add(0.5, 1, 0.5);
             to.setYaw(p.getLocation().getYaw());
             go(p, to, "rtp.done", to.getBlockX(), to.getBlockZ());
             // the portal's wait starts again once they have arrived, so walking on in it doesn't fire it again
             portalCooldown.put(p.getUniqueId(), System.currentTimeMillis());
             searching.remove(p.getUniqueId());
+        });
+    }
+
+    /** A random chunk 400-4000 blocks from spawn. Seas and rivers are skipped by the seed's biome map, which needs no chunk. */
+    private static int[] randomChunk(World w) {
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        Location s = w.getSpawnLocation();
+        var biomes = w.vanillaBiomeProvider();
+        int x = 0, z = 0;
+        for (int i = 0; i < 40; i++) {
+            double a = r.nextDouble() * Math.PI * 2, d = 400 + r.nextDouble() * 3600;
+            x = (int) (s.getX() + Math.cos(a) * d) >> 4;
+            z = (int) (s.getZ() + Math.sin(a) * d) >> 4;
+            String b = biomes.getBiome(w, (x << 4) + 8, w.getSeaLevel(), (z << 4) + 8).getKey().getKey();
+            if (!b.contains("ocean") && !b.contains("river")) break;
+        }
+        return new int[]{x, z};
+    }
+
+    /** Dry, solid, unclaimed ground with room to stand, anywhere in the (loaded) chunk; null when there is none. */
+    private Location safeSpot(World w, int cx, int cz) {
+        int start = ThreadLocalRandom.current().nextInt(256);
+        for (int i = 0; i < 256; i++) {
+            int k = (start + i * 37) & 255, x = (cx << 4) + (k & 15), z = (cz << 4) + (k >> 4);
+            Block top = w.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+            Material m = top.getType();
+            if (!m.isSolid() || top.getY() < w.getSeaLevel() - 2 || m == Material.MAGMA_BLOCK || m == Material.CACTUS
+                    || m == Material.POWDER_SNOW || m == Material.CAMPFIRE || org.bukkit.Tag.LOGS.isTagged(m)) continue;
+            Block feet = top.getRelative(0, 1, 0), head = top.getRelative(0, 2, 0);
+            if (!feet.isPassable() || feet.isLiquid() || !head.isPassable() || head.isLiquid()) continue;
+            Location to = top.getLocation().add(0.5, 1, 0.5);
+            if (plugin.claims().at(to) == null) return to;
+        }
+        return null;
+    }
+
+    // Generating new land takes seconds, so a few places are always prepared ahead, with the land around them.
+    private static final int READY = 5, READY_RADIUS = 4, READY_AT_ONCE = 4;
+    private static final long READY_PAUSE_MS = 20_000L;
+    /** World name -> chunks prepared for the next random teleports (main thread only). */
+    private final Map<String, java.util.ArrayDeque<int[]>> readySpots = new HashMap<>();
+    /** When the place being prepared was begun (0 = none); given up after 3 minutes, so a lost chunk never stops it for good. */
+    private long preparing;
+    private long prepareAfter;
+
+    private int[] pollReady(World w) {
+        var q = readySpots.get(w.getName());
+        int[] c = q == null ? null : q.poll();
+        // the land around the player who has just gone there comes first, the next place waits a moment
+        if (c != null) prepareAfter = System.currentTimeMillis() + READY_PAUSE_MS;
+        return c;
+    }
+
+    /** Every 2 seconds: when the server has time to spare and a world is short of prepared places, makes one. */
+    private void prepare() {
+        long now = System.currentTimeMillis();
+        if (now - preparing < 180_000L || now < prepareAfter || Bukkit.getTPS()[0] < 18.5) return;
+        // someone is waiting for a place right now: theirs first
+        if (searching.values().stream().anyMatch(t -> now - t < 30_000L)) return;
+        World w = null;
+        int least = READY;
+        for (World o : new World[]{overworld(), Bukkit.getWorld(Survival.B_WORLD)}) {
+            if (o == null) continue;
+            int n = readySpots.computeIfAbsent(o.getName(), k -> new java.util.ArrayDeque<>()).size();
+            if (n < least) {
+                least = n;
+                w = o;
+            }
+        }
+        if (w == null) return;
+        World world = w;
+        int[] c = randomChunk(world);
+        preparing = now;
+        world.getChunkAtAsync(c[0], c[1], true).whenComplete((chunk, err) -> {
+            if (err != null || chunk == null || safeSpot(world, c[0], c[1]) == null) {
+                preparing = 0;
+                return;
+            }
+            java.util.ArrayDeque<int[]> around = new java.util.ArrayDeque<>();
+            for (int x = -READY_RADIUS; x <= READY_RADIUS; x++) for (int z = -READY_RADIUS; z <= READY_RADIUS; z++)
+                if (x != 0 || z != 0) around.add(new int[]{c[0] + x, c[1] + z});
+            int[] left = {around.size()};
+            for (int i = 0; i < READY_AT_ONCE; i++) prepareNext(world, c, around, left);
+        });
+    }
+
+    private void prepareNext(World w, int[] centre, java.util.ArrayDeque<int[]> around, int[] left) {
+        int[] c = around.poll();
+        if (c == null) return;
+        w.getChunkAtAsync(c[0], c[1], true).whenComplete((chunk, err) -> {
+            if (--left[0] == 0) {
+                readySpots.computeIfAbsent(w.getName(), k -> new java.util.ArrayDeque<>()).add(centre);
+                preparing = 0;
+            } else {
+                // a tick later: already generated chunks would come back at once, all in one tick
+                Bukkit.getScheduler().runTask(plugin, () -> prepareNext(w, centre, around, left));
+            }
         });
     }
 
