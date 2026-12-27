@@ -63,6 +63,8 @@ final class BwExtras implements Listener {
     private final Map<UUID, UUID> sheepOwner = new HashMap<>();
     private final Map<UUID, Integer> fuse = new HashMap<>();
     private final Set<UUID> building = new HashSet<>();
+    /** The tick of each player's last use: a click at somebody comes as up to three events (each hand on them, the item itself). */
+    private final Map<UUID, Integer> usedAt = new HashMap<>();
 
     BwExtras(BedWars bw) {
         this.bw = bw;
@@ -82,6 +84,7 @@ final class BwExtras implements Listener {
         sheepOwner.clear();
         fuse.clear();
         building.clear();
+        usedAt.clear();
     }
 
     /** Who sent a kamikaze sheep (null = not one). */
@@ -109,6 +112,9 @@ final class BwExtras implements Listener {
         String tag = Items.tag(it);
         if (tag == null || !(tag.equals(GOLEM) || tag.equals(SHEEP) || tag.equals(BRIDGE) || tag.equals(TOWER) || tag.equals(NAPALM))) return false;
         if (!bw.fighting(p)) return true;
+        int now = Bukkit.getCurrentTick();
+        Integer last = usedAt.put(p.getUniqueId(), now);
+        if (last != null && now - last < 3) return true;
         boolean used = switch (tag) {
             case GOLEM -> golem(p);
             case SHEEP -> sheep(p);
