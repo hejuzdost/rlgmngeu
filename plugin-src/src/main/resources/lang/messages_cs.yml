@@ -5762,7 +5762,7 @@ watch.item.lore: "<gray>Neviditelně za ním půjdeš,\n<gray>pak se vrátíš d
 watch.left: "<gray>Hráč odešel, sledování skončilo."
 watch.lobby: "<red>Sledovat můžeš jen z lobby a bez služby."
 watch.staff: "<white>{0} <gray>sleduje hráče <white>{1}"
-watch.started: "<green>Sleduješ <white>{0}</white><green>. Shift tě od něj odpojí, <white>/sledovat</white> <green>tě vrátí zpět."
+watch.started: "<green>Sleduješ <white>{0}</white><green>. Můžeš volně létat. Klikem na hráče se díváš jeho očima, Shift tě z nich pustí. K hráči tě vrátí <white>/sledovat {0}</white><green>, konec je <white>/sledovat</white><green>."
 watch.stopped: "<gray>Sledování skončilo."
 watch.usage: "<gray>Použití: <white>/sledovat [hráč]</white><gray>, stejným příkazem bez jména skončíš."
 report.expired: "<gray>uzavřen, hodinu se na něm nic nedělo"

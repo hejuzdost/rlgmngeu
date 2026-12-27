@@ -556,6 +556,7 @@ public final class RedlineCore extends JavaPlugin {
 
     /** /lobby: out of wherever the player is, the proper way (saved, left the game...). */
     public void toLobby(Player p) {
+        if (watch.end(p)) return;
         if (crates.inSession(p)) Lang.msg(p, "crate.wait");
         else if (survival.isSurvival(p.getWorld())) survival.leave(p);
         else if (skyblock.isSkyblock(p.getWorld())) skyblock.leave(p);

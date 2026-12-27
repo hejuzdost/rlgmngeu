@@ -221,7 +221,7 @@ public final class Duty implements Listener {
     }
 
     /** Follows a player: staff mode is put away first (following starts from the lobby). */
-    private void follow(Player p, Player t) {
+    private void follow(Player p, Player t, boolean round) {
         p.closeInventory();
         if (t == null || !t.isOnline() || t.equals(p)) return;
         if (!plugin.lobby().isLobby(p.getWorld())) {
@@ -229,7 +229,7 @@ public final class Duty implements Listener {
             return;
         }
         end(p, false);
-        plugin.watch().begin(p, t);
+        plugin.watch().begin(p, t, round);
     }
 
     private void allPlayers(Player p) {
@@ -243,7 +243,7 @@ public final class Duty implements Listener {
             SkullMeta sm = (SkullMeta) head.getItemMeta();
             Heads.owner(sm, t);
             head.setItemMeta(sm);
-            m.set(i, head, e -> follow(p, t));
+            m.set(i, head, e -> follow(p, t, false));
         }
         m.set(49, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> goMenu(p));
         p.openInventory(m.getInventory());
@@ -257,7 +257,7 @@ public final class Duty implements Listener {
             Object[] r = rounds.get(i);
             Player t = (Player) r[2];
             int playing = (int) t.getWorld().getPlayers().stream().filter(o -> o.getGameMode() != GameMode.SPECTATOR).count();
-            m.set(i, Items.make((Material) r[1], (String) r[0], Lang.lines(p, "duty.go.game.lore", t.getWorld().getName(), playing)), e -> follow(p, t));
+            m.set(i, Items.make((Material) r[1], (String) r[0], Lang.lines(p, "duty.go.game.lore", t.getWorld().getName(), playing)), e -> follow(p, t, !plugin.duels().fighting(t)));
         }
         m.set(31, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> goMenu(p));
         p.openInventory(m.getInventory());
@@ -270,7 +270,7 @@ public final class Duty implements Listener {
         for (int i = 0; i < list.size() && i < 45; i++) {
             var en = list.get(i);
             Player t = en.getValue();
-            m.set(i, Items.make(Material.GRASS_BLOCK, "<green><bold>" + en.getKey(), Lang.lines(p, "duty.go.island.lore", t.getName())), e -> follow(p, t));
+            m.set(i, Items.make(Material.GRASS_BLOCK, "<green><bold>" + en.getKey(), Lang.lines(p, "duty.go.island.lore", t.getName())), e -> follow(p, t, false));
         }
         m.set(49, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> goMenu(p));
         p.openInventory(m.getInventory());

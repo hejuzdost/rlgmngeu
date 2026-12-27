@@ -59,6 +59,20 @@ public final class Spectate {
         return out;
     }
 
+    /** Somebody still playing a round in this world, or null (not Duels: many matches share one world). */
+    static Player playingIn(World w) {
+        for (String key : new String[]{"bw", "pl", "spb", "bb", "pg", "spy", "dis"}) {
+            Game g = game(key);
+            Player out = null;
+            for (Player o : w.getPlayers()) if (g.playing().test(o)) {
+                if (o.getGameMode() != GameMode.SPECTATOR) return o;
+                out = o;
+            }
+            if (out != null) return out;
+        }
+        return null;
+    }
+
     /** Worlds with a round of this game running right now (one per running copy). */
     private static List<Player> runningRounds(Game g) {
         List<Player> one = new ArrayList<>();
