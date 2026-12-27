@@ -470,6 +470,8 @@ public final class SurvivalExtras implements Listener {
 
     /** Every 2 seconds: when the server has time to spare and a world is short of prepared places, makes one. */
     private void prepare() {
+        // generating land takes the only chunk thread: not while the first players after a start are loading the lobby
+        if (!plugin.lobby().settledIn()) return;
         long now = System.currentTimeMillis();
         if (now - preparing < 180_000L || now < prepareAfter || Bukkit.getTPS()[0] < 18.5) return;
         // someone is waiting for a place right now: theirs first

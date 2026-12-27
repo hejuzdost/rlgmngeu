@@ -522,6 +522,12 @@ public final class Lobby implements Listener {
 
     /** Nobody gets in until the server has finished starting (worlds, the hub, the decor): see onLoaded. */
     private volatile boolean ready;
+    private long readyAt;
+
+    /** The first players are in and have their terrain: time for heavy work in the background (main thread only). */
+    public boolean settledIn() {
+        return ready && System.currentTimeMillis() - readyAt > 120_000L;
+    }
 
     /** Whether players may join yet (the MOTD shows a loading bar until then). */
     public boolean ready() {
@@ -539,27 +545,52 @@ public final class Lobby implements Listener {
                 + "\n\n<yellow>Server se právě spouští, připoj se prosím za chvilku.\n<gray>The server is starting, please join again in a moment."));
     }
 
-    /** "Done" in the console: the delayed builders get a few more seconds, the spawn chunks are loaded, then players may come. */
+    /**
+     * Everything a player on the spawn can see, loaded ahead of the queue and kept loaded. A chunk is only sent once its
+     * neighbours are loaded too, and right after the start the lobby's chunks wait behind those of all the other worlds:
+     * whoever joined then got next to nothing and stood in a black void.
+     */
+    private List<int[]> loadView() {
+        Location s = spawn();
+        World w = s.getWorld();
+        int cx = s.getBlockX() >> 4, cz = s.getBlockZ() >> 4, r = w.getViewDistance() + 1;
+        List<int[]> view = new ArrayList<>();
+        for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) view.add(new int[]{cx + dx, cz + dz});
+        view.sort(java.util.Comparator.comparingInt(c -> (c[0] - cx) * (c[0] - cx) + (c[1] - cz) * (c[1] - cz)));
+        for (int[] c : view) {
+            w.addPluginChunkTicket(c[0], c[1], plugin);
+            w.getChunkAtAsync(c[0], c[1], true, true);
+        }
+        return view;
+    }
+
+    /** "Done" in the console: the delayed builders get a few more seconds, the view from the spawn is loaded, then players may come. */
     @EventHandler
     public void onLoaded(org.bukkit.event.server.ServerLoadEvent e) {
         long loaded = System.currentTimeMillis();
         int[] calm = {0};
+        World lobby = world();
+        List<int[]> view = loadView();
+        long there = view.stream().filter(c -> lobby.isChunkLoaded(c[0], c[1])).count();
+        plugin.getLogger().info("Lobby view: " + there + "/" + view.size() + " chunks loaded at Done, waiting for the rest");
+        long[] viewReady = {-1};
         // after "Done" and 15 s for the delayed builders: wait for the Discord bot, then for the server to run smoothly
         // for 5 seconds in a row (the start is heavy: joining then meant minutes of "Loading terrain"). After 4 minutes
         // the doors open anyway, so a stuck bot never keeps everyone out.
         Bukkit.getScheduler().runTaskTimer(plugin, task -> {
-            Location s = spawn();
-            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) s.getWorld().getChunkAt((s.getBlockX() >> 4) + dx, (s.getBlockZ() >> 4) + dz);
             boolean bot = plugin.discord() == null || plugin.discord().settled();
             double mspt = Bukkit.getAverageTickTime();
-            calm[0] = bot && mspt < 45 ? calm[0] + 1 : 0;
             long waited = (System.currentTimeMillis() - loaded) / 1000;
+            if (viewReady[0] < 0 && view.stream().allMatch(c -> lobby.isChunkLoaded(c[0], c[1]))) viewReady[0] = waited;
+            calm[0] = bot && viewReady[0] >= 0 && mspt < 45 ? calm[0] + 1 : 0;
             if (calm[0] >= 5 || waited >= 240) {
                 task.cancel();
                 ready = true;
+                readyAt = System.currentTimeMillis();
                 plugin.getConfig().set("startup.last-ready-ms", java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime());
                 plugin.saveConfig();
                 plugin.getLogger().info("Ready: players can join now (" + waited + " s after Done, " + String.format("%.1f", mspt) + " ms/tick"
+                        + (viewReady[0] < 0 ? ", lobby view NOT loaded" : ", lobby view loaded by " + viewReady[0] + " s")
                         + (bot ? "" : ", Discord bot still starting") + ")");
             }
         }, 20L * 15, 20L);
@@ -597,6 +628,12 @@ public final class Lobby implements Listener {
                 onPackSettled(p);
             } else plugin.packRoom().send(p); // waits in the room until the pack is in
         }, 5L);
+        // standing in a void again? then the console says how much of the lobby reached them
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline() || !isLobby(p.getWorld())) return;
+            int sent = p.getSentChunks().size();
+            if (sent < 50) plugin.getLogger().warning(p.getName() + " has only " + sent + " chunks of the lobby 10 s after joining");
+        }, 20L * 10);
         // after the AuthMe login: the daily bonus and the coin event notice
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!p.isOnline()) return;
