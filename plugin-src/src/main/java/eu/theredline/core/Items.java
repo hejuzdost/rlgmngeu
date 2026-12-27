@@ -53,6 +53,7 @@ public final class Items {
         ICONS.put("vip_info", "lobby_vip");
         ICONS.put("boost_menu", "lobby_boost");
         ICONS.put("map_vote", "gl_vote");
+        ICONS.put("pg_vote", "gl_vote");
         ICONS.put("spy_role", "gl_spy");
         ICONS.put("inv_settings", "inv_settings");
         ICONS.put("inv_party", "inv_party");

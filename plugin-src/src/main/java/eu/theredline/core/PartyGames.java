@@ -153,6 +153,11 @@ public final class PartyGames implements Arena {
     Micro micro;
     private final PartyMicros extras;
     final PartyTricks tricks;
+    /** What those who wait want to play. */
+    final PartyVote vote = new PartyVote(this);
+    static final int VOTE_SLOT = 0;
+    /** The games of this round that got there by votes. */
+    private final List<Micro> voted = new ArrayList<>();
     /** What the last game played: something else comes first now. */
     private final Set<Micro> recent = new LinkedHashSet<>();
     /** Set by an admin: the next game plays exactly these. */
@@ -222,6 +227,7 @@ public final class PartyGames implements Arena {
     public boolean open() { return phase == Phase.IDLE || phase == Phase.COUNTDOWN; }
     @Override public int startsIn() { return phase == Phase.COUNTDOWN ? ticks / 20 : -1; }
     public int capacity() { return MAX; }
+    @Override public java.util.Collection<UUID> voters() { return queue; }
     public World world() { return world; }
     public boolean inQueue(Player p) { return queue.contains(p.getUniqueId()); }
     public boolean isPlaying(Player p) { return playing.contains(p.getUniqueId()) || late.contains(p.getUniqueId()); }
@@ -280,6 +286,7 @@ public final class PartyGames implements Arena {
 
     public void leaveQueue(Player p) {
         if (!queue.remove(p.getUniqueId())) return;
+        vote.forget(p.getUniqueId());
         queueBars.values().forEach(p::hideBossBar);
         updateQueueBar();
         Lang.msg(p, "pg.left");
@@ -852,8 +859,10 @@ public final class PartyGames implements Arena {
         updateQueueBar();
         startedWith = playing.size();
         plan.clear();
+        voted.clear();
         plan.addAll(forced.isEmpty() ? pick() : forced);
         forced.clear();
+        playing.forEach(vote::forget);
         roundIndex = 0;
         stadiumProps(true);
         for (Player p : online(playing)) {
@@ -864,11 +873,12 @@ public final class PartyGames implements Arena {
             p.showTitle(Title.title(Text.mm("<gradient:#ff5fd2:#ffd36a>" + PackIcons.title("PARTY GAMES")), Text.mm(Lang.t(p, "pg.howto", ROUNDS)),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(700))));
         }
+        for (Player p : online(playing)) if (!voted.isEmpty()) Lang.msg(p, "pg.vote.result", String.join("<gray>, <white>", voted.stream().map(m -> Lang.t(p, m.key())).toList()));
         intro();
     }
 
     /**
-     * The ten of this game: none that needs more players, no two alike, nothing from the last game while there is anything
+     * The ten of this game: first what the players voted for, then none that needs more players, no two alike, nothing from the last game while there is anything
      * else, and never more than two eliminations in a row (or those who are out early would mostly watch).
      */
     private List<Micro> pick() {
@@ -877,12 +887,16 @@ public final class PartyGames implements Arena {
         Collections.shuffle(all, rnd);
         all.sort(java.util.Comparator.comparing(recent::contains));
         List<Micro> ten = new ArrayList<>();
+        // what somebody asked for is played whatever it is like (when there are enough players for it)
+        for (Micro m : vote.wanted(playing, rnd)) if (ten.size() < ROUNDS && all.contains(m)) ten.add(m);
+        voted.addAll(ten);
         for (Micro m : all) {
-            if (ten.size() >= ROUNDS || Micro.ALIKE.stream().anyMatch(s -> s.contains(m) && ten.stream().anyMatch(s::contains))) continue;
+            if (ten.size() >= ROUNDS || ten.contains(m) || Micro.ALIKE.stream().anyMatch(s -> s.contains(m) && ten.stream().anyMatch(s::contains))) continue;
             if (!m.elimination || ten.stream().filter(o -> o.elimination).count() < ROUNDS / 2) ten.add(m);
         }
         recent.clear();
         recent.addAll(ten);
+        Collections.shuffle(ten, rnd);
         for (int tries = 0; tries < 100; tries++) {
             boolean fine = true;
             for (int i = 2; i < ten.size(); i++) fine &= !(ten.get(i).elimination && ten.get(i - 1).elimination && ten.get(i - 2).elimination);
@@ -1806,6 +1820,7 @@ public final class PartyGames implements Arena {
     public void onQuit(PlayerQuitEvent e) {
         UUID u = e.getPlayer().getUniqueId();
         queue.remove(u);
+        vote.forget(u);
         late.remove(u);
         if (playing.remove(u)) {
             in.remove(u);

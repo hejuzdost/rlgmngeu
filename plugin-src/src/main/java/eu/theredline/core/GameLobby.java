@@ -344,11 +344,7 @@ public final class GameLobby implements Listener {
             case "pl" -> { var g = plugin.pillars().of(p); if (g != null) g.modifierMenu(p); }
             case "spb" -> plugin.speedBuilders().first().styleMenu(p, false);
             case "bb" -> plugin.speedBuilders().first().styleMenu(p, true);
-            case "pg" -> {
-                List<String> names = new java.util.ArrayList<>();
-                for (PartyGames.Micro m : PartyGames.Micro.values()) names.add(Lang.t(p, m.key()));
-                Lang.msg(p, "wl.pg.list", names.size(), String.join("<gray>, <white>", names));
-            }
+            case "pg" -> { var g = plugin.partyGames().of(p); if (g != null) g.vote.menu(p); }
             case "vote" -> { Arena a = plugin.queuedArena(p); if (a != null) MapVote.menu(p, a); }
             case "stats", "top" -> {} // the cards above them say it all
             case "back" -> {

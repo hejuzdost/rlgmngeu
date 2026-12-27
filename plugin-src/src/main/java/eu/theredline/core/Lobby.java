@@ -412,6 +412,8 @@ public final class Lobby implements Listener {
                 inv.setItem(0, Items.tag(plugin.pillars().of(p).modifierItem(p), "pl_mod"));
                 inv.setItem(2, Items.tag(eu.theredline.core.pl.PlMenus.button(plugin, p), "pl_prog"));
             }
+            PartyGames party = plugin.partyGames().of(p);
+            if (party != null && party.inQueue(p)) inv.setItem(PartyGames.VOTE_SLOT, Items.tag(party.vote.item(p), "pg_vote"));
             Arena queued = plugin.queuedArena(p);
             if (queued != null && queued.mapNames().length > 1)
                 inv.setItem(1, Items.tag(PackIcons.model(Items.make(Material.FILLED_MAP, Lang.t(p, "item.vote.name"), Lang.lines(p, "item.vote.lore")), "gl_vote"), "map_vote"));
@@ -704,6 +706,7 @@ public final class Lobby implements Listener {
                     case "bb_style" -> plugin.speedBuilders().first().styleMenu(p, true);
                     case "pl_mod" -> { var g = plugin.pillars().of(p); if (g != null) g.modifierMenu(p); }
                     case "pl_prog" -> eu.theredline.core.pl.PlMenus.open(plugin, p);
+                    case "pg_vote" -> { var g = plugin.partyGames().of(p); if (g != null) g.vote.menu(p); }
                     case "map_vote" -> { Arena a = plugin.queuedArena(p); if (a != null) MapVote.menu(p, a); }
                     case "pk_cp" -> plugin.parkour().toCheckpoint(p);
                     case "pk_restart" -> plugin.parkour().restart(p);
