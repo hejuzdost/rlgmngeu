@@ -135,14 +135,16 @@ public final class ChatRiddle implements Listener {
         return Normalizer.normalize(s.trim().toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    /** Not what was typed into a prompt (Chat, registered before this, has taken it by now). */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onChat(AsyncChatEvent e) {
         String cs = answerCs, en = answerEn;
         if (cs == null) return;
         Player p = e.getPlayer();
         String said = plain(PlainTextComponentSerializer.plainText().serialize(e.message()));
         if (!said.equals(cs) && !said.equals(en)) return;
-        if (!counts(p)) return;
+        // a muted player's answer is like any other message of theirs: it goes nowhere
+        if (!counts(p) || plugin.punishments().mute(p.getUniqueId()) != null) return;
         // the answer doesn't give itself away in the chat
         e.setCancelled(true);
         Bukkit.getScheduler().runTask(plugin, () -> win(p, cs));

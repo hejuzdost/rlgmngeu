@@ -174,6 +174,7 @@ public final class RedlineCore extends JavaPlugin {
         bugs.load();
         vip = new Vip(this);
         votes = new CraftlistVotes(this);
+        loadEventBoost();
         boosts = new Boosts(this);
         boosts.start();
         discord = new DiscordBot(this);
@@ -639,6 +640,47 @@ public final class RedlineCore extends JavaPlugin {
     private double manualBoost = 1;
     private long manualBoostUntil;
 
+    /** The admin's event is kept here, so that it goes on after a restart (every night, and with every new version). */
+    private File eventBoostFile() {
+        return new File(getDataFolder(), "event-boost.yml");
+    }
+
+    private void loadEventBoost() {
+        if (!eventBoostFile().exists()) return;
+        var y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(eventBoostFile());
+        manualBoost = y.getDouble("times", 1);
+        manualBoostUntil = manualBoost > 1 ? y.getLong("until") : 0;
+    }
+
+    private void saveEventBoost() {
+        if (manualBoostUntil == 0) {
+            eventBoostFile().delete();
+            return;
+        }
+        var y = new org.bukkit.configuration.file.YamlConfiguration();
+        y.set("times", manualBoost);
+        y.set("until", manualBoostUntil);
+        try {
+            y.save(eventBoostFile());
+        } catch (java.io.IOException ex) {
+            getLogger().warning("Could not save event-boost.yml: " + ex.getMessage());
+        }
+    }
+
+    /** Every second (Boosts): the admin's event has run out. */
+    void eventBoostTick() {
+        if (manualBoostUntil == 0 || System.currentTimeMillis() < manualBoostUntil) return;
+        endEventBoost();
+    }
+
+    private void endEventBoost() {
+        manualBoostUntil = 0;
+        saveEventBoost();
+        // at the weekend the x2 goes on without it
+        double now = boost();
+        for (Player o : Bukkit.getOnlinePlayers()) Lang.msg(o, now > 1 ? "event.boost" : "event.boost.off", times(now));
+    }
+
     /** Server-wide multiplier for coins and XP: an admin's event boost (/admin), else x2 on Saturdays and Sundays. */
     public double boost() {
         if (System.currentTimeMillis() < manualBoostUntil) return manualBoost;
@@ -654,12 +696,12 @@ public final class RedlineCore extends JavaPlugin {
     /** Admin event: x{@code mult} coins and XP for everyone for {@code minutes} (0 = off), announced to all. */
     public void eventBoost(double mult, long minutes) {
         if (minutes <= 0 || mult <= 1) {
-            manualBoostUntil = 0;
-            for (Player o : Bukkit.getOnlinePlayers()) Lang.msg(o, "event.boost.off");
+            endEventBoost();
             return;
         }
         manualBoost = mult;
         manualBoostUntil = System.currentTimeMillis() + minutes * 60_000L;
+        saveEventBoost();
         for (Player o : Bukkit.getOnlinePlayers()) {
             Lang.msg(o, "event.boost.on", times(mult), minutes >= 60 ? (minutes / 60) + " h" : minutes + " min");
             Sfx.play(o, Sfx.ACHIEVEMENT, 0.7f, 1.2f);

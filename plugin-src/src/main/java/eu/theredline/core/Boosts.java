@@ -76,6 +76,7 @@ public final class Boosts {
 
     /** Every second: boosts freeze as an event starts and go on when it is over. */
     private void freezeTick() {
+        plugin.eventBoostTick();
         boolean event = event();
         long now = System.currentTimeMillis();
         for (Player p : Bukkit.getOnlinePlayers()) {
