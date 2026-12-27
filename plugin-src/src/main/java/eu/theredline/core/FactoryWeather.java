@@ -15,7 +15,8 @@ import java.time.Month;
  * Day, night and weather in Redline Factory. The day goes round (20 minutes); at night the neon, lamps and lit
  * windows shine (their textures have light_emission) and the night shift pays 25 % more - but raids are quicker
  * too. Weather changes by itself: mostly clear, sometimes rain (solar panels give nothing), now and then a
- * storm (lightning over the town, power cuts in the factories). In December it snows.
+ * storm (lightning over the town; every factory puts up its lightning rods or loses its power, FactoryEvents). In
+ * December rain is snow and a storm is a blizzard, in words and in what falls from the sky.
  */
 final class FactoryWeather {
     enum Sky { CLEAR, RAIN, STORM }
@@ -24,6 +25,8 @@ final class FactoryWeather {
     private Sky sky = Sky.CLEAR;
     private long until, nextBolt, nextCut;
     private Boolean wasNight;
+    /** This storm hasn't struck yet. */
+    private boolean firstCut;
 
     FactoryWeather(Tycoon ty) {
         this.ty = ty;
@@ -86,13 +89,14 @@ final class FactoryWeather {
                 }
             }
             if (now >= nextCut) {
-                nextCut = now + 45_000;
-                // the storm knocks out the power somewhere
-                for (Tycoon.Site s : ty.sites.values()) if (s.active && Math.random() < 0.2) ty.events.forceOutage(s);
+                nextCut = now + 75_000;
+                // the first time everybody, then now and then somebody
+                for (Tycoon.Site s : new java.util.ArrayList<>(ty.sites.values())) if (s.active && (firstCut || Math.random() < 0.3)) ty.events.rods(s);
+                firstCut = false;
             }
         }
         if (december()) for (Player p : ty.world.getPlayers())
-            p.spawnParticle(Particle.SNOWFLAKE, p.getLocation().add(0, 8, 0), 25, 12, 4, 12, 0.02);
+            p.spawnParticle(Particle.SNOWFLAKE, p.getLocation().add(0, 7, 0), sky == Sky.STORM ? 220 : sky == Sky.RAIN ? 110 : 25, 12, 5, 12, sky == Sky.STORM ? 0.12 : 0.02);
     }
 
     private void set(Sky next, long length) {
@@ -102,19 +106,20 @@ final class FactoryWeather {
         ty.world.setStorm(next != Sky.CLEAR && !december());
         ty.world.setThundering(next == Sky.STORM);
         ty.world.setWeatherDuration((int) (length / 50) + 200);
-        if (next == Sky.RAIN) title("rf.rain");
+        if (next == Sky.RAIN) title(december() ? "rf.snow" : "rf.rain");
         else if (next == Sky.STORM) {
-            title("rf.storm");
+            title(december() ? "rf.blizzard" : "rf.storm");
+            firstCut = true;
             nextBolt = System.currentTimeMillis() + 3000;
             nextCut = System.currentTimeMillis() + 20_000;
-        } else if (before != Sky.CLEAR) for (Player p : ty.world.getPlayers()) Lang.msg(p, "rf.clear");
+        } else if (before != Sky.CLEAR) for (Player p : ty.world.getPlayers()) Lang.msg(p, december() ? "rf.clear.snow" : "rf.clear");
     }
 
     /** The sidebar's line: night shift, rain, storm. */
     String line(Player p) {
-        if (storm()) return Lang.t(p, "rf.sb.storm");
+        if (storm()) return Lang.t(p, december() ? "rf.sb.blizzard" : "rf.sb.storm");
         if (night()) return Lang.t(p, "rf.sb.night");
-        if (raining()) return Lang.t(p, "rf.sb.rain");
+        if (raining()) return Lang.t(p, december() ? "rf.sb.snow" : "rf.sb.rain");
         return null;
     }
 }

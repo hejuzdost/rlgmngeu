@@ -44,6 +44,8 @@ final class FactoryMenus implements Listener {
      * coloured name tag on the left - the factory, progress, fighting, the town - and help and close at the bottom.
      */
     void tablet(Player p) {
+        // the leaderboards open from the lobby too, their way back must not
+        if (!ty.isTycoon(p.getWorld())) return;
         Tycoon.Profile o = ty.profile(p.getUniqueId());
         questsFor(o);
         Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 6, Lang.t(p, "rf.tab.title"));
@@ -81,7 +83,7 @@ final class FactoryMenus implements Listener {
         if (mine != null) {
             long now = System.currentTimeMillis();
             boolean ready = now >= mine.turboReady;
-            ItemStack turbo = icon("rf_ic_turbo", Lang.t(p, "rf.tab.turbo"), Lang.lines(p, "rf.tab.turbo.lore", Tycoon.TURBO_MS / 1000,
+            ItemStack turbo = icon("rf_ic_turbo", Lang.t(p, "rf.tab.turbo"), Lang.lines(p, "rf.tab.turbo.lore", ty.turboMs(o) / 1000,
                     ready ? Lang.t(p, "rf.tab.turbo.ready") : Text.mmss((int) ((mine.turboReady - now) / 1000))));
             m.set(17, ready ? Items.glow(turbo) : turbo, e -> {
                 p.closeInventory();
@@ -97,7 +99,8 @@ final class FactoryMenus implements Listener {
                 e -> { click(p); ty.story.menu(p); });
         m.set(22, icon("rf_ic_ach", Lang.t(p, "rf.tab.ach"), Lang.lines(p, "rf.tab.ach.lore", o.achievements.size(), ACH.size())), e -> { click(p); achievements(p); });
         m.set(23, icon("rf_ic_stats", Lang.t(p, "rf.tab.stats"), Lang.lines(p, "rf.tab.stats.lore", Tycoon.money(o.lifetime), Tycoon.money(ty.income(o)),
-                o.stat("products"), o.stat("golden"), o.stat("events"), o.likes, Tycoon.money(o.stat("stolen")))), e -> {});
+                o.stat("products"), o.stat("golden"), o.stat("events"), o.likes, Tycoon.money(o.stat("stolen")), o.stat("orders"), o.stat("deliveries"), o.stat("raidersBeaten"))), e -> {});
+        m.set(24, icon("rf_ic_coin", Lang.t(p, "rf.tab.orders"), Lang.lines(p, "rf.tab.orders.lore", ty.orders.state(p))), e -> { click(p); ty.orders.menu(p); });
         // fighting
         m.tag(27, MenuPaint.RED, "BOJ", "FIGHT").wells(MenuPaint.RED, 29, 7);
         m.set(29, icon("rf_ic_armory", Lang.t(p, "rf.tab.armory"), Lang.lines(p, "rf.tab.armory.lore")), e -> { click(p); ty.combat.armory(p); });
@@ -114,6 +117,7 @@ final class FactoryMenus implements Listener {
         if (mine != null) m.set(40, icon("rf_ic_home", Lang.t(p, "rf.tab.home"), Lang.lines(p, "rf.tab.home.lore")), e -> travel(p, ty.gate(mine)));
         int here = Math.min(Tycoon.districtOf(p.getLocation()), ty.districts.size() - 1);
         m.set(41, icon("rf_ic_plaza", Lang.t(p, "rf.tab.plaza"), Lang.lines(p, "rf.tab.plaza.lore")), e -> travel(p, ty.spawn(here)));
+        m.set(42, Items.make(Material.CHEST, Lang.t(p, "rf.tab.del"), Lang.lines(p, "rf.tab.del.lore", o.stat("deliveries"))), e -> { click(p); ty.deliveries.menu(p); });
         // help, close
         m.close(p).button(48, 6, MenuPaint.BLUE, icon("rf_ic_help", Lang.t(p, "rf.tab.help"), Lang.lines(p, "rf.tab.help.lore")), null);
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
@@ -136,7 +140,7 @@ final class FactoryMenus implements Listener {
     static final int RESEARCH_MAX = 5;
 
     static long researchPrice(Tycoon.Profile o, String id, double base) {
-        return Tycoon.price(base + o.level(id) * 1.55);
+        return Tycoon.researchPrice(o, base + o.level(id) * 1.55);
     }
 
     void research(Player p) {
@@ -159,7 +163,7 @@ final class FactoryMenus implements Listener {
                 if (max) return;
                 if (o.cash < price) {
                     Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
-                    Lang.msg(p, "rf.needcash", Tycoon.money(price - o.cash));
+                    Lang.msg(p, "rf.needcash", Tycoon.moneyUp(price - o.cash));
                     return;
                 }
                 o.cash -= price;
@@ -178,24 +182,25 @@ final class FactoryMenus implements Listener {
 
     // ---------------------------------------------------------------- rebirth perks
 
-    /** id (its icon is rf_ic_p_&lt;id&gt;), max level, tokens per level. */
+    /** id (its icon is rf_ic_p_&lt;id&gt;), max level (0 = none), tokens per level (the endless one: {@link Tycoon#legacyCost}). */
     private static final Object[][] PERKS = {
-            {"investor", 10, 1}, {"head_start", 3, 1}, {"golden", 3, 1}, {"overclock", 3, 2}, {"lucky", 2, 1}, {"auto_truck", 1, 2}};
+            {"investor", 10, 1}, {"head_start", 3, 1}, {"golden", 3, 1}, {"overclock", 3, 2}, {"lucky", 2, 1}, {"auto_truck", 1, 2}, {"legacy", 0, 0}};
 
     void perks(Player p) {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
         Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.perks.title", o.tokens));
         for (int i = 0; i < PERKS.length; i++) {
             String id = (String) PERKS[i][0];
-            int max = (int) PERKS[i][1], cost = (int) PERKS[i][2], lvl = o.perk(id);
+            boolean endless = id.equals("legacy");
+            int max = endless ? Integer.MAX_VALUE : (int) PERKS[i][1], cost = endless ? Tycoon.legacyCost(o) : (int) PERKS[i][2], lvl = o.perk(id);
             List<String> lore = new ArrayList<>(Lang.lines(p, "rf.pk." + id + ".lore"));
             lore.add("");
-            lore.add(Lang.t(p, "rf.research.level", "■".repeat(lvl) + "<dark_gray>" + "■".repeat(max - lvl)));
+            lore.add(Lang.t(p, "rf.research.level", endless ? lvl : "■".repeat(lvl) + "<dark_gray>" + "■".repeat(max - lvl)));
             lore.add(lvl >= max ? Lang.t(p, "rf.research.max") : Lang.t(p, "rf.perks.cost", (o.tokens >= cost ? "<green>" : "<red>") + cost));
-            ItemStack it = icon("rf_ic_p_" + id, Lang.t(p, "rf.pk." + id), lore);
+            ItemStack it = icon(endless ? "rf_ic_rebirth" : "rf_ic_p_" + id, Lang.t(p, "rf.pk." + id), lore);
             if (lvl > 0) Items.glow(it);
-            m.set(10 + i + (i >= 3 ? 1 : 0), it, e -> {
-                if (lvl >= max) return;
+            m.set(10 + i, it, e -> {
+                if (lvl >= max || o.perk(id) != lvl) return;
                 if (o.tokens < cost) {
                     Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
                     Lang.msg(p, "rf.perks.need");
@@ -214,35 +219,157 @@ final class FactoryMenus implements Listener {
         p.openInventory(m.getInventory());
     }
 
+    // ---------------------------------------------------------------- the rebirth
+
+    /** The purple pad: what a rebirth takes, what stays and what it gives; only Shift + click does it. */
+    void rebirth(Player p, Tycoon.Site s) {
+        Tycoon.Profile o = s.owner;
+        if (!o.id.equals(p.getUniqueId()) || !s.active) return;
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 4, Lang.t(p, "rf.reb.title", o.rebirths + 1));
+        long price = Tycoon.rebirthPrice(o);
+        double lost = o.cash + o.vault + o.carried + o.stat("term") + ty.logistics.onTheWay(o.id) + ty.logistics.lying(o.id) + s.airlift;
+        int next = o.rebirths + 1;
+        String opens = next == 3 ? "hq" : next == 5 ? "rocket" : next == 10 ? "ailab" : null;
+        List<String> gain = new ArrayList<>(Lang.lines(p, "rf.reb.gain.lore", percent(o.rebirths), percent(next), Tycoon.tokensFor(o), Tycoon.rebirthCoins(o)));
+        if (opens != null) gain.add(Lang.t(p, "rf.reb.opens", Lang.t(p, "rf.i." + opens)));
+        if (Tycoon.fullRebirthsLeft(o) == 0) gain.addAll(Lang.lines(p, "rf.reb.fewer"));
+        m.set(10, icon("rf_ic_wanted", Lang.t(p, "rf.reb.lose"), Lang.lines(p, "rf.reb.lose.lore", Tycoon.money(lost))), e -> {});
+        m.set(13, icon("rf_ic_lock", Lang.t(p, "rf.reb.keep"), Lang.lines(p, "rf.reb.keep.lore", o.tokens)), e -> {});
+        m.set(16, icon("rf_ic_rebirth", Lang.t(p, "rf.reb.gain"), gain), e -> {});
+        boolean can = o.cash >= price;
+        m.label(22, "REBIRTH|~SHIFT + KLIK", "REBIRTH|~SHIFT + CLICK");
+        m.set(22, Items.make(can ? Material.LIME_DYE : Material.GRAY_DYE, Lang.t(p, "rf.reb.do"), Lang.lines(p, can ? "rf.reb.do.lore" : "rf.reb.do.poor", Tycoon.money(price), Tycoon.moneyUp(Math.max(0, price - o.cash)))), e -> {
+            if (!e.isShiftClick()) {
+                Lang.msg(p, "rf.reb.shift");
+                return;
+            }
+            // the menu may have been open for a while: everything is looked at again
+            if (ty.sites.get(p.getUniqueId()) != s || !s.active || !ty.everything(o)) {
+                p.closeInventory();
+                return;
+            }
+            if (ty.combat.fighting(p) || ty.raiders.active(s)) {
+                Lang.msg(p, "rf.reb.fight");
+                Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
+                return;
+            }
+            int before = o.rebirths;
+            p.closeInventory();
+            ty.rebirth(p, s);
+            if (o.rebirths > before) reborn(o);
+        });
+        m.set(27, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
+        m.fill(Material.GRAY_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+        Sfx.play(p, Sfx.OPEN, 0.6f, 0.8f);
+    }
+
+    private static int percent(int rebirths) {
+        return (int) Math.round((1 + 0.5 * rebirths) * 100);
+    }
+
+    /** After a rebirth: the bank's term deposit went with the run, the open quests get goals the new factory can reach. */
+    void reborn(Tycoon.Profile o) {
+        ty.logistics.closeTerm(o);
+        List<Tycoon.Quest> done = new ArrayList<>(o.quests.stream().filter(q -> q.done).toList());
+        o.quests.clear();
+        o.quests.addAll(done);
+        fillQuests(o);
+    }
+
     // ---------------------------------------------------------------- daily quests
 
-    private static final List<String> QUESTS = List.of("collect", "produce", "buy", "events", "golden", "like", "visit", "research");
+    /** Quests that follow a number in the statistics: looked at every second (see {@link #watch}). */
+    private static final List<String> COUNTED = List.of("orders", "raidersBeaten", "convoys", "deliveries", "overdrives", "repairs");
+    private static final List<String> QUESTS = List.of("collect", "produce", "buy", "events", "golden", "research", "orders", "raidersBeaten", "convoys", "deliveries", "overdrives", "repairs");
 
     /** Today's three quests (new ones every day; the goals depend on how big the factory is). */
     void questsFor(Tycoon.Profile o) {
         String today = LocalDate.now().toString();
-        if (today.equals(o.questDay) && !o.quests.isEmpty()) return;
+        // (quests of an older version that don't exist any more: new ones)
+        if (today.equals(o.questDay) && !o.quests.isEmpty() && o.quests.stream().allMatch(q -> QUESTS.contains(q.id))) return;
         o.questDay = today;
         o.quests.clear();
+        fillQuests(o);
+    }
+
+    /** Can this quest be done today, by this factory, without anybody else on the server? */
+    private boolean possible(Tycoon.Profile o, String id) {
+        double reach = o.cash + Math.max(1, ty.income(o)) * 1800;
+        return switch (id) {
+            case "buy" -> {
+                // three things that are open one after another and can be paid within half an hour
+                double sum = 0;
+                java.util.Set<String> have = new java.util.HashSet<>(o.bought);
+                int n = 0;
+                for (; n < 3; n++) {
+                    Tycoon.Item best = null;
+                    for (Tycoon.Item it : ty.items.values())
+                        if (!have.contains(it.id()) && it.rebirths() <= o.rebirths && have.containsAll(List.of(it.needs())) && (best == null || it.price(o) < best.price(o))) best = it;
+                    if (best == null) break;
+                    have.add(best.id());
+                    sum += best.price(o);
+                }
+                yield n == 3 && (o.bought.size() < 6 || sum <= reach);
+            }
+            case "events" -> o.bought.contains("d1");
+            case "golden" -> Tycoon.goldenChance(o) > 0;
+            case "research" -> {
+                if (!o.bought.contains("office")) yield false;
+                List<Long> open = new ArrayList<>();
+                for (Object[] r : RESEARCH) if (o.level((String) r[0]) < RESEARCH_MAX) open.add(researchPrice(o, (String) r[0], (double) r[1]));
+                open.sort(null);
+                yield open.size() >= 2 && open.get(0) + open.get(1) <= reach;
+            }
+            case "orders" -> o.bought.contains("d2");
+            case "raidersBeaten" -> o.bought.contains("hall_walls") && o.protect <= 0;
+            case "convoys" -> o.protect <= 0 && o.gear.stream().map(FactoryCombat::gear).anyMatch(g -> g != null && (g.slot().equals("gun") || g.slot().equals("sword")));
+            case "overdrives" -> o.bought.contains("d1");
+            case "repairs" -> o.bought.contains("d2");
+            default -> true;
+        };
+    }
+
+    private void fillQuests(Tycoon.Profile o) {
         List<String> pool = new ArrayList<>(QUESTS);
-        if (!o.bought.contains("office")) pool.remove("research");
-        List<String> pick = Tycoon.shuffled(pool, o.id.getMostSignificantBits() ^ today.hashCode());
+        pool.removeIf(id -> !possible(o, id) || o.quests.stream().anyMatch(q -> q.id.equals(id)));
+        List<String> pick = Tycoon.shuffled(pool, o.id.getMostSignificantBits() ^ o.questDay.hashCode() ^ o.rebirths * 31L);
         double inc = Math.max(1, ty.income(o));
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < pick.size() && o.quests.size() < 3; i++) {
             String id = pick.get(i);
             double goal = switch (id) {
                 case "collect" -> Tycoon.nice(Math.max(1000, inc * 900));
                 case "produce" -> 300 + 100 * Math.min(o.rebirths, 5);
-                case "buy" -> 3;
-                case "events" -> 2;
+                case "buy", "overdrives" -> 3;
                 case "golden" -> 30;
-                case "like" -> 2;
-                case "visit" -> 3;
+                case "orders", "raidersBeaten", "convoys" -> 1;
                 default -> 2;
             };
             o.quests.add(new Tycoon.Quest(id, goal));
         }
         ty.dirty();
+    }
+
+    private final Map<java.util.UUID, long[]> counted = new HashMap<>();
+
+    /** Every second: the numbers some quests follow, a new day, achievements for what the other parts count. */
+    private void watch() {
+        counted.keySet().removeIf(u -> {
+            Player p = Bukkit.getPlayer(u);
+            return p == null || !ty.isTycoon(p.getWorld());
+        });
+        for (Player p : ty.world.getPlayers()) {
+            Tycoon.Profile o = ty.profiles.get(p.getUniqueId());
+            if (o == null) continue;
+            // midnight: the new day's quests without opening the tablet
+            questsFor(o);
+            long[] now = new long[COUNTED.size()];
+            for (int i = 0; i < now.length; i++) now[i] = o.stat(COUNTED.get(i));
+            long[] before = counted.put(p.getUniqueId(), now);
+            if (before == null || java.util.Arrays.equals(before, now)) continue;
+            for (int i = 0; i < now.length; i++) if (now[i] > before[i]) progress(o, COUNTED.get(i), now[i] - before[i]);
+            checkAchievements(p, o);
+        }
     }
 
     void progress(Tycoon.Profile o, String id, double amount) {
@@ -300,7 +427,9 @@ final class FactoryMenus implements Listener {
             new Ach("likes10", 75, Material.POPPY), new Ach("thief", 25, Material.IRON_SWORD),
             new Ach("products50k", 150, Material.CHEST), new Ach("golden500", 150, Material.GOLD_INGOT), new Ach("turbo25", 75, Material.REDSTONE_TORCH),
             new Ach("rocket5", 200, Material.FIREWORK_ROCKET), new Ach("hunter5", 100, Material.CROSSBOW), new Ach("streak7", 150, Material.CLOCK),
-            new Ach("week", 250, Material.GOLDEN_HELMET), new Ach("story", 500, Material.ENCHANTED_BOOK), new Ach("rebirth25", 1500, Material.END_CRYSTAL));
+            new Ach("week", 250, Material.GOLDEN_HELMET), new Ach("story", 500, Material.ENCHANTED_BOOK), new Ach("rebirth25", 1500, Material.END_CRYSTAL),
+            new Ach("orders10", 100, Material.WRITABLE_BOOK), new Ach("deliveries10", 100, Material.BUNDLE), new Ach("raiders5", 150, Material.SHIELD),
+            new Ach("convoy3", 150, Material.MINECART), new Ach("overdrive25", 75, Material.LEVER));
 
     void checkAchievements(Player p, Tycoon.Profile o) {
         if (o.bought.contains("d1")) achievement(p, o, "first");
@@ -325,6 +454,11 @@ final class FactoryMenus implements Listener {
         if (o.stat("turbos") >= 25) achievement(p, o, "turbo25");
         if (o.stat("rockets") >= 5) achievement(p, o, "rocket5");
         if (o.stat("hunted") >= 5) achievement(p, o, "hunter5");
+        if (o.stat("orders") >= 10) achievement(p, o, "orders10");
+        if (o.stat("deliveries") >= 10) achievement(p, o, "deliveries10");
+        if (o.stat("raidersBeaten") >= 5) achievement(p, o, "raiders5");
+        if (o.stat("convoys") >= 3) achievement(p, o, "convoy3");
+        if (o.stat("overdrives") >= 25) achievement(p, o, "overdrive25");
         if (o.stat("weekWins") >= 1) achievement(p, o, "week");
         if (o.story > FactoryStory.CHAPTERS.size()) achievement(p, o, "story");
     }
@@ -350,7 +484,7 @@ final class FactoryMenus implements Listener {
             ItemStack it = Items.make(got ? a.icon() : Material.GRAY_DYE, (got ? "<green>✔ " : "<gray>") + Lang.t(p, "rf.a." + a.id()),
                     List.of("<gray>" + Lang.t(p, "rf.a." + a.id() + ".lore"), "", Lang.t(p, "rf.ach.coins", a.coins())));
             if (got) Items.glow(it);
-            m.set(10 + i % 7 + i / 7 * 9, it, e -> {});
+            m.set(i, it, e -> {});
         }
         m.set(49, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> { click(p); tablet(p); });
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
@@ -360,6 +494,7 @@ final class FactoryMenus implements Listener {
     // ---------------------------------------------------------------- visiting
 
     void visit(Player p) {
+        if (!ty.isTycoon(p.getWorld())) return;
         Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 5, Lang.t(p, "rf.visit.menu"));
         int n = 0;
         for (Tycoon.Site s : ty.sites.values()) {
@@ -393,14 +528,18 @@ final class FactoryMenus implements Listener {
 
     void top(Player p) {
         Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.top.title"));
+        boolean inside = ty.isTycoon(p.getWorld());
+        // from the lobby: somebody who never played gets no empty profile for looking
+        Tycoon.Profile me = ty.profiles.get(p.getUniqueId());
         List<String> weekly = new ArrayList<>(board(p, byWeek(), o -> ty.madeThisWeek(o) + " ⚙"));
         weekly.add("");
-        weekly.addAll(Lang.lines(p, "rf.top.week.lore", Tycoon.WEEK_PRIZES[0], Tycoon.WEEK_PRIZES[1], Tycoon.WEEK_PRIZES[2], ty.madeThisWeek(ty.profile(p.getUniqueId()))));
+        weekly.addAll(Lang.lines(p, "rf.top.week.lore", Tycoon.WEEK_PRIZES[0], Tycoon.WEEK_PRIZES[1], Tycoon.WEEK_PRIZES[2], me == null ? 0 : ty.madeThisWeek(me)));
         m.set(10, Items.glow(icon("rf_ic_top", Lang.t(p, "rf.top.week"), weekly)), e -> {});
         m.set(12, icon("rf_ic_rebirth", Lang.t(p, "rf.top.rebirths"), board(p, BY_REBIRTHS, o -> o.rebirths + " ⟳")), e -> {});
         m.set(14, icon("rf_ic_cash", Lang.t(p, "rf.top.lifetime"), board(p, BY_LIFETIME, o -> Tycoon.money(o.lifetime))), e -> {});
         m.set(16, icon("rf_ic_heart", Lang.t(p, "rf.top.likes"), board(p, BY_LIKES, o -> o.likes + " ❤")), e -> {});
-        m.set(22, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> { click(p); tablet(p); });
+        if (inside) m.set(22, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> { click(p); tablet(p); });
+        else m.set(22, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
@@ -422,6 +561,7 @@ final class FactoryMenus implements Listener {
 
     void start() {
         Bukkit.getScheduler().runTaskTimer(ty.plugin, this::refresh, 1200L, 1200L);
+        Bukkit.getScheduler().runTaskTimer(ty.plugin, this::watch, 20L, 20L);
     }
 
     private void refresh() {

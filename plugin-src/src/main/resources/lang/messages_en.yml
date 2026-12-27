@@ -2448,7 +2448,7 @@ rf.factory.of: "factory"
 
 rf.item.tablet: "<red><bold>Director's Tablet</bold> <gray>(right click)"
 
-rf.item.tablet.lore: "<gray>Quests, achievements, research,\n<gray>perks, visits and leaderboards"
+rf.item.tablet.lore: "<gray>Orders, quests, research, the truck,\n<gray>deliveries, gang, story and leaderboards"
 
 rf.item.leave: "<red>Back to the lobby <gray>(right click)"
 
@@ -2456,7 +2456,7 @@ rf.welcome.new: "<gray>Your own factory awaits!"
 
 rf.welcome: "<gray>Welcome back, director!"
 
-rf.intro: "<red><bold>Redline Factory!</bold> <gray>Step on the <green>green pad</green> to buy your first machine. Products ride the belt into the collector, the money piles up in the <gold>vault</gold>, take it on the <gold>gold pad</gold>. Buy more machines, buildings and upgrades. The <white>tablet</white> in your hand: quests, research, visits."
+rf.intro: "<red><bold>Redline Factory!</bold> <gray>Step on the <green>green pad</green> to buy your first machine. Products ride the belt into the collector, the money piles up in the <gold>vault</gold>, take it on the <gold>gold pad</gold> and deposit it in the cash machine by the gate. Hit a machine to overdrive it. The <white>tablet</white> in your hand: orders, quests, research, city deliveries."
 
 rf.back: "<gray>Welcome back! You have <green>{0}</green>, rebirths: <light_purple>{1}</light_purple>."
 
@@ -2489,11 +2489,8 @@ rf.visit.title: "<gold>{0}</gold><gray>'s factory <dark_gray>(⟳ {1})"
 
 rf.visit.owner: "<gray>{0} came to look at your factory."
 
-rf.collected: "<gold>+{0} <gray>from the vault <dark_gray>(you have <green>{1}</green><dark_gray>)"
 
-rf.rob.zapped: "<red>{0}'s vault security zapped you back to the plaza!"
 
-rf.rob.stopped: "<green>🛡 Security stopped {0}, who tried to rob your vault!"
 
 rf.rob.cooldown: "<gray>You can't steal right now, after a raid there is a <white>10 min</white> pause (for the thief and the victim)."
 
@@ -2550,7 +2547,6 @@ rf.sb.ev.outage: "<red>⚡ POWER CUT"
 
 rf.sb.ev.jam: "<yellow>⚠ JAMMED BELT"
 
-rf.sb.ev.rush: "<aqua>📦 Order: {0}/{1}"
 
 rf.pad.dropper: "Makes: <white>{0}</white> <dark_gray>(<green>{1}</green><dark_gray>)"
 
@@ -2670,43 +2666,37 @@ rf.ev.done.title: "<green><bold>✔ DONE!"
 
 rf.ev.outage.title: "<red><bold>⚡ POWER CUT!"
 
-rf.ev.outage.sub: "<gray>The machines stopped, go to the generator by the back wall of the hall"
+rf.ev.outage.sub: "<gray>The machines stopped. Switch on {0} fuse boxes in the hall"
 
 
-rf.ev.outage.chat: "<red>⚡ Power cut! <gray>The machines stopped. Go to the generator by the back wall of the hall and hit it with the left button."
+rf.ev.outage.chat: "<red>⚡ Power cut! <gray><white>{0} fuse boxes</white> are sparking in the hall, click them on. Then start the generator by the back wall: repeat the order its buttons flashed in."
 
 
 
-rf.ev.outage.label: "<red><bold>⚡ FIX THE GENERATOR</bold>\n<white>left click: {0}/{1}"
+rf.ev.outage.label: "<red><bold>⚡ GENERATOR</bold>\n<white>fuse boxes on: {0}/{1}"
 
 
 rf.ev.outage.done: "<gray>The power is back! Reward <green>{0}"
 
 rf.ev.jam.title: "<yellow><bold>⚠ JAMMED BELT!"
 
-rf.ev.jam.sub: "<gray>Products pile up, clear it"
+rf.ev.jam.sub: "<gray>Pull out the stuck pieces before the pressure blows"
 
-rf.ev.jam.chat: "<yellow>⚠ The belt is jammed! <gray>Find the smoking spot and hit it three times with the left button."
+rf.ev.jam.chat: "<yellow>⚠ The belt is jammed and the pressure is rising! <gray>Find the smoking spot and pull the pieces out. Always click the one that <green>glows green</green>."
 
 
-rf.ev.jam.label: "<yellow><bold>⚠ JAMMED</bold>\n<white>left click: {0}/{1}"
+rf.ev.jam.label: "<yellow><bold>⚠ JAMMED</bold>\n<white>click the green piece: {0}/{1}"
 
 
 rf.ev.jam.done: "<gray>The belt runs again! Reward <green>{0}"
 
-rf.ev.jam.auto: "<gray>The technicians cleared the belt for you (no reward)."
+rf.ev.jam.auto: "<gray>The pressure blew the rest out. The belt runs again, but no reward."
 
-rf.ev.rush.title: "<aqua><bold>📦 RUSH ORDER!"
 
-rf.ev.rush.sub: "<gray>Deliver {0}× {1} in 90 s"
 
-rf.ev.rush.chat: "<aqua>📦 Rush order! <gray>Deliver <white>{0}× {1}</white> to the collector within 90 seconds, the reward is three times their value."
 
-rf.ev.rush.bar: "<aqua>📦 Order: <white>{0}/{1}</white> <gray>× {2} <dark_gray>|</dark_gray> <white>{3} s"
 
-rf.ev.rush.done: "<gray>Order delivered! Reward <green>{0}"
 
-rf.ev.rush.failed: "<red>The order wasn't delivered in time."
 
 rf.ev.golden.title: "<gold><bold>✦ GOLDEN RUSH ✦"
 
@@ -2716,21 +2706,18 @@ rf.ev.golden.bar: "<gold><bold>✦ GOLDEN RUSH</bold><gray>: products ×3 <dark_
 
 rf.ev.meteor.title: "<red><bold>☄ METEOR!"
 
-rf.ev.meteor.sub: "<gray>It's falling on the plaza, go and mine it!"
+rf.ev.meteor.sub: "<gray>It is falling on the plaza, go and break it!"
 
-rf.ev.meteor.chat: "<red>☄ A meteor is falling on the plaza! <gray>Hit it with the left button for 2 minutes of income, the first one gets double."
-
-
-rf.ev.meteor.label: "<red><bold>☄ METEOR</bold><gray>: left click!"
+rf.ev.meteor.chat: "<red>☄ A meteor is falling on the plaza! <gray>Break it together: hit the <gold>hot spot</gold>, it moves after every hit. Then collect the shards."
 
 
-rf.ev.meteor.already: "<gray>You already got your share of this meteor."
+rf.ev.meteor.label: "<red><bold>☄ METEOR</bold><gray>: hit the hot spot"
 
-rf.ev.meteor.first: "<gold><bold>FIRST!</bold> <gray>You mined the meteor for <green>{0}"
 
-rf.ev.meteor.got: "<gray>You mined the meteor for <green>{0}"
 
-rf.ev.meteor.firstother: "<gray>{0} mined the meteor first!"
+
+rf.ev.meteor.got: "<gold>☄ The meteor is in pieces!</gold> <gray>Your share: <green>{0}</green>. Collect the shards around it!"
+
 
 rf.tab.title: "Director's Tablet"
 
@@ -2756,19 +2743,19 @@ rf.tab.perks.lore: "<gray>Permanent bonuses that stay.\n<gray>Tokens: <light_pur
 
 rf.tab.visit: "<green><bold>Visit factories"
 
-rf.tab.visit.lore: "<gray>Look at the others' factories,\n<gray>like them (the heart over the gate).\n\n<yellow>Click"
+rf.tab.visit.lore: "<gray>Look at the others' factories and\n<gray>like them (the heart next to the gate).\n\n<yellow>Click"
 
 rf.tab.top: "<gold><bold>Leaderboards"
 
-rf.tab.top.lore: "<gray>Most rebirths, most money\n<gray>earned and most likes.\n\n<yellow>Click"
+rf.tab.top.lore: "<gray>Factory of the week (for coins), rebirths,\n<gray>money earned and likes.\n\n<yellow>Click"
 
 rf.tab.stats: "<white><bold>Statistics"
 
-rf.tab.stats.lore: "<gray>Earned in total: <green>{0}\n<gray>Income: <green>{1}/s\n<gray>Made: <white>{2}\n<gray>Golden products: <gold>{3}\n<gray>Events: <aqua>{4}\n<gray>Likes: <red>{5}\n<gray>Stolen: <red>{6}"
+rf.tab.stats.lore: "<gray>Earned in total: <green>{0}\n<gray>Income: <green>{1}/s\n<gray>Made: <white>{2}\n<gray>Golden products: <gold>{3}\n<gray>Events: <aqua>{4}\n<gray>Likes: <red>{5}\n<gray>Stolen: <red>{6}\n<gray>Orders: <white>{7}\n<gray>Crates delivered: <white>{8}\n<gray>Rust Gang raids beaten: <white>{9}"
 
 rf.tab.help: "<white><bold>How to play"
 
-rf.tab.help.lore: "<gray>Green pad = buy (just stand on it).\n<gray>Gold = vault into your backpack → 🏧 cash machine\n<gray>by the gate (10 % fee) or the 🏦 plaza bank (free).\n<gray>Turbo at the head of the belt = 30 s of double output.\n<gray>Purple = rebirth, once you have everything.\n<gray>PvP everywhere (15 min protection at first).\n<gray>Someone else's gold pad = raid the vault!\n<gray>Whoever dies drops their backpack of money.\n<gray>Double jump in the factories, cars only in town."
+rf.tab.help.lore: "<gray>Green pad = buy (just stand on it).\n<gray>Gold = vault into your backpack → 🏧 cash machine\n<gray>by the gate (10 % fee) or the 🏦 plaza bank (free).\n<gray>Machines: left click overdrives, right click upgrades.\n<gray>The turbo at the head of the belt speeds up everything.\n<gray>Orders: carry crates from the collector to the van.\n<gray>Deliveries: take a crate from the town hall to a shop.\n<gray>The Rust Gang raids vaults, defend yours!\n<gray>Purple pad = rebirth, once you have everything.\n<gray>PvP everywhere, you are protected for the first 15 min.\n<gray>Whoever dies drops their backpack of money.\n<gray>Double jump in the factories, cars only in town."
 
 
 
@@ -2796,7 +2783,7 @@ rf.r.crit.lore: "<gray>+<green>3 %</green> chance per level\n<gray>for a golden 
 
 rf.r.offline: "<blue><bold>Night Shift"
 
-rf.r.offline.lore: "<gray>While you're offline the factory earns\n<green>10 %</green> <gray>more and longer (+2 h) per level.\n<dark_gray>At most 30 min of full income, +12 min per level."
+rf.r.offline.lore: "<gray>While you're offline the factory earns\n<green>10 %</green> <gray>more and longer (+2 h) per level.\n<dark_gray>At most 30 min of full income, +12 min per level\n<dark_gray>and +30 min with a warehouse."
 
 
 rf.r.luck: "<light_purple><bold>Luck"
@@ -2807,7 +2794,7 @@ rf.r.robots: "<white><bold>Smarter Robots"
 
 rf.r.robots.lore: "<gray>Each robot speeds production up\n<gray>by another <green>2 %</green> per level."
 
-rf.perks.title: "Rebirth perks: tokens: {0}"
+rf.perks.title: "Rebirth perks (tokens: {0})"
 
 rf.perks.cost: "<gray>Price: {0} <gray>token(s)"
 
@@ -2821,7 +2808,7 @@ rf.pk.investor.lore: "<gray>Income <green>+10 %</green> per level, for ever."
 
 rf.pk.head_start: "<green><bold>Head Start"
 
-rf.pk.head_start.lore: "<gray>After a rebirth you start with cash\n<gray>($5K / $20K / $45K)."
+rf.pk.head_start.lore: "<gray>After a rebirth you start with cash\n<gray>($5K / $20K / $45K, more with every rebirth)."
 
 rf.pk.golden: "<yellow><bold>Golden Vein"
 
@@ -2849,7 +2836,7 @@ rf.quest.reward: "<gray>Reward: <green>cash</green> + <gold>20 coins"
 
 rf.quest.done: "<yellow>✔ Quest done: <white>{0}</white><gray>: reward <green>{1}</green> <gray>+ 20 coins"
 
-rf.q.collect: "Take {0} from your vault"
+rf.q.collect: "Bank {0}"
 
 rf.q.produce: "Make {0} products"
 
@@ -2859,9 +2846,7 @@ rf.q.events: "Complete {0} events"
 
 rf.q.golden: "Make {0} golden products"
 
-rf.q.like: "Like {0} factories"
 
-rf.q.visit: "Visit {0} factories"
 
 rf.q.research: "Research {0} upgrades"
 
@@ -2955,7 +2940,7 @@ rf.top.lifetime: "Most earned"
 
 rf.top.likes: "Most likes"
 
-rf.info: "<red><bold>HOW TO PLAY</bold>\n<green>■</green> <white>green pad</white> <gray>= buy\n<gold>■</gold> <white>gold</white> <gray>= take the vault, deposit money\n<light_purple>■</light_purple> <white>purple</white> <gray>= rebirth\n<aqua>■</aqua> <white>turquoise</white> <gray>= research\n<red>❤</red> <gray>over the gate = like\n<gray>Watch out for thieves!"
+rf.info: "<red><bold>HOW TO PLAY</bold>\n<green>■</green> <white>green pad</white> <gray>= buy\n<gold>■</gold> <white>gold</white> <gray>= take the vault, deposit money\n<light_purple>■</light_purple> <white>purple</white> <gray>= rebirth\n<aqua>■</aqua> <white>turquoise</white> <gray>= research\n<gray>Machines: <white>left</white> click overdrives, <white>right</white> click upgrades\n<gold>📦</gold> <gray>work: orders in the factory, deliveries at the town hall\n<red>❤</red> <gray>next to the gate = like\n<gray>Watch out for thieves and the Rust Gang!"
 
 rf.tut.npc: "<aqua><bold>🤖 TUTORIAL</bold><gray>: click me"
 
@@ -3078,24 +3063,23 @@ rf.arm.bought: "<green>✔ Bought: <white>{0}</white>"
 
 rf.tab.armory: "<red><bold>Armoury"
 
-rf.tab.armory.lore: "<gray>Swords, pistol, rifle, laser, armour and cars.\n<gray>They stay yours until your next rebirth.\n\n<yellow>Click"
+rf.tab.armory.lore: "<gray>Swords, six guns, armour and cars.\n<gray>They stay yours until your next rebirth.\n\n<yellow>Click"
 
 rf.tab.gate.open: "<green><bold>Gate: open"
 
 rf.tab.gate.locked: "<red><bold>Gate: locked"
 
-rf.tab.gate.lore: "<gray>Only you get through a locked gate.\n<gray>An open one lets anyone in\n<gray>(visitors, and thieves!).\n\n<yellow>Click to switch"
+rf.tab.gate.lore: "<gray>Only you and your gang get through a locked gate.\n<gray>An open one lets anyone in\n<gray>(visitors, and thieves!).\n\n<yellow>Click to switch"
 
 rf.gate.kept: "<green>The gate stays open for visitors."
 
-rf.gate.locked.owner: "<red>The gate is locked, only you get through."
+rf.gate.locked.owner: "<red>The gate is locked, only you and your gang get through."
 
 rf.gate.panel: "<red><bold>🔒 GATE LOCK</bold>\n<gray>owner: click = lock / open"
 
 
 rf.gate.relocked: "<green>The gate is locked again."
 
-rf.gate.hack: "<red>Picking the gate lock: <white>{0}/{1}"
 
 rf.gate.attack: "<red>⚠ {0} is picking your gate's lock!"
 
@@ -3152,7 +3136,6 @@ rf.def.panel: "<aqua><bold>⚡ DOOR CONTROL</bold>\n<gray>owner: click = on / of
 
 rf.def.door.on: "<green>The electric door is on again."
 
-rf.def.door.hack: "<aqua>Wrecking the door control: <white>{0}/{1}"
 
 rf.def.door.attack: "<red>⚠ {0} is wrecking your electric door's control!"
 
@@ -3180,7 +3163,7 @@ rf.bag.lost: "<red>You died and {0} fell out of your backpack, finders keepers!"
 
 rf.bag.label: "<gold><bold>💰 {0}</bold><gray>: click to take"
 
-rf.bag.claimed: "<gray>You took a bag of money, get it to the bank!"
+rf.bag.claimed: "<gray>You have a bag of money, take it to a cash machine or the bank"
 
 rf.bag.taken: "<red>{0} took your bag with {1}!"
 
@@ -3246,17 +3229,17 @@ rf.arm.owned.car: "<green>✔ In your garage (the keys are in your hotbar)"
 
 rf.like.label: "<red><bold>❤ LIKE</bold><gray>: click"
 
-rf.stall.1: "☕ Coffee"
+rf.stall.1: "☕ Café: click"
 
-rf.stall.2: "🦾 Robotics"
+rf.stall.2: "🔫 Weapons and cars: click"
 
-rf.stall.3: "🚁 Drones"
+rf.stall.3: "🚁 Drones: click"
 
 rf.tab.truck.on: "<green><bold>Truck: on"
 
 rf.tab.truck.off: "<red><bold>Truck: off"
 
-rf.tab.truck.lore: "<gray>On: it drives the vault's money to the bank by itself\n<gray>(but it can be wrecked on the way).\n<gray>Off: you take the money in your backpack and carry it.\n\n<yellow>Click"
+rf.tab.truck.lore: "<gray>On: it drives the vault's money to the bank by itself,\n<gray>free of charge (but it can be wrecked on the way).\n<gray>Off: it waits until you send it.\n\n<yellow>Click"
 
 
 tip.tycoon.11: "Vault money is yours only once it's in the bank on the plaza, you can be robbed on the way."
@@ -3279,7 +3262,7 @@ rf.rain.sub: "<gray>Solar panels give nothing now"
 
 rf.storm.title: "<yellow><bold>⛈ STORM!"
 
-rf.storm.sub: "<gray>Lightning can knock out power plants, be ready"
+rf.storm.sub: "<gray>Lightning goes for the power plants, get your lightning rods ready"
 
 rf.clear: "<gray>☀ The sky cleared up."
 
@@ -3334,15 +3317,15 @@ rf.st.1.title: "The Garage"
 
 rf.st.1.l1: "Hi, I'm Ada, this factory's artificial intelligence. So far it's just concrete and a belt."
 
-rf.st.1.l2: "Build three droppers and the hall's walls. Then we can do business."
+rf.st.1.l2: "Build three droppers and the hall's walls. And overdrive one machine to see what it can do."
 
 rf.st.1.end: "Excellent! This looks like a factory now. Now it has to earn its keep."
 
 rf.st.2.title: "The First Order"
 
-rf.st.2.l1: "Our first rush order is here. Customers don't wait."
+rf.st.2.l1: "Our first order is here. Customers don't wait."
 
-rf.st.2.l2: "Complete the order and deposit money at the bank on the plaza three times."
+rf.st.2.l2: "Take it at the board by the driveway, load the crates into the van and deposit money three times."
 
 rf.st.2.end: "Money in the bank, a happy customer. But we're not alone in this town…"
 
@@ -3350,7 +3333,7 @@ rf.st.3.title: "The Competition"
 
 rf.st.3.l1: "There are other factories in town. Some will be friends, some thieves."
 
-rf.st.3.l2: "Visit two factories, like one, and rob a vault or catch a thief."
+rf.st.3.l2: "Get to know the town and defend your vault from robbers. Or rob somebody else's."
 
 rf.st.3.end: "Now you know how things work here. Let's grow."
 
@@ -3358,7 +3341,7 @@ rf.st.4.title: "Expansion"
 
 rf.st.4.l1: "A small workshop isn't enough. We need an office, a warehouse and our own transport."
 
-rf.st.4.l2: "Build the office and the warehouse, and buy the truck."
+rf.st.4.l2: "Build the office, the warehouse, buy the truck and complete three orders."
 
 rf.st.4.end: "Logistics are running. Now we need more power."
 
@@ -3366,7 +3349,7 @@ rf.st.5.title: "Energy"
 
 rf.st.5.l1: "The machines eat power and storms take it away."
 
-rf.st.5.l2: "Expand the power plant and fix at least one power cut."
+rf.st.5.l2: "Expand the power plant and learn to repair what breaks."
 
 rf.st.5.end: "The lights are on. Time to let the machines do the work."
 
@@ -3374,7 +3357,7 @@ rf.st.6.title: "Automation"
 
 rf.st.6.l1: "People are slow. Robots aren't."
 
-rf.st.6.l2: "Hire all four robots and build all the upgraders."
+rf.st.6.l2: "Hire four robots, build the upgraders and overdrive a machine ten times."
 
 rf.st.6.end: "The line is perfect. One step is left, start again, stronger."
 
@@ -3382,7 +3365,7 @@ rf.st.7.title: "The Empire"
 
 rf.st.7.l1: "Rebirth: we tear it all down and build it again, faster and richer."
 
-rf.st.7.l2: "Do your first rebirth."
+rf.st.7.l2: "Do your first rebirth. And show the robbers they are no match for us."
 
 rf.st.7.end: "Reborn! This is the beginning of an empire."
 
@@ -3390,7 +3373,7 @@ rf.st.8.title: "The Tycoon"
 
 rf.st.8.l1: "A real tycoon needs headquarters the whole town can see."
 
-rf.st.8.l2: "Reach your 3rd rebirth and build the Redline HQ tower."
+rf.st.8.l2: "Reach rebirth 3, build the Redline HQ and make five deliveries in town."
 
 rf.st.8.end: "From our tower you can see the whole town. And now… space."
 
@@ -3398,7 +3381,7 @@ rf.st.9.title: "To Space"
 
 rf.st.9.l1: "The whole planet wants our products. We'll send them by rocket."
 
-rf.st.9.l2: "Reach your 5th rebirth, build the pad and launch a rocket."
+rf.st.9.l2: "Reach rebirth 5, break a meteor for its rare metal and launch the rocket."
 
 rf.st.9.end: "Export to space! One frontier is left, me."
 
@@ -3406,7 +3389,7 @@ rf.st.10.title: "The Singularity"
 
 rf.st.10.l1: "Build me a lab and I will become perfect."
 
-rf.st.10.l2: "Reach your 10th rebirth and build the AI lab."
+rf.st.10.l2: "Reach rebirth 10, build the AI lab and protect me from the robbers."
 
 rf.st.10.end: "Thank you, director. Together we built the future."
 
@@ -3414,15 +3397,13 @@ rf.goal.droppers: "Own {0} droppers"
 
 rf.goal.walls: "Build the hall's walls"
 
-rf.goal.rush: "Complete a rush order"
+rf.goal.rush: "Complete an order"
 
-rf.goal.deposits: "Deposit money at the bank ({0}×)"
+rf.goal.deposits: "Deposit money ({0}×)"
 
-rf.goal.like: "Like someone's factory"
 
-rf.goal.visits: "Visit {0} factories"
 
-rf.goal.crime: "Rob a vault or catch a thief"
+rf.goal.crime: "Beat robbers or rob a vault"
 
 rf.goal.office: "Build the office"
 
@@ -3460,9 +3441,9 @@ rf.reason.daily: "Redline Factory daily bonus"
 
 rf.daily.title: "<gold><bold>🎁 DAILY BONUS: DAY {0}"
 
-rf.daily.chat: "<gold>🎁 Daily bonus ({0}-day streak): <green>{1}</green> <gray>+ <gold>{2} coins</gold>. <gray>Come back tomorrow for more!"
+rf.daily.chat: "<gold>🎁 Daily bonus (days in a row: {0}): <green>{1}</green> <gray>+ <gold>{2} coins</gold>. <gray>Come back tomorrow for more!"
 
-rf.daily.token: "<light_purple>✦ 7 days in a row: you got a rebirth token!"
+rf.daily.token: "<light_purple>✦ Seven days in a row: you got a perk token!"
 
 rf.dr.title: "Pet drone"
 
@@ -3570,7 +3551,7 @@ rf.i.ailab: "AI Lab"
 
 rf.pad.hq: "<light_purple>Prestige</light_purple> · income <green>+25 %"
 
-rf.pad.rocket: "<light_purple>Prestige</light_purple> · a rocket every 10 min"
+rf.pad.rocket: "<light_purple>Prestige</light_purple> · launch a rocket every 10 min"
 
 rf.pad.ailab: "<light_purple>Prestige</light_purple> · products <green>+50 %"
 
@@ -3608,15 +3589,15 @@ rf.pad.defense.4: "A second turret covering the vault's other side"
 
 rf.pad.defense.5: "Two drones circle the vault and stun thieves"
 
-rf.pad.truck.1: "The truck takes 160 hits"
+rf.pad.truck.1: "The truck withstands 160 damage instead of 80"
 
-rf.pad.truck.2: "260 hits and a quarter less damage"
+rf.pad.truck.2: "Withstands 260 and every hit is a quarter weaker"
 
 rf.pad.truck.3: "Drives behind the truck and shoots attackers"
 
 rf.tur.shot: "<red>⚠ The vault's defences are shooting at you!"
 
-rf.tur.down: "<green>Turret wrecked!</green> <gray>It's silent for a minute and a half."
+rf.tur.down: "<green>Turret wrecked!</green> <gray>It is out for 90 seconds."
 
 rf.tur.drone.down: "<green>Guard drone shot down!</green> <gray>It comes back in 2 minutes."
 
@@ -3654,7 +3635,7 @@ rf.truck.escort.no: "<dark_gray>none"
 
 rf.truck.escort.shot: "<red>⚠ The truck's escort is shooting at you!"
 
-rf.wanted.heat: "<gold>🔥 Heat: {0}/{1}</gold><gray>: at {1} the whole town is after you."
+rf.wanted.heat: "<gold>🔥 Heat: {0}/{1}</gold><gray>. The police have noticed you. At 2 they start chasing you."
 
 rf.wanted.you.title: "<red><bold>🚨 YOU ARE WANTED!"
 
@@ -3666,7 +3647,7 @@ rf.wanted.more: "<red>🚨 The bounty on your head grows: <gold>{0}"
 
 rf.wanted.cooled: "<green>Things have calmed down, you're not wanted any more."
 
-rf.wanted.sign: "<red><bold>🚨 WANTED</bold>\n<gold>{0}"
+rf.wanted.sign: "<red><bold>🚨 HLEDANÝ / WANTED</bold>\n<gold>{0}"
 
 rf.wanted.got.title: "<gold><bold>💰 BOUNTY!"
 
@@ -3746,7 +3727,7 @@ rf.gang.maxlevel: "<gold><bold>The gang is at the top level"
 
 rf.gang.war: "<red><bold>Declare war"
 
-rf.gang.war.lore: "<gray>20 minutes of fighting another gang:\n<gray>an enemy kill <white>+10</white>, a raid <white>+25</white> points.\n<gray>The winner takes 20 % of the loser's bank.\n\n{0}"
+rf.gang.war.lore: "<gray>20 minutes of fighting another gang:\n<gray>an enemy kill <white>+10</white>, a raid <white>+25</white> points.\n<gray>The winner takes 20 % of the loser's bank\n<gray>(10 % from a gang of one).\n\n{0}"
 
 rf.gang.war.now: "<red><bold>⚔ War with [{0}]"
 
@@ -3850,7 +3831,7 @@ rf.sb.gang: "<gray>Gang: {0} <gray>lvl {1}"
 
 rf.sb.war: "<red>⚔ [{0}] <green>{1}<gray>:<red>{2} <gray>{3}"
 
-rf.def.door.off.self: "<yellow>You switched the electric door off. <gray>Click the desk again to switch it on."
+rf.def.door.off.self: "<yellow>You switched the electric door off. <gray>Click the panel again to switch it on."
 
 discord.coins: "<gold>🎁 Discord: <green>+{0} coins</green> <gray>({1})"
 
@@ -3938,7 +3919,7 @@ skin.reset.hint: "<gray>You can get your own skin back any time with <white>/ski
 
 skin.expired: "<gray>Your VIP ran out, so you have your own skin again."
 
-rf.ev.meteor.where: "<gold>☄ A meteor hit the plaza</gold> <gray>(x {0}, z {1}), look for the column of smoke and hit it with the left button!"
+rf.ev.meteor.where: "<gold>☄ The meteor hit the plaza</gold> <gray>(x {0}, z {1}). Look for the column of smoke."
 
 
 cosmetic.wa_disco: "Disco|A giant mirror ball with rays, a glowing floor, fog and the wildest dancing on the server"
@@ -4006,13 +3987,9 @@ rf.tab.head: "<gold><bold>Director {0}"
 
 rf.tab.head.lore: "<gray>Cash: <green>{0}\n<gray>Income: <green>{1}/s\n<gray>In the vault: <gold>{2}\n<gray>Rebirths: <light_purple>{3}</light_purple> <dark_gray>(tokens: {4})\n<gray>Newcomer protection: <white>{5}"
 
-rf.tab.sec.factory: "<gold><bold>🏭 Factory →"
 
-rf.tab.sec.progress: "<yellow><bold>⭐ Progress →"
 
-rf.tab.sec.fight: "<red><bold>⚔ Fighting →"
 
-rf.tab.sec.town: "<green><bold>🏙 Town →"
 rf.shop.bakery: "Bakery"
 rf.shop.books: "Books"
 rf.shop.flowers: "Flowers"
@@ -4023,7 +4000,7 @@ rf.shop.cafe: "Café"
 rf.shop.sweets: "Sweets"
 rf.shop.pharmacy: "Pharmacy"
 rf.shop.music: "Music"
-rf.atm.label: "<gold><bold>🏧 CASH MACHINE</bold>"
+rf.atm.label: "<gold><bold>🏧 CASH MACHINE</bold>\n<gray>step on the pad, 10 % fee"
 rf.atm.sub: "<green>+{0}</green> <gray>on your account, fee {1}. The bank on the plaza is free."
 rf.atm.empty: "<gray>Nothing to deposit. Take the money from the <gold>gold pad</gold> by the vault first."
 rf.atm.hot: "<red>The cash machine won't take stolen money, <gray>get it to the bank on the plaza."
@@ -4043,13 +4020,13 @@ rf.tab.turbo.ready: "<green>ready, click"
 rf.tab.home: "<green><bold>Home to your gate"
 rf.tab.home.lore: "<gray>Takes you to your factory's gate.\n<gray>Not with money in the backpack or out of a fight.\n\n<yellow>Click"
 rf.tab.plaza: "<aqua><bold>To the plaza"
-rf.tab.plaza.lore: "<gray>Takes you to the plaza with the bank,\n<gray>the café and the leaderboards.\n<gray>Not with money in the backpack or out of a fight.\n\n<yellow>Click"
+rf.tab.plaza.lore: "<gray>Takes you to the plaza: the bank, the market,\n<gray>deliveries at the town hall and the leaderboards.\n<gray>Not with money in the backpack or out of a fight.\n\n<yellow>Click"
 rf.travel.money: "<red>You can't travel with money in your backpack, carry it on foot or by car."
 rf.travel.wanted: "<red>A wanted thief can't travel."
-rf.travel.fight: "<red>You can't travel out of a fight, wait 10 seconds."
+rf.travel.fight: "<red>You can't travel out of a fight or a raid, wait until it is over."
 rf.top.week: "Factory of the week"
 rf.top.week.board: "Products made since Monday, the top three win coins"
-rf.top.week.lore: "<gray>Who makes the most products since Monday.\n<gray>Prizes: <gold>{0}</gold>, <gold>{1}</gold> and <gold>{2} coins</gold>.\n<gray>You: <white>{3}</white> (at least 500)"
+rf.top.week.lore: "<gray>Who makes the most products since Monday.\n<gray>Prizes: <gold>{0}</gold>, <gold>{1}</gold> and <gold>{2} coins</gold>.\n<gray>You: <white>{3}</white> (at least 3000)"
 rf.week.won.title: "<gold><bold>🏆 No. {0} of the week!"
 rf.week.won.sub: "<gray>Your factory won <gold>{0} coins"
 rf.week.won.chat: "<gold>🏆 You came no. {0} in Factory of the week and win <white>{1} coins</white>!</gold> <gray>The new week starts from zero."
@@ -4083,8 +4060,359 @@ rf.raid.timeout: "<red>The raid's time is up, hacking stopped."
 rf.raid.over: "<gray>The raid is over. The next one in <white>10 minutes</white>."
 
 rf.raid.timer: "<red>⏱ Raid on {1}: <white>{0}</white><gray>: step on the gold pad"
+rf.mach.hint: "<gray>left: overdrive\n<gray>right: upgrade"
+rf.mach.stopped: "<red>Cooling <white>{0} s"
+rf.mach.hot: "<red>The machine overheated, wait <white>{0} s"
+rf.mach.nopower: "<red>No power, fix the generator first"
+rf.mach.start: "<yellow>Hit it again when the light is in the <gold>gold field"
+rf.mach.perfect: "<gold>★ Perfect!</gold> <gray>Double speed"
+rf.mach.golden: "<gold>★★★ The next product will be golden!"
+rf.mach.good: "<green>Good, <gray>double speed"
+rf.mach.miss: "<red>Missed! <gray>The machine got a lot hotter"
+rf.mach.overheated: "<red><bold>Overheated!</bold> <gray>The machine stops for <white>{0} s"
+rf.mach.up: "<green><bold>Upgrade to {0}"
+rf.mach.up.max: "<gold><bold>Best machine"
+rf.mach.up.lore: "<gray>One product is worth <green>{0}</green> now.\n<dark_gray>After a rebirth machines start at Mk I again."
+rf.mach.up.next: "<gray>{0}: <green>{1}</green> a product"
+rf.mach.up.done: "<green>⚙ {0} <gray>is <white>{1}</white> now."
+rf.mach.focus: "<yellow><bold>Focus production"
+rf.mach.focus.on: "<yellow><bold>◎ Production is focused here"
+rf.mach.focus.lore: "<gray>This machine runs <green>{0} %</green> faster,\n<gray>all the others <red>{1} %</red> slower.\n<gray>Handy when an order wants one product.\n\n<yellow>Click to turn it on or off"
+rf.mach.focus.need: "<gray>You need at least three machines first."
+rf.mach.how: "<red><bold>Overdrive"
+rf.mach.how.lore: "<gray>Hit the machine with the <white>left button</white>,\n<gray>then again when the light is in the <gold>gold field</gold>.\n<gray>It runs at double speed for a while,\n<gray>three perfect hits make the next product golden.\n\n<gray>Every hit heats it, a miss the most.\n<gray>At <red>100 °C</red> it stops."
+rf.pad.fx.power1: "Turbo 5 s longer and ready 20 s sooner"
+rf.pad.fx.power2: "Turbo 5 s longer and ready 20 s sooner"
+rf.pad.fx.power3: "Turbo 5 s longer and ready 20 s sooner"
+rf.pad.fx.office: "Unlocks research"
+rf.pad.fx.office2: "Research 15 % cheaper"
+rf.pad.fx.warehouse: "Earns up to 30 min more while you are away"
+rf.pad.fx.helipad: "Flies the vault to the bank every 10 min"
+rf.pad.fx.water_tower: "Machines cool down faster"
+rf.pad.fx.billboard: "Likes count twice, +3 % golden products"
+rf.pad.fx.solar: "+10 % in the sun, nothing at night or in rain"
+rf.pad.fx.hall_lights: "Night shift +35 % instead of +25 %"
+rf.rocket.ready: "<gold><bold>🚀 ROCKET</bold>\n<green>click to launch it"
+rf.rocket.loading: "<gold><bold>🚀 ROCKET</bold>\n<gray>next in <white>{0}"
+rf.rocket.wait: "<gray>The next rocket is ready in <white>{0}"
+rf.heli.ready: "<aqua><bold>HELICOPTER</bold>\n<green>leaves when there is money to carry"
+rf.heli.wait: "<aqua><bold>HELICOPTER</bold>\n<gray>next flight in <white>{0}"
+rf.heli.away: "<aqua><bold>HELICOPTER</bold>\n<gold>on its way to the bank"
+rf.heli.off: "<aqua>🚁 The helicopter is flying <green>{0}</green> to the bank."
+rf.heli.done: "<aqua>🚁 <green>{0}</green> <gray>from the helicopter is on your account."
+rf.rob.nothing: "<gray>The vault is empty, somebody has already taken the money away."
+rf.robbed.nothing: "<green>{0} got into your vault, but there was nothing in it."
+rf.robbed.sub.secured: "<white>{0}</white> <gray>stole <red>{1}</red> from you, catch them!"
+rf.pk.legacy: "<gold><bold>Legacy"
+rf.pk.legacy.lore: "<gray>Income <green>+5 %</green> per level, for ever.\n<gray>There is no last level."
+rf.arm.worse: "<gray>You have better, no need for this"
+rf.safe.target: "<gray>This player has just respawned, give them a few seconds."
+rf.car.fight: "<red>You can't get in right now, you were just in a fight."
+rf.pick.start: "<gray>The white mark runs along the bar. <white>Click the lock again while it is on green.</white> A miss costs you one hit."
+rf.pick.bar: "{0} <white>{1}/{2}"
+rf.pick.stop: "<gray>You stopped picking it."
+rf.pick.hit: "<red>You got hit, start again!"
+rf.tur.attack: "<red>⚠ {0} is attacking your vault's defences!"
+rf.wanted.heat2: "<gold>🔥 Heat: {0}/{1}</gold><gray>. The police chase you on the streets now. At {1} the whole town is after you."
+rf.wanted.hunt: "<red>🚓 The police are coming from all sides and are waiting in front of the bank!"
+rf.sb.seen: "<red>👁 The police see you"
+rf.sb.cool: "<gray>Heat drops in <white>{0}"
+rf.police.watch: "<blue>🚓 The police are looking you over. <gray>They'll leave you alone for now."
+rf.fine.none: "<gray>You have nothing to pay, the police aren't after you."
+rf.fine.paid: "<green>✔ You paid the fine of <gold>{0}</gold>, the police will leave you alone."
+rf.gang.war.gone: "<gray>⚔ The gang {0} broke up, the war is over."
+rf.gang.boost: "<gold><bold>Overtime"
+rf.gang.boost.lore: "<gray>All members get <green>+15 %</green> income\n<gray>for 30 minutes.\n<gray>Price from the bank: {0}\n\n{1}"
+rf.gang.boost.on: "<green>Running for <white>{0}"
+rf.gang.boosted: "<gold>{0} paid for overtime: <gray>everyone gets <green>+15 %</green> income for 30 minutes."
+rf.gang.fort: "<aqua><bold>Stronger locks <gray>{0}/{1}"
+rf.gang.fort.lore: "<gray>Every member's gate lock and door panel\n<gray>take one more hit, and the gate holds\n<gray>the Rust Gang up for longer.\n<gray>Price from the bank: {0}\n\n{1}"
+rf.gang.fort.max: "<green>✔ They can't get any stronger"
+rf.gang.fort.done: "<aqua>The whole gang's locks are stronger now <gray>({0}/{1})."
+rf.gang.ct: "<yellow><bold>Today's gang job"
+rf.gang.ct.lore: "{0}\n<gray>Done: <white>{1} / {2}\n\n<gray>Reward: <gold>{3} points</gold> and <gold>{4}</gold> for the bank\n<dark_gray>There's a new one tomorrow."
+rf.gang.ct.lore.done: "{0}\n<green>✔ Done\n<dark_gray>There's a new one tomorrow."
+rf.gang.ct.deposit: "<white>Put {0} in the gang's bank"
+rf.gang.ct.raiders: "<white>Beat a Rust Gang raid on your factory ({0}×)"
+rf.gang.ct.convoys: "<white>Rob a Rust Gang convoy ({0}×)"
+rf.gang.ct.done: "<green><bold>The gang's job is done!</bold> <gray>+{0} points and <gold>{1}</gold> for the bank."
+rf.rg.warn.title: "<dark_red><bold>⚠ THE RUST GANG!"
+rf.rg.warn.sub: "<gray>At your gate in {0} s, grab a weapon"
+rf.rg.warn.chat: "<red>⚠ The Rust Gang is coming for your vault.</red> <gray>They break the gate, then the electric door, then the vault. A hit stops them for a moment. Beat them all for a reward."
+rf.rg.here.title: "<red><bold>THEY'RE HERE!"
+rf.rg.here.sub: "<gray>Robbers: <white>{0}</white>, going for the gate"
+rf.rg.gate: "<red>⚠ The Rust Gang is breaking your gate!"
+rf.rg.gate.broken: "<red>⚠ The gate gave way, they're inside!"
+rf.rg.door: "<red>⚠ They're wrecking the electric door's control!"
+rf.rg.door.broken: "<red>⚠ The electric door is down, they're going for the vault!"
+rf.rg.vault: "<dark_red><bold>⚠ They're at the vault!</bold> <gray>Hit them or empty it quickly."
+rf.rg.empty: "<green>The vault was empty, the Rust Gang leaves with nothing."
+rf.rg.loot.title: "<red><bold>THEY HAVE YOUR MONEY!"
+rf.rg.loot.sub: "<gray>Catch the glowing one: they carry <gold>{0}"
+rf.rg.dropped: "<green>The robber dropped the bag with <gold>{0}</gold>, pick it up!"
+rf.rg.lost.title: "<dark_red><bold>THEY GOT AWAY"
+rf.rg.lost.sub: "<gray>The Rust Gang stole <red>{0}</red> from you"
+rf.rg.gone: "<gray>The Rust Gang ran off with nothing. The reward is only for beating them all."
+rf.rg.off: "<gray>You left the district, the Rust Gang gave up."
+rf.rg.won.title: "<green><bold>DEFENDED!"
+rf.rg.won.sub: "<gray>The Rust Gang is beaten: <green>+{0}"
+rf.rg.helped: "<green>You helped defend {0}'s factory: <gold>+{1}"
+rf.rg.bar.warn: "<red>⚠ The Rust Gang arrives in <white>{0} s"
+rf.rg.bar.gate: "<red>⚠ Breaking the gate: <white>{0} %"
+rf.rg.bar.door: "<red>⚠ Wrecking the door control: <white>{0} %"
+rf.rg.bar.vault: "<dark_red><bold>⚠ Opening the vault: <white>{0} %"
+rf.rg.bar.loot: "<red>💰 Running off with <gold>{0}</gold>, catch them!"
+rf.rg.bar.leave: "<yellow>The Rust Gang is running, don't let them go!"
+rf.sb.rg.warn: "<red>⚠ Rust Gang: <white>{0}"
+rf.sb.rg: "<red>⚔ Rust Gang: <white>{0}/{1}"
+rf.cv.main: "<#d9773f>🚚 A Rust Gang convoy is crossing town on the main street.</#d9773f> <gray>Wreck it and take the load. The police won't like it, though."
+rf.cv.back: "<#d9773f>🚚 A Rust Gang convoy is crossing town on the back street.</#d9773f> <gray>Wreck it and take the load. The police won't like it, though."
+rf.cv.shot: "<red>⚠ The convoy's escort is shooting at you!"
+rf.cv.away: "<gray>The convoy got away."
+rf.cv.won.title: "<gold><bold>THE CONVOY IS YOURS!"
+rf.cv.won.sub: "<gray>Grab the bag with <gold>{0}</gold> and take it to the bank"
+rf.sb.cv.main: "<#d9773f>🚚 Convoy, main street: <white>{0} m {1}"
+rf.sb.cv.back: "<#d9773f>🚚 Convoy, back street: <white>{0} m {1}"
+rf.snow.title: "<white><bold>❄ SNOW"
+rf.snow.sub: "<gray>The solar panels are covered and give nothing"
+rf.blizzard.title: "<yellow><bold>❄ BLIZZARD!"
+rf.blizzard.sub: "<gray>Lightning goes for the power plants, get your lightning rods ready"
+rf.clear.snow: "<gray>☀ It stopped snowing."
+rf.sb.snow: "<white>❄ Snow (solar off)"
+rf.sb.blizzard: "<yellow>❄ Blizzard"
+rf.ev.done.quick: "<green><bold>⚡ QUICK WORK! +50 %"
+rf.ev.outage.box: "<red><bold>⚡ FUSES</bold>\n<white>click"
+rf.ev.outage.next: "<green>✔ Switched on. <gray>Left: <white>{0}"
+rf.ev.outage.generator: "<green>✔ The fuses hold! <gray>Now to the generator by the back wall"
+rf.ev.outage.wait: "<yellow><bold>⚡ START THE GENERATOR</bold>\n<white>come closer"
+rf.ev.outage.watch: "<yellow><bold>👁 WATCH THE BUTTONS"
+rf.ev.outage.repeat: "<green><bold>REPEAT THE ORDER</bold>\n<white>{0}/{1}"
+rf.ev.outage.wrong: "<red>Wrong button. <gray>Watch again, it gets easier now"
+rf.ev.outage.auto: "<gray>The technicians restored the power for you (no reward)."
+rf.ev.jam.bar: "<yellow><bold>⚠ BELT PRESSURE</bold><gray>: <white>{0} %"
+rf.ev.jam.wrong: "<red>That one is stuck, the pressure went up. <gray>Take the green one"
+rf.ev.rods.title: "<yellow><bold>⚡ LIGHTNING RODS!"
+rf.ev.rods.sub: "<gray>Raise 3 lightning rods in front of the hall, you have {0} s"
+rf.ev.rods.chat: "<yellow>⚡ The storm is over your factory! <gray>Click the <white>3 lightning rods</white> in front of the hall within {0} s and the bolt charges your turbo. Too late and the power may go out."
+rf.ev.rods.rod: "<yellow><bold>⚡ LIGHTNING ROD</bold>\n<white>click"
+rf.ev.rods.next: "<green>✔ Raised. <gray>Left: <white>{0}"
+rf.ev.rods.time: "<yellow>⚡ Lightning rods: <white>{0} s"
+rf.ev.rods.done: "<gray>The bolt charged the turbo for 30 s! Reward <green>{0}"
+rf.ev.rods.late: "<gray>The bolt hit the roof. Luckily nothing happened."
+rf.sb.ev.rods: "<yellow>⚡ LIGHTNING RODS"
+rf.ev.meteor.spot: "<gray>The rock is too hard here, hit the <gold>glowing spot"
+rf.ev.meteor.part: "<gray>The meteor cooled down and crumbled. For your work you get <green>{0}"
+rf.ev.meteor.shard: "<gold>☄ Shard: <green>+{0}"
+rf.or.menu: "Orders"
+rf.or.board: "<aqua><bold>📦 ORDERS</bold>\n<gray>click and pick one"
+rf.or.board.busy: "<aqua><bold>📦 ORDER</bold>\n<white>loaded {0}/{1}"
+rf.or.board.urgent: "<gold><bold>📦 RUSH ORDER!</bold>\n<white>{0} s left"
+rf.or.urgent.title: "<gold><bold>📦 RUSH ORDER!"
+rf.or.urgent.sub: "<gray>Crates: <white>{0}</white>, reward <green>{1}"
+rf.or.urgent.chat: "<gold>📦 A rush order pays half as much again! <gray>Take it within {0} s at the board by the driveway or in the tablet."
+rf.or.state.none: "<gray>Buy your first machine first."
+rf.or.state.busy: "<aqua>{0}/{1} crates loaded"
+rf.or.state.free: "<gray>Three orders are waiting, pick one"
+rf.or.state.urgent: "<gold>A rush order is waiting!"
+rf.or.running: "<gray>Product: <white>{0}\n<gray>Time left: <white>{1}\n<gray>Reward: <green>{2}\n\n<gray>The crates come out by the collector at the\n<gray>belt's end, carry them to the van by the driveway."
+rf.or.cancel: "<red>Cancel the order"
+rf.or.cancel.lore: "<gray>You keep the money for the crates already loaded."
+rf.or.cancelled: "<gray>The order is cancelled, the van leaves."
+rf.or.offer.0: "<green><bold>Small order"
+rf.or.offer.1: "<yellow><bold>Medium order"
+rf.or.offer.2: "<red><bold>Big order"
+rf.or.offer.urgent: "<gold><bold>⚡ Rush order"
+rf.or.offer.lore: "<gray>Customer: <white>{0}\n<gray>Crates: <white>{1}</white>, <white>{2}×</white> in each\n<gray>Product: <white>{3}\n<gray>Time: <white>{4}\n<gray>Reward: <green>{5}</green> and a speed bonus\n\n<yellow>Click to take it"
+rf.or.c.0: "Bridge Garage"
+rf.or.c.1: "Little Wheel Toys"
+rf.or.c.2: "City Hospital"
+rf.or.c.3: "Robotics School"
+rf.or.c.4: "Northern Shipyard"
+rf.or.c.5: "Space Agency"
+rf.or.gone: "<red>This order is gone."
+rf.or.notnow: "<red>Not now, first deal with what is going on in your factory."
+rf.or.taken: "<aqua>📦 The order is yours! <gray>Crates: <white>{0}</white>, each takes <white>{1}×</white> {2}. They fill up by the collector at the belt's end, you carry them to the van by the driveway."
+rf.or.taken.title: "<aqua><bold>📦 THE VAN IS HERE"
+rf.or.taken.sub: "<gray>Bring it the crates from the collector"
+rf.or.bar: "<aqua>📦 Loaded <white>{0}/{1}</white> <dark_gray>|</dark_gray> <gray>{2} <dark_gray>|</dark_gray> <white>{3}"
+rf.or.bar.stop: "<aqua>📦 Loaded <white>{0}/{1}</white> <dark_gray>|</dark_gray> <gray>{2} <dark_gray>|</dark_gray> <yellow>⏸ {3}"
+rf.or.bar.pack: "next crate {0}/{1}× {2}"
+rf.or.bar.load: "all packed, carry the crates"
+rf.or.packed: "<aqua>📦 Crate <white>{0}/{1}</white> is packed <gray>by the collector"
+rf.or.carry: "<aqua>📦 You carry a crate, <white>take it to the van by the driveway"
+rf.or.one: "<gray>You can only carry one crate."
+rf.or.returned: "<gray>The crate went back to the collector."
+rf.or.van: "<aqua><bold>📦 VAN</bold>\n<white>{0}/{1}"
+rf.or.van.empty: "<gray>Bring a crate from the collector."
+rf.or.foreign: "<gray>This is somebody else's order."
+rf.or.helped: "<green>+{0} <gray>for helping with the order."
+rf.or.loaded: "<green>✔ Loaded {0}/{1} <gray>(+{2})"
+rf.or.late: "<red>Time is up, the van left. <gray>{0}/{1} loaded, you were paid for those."
+rf.or.done.title: "<green><bold>✔ ORDER DONE!"
+rf.or.done.sub: "<gray>Total <green>{0}"
+rf.or.done.chat: "<green>✔ Order done! <gray>The rest with the speed bonus: <green>{0}</green> ({1} to spare)."
+rf.sb.order: "<aqua>📦 Order: {0}/{1}"
+rf.tab.orders: "<aqua><bold>Orders"
+rf.tab.orders.lore: "<gray>Pack crates and load them into the van.\n{0}"
+rf.dr.do.fetch: "<aqua><bold>Fetch a bag"
+rf.dr.do.fetch.lore: "<gray>Finds a money bag within <white>40</white> blocks.\n<gray>Again after <white>{1}"
+rf.dr.do.courier: "<aqua><bold>Take money to the bank"
+rf.dr.do.courier.lore: "<gray>Takes up to <green>{0}</green> from the vault\n<gray>and puts it on your account.\n<gray>Again after <white>{1}"
+rf.dr.do.repair: "<aqua><bold>Help in the factory"
+rf.dr.do.repair.lore: "<gray>Does one step of a repair\n<gray>or loads one crate.\n<gray>Again after <white>{1}"
+rf.dr.go.fetch: "<aqua>🤖 The drone is looking for a bag…"
+rf.dr.go.courier: "<aqua>🤖 The drone fetches the money, <white>in the bank in 15 s"
+rf.dr.go.repair: "<aqua>🤖 The drone goes to help"
+rf.dr.brought: "<aqua>🤖 The drone put <green>{0}</green> in the bank"
+rf.dr.nothing: "<gray>🤖 The drone found nothing, you can send it again in a moment."
+rf.dr.no.home: "<gray>Call the drone first."
+rf.dr.no.busy: "<gray>The drone can't right now."
+rf.dr.no.rest: "<gray>The drone is charging, <white>{0}</white> left"
+rf.dr.no.vault: "<gray>The vault is empty."
+rf.dr.no.repair: "<gray>There is nothing to repair or load."
+rf.cu.later.facade: "<gray>The facade is chosen, you will see it once the hall's walls stand."
+rf.cu.later.neon: "<gray>The neon is chosen, you will see it once you buy the hall's lights."
+rf.cu.later.billboard: "<gray>The text is saved, you will see it once the billboard stands."
+rf.film.notnow: "<red>Not now. Wait till things are calm and you carry no stolen money."
+rf.guide.overdrive: "<gold>▶ Story: <white>overdrive a machine <gray>(hit it with the left button)"
+rf.guide.order: "<gold>▶ Story: <white>take an order <gray>(board by the driveway or tablet)"
+rf.guide.town: "<gold>▶ Story: <white>make a delivery <gray>(the clerk in front of the town hall)"
+rf.guide.rocket: "<gold>▶ Story: <white>the rocket is ready, launch it <gray>(panel by the warehouse)"
+rf.guide.can: "<green>▶ You can afford: <white>{0}"
+rf.guide.invault: "<gold>▶ With the vault's money you can afford: <white>{0}"
+rf.guide.next: "<gray>Next purchase: <white>{0}</white>, in about <gold>{1}"
+rf.goal.overdrive: "Overdrive a machine"
+rf.goal.overdrives: "Overdrive a machine ({0}×)"
+rf.goal.orders: "Complete {0} orders"
+rf.goal.town: "Make a delivery or visit somebody"
+rf.goal.repairs: "Repair {0} breakdowns"
+rf.goal.raiders: "Beat the robbers ({0}×)"
+rf.goal.deliveries: "Make {0} deliveries"
+rf.goal.meteor: "Break a meteor"
+rf.bag.claimed.hot: "<red>Stolen money!</red> <gray>Only the bank on the plaza takes it"
+rf.bag.toomuch: "<gray>Your backpack holds no more, the other <gold>{0}</gold> went back to the owner."
+rf.bag.bar.hot: "<red>💰 Backpack: <white>{0}</white><gray>, some of it stolen: 🏦 get it to the bank on the plaza"
+rf.travel.crate: "<red>You can't travel with a crate on your back, carry it on foot or by car."
+rf.truck.state: "<gold><bold>Where the truck is"
+rf.truck.state.lore: "{0}\n\n<yellow>Click to refresh"
+rf.truck.st.none: "<gray>The truck is not here now."
+rf.truck.st.starting: "<green>About to drive to the vault"
+rf.truck.st.strike: "<red>In the garage: the drivers are on strike"
+rf.truck.st.off: "<gray>In the garage, switched off"
+rf.truck.st.waiting: "<gray>In the garage, waiting until the vault holds at least <gold>{0}"
+rf.truck.st.loading: "<yellow>Loading the vault's money"
+rf.truck.st.bank: "<yellow>Taking <gold>{0}</gold> to the bank, there in <white>{1} s</white>\n<gray>Toughness: <white>{2}/{3}"
+rf.truck.st.unloading: "<green>Unloading <gold>{0}</gold> at the bank"
+rf.truck.st.back: "<gray>Driving home empty, back in <white>{0} s"
+rf.truck.st.wrecked: "<red>Wrecked, a new one arrives in <white>{0} s"
+rf.truck.send: "<green><bold>Send it to the bank now"
+rf.truck.send.lore: "<gray>It leaves with what the vault holds now: <gold>{0}\n<gray>Works with the truck switched off too.\n\n<yellow>Click"
+rf.truck.sent: "<green>🚚 The truck is off to the vault for the money."
+rf.truck.busy: "<gray>The truck is not in the garage, wait until it is back."
+rf.truck.novault: "<gray>The vault is empty, there is nothing to take."
+rf.sb.truck: "<gold>🚚 {0} <gray>at the bank in <white>{1} s"
+rf.acc.sign: "<gold><bold>COUNTER</bold><gray>: click the teller"
+rf.acc.title: "Your bank account"
+rf.acc.head: "<gold><bold>Account"
+rf.acc.head.lore: "<gray>On the account: <green>{0}\n<gray>In the backpack: <gold>{1}\n<gray>In the vault: <gold>{2}"
+rf.acc.deposit: "<green><bold>Deposit the backpack"
+rf.acc.deposit.lore: "<gray>You carry <gold>{0}</gold>.\n<gray>No fee, the bank takes stolen money too.\n\n<yellow>Click"
+rf.acc.empty: "<gray>There is nothing in your backpack."
+rf.acc.fine: "<red><bold>Pay the fine"
+rf.acc.fine.lore: "<gray>Fine: {0}\n<gray>The police stop looking for you.\n\n<yellow>Click"
+rf.acc.fine.none: "<green>You have no fine to pay."
+rf.acc.term: "<aqua><bold>Term deposit: {0} %"
+rf.acc.term.lore: "<gray>You lock away <gold>{0}</gold> for <white>{1} minutes</white> of play\n<gray>and get <green>{2}</green> interest on top.\n<gray>Highest deposit: <white>{3}\n<gray>The time runs only while you play. A rebirth wipes it.\n\n<yellow>Click"
+rf.acc.term.little: "<gray>A deposit needs at least $100 on the account."
+rf.acc.term.runs: "<aqua><bold>Term deposit running"
+rf.acc.term.runs.lore: "<gray>Deposited: <gold>{0}\n<gray>Interest: <green>{1}\n<gray>Left: <white>{2}</white> of play\n\n<gray>Then the money goes to your account by itself.\n<yellow>Shift + click: take it out now, no interest"
+rf.acc.term.out: "<gray>The deposit is cancelled, <gold>{0}</gold> is back on your account."
+rf.acc.term.done: "<gold>🏦 Your term deposit is done: <green>{0}</green> <gray>and <green>{1}</green> <gray>interest are on your account."
+rf.reb.title: "Rebirth #{0}"
+rf.reb.lose: "<red><bold>What you lose"
+rf.reb.lose.lore: "<gray>All your money: <red>{0}\n<gray>(account, vault, backpack and bank deposit)\n<gray>All machines (their levels too) and buildings\n<gray>Research\n<gray>Weapons, armour, cars and the drone\n<gray>The factory's look"
+rf.reb.keep: "<green><bold>What you keep"
+rf.reb.keep.lore: "<gray>Perks and tokens <light_purple>({0})\n<gray>Achievements and statistics\n<gray>The story, your gang and likes"
+rf.reb.gain: "<light_purple><bold>What you gain"
+rf.reb.gain.lore: "<gray>Income from rebirths: <white>{0} %</white> → <green>{1} %\n<gray>Perk tokens: <light_purple>+{2}\n<gray>Coins: <gold>+{3}"
+rf.reb.opens: "<gray>New building: <light_purple>{0}"
+rf.reb.fewer: "<dark_gray>You already did two rebirths today,\n<dark_gray>more of them pay a tenth of the coins."
+rf.reb.do: "<light_purple><bold>⟳ Do the rebirth"
+rf.reb.do.lore: "<gray>Price: <green>{0}\n\n<yellow>Shift + click"
+rf.reb.do.poor: "<gray>Price: <red>{0}\n<red>Your account is {1} short"
+rf.reb.shift: "<gray>Confirm the rebirth with <white>Shift and a click</white>."
+rf.reb.fight: "<red>You can't do a rebirth during a fight or a raid."
+rf.del.clerk: "<gold><bold>📦 DELIVERIES</bold><gray>: click me"
+rf.del.title: "City deliveries"
+rf.del.offer: "<gray>Goods: <white>{0}\n<gray>Way: <white>{1} m</white>, time <white>{2}\n<gray>Pay: <green>{3}</green> <dark_gray>(+25 % if you are quick)\n<gray>You get the crate here at the town hall.\n\n<yellow>Click to take it"
+rf.del.offer.own: "<gray>Goods: <white>{0}\n<gray>Way: <white>{1} m</white>, time <white>{2}\n<gray>Pay: <green>{3}</green> <dark_gray>(+25 % if you are quick)\n<gray>The crate waits in your factory behind the gate,\n<gray>the time starts when you pick it up.\n\n<yellow>Click and go get it"
+rf.del.now: "<gold><bold>Your delivery: {0}"
+rf.del.now.lore: "<gray>Goods: <white>{0}\n<gray>Time left: <white>{1}\n<gray>Pay: <green>{2}"
+rf.del.cancel: "<red>Cancel the delivery"
+rf.del.cancel.lore: "<gray>You drop the crate and get nothing.\n\n<yellow>Click"
+rf.del.cancelled: "<gray>The delivery is cancelled."
+rf.del.wait: "<gray>New deliveries in <white>{0}"
+rf.del.notyet: "<gray>The clerk is just opening, try again in a moment"
+rf.del.fetch.title: "<gold><bold>📦 GET THE CRATE"
+rf.del.fetch.sub: "<gray>It waits in your factory, just behind the gate"
+rf.del.here.crate: "<gold><bold>📦 Your crate"
+rf.del.go: "<gray>{0} m, you have <white>{1}</white>. Follow the blue lights"
+rf.del.bar: "<gold>📦 {0}</gold> <dark_gray>|</dark_gray> <white>{1} m</white> <dark_gray>|</dark_gray> <white>{2}"
+rf.del.bar.fetch: "<gold>📦 Pick up the crate in your factory</gold> <dark_gray>|</dark_gray> <white>{2}"
+rf.del.late: "<red>📦 Too late, the shop doesn't want the crate any more."
+rf.del.lost: "<red>📦 You lost the crate, the delivery is over."
+rf.del.done.title: "<green><bold>📦 DELIVERED!"
+rf.del.done.sub: "<green>+{0}</green> <gray>to your account"
+rf.del.done.quick: "<green>+{0}</green> <gray>to your account, with the bonus for being quick"
+rf.del.done.chat: "<gold>📦 {0}: <gray>the goods arrived, <green>+{1}</green><gray>. The clerk at the town hall has more."
+rf.del.goods.bakery: "sacks of flour"
+rf.del.goods.books: "new books"
+rf.del.goods.flowers: "flower pots"
+rf.del.goods.toys: "tin robots"
+rf.del.goods.tools: "bolts and wrenches"
+rf.del.goods.clothes: "work overalls"
+rf.del.goods.cafe: "coffee beans"
+rf.del.goods.sweets: "sugar and chocolate"
+rf.del.goods.pharmacy: "medicine"
+rf.del.goods.music: "vinyl records"
+rf.tab.del: "<gold><bold>City deliveries"
+rf.tab.del.lore: "<gray>Carry or drive a crate to a shop,\n<gray>the pay depends on the distance.\n<gray>Delivered: <white>{0}\n\n<yellow>Click"
+rf.stall.4: "🍋 Lemonade: click"
+rf.stall.5: "🍰 Cakes: click"
+rf.stall.6: "🎨 Factory look: click"
+rf.cafe.title: "Refreshments"
+rf.cafe.coffee: "<gold><bold>Coffee"
+rf.cafe.coffee.lore: "<gray>Income <green>+15 %</green> for 5 minutes.\n<gray>Only one treat works at a time."
+rf.cafe.lemonade: "<yellow><bold>Lemonade"
+rf.cafe.lemonade.lore: "<gray>You run faster for 5 minutes.\n<gray>Only one treat works at a time."
+rf.cafe.cake: "<light_purple><bold>Cake"
+rf.cafe.cake.lore: "<gray>4 extra hearts for 5 minutes.\n<gray>Only one treat works at a time."
+rf.cafe.on: "<green>Works for another <white>{0}"
+rf.cafe.other: "<gray>Wait <white>{0}</white>, something else still works"
+rf.cafe.had: "<green>Enjoy! <gray>{0}</gray> <gray>works for 5 minutes."
+rf.sb.treat.coffee: "<gold>☕ Coffee +15 %: <white>{0}"
+rf.sb.treat.lemonade: "<yellow>🍋 Speed: <white>{0}"
+rf.sb.treat.cake: "<light_purple>🍰 Hearts: <white>{0}"
+rf.q.orders: "Complete {0} order"
+rf.q.raidersBeaten: "Defend your vault from the Rust Gang ({0}×)"
+rf.q.convoys: "Rob a Rust Gang convoy ({0}×)"
+rf.q.deliveries: "Deliver {0} crates"
+rf.q.overdrives: "Overdrive a machine ({0}×)"
+rf.q.repairs: "Repair {0} breakdowns"
+rf.a.orders10: "Reliable supplier"
+rf.a.orders10.lore: "Complete 10 orders."
+rf.a.deliveries10: "City courier"
+rf.a.deliveries10.lore: "Deliver 10 crates to the shops."
+rf.a.raiders5: "Factory defender"
+rf.a.raiders5.lore: "Defend your vault from the Rust Gang 5 times."
+rf.a.convoy3: "Heist of the century"
+rf.a.convoy3.lore: "Rob 3 Rust Gang convoys."
+rf.a.overdrive25: "A feel for machines"
+rf.a.overdrive25.lore: "Overdrive a machine 25 times."
+rf.guide.raid.wait: "<gold>▶ Story: <white>robbers come once your newcomer protection ends <gray>({0})"
+rf.guide.raid.walls: "<gold>▶ Story: <white>build the hall's walls first, then the robbers come"
+rf.or.board.pause: "<gray>New orders in <white>{0}"
 
-rf.hit.left: "<gray>Hit this with the <white>left button</white>."
 
 duels.ed.short: "arenas and spawns"
 

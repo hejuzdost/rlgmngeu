@@ -43,6 +43,8 @@ final class FactoryPlaza {
             out.add(new Prop("rf_robot_c" + i * 2, STALLS[i][0] + 2.5, Tycoon.Y + 1.7, STALLS[i][1] + 1.4, 1.4f, 180f));
             out.add(new Prop("rf_robot_c" + (i * 2 + 1), STALLS2[i][0] + 2.5, Tycoon.Y + 1.7, STALLS2[i][1] + 1.6, 1.4f, 0f));
         }
+        // the clerk with the deliveries before the town hall's door
+        out.add(new Prop("rf_robot_c1", FactoryDeliveries.CLERK[0], Tycoon.Y + 1.7, FactoryDeliveries.CLERK[1], 1.4f, 0f));
         // the statue on the west way looks at the fountain
         out.add(new Prop("rf_robot_c3", FactoryTown.SX + 0.5, Tycoon.Y + 4 + 1.75, FactoryTown.SZ + 0.5, 3.5f, 90f));
         // the clock on the tower's four sides
@@ -179,6 +181,7 @@ final class FactoryPlaza {
         }
         clock();
         shopSigns(d);
+        ty.deliveries.spawn(d);
         // the stalls' wares turn on the counter
         String[] wares = {"rf_cash", "rf_prod_7", "rf_prod_8"};
         int[][] stalls = FactoryPlaza.STALLS;
@@ -198,6 +201,8 @@ final class FactoryPlaza {
             double gap = ((o.pos - m.pos) * way % len + len) % len;
             if (gap < 7.5) return true;
         }
+        // a money truck turning in at the bank or crossing the street has the right of way
+        if (ty.logistics.truckAhead(m.x0 + m.pos, m.z, way)) return true;
         for (org.bukkit.entity.Player p : ty.world.getPlayers()) {
             if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
             Location l = p.getLocation();

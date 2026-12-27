@@ -3,7 +3,6 @@ package eu.theredline.core;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
-import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -31,18 +30,22 @@ import java.util.UUID;
 /**
  * The law in Redline Factory.
  * <ul>
- *   <li><b>Heat and wanted:</b> every raid and every wrecked truck adds heat (it cools by one every 10 minutes).
- *       At 3 heat a thief is WANTED: the whole town is told, they glow red with a sign over their head and a
- *       bounty grows with each new crime. Whoever kills them (not their gang) gets the bounty, paid from the
- *       thief's cash as far as it goes.</li>
+ *   <li><b>Heat:</b> every raid, every wrecked truck, convoy and police car adds one. At 1 the police keep an eye on
+ *       you, at 2 they chase you, at 3 you are WANTED: the whole town is told, you glow red with a sign over your head
+ *       and a bounty grows with each new crime. At 5 they come from further away and block the way into the bank.
+ *       Whoever kills a wanted thief (not their gang) gets the bounty, paid from the thief's cash as far as it goes.</li>
+ *   <li><b>Ways out:</b> two minutes out of the police's sight take one heat away; the teller in the bank takes a
+ *       fine for all of it at once; the police catching you ends it too.</li>
  *   <li><b>Police patrols:</b> two police cars cruise the boulevard and the back street of each district. A
- *       wanted player, or one carrying a big backpack of stolen money, who comes near the street gets chased
+ *       player with 2 heat, or one carrying a big backpack of stolen money, who comes near the street gets chased
  *       and tased (the police never enter a factory). Killed by the police: the stolen money goes back to its
- *       owner's vault. A police car can be shot to pieces - which makes you hotter.</li>
+ *       owner's vault. A police car can be shot to pieces - it shoots back, and it makes you hotter.</li>
  * </ul>
  */
 final class FactoryPolice implements Listener {
-    static final int WANTED_HEAT = 3, CAR_HP = 60;
+    static final int WANTED_HEAT = 3, CHASE_HEAT = 2, HUNT_HEAT = 5, MAX_HEAT = 6, CAR_HP = 60;
+    /** Seconds out of the police's sight that take one heat away. */
+    static final int COOL = 120;
     private static final double PATROL_SPEED = 0.55, CHASE_SPEED = 0.75;
 
     private final Tycoon ty;
@@ -51,12 +54,20 @@ final class FactoryPolice implements Listener {
     private final Map<UUID, TextDisplay> signs = new HashMap<>();
     /** Last tased by the police (a death soon after is the police's). */
     private final Map<UUID, Long> tased = new HashMap<>();
+    /** Attacked a police car: they go for them until then, wanted or not. */
+    private final Map<UUID, Long> aggro = new HashMap<>();
+    /** Told lately that the police are watching. */
+    private final Map<UUID, Long> watched = new HashMap<>();
+    /** "killer:victim" -> no top-up from the town and no gang points for this pair before. */
+    private final Map<String, Long> paidPair = new HashMap<>();
     /** Our own tick count (the 2-tick timer may never see a round tickNo). */
     private long ticks;
 
     private static final class Car {
         final int district;
         final double lane, x0, x1;
+        /** The road block in front of the bank: it stands still and is only there while somebody is hunted. */
+        final boolean block;
         ItemDisplay model;
         Interaction hit;
         TextDisplay bar;
@@ -66,13 +77,14 @@ final class FactoryPolice implements Listener {
         UUID chasing;
         long downUntil;
 
-        Car(int district, double lane, double x0, double x1, double start) {
+        Car(int district, double lane, double x0, double x1, double start, boolean block) {
             this.district = district;
             this.lane = lane;
             this.x0 = x0;
             this.x1 = x1;
             this.x = start;
             this.z = lane;
+            this.block = block;
         }
     }
 
@@ -95,14 +107,15 @@ final class FactoryPolice implements Listener {
     void crime(Player p, double amount) {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
         boolean was = wanted(o);
-        o.heat++;
-        o.heatCool = 600;
+        o.heat = Math.min(MAX_HEAT, o.heat + 1);
+        o.heatCool = COOL;
         if (wanted(o)) o.bounty += Math.max(amount * 0.3, was ? 0 : Math.max(500, ty.income(o) * 120));
         ty.dirty();
         if (!wanted(o)) {
-            Lang.msg(p, "rf.wanted.heat", o.heat, WANTED_HEAT);
+            Lang.msg(p, o.heat >= CHASE_HEAT ? "rf.wanted.heat2" : "rf.wanted.heat", o.heat, WANTED_HEAT);
             return;
         }
+        if (o.heat == HUNT_HEAT) Lang.msg(p, "rf.wanted.hunt");
         if (!was) {
             p.showTitle(Title.title(Text.mm(Lang.t(p, "rf.wanted.you.title")), Text.mm(Lang.t(p, "rf.wanted.you.sub", Tycoon.money(o.bounty))),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(3), Duration.ofMillis(500))));
@@ -111,6 +124,32 @@ final class FactoryPolice implements Listener {
                 x.playSound(x.getLocation(), Sound.EVENT_RAID_HORN, 0.4f, 1.6f);
             }
         } else Lang.msg(p, "rf.wanted.more", Tycoon.money(o.bounty));
+    }
+
+    /** What it costs to have all the heat taken away (0 = nothing to pay). */
+    double fine(Tycoon.Profile o) {
+        return o.heat <= 0 ? 0 : Tycoon.nice(Math.max(200, ty.income(o) * 25) * o.heat + o.bounty * 0.5);
+    }
+
+    /** The bank's teller: pays the fine from the account; false = nothing to pay or not enough. */
+    boolean payFine(Player p) {
+        Tycoon.Profile o = ty.profile(p.getUniqueId());
+        double fine = fine(o);
+        if (fine <= 0) {
+            Lang.msg(p, "rf.fine.none");
+            return false;
+        }
+        if (o.cash < fine) {
+            Lang.msg(p, "rf.needcash", Tycoon.moneyUp(fine - o.cash));
+            return false;
+        }
+        o.cash -= fine;
+        end(p, o);
+        aggro.remove(p.getUniqueId());
+        ty.dirty();
+        Sfx.play(p, Sfx.BANK, 0.8f, 1f);
+        Lang.msg(p, "rf.fine.paid", Tycoon.money(fine));
+        return true;
     }
 
     /** A death in the factory world: the bounty to the killer, the police's catch back to the victims. */
@@ -134,19 +173,28 @@ final class FactoryPolice implements Listener {
             }
             o.carried -= back;
             Lang.msg(v, "rf.police.caught", Tycoon.money(back));
+            // (otherwise it stays marked as stolen: the backpack falls as a bag that remembers whose it is)
+            o.hot = 0;
+            o.hotFrom = null;
         }
-        o.hot = 0;
-        o.hotFrom = null;
         if (wanted(o)) {
             if (k != null && !ty.gangs.ally(k.getUniqueId(), v.getUniqueId())) {
                 Tycoon.Profile kp = ty.profile(k.getUniqueId());
                 double paid = Math.min(o.cash, o.bounty);
                 o.cash -= paid;
                 // the town adds a little when the thief is broke - never the whole bounty, or friends would print money with it
-                paid += Math.min(o.bounty - paid, 500 + ty.income(kp) * 120);
+                // and only once an hour for the same two people
+                long now = System.currentTimeMillis();
+                String pair = k.getUniqueId() + ":" + v.getUniqueId();
+                boolean fresh = paidPair.getOrDefault(pair, 0L) < now;
+                if (fresh) {
+                    paidPair.values().removeIf(t -> t < now);
+                    paidPair.put(pair, now + 60 * 60_000L);
+                    paid += Math.min(o.bounty - paid, 500 + ty.income(kp) * 120);
+                    ty.gangs.addPoints(k.getUniqueId(), 15);
+                }
                 kp.cash += paid;
                 kp.add("hunted", 1);
-                ty.gangs.addPoints(k.getUniqueId(), 15);
                 k.showTitle(Title.title(Text.mm(Lang.t(k, "rf.wanted.got.title")), Text.mm(Lang.t(k, "rf.wanted.got.sub", Disguise.shown(v), Tycoon.money(paid))),
                         Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(3), Duration.ofMillis(400))));
                 Sfx.play(k, Sfx.ACHIEVEMENT, 1f, 1.3f);
@@ -156,7 +204,7 @@ final class FactoryPolice implements Listener {
                 for (Player x : ty.world.getPlayers()) Lang.msg(x, "rf.wanted.police.all", Disguise.shown(v));
                 end(v, o);
             }
-        }
+        } else if (police) end(v, o);
         ty.dirty();
     }
 
@@ -174,7 +222,17 @@ final class FactoryPolice implements Listener {
 
     void left(Player p) {
         removeSign(p.getUniqueId());
+        aggro.remove(p.getUniqueId());
+        tased.remove(p.getUniqueId());
+        watched.remove(p.getUniqueId());
         p.setGlowing(false);
+    }
+
+    /** On the street with a police car near, or being chased: then nothing cools down. */
+    boolean seen(Player p) {
+        if (ty.siteAt(p.getLocation()) != null) return false;
+        for (Car c : cars) if (c.model != null && (p.getUniqueId().equals(c.chasing) || here(c).distanceSquared(p.getLocation()) < 40 * 40)) return true;
+        return false;
     }
 
     /** Every second: heat cools, wanted players glow under their sign. */
@@ -182,9 +240,11 @@ final class FactoryPolice implements Listener {
         for (Player p : ty.world.getPlayers()) {
             Tycoon.Profile o = ty.profiles.get(p.getUniqueId());
             if (o == null) continue;
-            if (o.heat > 0 && --o.heatCool <= 0) {
+            // (saved profiles start with the old ten minutes)
+            if (o.heatCool > COOL) o.heatCool = COOL;
+            if (o.heat > 0 && !ty.tutorial.playing(p) && !seen(p) && --o.heatCool <= 0) {
                 o.heat--;
-                o.heatCool = 600;
+                o.heatCool = COOL;
                 if (o.heat == WANTED_HEAT - 1) {
                     o.bounty = 0;
                     Lang.msg(p, "rf.wanted.cooled");
@@ -227,6 +287,7 @@ final class FactoryPolice implements Listener {
         List<String> l = new ArrayList<>();
         if (wanted(o)) l.add(Lang.t(p, "rf.sb.wanted", Tycoon.money(o.bounty)));
         else if (o.heat > 0) l.add(Lang.t(p, "rf.sb.heat", "🔥".repeat(o.heat), WANTED_HEAT));
+        if (o.heat > 0) l.add(seen(p) ? Lang.t(p, "rf.sb.seen") : Lang.t(p, "rf.sb.cool", Text.mmss(Math.max(0, Math.min(COOL, o.heatCool)))));
         return l;
     }
 
@@ -254,12 +315,32 @@ final class FactoryPolice implements Listener {
 
     // ---------------------------------------------------------------- the patrols
 
-    /** A district came to life: its two police cars (boulevard and back street). */
+    /** A district came to life: its two police cars (boulevard and back street) and the road block before the bank's steps. */
     void district(int d) {
         for (Car c : cars) if (c.district == d) return;
         double x0 = d * Tycoon.DISTRICT;
-        cars.add(new Car(d, 7.0, x0 - 220, x0 + 220, x0 - 60));
-        cars.add(new Car(d, -101.0, x0 - 220, x0 + 220, x0 + 80));
+        cars.add(new Car(d, 7.0, x0 - 220, x0 + 220, x0 - 60, false));
+        cars.add(new Car(d, -101.0, x0 - 220, x0 + 220, x0 + 80, false));
+        cars.add(new Car(d, 36.0, x0 + 26, x0 + 26, x0 + 26, true));
+    }
+
+    /** Somebody in this district is hunted (5 heat): the nearest such player on the street, or null. */
+    private Player hunted(int d, double x) {
+        Player best = null;
+        for (Player p : ty.world.getPlayers()) {
+            Tycoon.Profile o = ty.profiles.get(p.getUniqueId());
+            if (o == null || o.heat < HUNT_HEAT || Tycoon.districtOf(p.getLocation()) != d || !ty.combat.fair(p) || ty.siteAt(p.getLocation()) != null) continue;
+            if (best == null || Math.abs(p.getLocation().getX() - x) < Math.abs(best.getLocation().getX() - x)) best = p;
+        }
+        return best;
+    }
+
+    private boolean anyHunted(int d) {
+        for (Player p : ty.world.getPlayers()) {
+            Tycoon.Profile o = ty.profiles.get(p.getUniqueId());
+            if (o != null && o.heat >= HUNT_HEAT && Tycoon.districtOf(p.getLocation()) == d) return true;
+        }
+        return false;
     }
 
     private boolean districtActive(int d) {
@@ -267,13 +348,18 @@ final class FactoryPolice implements Listener {
         return false;
     }
 
-    /** May the police go after this player? Wanted, or a big backpack of stolen money; out on the street. */
+    /** May the police go after this player? Heat, an attack on them, or a big backpack of stolen money; out on the street. */
     private boolean suspect(Player p) {
-        if (p.getGameMode() != GameMode.SURVIVAL && p.getGameMode() != GameMode.ADVENTURE || p.isDead()) return false;
+        if (!ty.combat.fair(p)) return false;
         Tycoon.Profile o = ty.profiles.get(p.getUniqueId());
-        if (o == null || ty.tutorial.playing(p) || ty.logistics.protectedNow(p)) return false;
-        boolean big = o.hot >= Math.max(500, ty.income(o) * 45);
-        return (wanted(o) || big) && ty.siteAt(p.getLocation()) == null;
+        if (o == null || ty.siteAt(p.getLocation()) != null) return false;
+        return o.heat >= CHASE_HEAT || o.hot >= Math.max(500, ty.income(o) * 45) || aggro.getOrDefault(p.getUniqueId(), 0L) > System.currentTimeMillis();
+    }
+
+    /** From how far they see this player: further the hotter they are. */
+    private double sight(Player p) {
+        Tycoon.Profile o = ty.profiles.get(p.getUniqueId());
+        return o == null || o.heat < WANTED_HEAT ? 18 : o.heat < HUNT_HEAT ? 24 : 45;
     }
 
     /** Inside some plot's fence (claimed or not)? */
@@ -295,7 +381,7 @@ final class FactoryPolice implements Listener {
         }
         if (ticks % 100 == 0) for (int d = 0; d < ty.districts.size(); d++) district(d);
         for (Car c : cars) {
-            boolean on = districtActive(c.district);
+            boolean on = districtActive(c.district) && (!c.block || (c.model != null && ticks % 20 != 0 || anyHunted(c.district)));
             if (!on || (c.model == null && now < c.downUntil)) {
                 if (!on && c.model != null) despawn(c);
                 continue;
@@ -308,12 +394,15 @@ final class FactoryPolice implements Listener {
             }
             if (c.cooldown > 0) c.cooldown -= 2;
             Player t = c.chasing == null ? null : Bukkit.getPlayer(c.chasing);
-            if (t != null && (!ty.isTycoon(t.getWorld()) || !suspect(t) || t.getLocation().distanceSquared(here(c)) > 45 * 45)) {
+            if (t != null && (!ty.isTycoon(t.getWorld()) || !suspect(t) || t.getLocation().distanceSquared(here(c)) > Math.pow(sight(t) + 21, 2))) {
                 t = null;
                 c.chasing = null;
             }
             if (t == null && ticks % 10 == 0) t = look(c);
-            if (t != null) chase(c, t);
+            if (c.block) {
+                c.yaw = 90f;
+                if (t != null && t.getLocation().distanceSquared(here(c)) < 14 * 14) tase(c, t);
+            } else if (t != null) chase(c, t);
             else patrol(c);
             place(c);
         }
@@ -325,14 +414,21 @@ final class FactoryPolice implements Listener {
 
     private Player look(Car c) {
         Player best = null;
-        double bd = 24 * 24;
+        double bd = Double.MAX_VALUE;
+        long now = System.currentTimeMillis();
         for (Player p : ty.world.getPlayers()) {
-            if (!suspect(p)) continue;
-            double d = p.getLocation().distanceSquared(here(c));
-            if (d < bd) {
-                best = p;
-                bd = d;
+            double d = p.getLocation().distanceSquared(here(c)), r = sight(p);
+            if (d >= Math.min(bd, r * r)) continue;
+            if (!suspect(p)) {
+                Tycoon.Profile o = ty.profiles.get(p.getUniqueId());
+                if (o != null && o.heat == 1 && ty.combat.fair(p) && ty.siteAt(p.getLocation()) == null && watched.getOrDefault(p.getUniqueId(), 0L) < now) {
+                    watched.put(p.getUniqueId(), now + 60_000);
+                    Lang.msg(p, "rf.police.watch");
+                }
+                continue;
             }
+            best = p;
+            bd = d;
         }
         if (best != null) {
             c.chasing = best.getUniqueId();
@@ -360,6 +456,11 @@ final class FactoryPolice implements Listener {
             c.yaw = dx > 0 ? -90f : 90f;
             return;
         }
+        // backup: a hunted player in the district draws the cars along their streets
+        if (ticks % 20 == 0) {
+            Player h = hunted(c.district, c.x);
+            if (h != null && Math.abs(h.getLocation().getX() - c.x) > 10) c.dir = h.getLocation().getX() > c.x ? 1 : -1;
+        }
         c.x += c.dir * step;
         if (c.x > c.x1) c.dir = -1;
         if (c.x < c.x0) c.dir = 1;
@@ -380,7 +481,11 @@ final class FactoryPolice implements Listener {
         }
         if (d > 0.1) c.yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         if (ticks % 10 == 0) ty.world.playSound(here(c), Sound.BLOCK_NOTE_BLOCK_BELL, 1.2f, ticks % 20 == 0 ? 1.4f : 1.0f);
-        if (c.cooldown > 0 || d > 12) return;
+        if (d <= 12) tase(c, t);
+    }
+
+    private void tase(Car c, Player t) {
+        if (c.cooldown > 0) return;
         c.cooldown = 24;
         Location from = here(c).add(0, 1.6, 0);
         Vector dir = t.getLocation().add(0, 1, 0).toVector().subtract(from.toVector());
@@ -392,7 +497,7 @@ final class FactoryPolice implements Listener {
         Sfx.at(from, Sfx.F_ZAP, 0.9f, 1.5f);
         tased.put(t.getUniqueId(), System.currentTimeMillis());
         t.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 30, 1, true, false));
-        ty.combat.hurt(t, 3);
+        ty.combat.hurt(t, 4);
         t.sendActionBar(Text.mm(Lang.t(t, "rf.police.tased")));
     }
 
@@ -445,6 +550,8 @@ final class FactoryPolice implements Listener {
             }
             c.hp -= (int) Math.ceil(damage);
             c.chasing = p.getUniqueId();
+            aggro.put(p.getUniqueId(), System.currentTimeMillis() + 20_000);
+            ty.combat.fought(p);
             ty.world.spawnParticle(Particle.CRIT, c.model.getLocation(), 8, 0.6, 0.4, 0.6, 0.1);
             ty.world.playSound(c.model.getLocation(), Sound.ENTITY_IRON_GOLEM_HURT, 0.6f, 1.2f);
             int bars = (int) Math.ceil(8.0 * c.hp / CAR_HP);
@@ -460,11 +567,5 @@ final class FactoryPolice implements Listener {
             return true;
         }
         return true;
-    }
-
-    void stop() {
-        for (Car c : cars) despawn(c);
-        for (TextDisplay t : signs.values()) t.remove();
-        signs.clear();
     }
 }

@@ -12,7 +12,7 @@ import org.bukkit.Sound;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
@@ -43,18 +43,20 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Raids in Redline Factory. Inside a factory plot players can fight (the streets and the plaza are safe):
+ * Raids in Redline Factory. Players can fight everywhere in this world (newcomers under protection stay out of it):
  * everyone has a wooden sword; better swords, guns (pistol, rifle, laser) and armour are bought in the
  * armoury (tablet) with factory cash and kept until a rebirth. A raid: stand on someone else's gold pad and hack
  * their vault (8 s, with security 20 s and you glow) while the owner gets an alarm - if you get hit, the
  * hack fails; if you make it, a quarter of the vault is yours. An owner who kills a raider in their factory
- * takes a bounty from them. Defences bought like buildings: barbed wire (slows and hurts intruders), the
+ * takes a bounty from them. The gate's lock and the door's panel are broken by hitting the green part of a running
+ * bar in time. Defences bought like buildings: barbed wire (slows and hurts intruders), the
  * electric hall door (throws intruders back, until they wreck its panel) and hidden traps.
  */
 final class FactoryCombat implements Listener {
     /** One piece of gear: slot sword / gun / armor, price stage, item, model, damage, cooldown (ticks), range. */
     record Gear(String id, String slot, double stage, Material mat, String model, double damage, int cooldown, double range) {
-        long price() { return Tycoon.price(stage); }
+        /** The price grows with the rebirths, like everything else that is bought again after one. */
+        long price(Tycoon.Profile o) { return Tycoon.price(o, stage); }
     }
 
     static final List<Gear> GEAR = List.of(
@@ -67,8 +69,8 @@ final class FactoryCombat implements Listener {
             new Gear("smg", "gun", 5.2, Material.STONE_HOE, "rf_smg", 1.7, 4, 26),
             new Gear("shotgun", "gun", 6.0, Material.GOLDEN_HOE, "rf_shotgun", 2.2, 22, 14),
             new Gear("rifle", "gun", 6.8, Material.DIAMOND_HOE, "rf_rifle", 7, 18, 48),
-            new Gear("sniper", "gun", 7.8, Material.WOODEN_HOE, "rf_sniper", 15, 45, 90),
-            new Gear("laser", "gun", 8.8, Material.NETHERITE_HOE, "rf_laser", 6, 8, 40),
+            new Gear("sniper", "gun", 7.8, Material.WOODEN_HOE, "rf_sniper", 12, 45, 90),
+            new Gear("laser", "gun", 8.8, Material.NETHERITE_HOE, "rf_laser", 5.5, 12, 40),
             new Gear("armor_leather", "armor", 2.4, Material.LEATHER_CHESTPLATE, null, 0, 0, 0),
             new Gear("armor_chain", "armor", 4.2, Material.CHAINMAIL_CHESTPLATE, null, 0, 0, 0),
             new Gear("armor_iron", "armor", 6.0, Material.IRON_CHESTPLATE, null, 0, 0, 0),
@@ -109,14 +111,20 @@ final class FactoryCombat implements Listener {
     /** A raid lasts 3 minutes from its start: the thief may hack (again) until then, then the cooldown follows. */
     private final Map<UUID, Long> raidUntil = new HashMap<>();
     private final Map<UUID, Tycoon.Site> raidOn = new HashMap<>();
-    /** Per factory (site tag): the door is down until, hits on its panel, traps re-armed at. */
+    /** Per factory (site tag): the door is down until, traps re-armed at. */
     private final Map<String, Long> doorOff = new HashMap<>();
-    private final Map<String, Integer> panelHits = new HashMap<>();
     private final Map<String, Long> trapReady = new HashMap<>();
-    /** Gates: hacked open until; kept open by their owner; hits on the lock. */
+    /** Gates: hacked open until; kept open by their owner. */
     private final Map<String, Long> gateOpen = new HashMap<>();
     private final Set<UUID> keptOpen = new HashSet<>();
-    private final Map<String, Integer> lockHits = new HashMap<>();
+    /** Who is just breaking a lock or a panel. */
+    private final Map<UUID, Pick> picks = new HashMap<>();
+    /** "owner:player" -> until when the player counts as an intruder there (broke in, hacked, shot at something). */
+    private final Map<String, Long> guilty = new HashMap<>();
+    /** Just respawned: nobody can hurt them until then (or until they attack). */
+    private final Map<UUID, Long> safeUntil = new HashMap<>();
+    /** Where somebody in a fight or with stolen money was last seen: after a change of world their own place is another. */
+    private final Map<UUID, Location> spot = new HashMap<>();
     /** The visible energy walls of the gate and the hall door (per site tag), and whether they are up. */
     private final Map<String, BlockDisplay> gateWall = new HashMap<>(), doorWall = new HashMap<>();
     private final Map<String, Boolean> wallUp = new HashMap<>();
@@ -132,12 +140,33 @@ final class FactoryCombat implements Listener {
         }
     }
 
+    /** Breaking in: a mark runs along a bar, a click while it is in the green part counts. */
+    private static final class Pick {
+        static final int LENGTH = 13;
+        final Tycoon.Site site;
+        final boolean door;
+        final int need, width;
+        int hits, at, before, dir = 1, zone;
+        boolean told;
+        long until;
+
+        Pick(Tycoon.Site site, boolean door, int need, int width) {
+            this.site = site;
+            this.door = door;
+            this.need = need;
+            this.width = width;
+        }
+    }
+
     FactoryCombat(Tycoon ty) {
         this.ty = ty;
     }
 
     void start() {
+        // the arenas are peaceful: there no robber could stay, and everybody would heal half a heart a second
+        ty.world.setDifficulty(org.bukkit.Difficulty.EASY);
         Bukkit.getScheduler().runTaskTimer(ty.plugin, this::second, 20L, 20L);
+        Bukkit.getScheduler().runTaskTimer(ty.plugin, this::picking, 2L, 2L);
     }
 
     // ---------------------------------------------------------------- gear
@@ -215,11 +244,13 @@ final class FactoryCombat implements Listener {
             int row = g.slot().equals("sword") ? 0 : g.slot().equals("gun") ? 1 : 2;
             boolean owned = o.gear.contains(g.id());
             Gear best = best(o, g.slot());
+            // swords and armour: the best one is worn anyway, a worse one would be money thrown away
+            boolean worse = !owned && !g.slot().equals("gun") && best != null && best.stage() >= g.stage();
             List<String> lore = new ArrayList<>(Lang.lines(p, "rf.g.lore." + g.slot(), g.damage(), String.format("%.1f", g.cooldown() / 20.0)));
             if (g.slot().equals("gun")) lore.addAll(Lang.lines(p, "rf.g.desc." + g.id()));
             lore.add("");
             lore.add(owned ? (best == g ? Lang.t(p, "rf.arm.equipped") : Lang.t(p, g.slot().equals("gun") ? "rf.arm.owned.gun" : "rf.arm.owned"))
-                    : Lang.t(p, "rf.arm.price", (o.cash >= g.price() ? "<green>" : "<red>") + Tycoon.money(g.price())));
+                    : worse ? Lang.t(p, "rf.arm.worse") : Lang.t(p, "rf.arm.price", (o.cash >= g.price(o) ? "<green>" : "<red>") + Tycoon.money(g.price(o))));
             ItemStack it = item(p, g);
             var meta = it.getItemMeta();
             meta.lore(lore.stream().map(Text::item).toList());
@@ -237,12 +268,16 @@ final class FactoryCombat implements Listener {
                     }
                     return;
                 }
-                if (o.cash < g.price()) {
+                if (worse) {
                     Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
-                    Lang.msg(p, "rf.needcash", Tycoon.money(g.price() - o.cash));
                     return;
                 }
-                o.cash -= g.price();
+                if (o.cash < g.price(o)) {
+                    Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
+                    Lang.msg(p, "rf.needcash", Tycoon.moneyUp(g.price(o) - o.cash));
+                    return;
+                }
+                o.cash -= g.price(o);
                 o.gear.add(g.id());
                 ty.dirty();
                 equip(p);
@@ -256,15 +291,15 @@ final class FactoryCombat implements Listener {
             Gear g = gear(car.id());
             boolean owned = o.gear.contains(g.id());
             ItemStack it = PackIcons.model(Items.make(Material.PAPER, Lang.t(p, "rf.g." + g.id()), List.of(Lang.t(p, "rf.car.lore." + g.id()), "",
-                    owned ? Lang.t(p, "rf.arm.owned.car") : Lang.t(p, "rf.arm.price", (o.cash >= g.price() ? "<green>" : "<red>") + Tycoon.money(g.price())))), car.model());
+                    owned ? Lang.t(p, "rf.arm.owned.car") : Lang.t(p, "rf.arm.price", (o.cash >= g.price(o) ? "<green>" : "<red>") + Tycoon.money(g.price(o))))), car.model());
             m.set(slot++, it, e -> {
                 if (owned) return;
-                if (o.cash < g.price()) {
+                if (o.cash < g.price(o)) {
                     Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
-                    Lang.msg(p, "rf.needcash", Tycoon.money(g.price() - o.cash));
+                    Lang.msg(p, "rf.needcash", Tycoon.moneyUp(g.price(o) - o.cash));
                     return;
                 }
-                o.cash -= g.price();
+                o.cash -= g.price(o);
                 o.gear.add(g.id());
                 ty.dirty();
                 equip(p);
@@ -287,6 +322,7 @@ final class FactoryCombat implements Listener {
         Gear g = gear(id);
         if (g == null || p.hasCooldown(g.mat()) || ty.tutorial.playing(p)) return;
         p.setCooldown(g.mat(), g.cooldown());
+        safeUntil.remove(p.getUniqueId());
         Location eye = p.getEyeLocation();
         Vector look = eye.getDirection();
         boolean crouch = p.isSneaking();
@@ -296,6 +332,7 @@ final class FactoryCombat implements Listener {
             case "shotgun" -> 0.12;
             case "sniper" -> crouch ? 0 : 0.09;
             case "rifle" -> crouch ? 0.004 : 0.02;
+            case "laser" -> 0;
             default -> crouch ? 0.005 : 0.015;
         };
         Color c = switch (id) {
@@ -329,6 +366,7 @@ final class FactoryCombat implements Listener {
         }
         Map<Player, Double> hits = new HashMap<>();
         boolean head = false;
+        double thing = 0;
         for (int k = 0; k < pellets; k++) {
             Vector dir = look.clone();
             if (spread > 0) dir.add(new Vector(ty.rnd.nextGaussian() * spread, ty.rnd.nextGaussian() * spread, ty.rnd.nextGaussian() * spread)).normalize();
@@ -348,14 +386,22 @@ final class FactoryCombat implements Listener {
                 hits.merge(victim, dmg, Double::sum);
                 victim.setVelocity(victim.getVelocity().add(dir.clone().setY(0).normalize().multiply(id.equals("shotgun") ? 0.12 : id.equals("sniper") ? 0.4 : 0.06)));
             } else if (r.getHitEntity() != null) {
-                ty.hitThing(p, r.getHitEntity(), g.damage());
+                double dmg = g.damage();
+                if (r.getHitEntity() instanceof LivingEntity le) {
+                    if (r.getHitPosition().getY() >= le.getEyeLocation().getY() - 0.3) {
+                        dmg *= 1.5;
+                        head = true;
+                    }
+                    thing += dmg;
+                }
+                ty.hitThing(p, r.getHitEntity(), dmg);
             } else if (r.getHitBlock() != null) {
                 Location at = r.getHitPosition().toLocation(ty.world);
                 ty.world.spawnParticle(Particle.SMOKE, at, 4, 0.05, 0.05, 0.05, 0.01);
                 ty.world.spawnParticle(Particle.BLOCK, at, 6, 0.1, 0.1, 0.1, r.getHitBlock().getBlockData());
             }
         }
-        double total = 0;
+        double total = thing;
         for (Map.Entry<Player, Double> h : hits.entrySet()) {
             Player victim = h.getKey();
             // every bullet counts: without this the half second after a hit swallowed most of a fast gun's shots
@@ -365,7 +411,7 @@ final class FactoryCombat implements Listener {
             ty.world.spawnParticle(Particle.BLOCK, victim.getLocation().add(0, 1.2, 0), 12, 0.2, 0.3, 0.2, Material.REDSTONE_BLOCK.createBlockData());
             ty.world.spawnParticle(Particle.CRIT, victim.getLocation().add(0, 1.2, 0), 8, 0.2, 0.3, 0.2, 0.1);
         }
-        if (!hits.isEmpty()) {
+        if (total > 0) {
             p.playSound(p.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, 0.7f, head ? 1.8f : 1.2f);
             if (head) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.6f, 2f);
             p.sendActionBar(Text.mm(Lang.t(p, head ? "rf.gun.head" : "rf.gun.hit", String.format("%.1f", total))));
@@ -413,14 +459,42 @@ final class FactoryCombat implements Listener {
             a.sendActionBar(Text.mm(Lang.t(a, "rf.protect.noattack")));
             return false;
         }
+        if (safe(v)) {
+            a.sendActionBar(Text.mm(Lang.t(a, "rf.safe.target")));
+            return false;
+        }
         return true;
     }
 
-    /** The damage of what the player holds (for hitting trucks). */
+    /** Back from the dead a moment ago (and has not attacked anyone since). */
+    boolean safe(Player p) {
+        return safeUntil.getOrDefault(p.getUniqueId(), 0L) > System.currentTimeMillis();
+    }
+
+    /** May the town's defences, the police and robbers go for this player at all? */
+    boolean fair(Player p) {
+        return (p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE) && !p.isDead() && ty.isTycoon(p.getWorld())
+                && !ty.logistics.protectedNow(p) && !ty.tutorial.playing(p) && !safe(p) && !ty.plugin.duty().isOnDuty(p);
+    }
+
+    /** This player broke in, hacked or shot at something here: for five minutes the owner may take a bounty for them. */
+    void guilty(Tycoon.Site s, Player p) {
+        guilty.put(s.owner.id + ":" + p.getUniqueId(), System.currentTimeMillis() + 5 * 60_000L);
+    }
+
+    private boolean isGuilty(Tycoon.Site s, Player p) {
+        Tycoon.Profile o = ty.profiles.get(p.getUniqueId());
+        return guilty.getOrDefault(s.owner.id + ":" + p.getUniqueId(), 0L) > System.currentTimeMillis() || raidOn.get(p.getUniqueId()) == s
+                || o != null && o.hot >= 1 && s.owner.id.equals(o.hotFrom);
+    }
+
+    /** The damage of what the player holds (for hitting trucks and robbers); fast clicking hits weakly, like between players. */
     double meleeDamage(Player p) {
         String tag = Items.tag(p.getInventory().getItemInMainHand());
         Gear best = best(ty.profile(p.getUniqueId()), "sword");
-        return "rf_gear".equals(tag) && best != null ? best.damage() : 1;
+        safeUntil.remove(p.getUniqueId());
+        double full = "rf_gear".equals(tag) && best != null ? best.damage() : 2, charge = p.getAttackCooldown();
+        return full * (0.2 + 0.8 * charge * charge);
     }
 
     private static Player attacker(Entity damager) {
@@ -429,22 +503,49 @@ final class FactoryCombat implements Listener {
         return null;
     }
 
-    /** Our own damage (wire, door, traps). */
+    /** Our own damage (wire, door, traps, turrets, police, robbers). Armour takes off up to two fifths. */
     void hurt(Player p, double amount) {
-        if (ty.logistics.protectedNow(p)) return;
+        if (!fair(p)) return;
+        var armor = p.getAttribute(org.bukkit.attribute.Attribute.ARMOR);
+        if (armor != null) amount *= 1 - 0.02 * Math.min(20, armor.getValue());
         allowed.add(p.getUniqueId());
         try {
             p.damage(amount);
         } finally {
             allowed.remove(p.getUniqueId());
         }
-        Raid r = raids.get(p.getUniqueId());
-        if (r != null) cancel(p, "rf.raid.hit");
+        interrupted(p);
+    }
+
+    /** Damage to one of the server's robbers (everything else that hits them is cancelled). */
+    void hurtMob(LivingEntity m, double amount) {
+        allowed.add(m.getUniqueId());
+        try {
+            m.setNoDamageTicks(0);
+            m.damage(amount);
+        } finally {
+            allowed.remove(m.getUniqueId());
+        }
+    }
+
+    /** A hit breaks off a hack or a break-in. */
+    private void interrupted(Player p) {
+        if (raids.containsKey(p.getUniqueId())) cancel(p, "rf.raid.hit");
+        if (picks.remove(p.getUniqueId()) != null) p.sendActionBar(Text.mm(Lang.t(p, "rf.pick.hit")));
+    }
+
+    /** The server's robbers leave nothing but the bag. */
+    @EventHandler
+    public void onMobDeath(org.bukkit.event.entity.EntityDeathEvent e) {
+        if (e.getEntity() instanceof Player || !ty.isTycoon(e.getEntity().getWorld())) return;
+        e.getDrops().clear();
+        e.setDroppedExp(0);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onDamage(EntityDamageEvent e) {
         if (!ty.isTycoon(e.getEntity().getWorld())) return;
+        if (!(e.getEntity() instanceof Player) && allowed.contains(e.getEntity().getUniqueId())) return;
         if (e.getEntity() instanceof Player victim) {
             if (allowed.contains(victim.getUniqueId())) {
                 e.setCancelled(false);
@@ -457,7 +558,11 @@ final class FactoryCombat implements Listener {
                     e.setCancelled(false);
                     lastFight.put(a.getUniqueId(), System.currentTimeMillis());
                     lastFight.put(victim.getUniqueId(), System.currentTimeMillis());
-                    if (raids.containsKey(victim.getUniqueId())) cancel(victim, "rf.raid.hit");
+                    safeUntil.remove(a.getUniqueId());
+                    interrupted(victim);
+                    // whoever attacks an owner at home is no innocent visitor
+                    Tycoon.Site s = ty.sites.get(victim.getUniqueId());
+                    if (s != null && ty.siteAt(victim.getLocation()) == s) guilty(s, a);
                     return;
                 }
             }
@@ -465,7 +570,7 @@ final class FactoryCombat implements Listener {
         e.setCancelled(true);
     }
 
-    /** Nothing is lost on death; an owner who kills a raider in their own factory takes a bounty. */
+    /** Nothing is lost on death; an owner who kills a raider (not just any visitor) in their own factory takes a bounty. */
     @EventHandler
     public void onDeath(PlayerDeathEvent e) {
         Player v = e.getPlayer();
@@ -474,10 +579,14 @@ final class FactoryCombat implements Listener {
         e.getDrops().clear();
         e.setKeepLevel(true);
         e.setDroppedExp(0);
-        if (raids.containsKey(v.getUniqueId())) cancel(v, "rf.raid.dead");
         Player k = v.getKiller();
         Tycoon.Site s = ty.siteAt(v.getLocation());
-        if (k == null || s == null || !s.owner.id.equals(k.getUniqueId()) || s.owner.id.equals(v.getUniqueId())) return;
+        boolean raider = s != null && isGuilty(s, v);
+        picks.remove(v.getUniqueId());
+        if (raids.containsKey(v.getUniqueId())) cancel(v, "rf.raid.dead");
+        if (!raider || k == null || !s.owner.id.equals(k.getUniqueId()) || s.owner.id.equals(v.getUniqueId())) return;
+        // one bounty for one break-in
+        guilty.remove(s.owner.id + ":" + v.getUniqueId());
         Tycoon.Profile vp = ty.profile(v.getUniqueId()), kp = s.owner;
         double bounty = Math.min(vp.cash * 0.05, Math.max(100, ty.income(vp) * 60));
         if (bounty < 1) return;
@@ -495,6 +604,7 @@ final class FactoryCombat implements Listener {
         Player p = e.getPlayer();
         if (!ty.isTycoon(p.getWorld())) return;
         Tycoon.Site s = ty.sites.get(p.getUniqueId());
+        safeUntil.put(p.getUniqueId(), System.currentTimeMillis() + 5000);
         e.setRespawnLocation(s != null ? ty.gate(s) : ty.spawn(Tycoon.districtOf(p.getLocation())));
         Bukkit.getScheduler().runTask(ty.plugin, () -> {
             if (p.isOnline() && ty.isTycoon(p.getWorld())) equip(p);
@@ -505,7 +615,8 @@ final class FactoryCombat implements Listener {
 
     /** A visitor stepped on someone's gold pad: the hack starts (or not: cooldown, empty vault). */
     void startRaid(Player thief, Tycoon.Site s) {
-        if (raids.containsKey(thief.getUniqueId())) return;
+        if (raids.containsKey(thief.getUniqueId()) || thief.isDead()) return;
+        if (thief.getGameMode() != GameMode.SURVIVAL && thief.getGameMode() != GameMode.ADVENTURE) return;
         if (ty.logistics.protectedNow(thief)) {
             thief.sendActionBar(Text.mm(Lang.t(thief, "rf.protect.norob")));
             return;
@@ -531,9 +642,12 @@ final class FactoryCombat implements Listener {
         if (owner == null) return;
         boolean secure = s.has("security");
         // at night it is quicker (2 s less)
-        raids.put(thief.getUniqueId(), new Raid(s, (secure ? 20 : 8) - (ty.weather.night() ? 2 : 0)));
+        int need = (secure ? 20 : 8) - (ty.weather.night() ? 2 : 0);
+        raids.put(thief.getUniqueId(), new Raid(s, need));
+        safeUntil.remove(thief.getUniqueId());
+        guilty(s, thief);
         if (secure) thief.setGlowing(true);
-        thief.showTitle(Title.title(Text.mm(Lang.t(thief, "rf.raid.start.title")), Text.mm(Lang.t(thief, "rf.raid.start.sub", secure ? 20 : 8)),
+        thief.showTitle(Title.title(Text.mm(Lang.t(thief, "rf.raid.start.title")), Text.mm(Lang.t(thief, "rf.raid.start.sub", need)),
                 Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(300))));
         owner.showTitle(Title.title(Text.mm(Lang.t(owner, "rf.raid.alarm.title")), Text.mm(Lang.t(owner, "rf.raid.alarm.sub", Disguise.shown(thief))),
                 Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(3), Duration.ofMillis(300))));
@@ -545,7 +659,23 @@ final class FactoryCombat implements Listener {
         return raidUntil.containsKey(p.getUniqueId()) || System.currentTimeMillis() - lastFight.getOrDefault(p.getUniqueId(), 0L) < 10_000;
     }
 
+    /** In a fight within the last so many milliseconds. */
+    boolean fought(Player p, long ms) {
+        return System.currentTimeMillis() - lastFight.getOrDefault(p.getUniqueId(), 0L) < ms;
+    }
+
+    /** Attacking a truck, a convoy or a robber is a fight too. */
+    void fought(Player p) {
+        lastFight.put(p.getUniqueId(), System.currentTimeMillis());
+    }
+
     private final Map<UUID, Long> lastFight = new HashMap<>();
+
+    /** Is any player hacking this factory's vault right now? */
+    boolean raided(Tycoon.Site s) {
+        for (Raid r : raids.values()) if (r.site == s) return true;
+        return false;
+    }
 
     boolean raiding(Player p, Tycoon.Site s) {
         Raid r = raids.get(p.getUniqueId());
@@ -567,9 +697,17 @@ final class FactoryCombat implements Listener {
         if (owner != null) Lang.msg(owner, "rf.raid.stopped", Disguise.shown(thief));
     }
 
+    /** Gone from the town. Out of a fight or with stolen money: the backpack stays lying where they were. */
     void left(Player p) {
-        raids.remove(p.getUniqueId());
+        UUID u = p.getUniqueId();
+        raids.remove(u);
+        picks.remove(u);
+        safeUntil.remove(u);
         p.setGlowing(false);
+        Tycoon.Profile o = ty.profiles.get(u);
+        Location last = spot.remove(u), at = ty.isTycoon(p.getWorld()) ? p.getLocation() : last;
+        if (o != null && at != null && o.carried >= 1 && !p.isDead() && (o.hot >= 1 || fought(p, 10_000))) ty.logistics.drop(p, at);
+        lastFight.remove(u);
         raids.entrySet().removeIf(en -> {
             if (!en.getValue().site.owner.id.equals(p.getUniqueId())) return false;
             Player t = Bukkit.getPlayer(en.getKey());
@@ -593,8 +731,9 @@ final class FactoryCombat implements Listener {
                 raidOn.remove(u);
                 if (raids.containsKey(u) && t != null) cancel(t, "rf.raid.timeout");
                 raids.remove(u);
-                if (s != null) ty.raidCooldown(u, s.owner.id);
-                if (t != null && left <= 0) Lang.msg(t, "rf.raid.over");
+                // a raid that brought nothing doesn't protect the factory; an owner who left costs the thief nothing either
+                if (left <= 0) ty.raidCooldown(u, null);
+                if (t != null) Lang.msg(t, left <= 0 ? "rf.raid.over" : "rf.raid.gone");
                 continue;
             }
             if (t != null && !raids.containsKey(u) && ty.isTycoon(t.getWorld()))
@@ -625,6 +764,12 @@ final class FactoryCombat implements Listener {
                 ty.steal(t, r.site, 0.25, 300);
             }
         }
+        for (Player p : ty.world.getPlayers()) {
+            Tycoon.Profile o = ty.profiles.get(p.getUniqueId());
+            if (o != null && (o.hot >= 1 || fought(p, 10_000))) spot.put(p.getUniqueId(), p.getLocation());
+            else spot.remove(p.getUniqueId());
+        }
+        guilty.values().removeIf(t -> t < now);
         // the walls show the gate's and the door's state
         for (Tycoon.Site s : ty.sites.values()) {
             if (!s.active) continue;
@@ -694,6 +839,10 @@ final class FactoryCombat implements Listener {
     }
 
     void spawnGate(Tycoon.Site s) {
+        // whatever the plot's last owner left switched off or broken is not this one's business
+        doorOff.remove(s.tag());
+        gateOpen.remove(s.tag());
+        trapReady.keySet().removeIf(k -> k.startsWith(s.tag() + ":"));
         ty.model(s, "rf_panel", GATE_PANEL[0], Tycoon.Y + 1, GATE_PANEL[1], 0, 1.1f);
         gateWall.put(s.tag(), wall(s, 44, 95.45, 8, 4, "minecraft:red_stained_glass"));
         wallUp.remove("g" + s.tag());
@@ -701,7 +850,7 @@ final class FactoryCombat implements Listener {
         ty.label(s, GATE_PANEL[0], Tycoon.Y + 2.9, GATE_PANEL[1], Lang.t(Lang.Language.CS, "rf.gate.panel") + "\n" + Lang.t(Lang.Language.EN, "rf.gate.panel"), 0.5f);
     }
 
-    /** The lock: intruders break it (15 hits: open for 45 s), the owner locks the gate again. */
+    /** The lock: intruders break it (open for 45 s), the owner locks the gate again. */
     void gatePanel(Player p, Tycoon.Site s) {
         if (ty.gangs.ally(s.owner.id, p.getUniqueId())) {
             if (gateOpen.remove(s.tag()) != null) {
@@ -710,26 +859,113 @@ final class FactoryCombat implements Listener {
             } else if (s.owner.id.equals(p.getUniqueId())) toggleGate(p, s);
             return;
         }
-        if (!gateLocked(s)) return;
-        int hits = lockHits.merge(s.tag(), 1, Integer::sum);
-        ty.world.spawnParticle(Particle.CRIT, new Location(ty.world, s.ox() + GATE_PANEL[0], Tycoon.Y + 1.8, s.oz() + GATE_PANEL[1]), 8, 0.3, 0.3, 0.3, 0.1);
-        p.playSound(p.getLocation(), Sound.ENTITY_ZOMBIE_ATTACK_IRON_DOOR, 0.5f, 1.6f);
-        p.sendActionBar(Text.mm(Lang.t(p, "rf.gate.hack", hits, 15)));
+        if (gateLocked(s)) pick(p, s, false);
+    }
+
+    // ---------------------------------------------------------------- breaking in
+
+    /** A click on the lock or the panel: the first one starts the bar, the next ones have to hit its green part. */
+    private void pick(Player p, Tycoon.Site s, boolean door) {
+        safeUntil.remove(p.getUniqueId());
+        if (!fair(p)) {
+            if (ty.logistics.protectedNow(p)) p.sendActionBar(Text.mm(Lang.t(p, "rf.protect.noattack")));
+            return;
+        }
         Player owner = Bukkit.getPlayer(s.owner.id);
-        if (hits == 1 && owner != null) {
-            Lang.msg(owner, "rf.gate.attack", Disguise.shown(p));
-            owner.playSound(owner.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 0.6f);
+        if (owner != null && ty.logistics.protectedNow(owner)) {
+            p.sendActionBar(Text.mm(Lang.t(p, "rf.protect.target")));
+            return;
         }
-        if (hits < 15) return;
-        lockHits.remove(s.tag());
-        gateOpen.put(s.tag(), System.currentTimeMillis() + 45_000);
-        ty.world.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_OPEN, 1f, 0.7f);
-        Lang.msg(p, "rf.gate.broken");
-        if (owner != null) {
-            owner.showTitle(Title.title(Text.mm(Lang.t(owner, "rf.gate.broken.title")), Text.mm(Lang.t(owner, "rf.gate.broken.sub", Disguise.shown(p))),
+        guilty(s, p);
+        long now = System.currentTimeMillis();
+        Pick k = picks.get(p.getUniqueId());
+        if (k == null || k.site != s || k.door != door) {
+            k = new Pick(s, door, (door ? 3 : 4) + ty.gangs.fort(s.owner.id), s.has("security") ? 2 : 3);
+            k.zone = ty.rnd.nextInt(Pick.LENGTH - k.width + 1);
+            k.until = now + 8000;
+            picks.put(p.getUniqueId(), k);
+            Lang.msg(p, "rf.pick.start");
+            // cameras see it at once, without them the owner only hears of it when the tool slips
+            if (s.has("security")) alarm(k, p, owner);
+            return;
+        }
+        k.until = now + 8000;
+        double[] pl = door ? PANEL : GATE_PANEL;
+        Location at = new Location(ty.world, s.ox() + pl[0], Tycoon.Y + 1.8, s.oz() + pl[1]);
+        // the cell before counts too: the player sees the bar a moment late
+        if (in(k, k.at) || in(k, k.before)) {
+            k.hits++;
+            ty.world.spawnParticle(Particle.CRIT, at, 8, 0.3, 0.3, 0.3, 0.1);
+            ty.world.playSound(at, Sound.BLOCK_CHAIN_PLACE, 0.8f, 1f + 0.15f * k.hits);
+        } else {
+            k.hits = Math.max(0, k.hits - 1);
+            ty.world.spawnParticle(Particle.ELECTRIC_SPARK, at, 12, 0.3, 0.3, 0.3, 0.15);
+            ty.world.playSound(at, Sound.ENTITY_ZOMBIE_ATTACK_IRON_DOOR, 0.6f, 1.6f);
+            alarm(k, p, owner);
+        }
+        k.zone = ty.rnd.nextInt(Pick.LENGTH - k.width + 1);
+        if (k.hits < k.need) return;
+        picks.remove(p.getUniqueId());
+        if (door) {
+            breakDoor(s, 60_000);
+            Lang.msg(p, "rf.def.door.off.thief");
+            if (owner != null) Lang.msg(owner, "rf.def.door.off.owner", Disguise.shown(p));
+        } else {
+            breakGate(s, 45_000);
+            Lang.msg(p, "rf.gate.broken");
+            if (owner != null) owner.showTitle(Title.title(Text.mm(Lang.t(owner, "rf.gate.broken.title")), Text.mm(Lang.t(owner, "rf.gate.broken.sub", Disguise.shown(p))),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(300))));
-            owner.playSound(owner.getLocation(), Sound.BLOCK_BELL_USE, 1f, 0.8f);
         }
+        if (owner != null) owner.playSound(owner.getLocation(), Sound.BLOCK_BELL_USE, 1f, 0.8f);
+    }
+
+    private static boolean in(Pick k, int cell) {
+        return cell >= k.zone && cell < k.zone + k.width;
+    }
+
+    /** The owner hears of the break-in, once per attempt. */
+    private void alarm(Pick k, Player thief, Player owner) {
+        if (k.told || owner == null) return;
+        k.told = true;
+        Lang.msg(owner, k.door ? "rf.def.door.attack" : "rf.gate.attack", Disguise.shown(thief));
+        owner.playSound(owner.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 0.6f);
+    }
+
+    /** Every 2 ticks: the marks run; whoever walks away or waits too long has to start again. */
+    private void picking() {
+        if (picks.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        for (UUID u : new ArrayList<>(picks.keySet())) {
+            Pick k = picks.get(u);
+            Player p = Bukkit.getPlayer(u);
+            double[] at = k.door ? PANEL : GATE_PANEL;
+            boolean here = p != null && k.site.active && fair(p) && (k.door ? doorOn(k.site) : gateLocked(k.site))
+                    && Math.hypot(p.getLocation().getX() - k.site.ox() - at[0], p.getLocation().getZ() - k.site.oz() - at[1]) < 5.5;
+            if (!here || now > k.until) {
+                picks.remove(u);
+                if (p != null && ty.isTycoon(p.getWorld())) p.sendActionBar(Text.mm(Lang.t(p, "rf.pick.stop")));
+                continue;
+            }
+            k.before = k.at;
+            k.at += k.dir;
+            if (k.at <= 0) k.dir = 1;
+            else if (k.at >= Pick.LENGTH - 1) k.dir = -1;
+            StringBuilder bar = new StringBuilder();
+            for (int i = 0; i < Pick.LENGTH; i++) bar.append(i == k.at ? "<white>█" : in(k, i) ? "<green>■" : "<dark_gray>■");
+            p.sendActionBar(Text.mm(Lang.t(p, "rf.pick.bar", bar.toString(), k.hits, k.need)));
+        }
+    }
+
+    /** The gate stands open for a while (broken by a thief or by the server's robbers). */
+    void breakGate(Tycoon.Site s, long ms) {
+        gateOpen.put(s.tag(), System.currentTimeMillis() + ms);
+        ty.world.playSound(new Location(ty.world, s.ox() + 48, Tycoon.Y + 2, s.oz() + 95), Sound.BLOCK_IRON_DOOR_OPEN, 1f, 0.7f);
+    }
+
+    /** The electric door is down for a while. */
+    void breakDoor(Tycoon.Site s, long ms) {
+        doorOff.put(s.tag(), System.currentTimeMillis() + ms);
+        ty.world.playSound(new Location(ty.world, s.ox() + PANEL[0], Tycoon.Y + 2, s.oz() + PANEL[1]), Sound.BLOCK_BEACON_DEACTIVATE, 1f, 0.8f);
     }
 
     // ---------------------------------------------------------------- defences
@@ -761,13 +997,12 @@ final class FactoryCombat implements Listener {
         }
     }
 
-    /** The door's control panel: intruders wreck it (12 hits: the door is down for a minute), the owner switches it back on. */
+    /** The door's control panel: intruders wreck it (the door is down for a minute), the owner switches it back on. */
     void panel(Player p, Tycoon.Site s) {
         if (!s.has("edoor")) return;
         if (ty.gangs.ally(s.owner.id, p.getUniqueId())) {
             if (!doorOn(s)) {
                 doorOff.remove(s.tag());
-                panelHits.remove(s.tag());
                 Lang.msg(p, "rf.def.door.on");
                 p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.8f, 1.6f);
             } else {
@@ -777,22 +1012,36 @@ final class FactoryCombat implements Listener {
             }
             return;
         }
-        if (!doorOn(s)) return;
-        int hits = panelHits.merge(s.tag(), 1, Integer::sum);
-        ty.world.spawnParticle(Particle.ELECTRIC_SPARK, new Location(ty.world, s.ox() + PANEL[0], Tycoon.Y + 1.8, s.oz() + PANEL[1]), 10, 0.3, 0.3, 0.3, 0.1);
-        p.playSound(p.getLocation(), Sound.ENTITY_ZOMBIE_ATTACK_IRON_DOOR, 0.5f, 1.4f);
-        p.sendActionBar(Text.mm(Lang.t(p, "rf.def.door.hack", hits, 12)));
-        Player owner = Bukkit.getPlayer(s.owner.id);
-        if (hits == 1 && owner != null) Lang.msg(owner, "rf.def.door.attack", Disguise.shown(p));
-        if (hits < 12) return;
-        panelHits.remove(s.tag());
-        doorOff.put(s.tag(), System.currentTimeMillis() + 60_000);
-        ty.world.playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 1f, 0.8f);
-        Lang.msg(p, "rf.def.door.off.thief");
-        if (owner != null) {
-            Lang.msg(owner, "rf.def.door.off.owner", Disguise.shown(p));
-            owner.playSound(owner.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 1f, 0.8f);
+        if (doorOn(s)) pick(p, s, true);
+    }
+
+    /** What the wire and the traps do to one of the server's robbers standing there (the damage; it also slows them). */
+    double defences(Tycoon.Site s, LivingEntity m) {
+        Location l = m.getLocation();
+        double x = l.getX() - s.ox(), z = l.getZ() - s.oz(), hurt = 0;
+        long now = System.currentTimeMillis();
+        if (s.has("wire") && WIRE.contains(cell((int) Math.floor(x), (int) Math.floor(z))) && now - lastHurt.getOrDefault(m.getUniqueId(), 0L) > 1000) {
+            lastHurt.put(m.getUniqueId(), now);
+            m.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 1, true, false));
+            ty.world.playSound(l, Sound.BLOCK_SWEET_BERRY_BUSH_BREAK, 0.8f, 0.7f);
+            hurt += 2.5;
         }
+        if (s.has("traps")) for (int i = 0; i < TRAPS.length; i++) {
+            String key = s.tag() + ":" + i;
+            // they are only looked at a few times a second: near enough counts
+            if (Math.hypot(TRAPS[i][0] + 0.5 - x, TRAPS[i][1] + 0.5 - z) > 1.2 || trapReady.getOrDefault(key, 0L) > now) continue;
+            trapReady.put(key, now + 30_000);
+            ty.world.spawnParticle(Particle.EXPLOSION, l, 2, 0.3, 0.2, 0.3, 0);
+            ty.world.playSound(l, Sound.ENTITY_GENERIC_EXPLODE, 0.7f, 1.3f);
+            m.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 3, true, false));
+            hurt += 8;
+        }
+        return hurt;
+    }
+
+    /** A robber is gone: nothing about them is kept. */
+    void forget(UUID mob) {
+        lastHurt.remove(mob);
     }
 
     /** Intruders walking into wire, the electric door or a trap. */
@@ -806,6 +1055,8 @@ final class FactoryCombat implements Listener {
         int x = e.getTo().getBlockX() - s.ox(), z = e.getTo().getBlockZ() - s.oz();
         long c = cell(x, z);
         long now = System.currentTimeMillis();
+        // wire and traps lie on the ground, the door ends under the hall's roof
+        double up = e.getTo().getY() - Tycoon.Y - 1;
         if (GATE.contains(c) && gateLocked(s)) {
             e.setTo(new Location(ty.world, s.ox() + x + 0.5, Tycoon.Y + 1, s.oz() + Tycoon.PLOT + 1.5, 0f, 0f));
             p.setVelocity(new Vector(0, 0.2, 0.5));
@@ -813,22 +1064,23 @@ final class FactoryCombat implements Listener {
             p.sendActionBar(Text.mm(Lang.t(p, "rf.gate.closed")));
             return;
         }
-        if (s.has("edoor") && DOOR.contains(c) && doorOn(s)) {
+        if (s.has("edoor") && up < 8 && DOOR.contains(c) && doorOn(s)) {
             Location out = new Location(ty.world, s.ox() + x + 0.5, Tycoon.Y + 1, s.oz() + 62.5, 0f, 0f);
             e.setTo(out);
             p.setVelocity(new Vector(0, 0.35, 0.9));
             ty.world.spawnParticle(Particle.ELECTRIC_SPARK, p.getLocation().add(0, 1, 0), 25, 0.4, 0.6, 0.4, 0.2);
             Sfx.at(p.getLocation(), Sfx.F_ZAP, 1f, 1f);
-            hurt(p, 3);
+            hurt(p, 4);
             p.sendActionBar(Text.mm(Lang.t(p, "rf.def.door.zap")));
             return;
         }
+        if (up >= 1) return;
         if (s.has("wire") && WIRE.contains(c) && now - lastHurt.getOrDefault(p.getUniqueId(), 0L) > 500) {
             lastHurt.put(p.getUniqueId(), now);
             p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 2, true, false));
             ty.world.playSound(p.getLocation(), Sound.BLOCK_SWEET_BERRY_BUSH_BREAK, 0.8f, 0.7f);
             ty.world.spawnParticle(Particle.CRIT, p.getLocation().add(0, 0.5, 0), 6, 0.3, 0.2, 0.3, 0.05);
-            hurt(p, 2);
+            hurt(p, 2.5);
             p.sendActionBar(Text.mm(Lang.t(p, "rf.def.wire")));
         }
         if (s.has("traps")) for (int i = 0; i < TRAPS.length; i++) {
@@ -841,7 +1093,7 @@ final class FactoryCombat implements Listener {
             ty.world.playSound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.7f, 1.3f);
             p.setVelocity(new Vector(0, 0.7, 0));
             p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 3, true, false));
-            hurt(p, 6);
+            hurt(p, 8);
             p.sendActionBar(Text.mm(Lang.t(p, "rf.def.trap")));
             Player owner = Bukkit.getPlayer(s.owner.id);
             if (owner != null) Lang.msg(owner, "rf.def.trap.owner", Disguise.shown(p));

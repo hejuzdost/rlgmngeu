@@ -90,6 +90,11 @@ final class FactoryCars implements Listener {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
         Car c = best(o);
         if (c == null || ty.tutorial.playing(p)) return;
+        // a car is no way out of a fight
+        if (ty.combat.fought(p, 5000)) {
+            Lang.msg(p, "rf.car.fight");
+            return;
+        }
         // no cars in the factories (there you have the double jump)
         if (ty.siteAt(p.getLocation()) != null) {
             Lang.msg(p, "rf.car.notherehere");
@@ -162,6 +167,11 @@ final class FactoryCars implements Listener {
             Location l = r.horse.getLocation();
             // not into a factory (not even your own)
             if (ty.siteAt(l) != null) {
+                // the free plot they drove over has just got an owner: nothing to go back to
+                if (ty.siteAt(r.lastOk) != null) {
+                    park(p);
+                    continue;
+                }
                 r.horse.teleport(r.lastOk);
                 r.horse.setVelocity(new org.bukkit.util.Vector());
                 if (System.currentTimeMillis() - r.warned > 2000) {
@@ -174,6 +184,9 @@ final class FactoryCars implements Listener {
             float yaw = r.horse.getBodyYaw();
             r.model.teleport(new Location(ty.world, l.getX(), l.getY() + 0.5 * r.car.scale(), l.getZ(), yaw + 180f, 0));
             double v = r.horse.getVelocity().setY(0).length();
+            // driving is not being away (the player on it does not "move")
+            Tycoon.Site own = ty.sites.get(en.getKey());
+            if (own != null && r.lastOk.distanceSquared(l) > 0.04) own.lastMove = System.currentTimeMillis();
             // a soft engine purr (short pulses; the minecart's looping sound piled up into a roar)
             if (v > 0.05 && ty.tickNo % 8 == 0) {
                 p.playSound(l, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.04f, (float) Math.min(1.2, 0.5 + v * 1.5));

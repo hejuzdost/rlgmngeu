@@ -79,8 +79,19 @@ final class FactoryTutorial implements Listener {
         return l;
     }
 
+    /** May this player go and watch a film now? Not out of a fight, a car, a chase or with stolen money: nobody can touch them meanwhile. */
+    boolean calm(Player p) {
+        Tycoon.Profile o = ty.profile(p.getUniqueId());
+        Tycoon.Site s = ty.sites.get(p.getUniqueId());
+        return s != null && s.active && !p.isDead() && !ty.combat.fighting(p) && !ty.raiders.active(s) && !ty.cars.driving(p) && o.hot < 1 && !ty.police.wanted(o);
+    }
+
     /** The tutorial: its shots with the tut titles. */
     void start(Player p) {
+        if (ty.profile(p.getUniqueId()).tutorial && !calm(p)) {
+            Lang.msg(p, "rf.film.notnow");
+            return;
+        }
         List<String[]> captions = new ArrayList<>();
         for (int i = 0; i < SHOTS.size(); i++) captions.add(new String[]{Lang.t(p, "rf.tut." + (i + 1) + ".title"), Lang.t(p, "rf.tut." + (i + 1) + ".sub")});
         play(p, SHOTS, captions, true, null);
@@ -211,6 +222,8 @@ final class FactoryTutorial implements Listener {
                 if (run.tutorial && s != null) p.teleport(ty.gate(s));
                 else if (!run.tutorial) p.teleport(run.back);
             }
+            // a skipped film's text would stay on the screen till the end of its shot
+            if (!run.tutorial) p.clearTitle();
             if (run.tutorial) {
                 // the first machine only for those who don't have it yet (veterans watch it again)
                 p.showTitle(Title.title(Text.mm(Lang.t(p, "rf.tut.end.title")), Text.mm(s != null && s.owner.bought.isEmpty() ? Lang.t(p, "rf.tut.end.sub") : ""),

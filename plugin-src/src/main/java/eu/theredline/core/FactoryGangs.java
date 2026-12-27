@@ -22,12 +22,16 @@ import java.util.UUID;
 /**
  * Gangs in Redline Factory: up to five players under one tag. Members don't hurt or rob each other, their
  * gates, wire, doors and turrets let each other through, they fill a shared gang bank and buy gang levels
- * with it (+4 % income for everyone each). A leader can declare a 20 minute war on another gang: kills and
+ * with it (+4 % income for everyone each), half an hour of overtime or stronger locks on everybody's gates. Every day the
+ * gang gets one contract that a single member can do alone. A leader can declare a 20 minute war on another gang: kills and
  * raids on the enemy score war points, the side with more takes a prize from the loser's bank. Gang points
  * (raids, wars, bounties) rank the gangs.
  */
 final class FactoryGangs {
-    static final int MAX_MEMBERS = 5, MAX_LEVEL = 5;
+    static final int MAX_MEMBERS = 5, MAX_LEVEL = 5, MAX_FORT = 3;
+    static final long BOOST_MS = 30 * 60_000L, CONTRACT_POINTS = 40;
+    /** Points a war's winner needs at least for the gang points: two friends' gangs don't get them for nothing. */
+    static final int WAR_MIN = 25;
     static final long WAR_MS = 20 * 60_000L;
     static final String[] COLORS = {"red", "gold", "yellow", "green", "aqua", "blue", "light_purple", "white"};
 
@@ -42,6 +46,13 @@ final class FactoryGangs {
         String warWith;
         long warUntil;
         int warScore, enemyScore;
+        /** Overtime (+15 % income) runs until; how much stronger the members' locks are. */
+        long boostUntil;
+        int fort;
+        /** Today's contract: its day, what (deposit, raiders, convoys), how much, how far, done. */
+        String day = "", task = "deposit";
+        double goal, progress;
+        boolean done;
     }
 
     private final Tycoon ty;
@@ -52,6 +63,8 @@ final class FactoryGangs {
     private final Map<UUID, Long> inviteUntil = new HashMap<>();
     /** "gangA:gangB" -> no new war between them before. */
     private final Map<String, Long> warCooldown = new HashMap<>();
+    /** Victim -> no war points for killing them before. */
+    private final Map<UUID, Long> killed = new HashMap<>();
     private boolean dirty;
 
     FactoryGangs(Tycoon ty) {
@@ -68,18 +81,31 @@ final class FactoryGangs {
     // ---------------------------------------------------------------- saving
 
     private void load() {
-        YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration y = new YamlConfiguration();
+        if (file.exists()) try {
+            y.load(file);
+        } catch (java.io.IOException | org.bukkit.configuration.InvalidConfigurationException | RuntimeException e) {
+            // put aside: the next save would write "no gangs" over it
+            broken(e);
+        }
+        ConfigurationSection w = y.getConfigurationSection("war-cooldown");
+        if (w != null) for (String k : w.getKeys(false)) warCooldown.put(k, w.getLong(k));
         ConfigurationSection s = y.getConfigurationSection("gangs");
         if (s == null) return;
-        for (String k : s.getKeys(false)) {
+        boolean copied = false;
+        for (String k : s.getKeys(false)) try {
             ConfigurationSection c = s.getConfigurationSection(k);
+            if (c == null) continue;
             Gang g = new Gang();
             g.id = k;
             g.name = c.getString("name", "Gang");
             g.tag = c.getString("tag", "GANG");
             g.color = c.getString("color", "red");
-            g.leader = UUID.fromString(c.getString("leader"));
             for (String m : c.getStringList("members")) g.members.add(UUID.fromString(m));
+            if (g.members.isEmpty()) continue;
+            String lead = c.getString("leader");
+            g.leader = lead == null ? null : UUID.fromString(lead);
+            if (!g.members.contains(g.leader)) g.leader = g.members.iterator().next();
             g.bank = c.getDouble("bank");
             g.points = c.getLong("points");
             g.level = c.getInt("level");
@@ -87,11 +113,32 @@ final class FactoryGangs {
             g.warUntil = c.getLong("war-until");
             g.warScore = c.getInt("war-score");
             g.enemyScore = c.getInt("enemy-score");
+            g.boostUntil = c.getLong("boost-until");
+            g.fort = c.getInt("fort");
+            g.day = c.getString("day", "");
+            g.task = c.getString("task", "deposit");
+            g.goal = c.getDouble("goal");
+            g.progress = c.getDouble("progress");
+            g.done = c.getBoolean("done");
             gangs.put(k, g);
+        } catch (RuntimeException e) {
+            if (!copied) broken(e);
+            copied = true;
         }
     }
 
+    private void broken(Exception e) {
+        ty.plugin.getLogger().log(java.util.logging.Level.SEVERE, "factory-gangs.yml cannot be read (completely), a copy is kept", e);
+        try {
+            java.nio.file.Files.copy(file.toPath(), new java.io.File(file.getParentFile(), "factory-gangs.yml.broken-" + System.currentTimeMillis()).toPath());
+        } catch (java.io.IOException ex) {
+            ty.plugin.getLogger().warning("Could not copy factory-gangs.yml: " + ex.getMessage());
+        }
+    }
+
+    /** (called with every save of the factories too: nothing changed, nothing written) */
     void save() {
+        if (!dirty) return;
         YamlConfiguration y = new YamlConfiguration();
         for (Gang g : gangs.values()) {
             String k = "gangs." + g.id + ".";
@@ -107,13 +154,42 @@ final class FactoryGangs {
             y.set(k + "war-until", g.warUntil);
             y.set(k + "war-score", g.warScore);
             y.set(k + "enemy-score", g.enemyScore);
+            y.set(k + "boost-until", g.boostUntil);
+            y.set(k + "fort", g.fort);
+            y.set(k + "day", g.day);
+            y.set(k + "task", g.task);
+            y.set(k + "goal", g.goal);
+            y.set(k + "progress", g.progress);
+            y.set(k + "done", g.done);
         }
+        long now = System.currentTimeMillis();
+        warCooldown.values().removeIf(t -> t < now);
+        warCooldown.forEach((k, t) -> y.set("war-cooldown." + k, t));
         try {
-            y.save(file);
+            // written next to it and swapped in: a crash in the middle never leaves half a file
+            java.io.File tmp = new java.io.File(file.getParentFile(), file.getName() + ".tmp");
+            y.save(tmp);
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             dirty = false;
         } catch (java.io.IOException e) {
             ty.plugin.getLogger().warning("Could not save factory-gangs.yml: " + e.getMessage());
         }
+    }
+
+    /** A player's UUID changed: they stay in their gang (and lead it, if they did). */
+    void migrate(UUID from, UUID to) {
+        Gang g = of(from);
+        if (g == null || from.equals(to)) return;
+        Gang other = of(to);
+        List<UUID> order = new ArrayList<>(g.members);
+        g.members.clear();
+        // already in a gang under the new one: that membership counts
+        for (UUID u : order) if (!u.equals(from)) g.members.add(u);
+            else if (other == null) g.members.add(to);
+        if (from.equals(g.leader) && !g.members.isEmpty()) g.leader = other == null ? to : g.members.iterator().next();
+        if (g.members.isEmpty()) disband(g);
+        dirty = true;
+        save();
     }
 
     // ---------------------------------------------------------------- who is who
@@ -145,7 +221,13 @@ final class FactoryGangs {
     /** Income bonus of the player's gang level. */
     double incomeMult(UUID u) {
         Gang g = of(u);
-        return g == null ? 1 : 1 + 0.04 * g.level;
+        return g == null ? 1 : (1 + 0.04 * g.level) * (g.boostUntil > System.currentTimeMillis() ? 1.15 : 1);
+    }
+
+    /** How many more hits (and how much more time) the locks of this player's factory take. */
+    int fort(UUID u) {
+        Gang g = of(u);
+        return g == null ? 0 : g.fort;
     }
 
     static long createPrice() {
@@ -163,11 +245,97 @@ final class FactoryGangs {
         dirty = true;
     }
 
+    // ---------------------------------------------------------------- the daily contract and the bank's shop
+
+    /** The best factory in the gang: contracts and overtime are priced by it. */
+    private double bestIncome(Gang g) {
+        double best = 0;
+        for (UUID u : g.members) {
+            Tycoon.Profile o = ty.profiles.get(u);
+            if (o != null) best = Math.max(best, ty.income(o));
+        }
+        return best;
+    }
+
+    /** Today's contract, drawn when it is first asked for: always something one member can do alone. */
+    private void contract(Gang g) {
+        String today = java.time.LocalDate.now().toString();
+        if (today.equals(g.day)) return;
+        g.day = today;
+        g.progress = 0;
+        g.done = false;
+        List<String> can = new ArrayList<>(List.of("deposit"));
+        for (UUID u : g.members) {
+            Tycoon.Profile o = ty.profiles.get(u);
+            // both need a factory that is past the newcomer's protection
+            if (o == null || o.protect > 0 || !o.bought.contains("hall_walls") || can.size() > 1) continue;
+            can.add("raiders");
+            can.add("convoys");
+        }
+        g.task = can.get(Math.floorMod((g.id + today).hashCode(), can.size()));
+        g.goal = g.task.equals("deposit") ? Tycoon.nice(Math.max(1000, bestIncome(g) * 300)) : g.members.size() >= 3 ? 2 : 1;
+        dirty = true;
+    }
+
+    /** A member did something that may count for the contract. */
+    void progress(UUID u, String task, double n) {
+        Gang g = of(u);
+        if (g == null) return;
+        contract(g);
+        if (g.done || !g.task.equals(task)) return;
+        g.progress = Math.min(g.goal, g.progress + n);
+        dirty = true;
+        if (g.progress < g.goal) return;
+        g.done = true;
+        double money = reward(g);
+        g.bank += money;
+        g.points += CONTRACT_POINTS;
+        tell(g, "rf.gang.ct.done", CONTRACT_POINTS, Tycoon.money(money));
+        for (UUID m : g.members) {
+            Player p = Bukkit.getPlayer(m);
+            if (p != null && ty.isTycoon(p.getWorld())) Sfx.play(p, Sfx.ACHIEVEMENT, 0.8f, 1.2f);
+        }
+    }
+
+    private double reward(Gang g) {
+        return Tycoon.nice(Math.max(1500, bestIncome(g) * 240));
+    }
+
+    private String amount(Gang g, double v) {
+        return g.task.equals("deposit") ? Tycoon.money(v) : String.valueOf((long) v);
+    }
+
+    /** Overtime costs a bit less than what it brings the whole gang. */
+    private long boostPrice(Gang g) {
+        return Tycoon.nice(Math.max(3000, bestIncome(g) * 200 * g.members.size()));
+    }
+
+    private static long fortPrice(int fort) {
+        return Tycoon.price(5.5 + fort * 1.8);
+    }
+
+    /** Pays from the gang's bank (leader only); false = says why not. */
+    private boolean pay(Player p, Gang g, double price) {
+        if (of(p.getUniqueId()) != g || !p.getUniqueId().equals(g.leader)) return false;
+        if (g.bank < price) {
+            Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
+            Lang.msg(p, "rf.gang.bank.low", Tycoon.moneyUp(price - g.bank));
+            return false;
+        }
+        g.bank -= price;
+        dirty = true;
+        return true;
+    }
+
     // ---------------------------------------------------------------- what happens in town
 
     /** A kill: war points (and gang points) when the victim's gang is at war with the killer's. */
     void kill(Player killer, Player victim) {
         if (!enemies(killer.getUniqueId(), victim.getUniqueId())) return;
+        // the same one again and again right after coming back brings nothing
+        long now = System.currentTimeMillis();
+        if (killed.getOrDefault(victim.getUniqueId(), 0L) > now) return;
+        killed.put(victim.getUniqueId(), now + 3 * 60_000L);
         Gang g = of(killer.getUniqueId());
         g.warScore += 10;
         g.points += 10;
@@ -222,10 +390,11 @@ final class FactoryGangs {
         Gang win = a.warScore > b.warScore ? a : b.warScore > a.warScore ? b : null;
         if (win != null) {
             Gang lose = win == a ? b : a;
-            double prize = lose.bank * 0.2;
+            // one alone against a whole gang loses less
+            double prize = lose.bank * (lose.members.size() == 1 ? 0.1 : 0.2);
             lose.bank -= prize;
             win.bank += prize;
-            win.points += 50;
+            if (win.warScore >= WAR_MIN) win.points += 50;
             for (Gang g : List.of(a, b)) {
                 boolean won = g == win;
                 for (UUID u : g.members) {
@@ -253,6 +422,7 @@ final class FactoryGangs {
         List<String> l = new ArrayList<>();
         Gang g = of(p.getUniqueId());
         if (g == null) return l;
+        contract(g);
         l.add(Lang.t(p, "rf.sb.gang", "<" + g.color + ">[" + g.tag + "]", g.level));
         if (g.warWith != null && gangs.containsKey(g.warWith)) {
             Gang e = gangs.get(g.warWith);
@@ -296,8 +466,7 @@ final class FactoryGangs {
             lore.add(Lang.t(p, online ? "rf.gang.online" : "rf.gang.offline"));
             if (leader && !u.equals(p.getUniqueId())) lore.add(Lang.t(p, "rf.gang.kick.hint"));
             m.set(slot++, head(u, "<white>" + name(u), lore), e -> {
-                if (!leader || u.equals(p.getUniqueId()) || !e.isShiftClick()) return;
-                g.members.remove(u);
+                if (!p.getUniqueId().equals(g.leader) || u.equals(p.getUniqueId()) || !e.isShiftClick() || !g.members.remove(u)) return;
                 dirty = true;
                 tell(g, "rf.gang.kicked", name(u));
                 Player k = Bukkit.getPlayer(u);
@@ -314,13 +483,7 @@ final class FactoryGangs {
             long price = levelPrice(g.level);
             m.set(31, Items.make(Material.EXPERIENCE_BOTTLE, Lang.t(p, "rf.gang.levelup", g.level + 1), Lang.lines(p, "rf.gang.levelup.lore",
                     (g.level + 1) * 4, (g.bank >= price ? "<green>" : "<red>") + Tycoon.money(price), Lang.t(p, leader ? "rf.gang.click" : "rf.gang.leaderonly"))), e -> {
-                if (!leader) return;
-                if (g.bank < price) {
-                    Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
-                    Lang.msg(p, "rf.gang.bank.low", Tycoon.money(price - g.bank));
-                    return;
-                }
-                g.bank -= price;
+                if (g.level >= MAX_LEVEL || !pay(p, g, price)) return;
                 g.level++;
                 dirty = true;
                 tell(g, "rf.gang.leveled", g.level, g.level * 4);
@@ -328,6 +491,31 @@ final class FactoryGangs {
                 menu(p);
             });
         } else m.set(31, Items.glow(Items.make(Material.EXPERIENCE_BOTTLE, Lang.t(p, "rf.gang.maxlevel"))));
+        // what else the bank is good for: overtime for everybody, stronger locks
+        String who = Lang.t(p, leader ? "rf.gang.click" : "rf.gang.leaderonly");
+        boolean over = g.boostUntil > System.currentTimeMillis();
+        long bp = boostPrice(g), fp = fortPrice(g.fort);
+        ItemStack boost = Items.make(Material.CLOCK, Lang.t(p, "rf.gang.boost"), over ? Lang.lines(p, "rf.gang.boost.on", Text.mmss((int) ((g.boostUntil - System.currentTimeMillis()) / 1000)))
+                : Lang.lines(p, "rf.gang.boost.lore", (g.bank >= bp ? "<green>" : "<red>") + Tycoon.money(bp), who));
+        m.set(37, over ? Items.glow(boost) : boost, e -> {
+            if (g.boostUntil > System.currentTimeMillis() || !pay(p, g, bp)) return;
+            g.boostUntil = System.currentTimeMillis() + BOOST_MS;
+            tell(g, "rf.gang.boosted", Disguise.shown(p));
+            Sfx.play(p, Sfx.LEVELUP, 1f, 1.2f);
+            menu(p);
+        });
+        m.set(38, Items.make(Material.IRON_DOOR, Lang.t(p, "rf.gang.fort", g.fort, MAX_FORT), g.fort >= MAX_FORT ? Lang.lines(p, "rf.gang.fort.max")
+                : Lang.lines(p, "rf.gang.fort.lore", (g.bank >= fp ? "<green>" : "<red>") + Tycoon.money(fp), who)), e -> {
+            if (g.fort >= MAX_FORT || !pay(p, g, fp)) return;
+            g.fort++;
+            tell(g, "rf.gang.fort.done", g.fort, MAX_FORT);
+            Sfx.play(p, Sfx.LEVELUP, 1f, 0.9f);
+            menu(p);
+        });
+        contract(g);
+        ItemStack ct = Items.make(Material.PAPER, Lang.t(p, "rf.gang.ct"), Lang.lines(p, g.done ? "rf.gang.ct.lore.done" : "rf.gang.ct.lore",
+                Lang.t(p, "rf.gang.ct." + g.task, amount(g, g.goal)), amount(g, g.progress), amount(g, g.goal), CONTRACT_POINTS, Tycoon.money(reward(g))));
+        m.set(39, g.done ? Items.glow(ct) : ct);
         // a war (leader)
         if (g.warWith != null && gangs.containsKey(g.warWith)) {
             Gang e = gangs.get(g.warWith);
@@ -335,7 +523,7 @@ final class FactoryGangs {
                     Lang.lines(p, "rf.gang.war.now.lore", g.warScore, e.warScore, Text.mmss((int) ((g.warUntil - System.currentTimeMillis()) / 1000))))));
         } else {
             m.set(33, Items.make(Material.IRON_SWORD, Lang.t(p, "rf.gang.war"), Lang.lines(p, "rf.gang.war.lore", Lang.t(p, leader ? "rf.gang.click" : "rf.gang.leaderonly"))), e -> {
-                if (leader) wars(p, g);
+                if (of(p.getUniqueId()) == g && p.getUniqueId().equals(g.leader)) wars(p, g);
             });
         }
         if (leader && g.members.size() < MAX_MEMBERS)
@@ -366,7 +554,7 @@ final class FactoryGangs {
         m.set(11, Items.make(Material.WHITE_BANNER, Lang.t(p, "rf.gang.create"), Lang.lines(p, "rf.gang.create.lore", (o.cash >= price ? "<green>" : "<red>") + Tycoon.money(price))), e -> {
             if (o.cash < price) {
                 Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
-                Lang.msg(p, "rf.needcash", Tycoon.money(price - o.cash));
+                Lang.msg(p, "rf.needcash", Tycoon.moneyUp(price - o.cash));
                 return;
             }
             ty.plugin.chat().ask(p, "rf.gang.create.ask", text -> create(p, text));
@@ -404,7 +592,11 @@ final class FactoryGangs {
             Lang.msg(p, "rf.gang.taken");
             return;
         }
-        if (of(p.getUniqueId()) != null || o.cash < createPrice()) return;
+        if (of(p.getUniqueId()) != null || !ty.isTycoon(p.getWorld())) return;
+        if (o.cash < createPrice()) {
+            Lang.msg(p, "rf.needcash", Tycoon.moneyUp(createPrice() - o.cash));
+            return;
+        }
         String letters = clean.replaceAll("[^\\p{L}\\p{N}]", "").toUpperCase(java.util.Locale.ROOT);
         String tag = letters.substring(0, Math.min(4, letters.length()));
         o.cash -= createPrice();
@@ -439,18 +631,23 @@ final class FactoryGangs {
         menu(p);
     }
 
+    private void disband(Gang g) {
+        Gang e = g.warWith == null ? null : gangs.get(g.warWith);
+        if (e != null) {
+            e.warWith = null;
+            e.warScore = 0;
+            e.enemyScore = 0;
+            tell(e, "rf.gang.war.gone", g.name);
+        }
+        gangs.remove(g.id);
+    }
+
     private void leave(Player p, Gang g) {
-        g.members.remove(p.getUniqueId());
+        if (!g.members.remove(p.getUniqueId())) return;
         Lang.msg(p, "rf.gang.left", g.name);
         if (g.members.isEmpty()) {
             // the last one out: the gang is gone (and its war with it)
-            Gang e = g.warWith == null ? null : gangs.get(g.warWith);
-            if (e != null) {
-                e.warWith = null;
-                e.warScore = 0;
-                e.enemyScore = 0;
-            }
-            gangs.remove(g.id);
+            disband(g);
         } else {
             if (g.leader.equals(p.getUniqueId())) g.leader = g.members.iterator().next();
             tell(g, "rf.gang.left.all", Disguise.shown(p), name(g.leader));
@@ -459,6 +656,11 @@ final class FactoryGangs {
     }
 
     private void deposit(Player p, Gang g, double share) {
+        // kicked out with the menu still open
+        if (of(p.getUniqueId()) != g) {
+            p.closeInventory();
+            return;
+        }
         Tycoon.Profile o = ty.profile(p.getUniqueId());
         double amount = Math.floor(o.cash * share);
         if (amount < 1) return;
@@ -468,6 +670,7 @@ final class FactoryGangs {
         dirty = true;
         Sfx.play(p, Sfx.BANK, 0.8f, 1f);
         tell(g, "rf.gang.deposited", Disguise.shown(p), Tycoon.money(amount), Tycoon.money(g.bank));
+        progress(p.getUniqueId(), "deposit", amount);
         menu(p);
     }
 
@@ -478,6 +681,7 @@ final class FactoryGangs {
         for (Player other : ty.world.getPlayers()) {
             if (other.equals(p) || of(other.getUniqueId()) != null || slot >= 45) continue;
             m.set(slot++, head(other.getUniqueId(), "<white>" + Disguise.shown(other), List.of(Lang.t(p, "rf.gang.invite.click"))), e -> {
+                if (!p.getUniqueId().equals(g.leader)) return;
                 invites.put(other.getUniqueId(), g.id);
                 inviteUntil.put(other.getUniqueId(), System.currentTimeMillis() + 120_000);
                 Lang.msg(p, "rf.gang.invite.sent", Disguise.shown(other));
@@ -506,7 +710,7 @@ final class FactoryGangs {
             boolean cooling = warCooldown.getOrDefault(key, 0L) > now;
             m.set(slot++, Items.make(Material.RED_BANNER, "<" + e.color + ">[" + e.tag + "] " + e.name, Lang.lines(p, "rf.gang.war.target", online, e.points,
                     Lang.t(p, busy ? "rf.gang.war.busy" : cooling ? "rf.gang.war.cooling" : "rf.gang.war.declare"))), ev -> {
-                if (busy || cooling || g.warWith != null) return;
+                if (e.warWith != null || cooling || g.warWith != null || !p.getUniqueId().equals(g.leader) || !gangs.containsKey(e.id)) return;
                 declare(g, e);
                 p.closeInventory();
             });

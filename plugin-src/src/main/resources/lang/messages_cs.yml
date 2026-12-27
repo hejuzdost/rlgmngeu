@@ -2448,7 +2448,7 @@ rf.factory.of: "továrna"
 
 rf.item.tablet: "<red><bold>Tablet ředitele</bold> <gray>(pravé tlačítko)"
 
-rf.item.tablet.lore: "<gray>Úkoly, achievementy, výzkum,\n<gray>perky, návštěvy a žebříčky"
+rf.item.tablet.lore: "<gray>Zakázky, úkoly, výzkum, nákladák,\n<gray>rozvoz, gang, příběh a žebříčky"
 
 rf.item.leave: "<red>Zpět do lobby <gray>(pravé tlačítko)"
 
@@ -2456,7 +2456,7 @@ rf.welcome.new: "<gray>Tvoje vlastní továrna čeká!"
 
 rf.welcome: "<gray>Vítej zpět, řediteli!"
 
-rf.intro: "<red><bold>Redline Factory!</bold> <gray>Šlápni na <green>zelenou plošinu</green> a kup první stroj. Produkty jedou po pásu do sběrače a peníze se hromadí v <gold>trezoru</gold>, vybereš je na <gold>zlaté plošině</gold>. Kupuj další stroje, budovy a upgrady. <white>Tablet</white> v ruce: úkoly, výzkum, návštěvy."
+rf.intro: "<red><bold>Redline Factory!</bold> <gray>Šlápni na <green>zelenou plošinu</green> a kup první stroj. Produkty jedou po pásu do sběrače a peníze se hromadí v <gold>trezoru</gold>, vybereš je na <gold>zlaté plošině</gold> a uložíš v bankomatu u brány. Stroj můžeš levým tlačítkem přetížit, pak jede rychleji. <white>Tablet</white> v ruce: zakázky, úkoly, výzkum, rozvoz po městě."
 
 rf.back: "<gray>Zase tady! Máš <green>{0}</green> a rebirthů <light_purple>{1}</light_purple>."
 
@@ -2489,11 +2489,8 @@ rf.visit.title: "<gray>Továrna hráče <gold>{0}</gold> <dark_gray>(⟳ {1})"
 
 rf.visit.owner: "<gray>{0} se přišel podívat do tvé továrny."
 
-rf.collected: "<gold>+{0} <gray>z trezoru <dark_gray>(máš <green>{1}</green><dark_gray>)"
 
-rf.rob.zapped: "<red>Zabezpečení trezoru hráče {0} tě odpálilo zpátky na náměstí!"
 
-rf.rob.stopped: "<green>🛡 Zabezpečení zastavilo hráče {0}, který chtěl vykrást tvůj trezor!"
 
 rf.rob.cooldown: "<gray>Teď krást nejde, po raidu je <white>10 min</white> pauza (pro zloděje i oběť)."
 
@@ -2550,7 +2547,6 @@ rf.sb.ev.outage: "<red>⚡ VÝPADEK PROUDU"
 
 rf.sb.ev.jam: "<yellow>⚠ ZASEKNUTÝ PÁS"
 
-rf.sb.ev.rush: "<aqua>📦 Zakázka: {0}/{1}"
 
 rf.pad.dropper: "Vyrábí: <white>{0}</white> <dark_gray>(<green>{1}</green><dark_gray>)"
 
@@ -2670,43 +2666,37 @@ rf.ev.done.title: "<green><bold>✔ HOTOVO!"
 
 rf.ev.outage.title: "<red><bold>⚡ VÝPADEK PROUDU!"
 
-rf.ev.outage.sub: "<gray>Stroje stojí, běž ke generátoru u zadní stěny haly"
+rf.ev.outage.sub: "<gray>Stroje stojí. Zapni {0} pojistkové skříně v hale"
 
 
-rf.ev.outage.chat: "<red>⚡ Výpadek proudu! <gray>Stroje stojí. Běž ke generátoru u zadní stěny haly a bouchej do něj levým tlačítkem."
+rf.ev.outage.chat: "<red>⚡ Výpadek proudu! <gray>V hale jiskří <white>{0} pojistkové skříně</white>, zapni je kliknutím. Pak nahoď generátor u zadní stěny: zopakuj pořadí, v jakém blikala jeho tlačítka."
 
 
 
-rf.ev.outage.label: "<red><bold>⚡ OPRAV GENERÁTOR</bold>\n<white>levé tlačítko: {0}/{1}"
+rf.ev.outage.label: "<red><bold>⚡ GENERÁTOR</bold>\n<white>zapnuté pojistky: {0}/{1}"
 
 
 rf.ev.outage.done: "<gray>Proud je zpátky! Odměna <green>{0}"
 
 rf.ev.jam.title: "<yellow><bold>⚠ ZASEKNUTÝ PÁS!"
 
-rf.ev.jam.sub: "<gray>Produkty se hromadí, uvolni ho"
+rf.ev.jam.sub: "<gray>Vytahej zaseknuté kusy, než bouchne tlak"
 
-rf.ev.jam.chat: "<yellow>⚠ Pás se zasekl! <gray>Najdi místo, kde se kouří, a třikrát do něj bouchni levým tlačítkem."
+rf.ev.jam.chat: "<yellow>⚠ Pás se zasekl a roste v něm tlak! <gray>Najdi místo, kde se kouří, a vytahej kusy. Klikej vždy na ten, který <green>svítí zeleně</green>."
 
 
-rf.ev.jam.label: "<yellow><bold>⚠ ZASEKNUTO</bold>\n<white>levé tlačítko: {0}/{1}"
+rf.ev.jam.label: "<yellow><bold>⚠ ZASEKNUTO</bold>\n<white>klikej na zelený kus: {0}/{1}"
 
 
 rf.ev.jam.done: "<gray>Pás jede! Odměna <green>{0}"
 
-rf.ev.jam.auto: "<gray>Technici pás uvolnili za tebe (bez odměny)."
+rf.ev.jam.auto: "<gray>Tlak vystřelil zbytek kusů sám. Pás jede, ale bez odměny."
 
-rf.ev.rush.title: "<aqua><bold>📦 SPĚŠNÁ ZAKÁZKA!"
 
-rf.ev.rush.sub: "<gray>Doruč {0}× {1} do 90 s"
 
-rf.ev.rush.chat: "<aqua>📦 Spěšná zakázka! <gray>Doruč <white>{0}× {1}</white> do sběrače do 90 sekund. Odměna je trojnásobek jejich ceny."
 
-rf.ev.rush.bar: "<aqua>📦 Zakázka: <white>{0}/{1}</white> <gray>× {2} <dark_gray>|</dark_gray> <white>{3} s"
 
-rf.ev.rush.done: "<gray>Zakázka je doručená! Odměna <green>{0}"
 
-rf.ev.rush.failed: "<red>Zakázku jsi nestihl."
 
 rf.ev.golden.title: "<gold><bold>✦ ZLATÁ HOREČKA ✦"
 
@@ -2716,21 +2706,18 @@ rf.ev.golden.bar: "<gold><bold>✦ ZLATÁ HOREČKA</bold><gray>: produkty ×3 <d
 
 rf.ev.meteor.title: "<red><bold>☄ METEORIT!"
 
-rf.ev.meteor.sub: "<gray>Padá na náměstí, běž ho vytěžit!"
+rf.ev.meteor.sub: "<gray>Padá na náměstí, běž ho rozbít!"
 
-rf.ev.meteor.chat: "<red>☄ Na náměstí padá meteorit! <gray>Bouchni do něj levým tlačítkem a máš 2 minuty příjmu. Kdo bude první, má dvojnásobek."
-
-
-rf.ev.meteor.label: "<red><bold>☄ METEORIT</bold><gray>: levé tlačítko!"
+rf.ev.meteor.chat: "<red>☄ Na náměstí padá meteorit! <gray>Rozbijte ho společně: bouchej do <gold>žhavého místa</gold>, po každé ráně se přesune. Pak posbírej úlomky."
 
 
-rf.ev.meteor.already: "<gray>Z tohohle meteoritu už máš svůj díl."
+rf.ev.meteor.label: "<red><bold>☄ METEORIT</bold><gray>: bouchej do žhavého místa"
 
-rf.ev.meteor.first: "<gold><bold>PRVNÍ!</bold> <gray>Vytěžil jsi meteorit za <green>{0}"
 
-rf.ev.meteor.got: "<gray>Vytěžil jsi meteorit za <green>{0}"
 
-rf.ev.meteor.firstother: "<gray>{0} vytěžil meteorit jako první!"
+
+rf.ev.meteor.got: "<gold>☄ Meteorit je na kusy!</gold> <gray>Tvůj podíl: <green>{0}</green>. Posbírej úlomky kolem!"
+
 
 rf.tab.title: "Tablet ředitele"
 
@@ -2756,19 +2743,19 @@ rf.tab.perks.lore: "<gray>Trvalé bonusy, které ti zůstanou.\n<gray>Tokeny: <l
 
 rf.tab.visit: "<green><bold>Navštívit továrny"
 
-rf.tab.visit.lore: "<gray>Podívej se k ostatním,\n<gray>lajkni jim továrnu (srdíčko nad bránou).\n\n<yellow>Klikni"
+rf.tab.visit.lore: "<gray>Podívej se k ostatním a lajkni\n<gray>jim továrnu (srdíčko vedle brány).\n\n<yellow>Klikni"
 
 rf.tab.top: "<gold><bold>Žebříčky"
 
-rf.tab.top.lore: "<gray>Nejvíc rebirthů, nejvíc vydělaných\n<gray>peněz a nejvíc lajků.\n\n<yellow>Klikni"
+rf.tab.top.lore: "<gray>Továrna týdne (o coiny), rebirthy,\n<gray>vydělané peníze a lajky.\n\n<yellow>Klikni"
 
 rf.tab.stats: "<white><bold>Statistiky"
 
-rf.tab.stats.lore: "<gray>Celkem vyděláno: <green>{0}\n<gray>Příjem: <green>{1}/s\n<gray>Vyrobeno: <white>{2}\n<gray>Zlatých produktů: <gold>{3}\n<gray>Eventů: <aqua>{4}\n<gray>Lajků: <red>{5}\n<gray>Ukradeno: <red>{6}"
+rf.tab.stats.lore: "<gray>Celkem vyděláno: <green>{0}\n<gray>Příjem: <green>{1}/s\n<gray>Vyrobeno: <white>{2}\n<gray>Zlatých produktů: <gold>{3}\n<gray>Eventů: <aqua>{4}\n<gray>Lajků: <red>{5}\n<gray>Ukradeno: <red>{6}\n<gray>Zakázek: <white>{7}\n<gray>Doručených beden: <white>{8}\n<gray>Porážek Rezavého gangu: <white>{9}"
 
 rf.tab.help: "<white><bold>Jak hrát"
 
-rf.tab.help.lore: "<gray>Zelená plošina = koupit (stačí na ní stát).\n<gray>Zlatá = trezor do batohu → 🏧 bankomat u brány\n<gray>(poplatek 10 %) nebo 🏦 banka na náměstí (zdarma).\n<gray>Turbo na začátku pásu = 30 s dvojnásobná výroba.\n<gray>Fialová = rebirth, až máš všechno.\n<gray>Všude je PvP (prvních 15 min jsi chráněný).\n<gray>Cizí zlatá plošina = raid na trezor!\n<gray>Kdo umře, upustí batoh s penězi.\n<gray>V továrnách double jump, auta jen ve městě."
+rf.tab.help.lore: "<gray>Zelená plošina = koupit (stačí na ní stát).\n<gray>Zlatá = trezor do batohu → 🏧 bankomat u brány\n<gray>(poplatek 10 %) nebo 🏦 banka na náměstí (zdarma).\n<gray>Stroje: levým tlačítkem je přetížíš, pravým vylepšíš.\n<gray>Turbo na začátku pásu zrychlí celou výrobu.\n<gray>Zakázky: bedny od sběrače nos do dodávky u příjezdu.\n<gray>Rozvoz: bednu od radnice odnes do obchodu ve městě.\n<gray>Rezavý gang chodí vykrádat trezor, braň ho!\n<gray>Fialová plošina = rebirth, až máš všechno.\n<gray>Všude je PvP, prvních 15 min jsi chráněný.\n<gray>Kdo umře, upustí batoh s penězi.\n<gray>V továrnách double jump, auta jen ve městě."
 
 
 
@@ -2796,7 +2783,7 @@ rf.r.crit.lore: "<gray>+<green>3 %</green> šance za úroveň,\n<gray>že produk
 
 rf.r.offline: "<blue><bold>Noční směna"
 
-rf.r.offline.lore: "<gray>Když nejsi online, továrna vydělá\n<gray>o <green>10 %</green> víc a déle (+2 h) za úroveň.\n<dark_gray>Nejvýš 30 min plného příjmu, +12 min za úroveň."
+rf.r.offline.lore: "<gray>Když nejsi online, továrna vydělá\n<gray>o <green>10 %</green> víc a déle (+2 h) za úroveň.\n<dark_gray>Nejvýš 30 min plného příjmu, +12 min za úroveň\n<dark_gray>a +30 min se skladem."
 
 
 rf.r.luck: "<light_purple><bold>Štěstí"
@@ -2821,7 +2808,7 @@ rf.pk.investor.lore: "<gray>Příjem <green>+10 %</green> za úroveň, navždy."
 
 rf.pk.head_start: "<green><bold>Startovní kapitál"
 
-rf.pk.head_start.lore: "<gray>Po rebirthu začínáš s penězi\n<gray>($5K / $20K / $45K)."
+rf.pk.head_start.lore: "<gray>Po rebirthu začínáš s penězi\n<gray>($5K / $20K / $45K, s každým rebirthem víc)."
 
 rf.pk.golden: "<yellow><bold>Zlatá žíla"
 
@@ -2849,7 +2836,7 @@ rf.quest.reward: "<gray>Odměna: <green>peníze</green> + <gold>20 coinů"
 
 rf.quest.done: "<yellow>✔ Úkol hotový: <white>{0}</white><gray>, odměna <green>{1}</green> <gray>+ 20 coinů"
 
-rf.q.collect: "Vyber z trezoru {0}"
+rf.q.collect: "Ulož do banky {0}"
 
 rf.q.produce: "Vyrob {0} produktů"
 
@@ -2859,9 +2846,7 @@ rf.q.events: "Dokonči {0} eventy"
 
 rf.q.golden: "Vyrob {0} zlatých produktů"
 
-rf.q.like: "Lajkni {0} továrny"
 
-rf.q.visit: "Navštiv {0} továrny"
 
 rf.q.research: "Vyzkoumej {0} vylepšení"
 
@@ -2955,7 +2940,7 @@ rf.top.lifetime: "Nejvíc vyděláno"
 
 rf.top.likes: "Nejvíc lajků"
 
-rf.info: "<red><bold>JAK HRÁT</bold>\n<green>■</green> <white>zelená plošina</white> <gray>= koupit\n<gold>■</gold> <white>zlatá</white> <gray>= vybrat trezor, uložit peníze\n<light_purple>■</light_purple> <white>fialová</white> <gray>= rebirth\n<aqua>■</aqua> <white>tyrkysová</white> <gray>= výzkum\n<red>❤</red> <gray>nad bránou = lajk\n<gray>Pozor na zloděje!"
+rf.info: "<red><bold>JAK HRÁT</bold>\n<green>■</green> <white>zelená plošina</white> <gray>= koupit\n<gold>■</gold> <white>zlatá</white> <gray>= vybrat trezor, uložit peníze\n<light_purple>■</light_purple> <white>fialová</white> <gray>= rebirth\n<aqua>■</aqua> <white>tyrkysová</white> <gray>= výzkum\n<gray>Stroje přetížíš <white>levým</white> a vylepšíš <white>pravým</white> tlačítkem\n<gold>📦</gold> <gray>práce: zakázky v továrně, rozvoz u radnice\n<red>❤</red> <gray>vedle brány = lajk\n<gray>Pozor na zloděje a Rezavý gang!"
 
 rf.tut.npc: "<aqua><bold>🤖 TUTORIÁL</bold><gray>: klikni na mě"
 
@@ -3078,24 +3063,23 @@ rf.arm.bought: "<green>✔ Koupeno: <white>{0}</white>"
 
 rf.tab.armory: "<red><bold>Zbrojnice"
 
-rf.tab.armory.lore: "<gray>Meče, pistole, puška, laser, zbroj a auta.\n<gray>Koupené ti vydrží do rebirthu.\n\n<yellow>Klikni"
+rf.tab.armory.lore: "<gray>Meče, šest střelných zbraní, zbroj a auta.\n<gray>Koupené ti vydrží do rebirthu.\n\n<yellow>Klikni"
 
 rf.tab.gate.open: "<green><bold>Brána: otevřená"
 
 rf.tab.gate.locked: "<red><bold>Brána: zamčená"
 
-rf.tab.gate.lore: "<gray>Zamčenou branou projdeš jen ty.\n<gray>Otevřenou může přijít kdokoli\n<gray>(návštěvy, ale i zloději!).\n\n<yellow>Klikni a přepni"
+rf.tab.gate.lore: "<gray>Zamčenou branou projdeš jen ty a tvůj gang.\n<gray>Otevřenou může přijít kdokoli\n<gray>(návštěvy, ale i zloději!).\n\n<yellow>Klikni a přepni"
 
 rf.gate.kept: "<green>Brána zůstane otevřená pro návštěvy."
 
-rf.gate.locked.owner: "<red>Brána je zamčená, projdeš jen ty."
+rf.gate.locked.owner: "<red>Brána je zamčená, projdeš jen ty a tvůj gang."
 
 rf.gate.panel: "<red><bold>🔒 ZÁMEK BRÁNY</bold>\n<gray>majitel: klik = zamknout / otevřít"
 
 
 rf.gate.relocked: "<green>Brána je zase zamčená."
 
-rf.gate.hack: "<red>Páčíš zámek brány: <white>{0}/{1}"
 
 rf.gate.attack: "<red>⚠ {0} páčí zámek tvé brány!"
 
@@ -3152,7 +3136,6 @@ rf.def.panel: "<aqua><bold>⚡ OVLÁDÁNÍ DVEŘÍ</bold>\n<gray>majitel: klik =
 
 rf.def.door.on: "<green>Elektrické dveře jsou zase zapnuté."
 
-rf.def.door.hack: "<aqua>Ničíš ovládání dveří: <white>{0}/{1}"
 
 rf.def.door.attack: "<red>⚠ {0} ničí ovládání tvých elektrických dveří!"
 
@@ -3180,7 +3163,7 @@ rf.bag.lost: "<red>Umřel jsi a z batohu vypadlo {0}. Kdo to sebere, má to!"
 
 rf.bag.label: "<gold><bold>💰 {0}</bold><gray>: klikni a seber"
 
-rf.bag.claimed: "<gray>Máš pytel peněz, odnes ho do banky!"
+rf.bag.claimed: "<gray>Máš pytel peněz, ulož je v bankomatu nebo v bance"
 
 rf.bag.taken: "<red>{0} sebral tvůj pytel s {1}!"
 
@@ -3246,17 +3229,17 @@ rf.arm.owned.car: "<green>✔ V garáži (klíčky máš v hotbaru)"
 
 rf.like.label: "<red><bold>❤ LAJK</bold><gray>: klikni"
 
-rf.stall.1: "☕ Kavárna"
+rf.stall.1: "☕ Kavárna: klikni"
 
-rf.stall.2: "🦾 Robotika"
+rf.stall.2: "🔫 Zbraně a auta: klikni"
 
-rf.stall.3: "🚁 Drony"
+rf.stall.3: "🚁 Drony: klikni"
 
 rf.tab.truck.on: "<green><bold>Nákladák: zapnutý"
 
 rf.tab.truck.off: "<red><bold>Nákladák: vypnutý"
 
-rf.tab.truck.lore: "<gray>Zapnutý vozí peníze z trezoru do banky sám\n<gray>(ale cestou ho můžou zničit).\n<gray>Vypnutý: bereš peníze do batohu a nosíš sám.\n\n<yellow>Klikni"
+rf.tab.truck.lore: "<gray>Zapnutý vozí peníze z trezoru do banky sám\n<gray>a bez poplatku (cestou ho ale můžou zničit).\n<gray>Vypnutý čeká, až ho pošleš.\n\n<yellow>Klikni"
 
 
 tip.tycoon.11: "Peníze z trezoru máš až po uložení v bance na náměstí, cestou tě můžou okrást."
@@ -3279,7 +3262,7 @@ rf.rain.sub: "<gray>Solární panely teď nic nedávají"
 
 rf.storm.title: "<yellow><bold>⛈ BOUŘKA!"
 
-rf.storm.sub: "<gray>Blesky můžou vyřadit elektrárny, buď ve střehu"
+rf.storm.sub: "<gray>Blesky míří na elektrárny, připrav si hromosvody"
 
 rf.clear: "<gray>☀ Vyjasnilo se."
 
@@ -3334,15 +3317,15 @@ rf.st.1.title: "Garáž"
 
 rf.st.1.l1: "Ahoj, já jsem Ada, umělá inteligence téhle továrny. Zatím je to jen beton a pás."
 
-rf.st.1.l2: "Postav tři droppery a stěny haly. Pak teprve začneme podnikat."
+rf.st.1.l2: "Postav tři droppery a stěny haly. A jeden stroj zkus přetížit, ať vidíš, co umí."
 
 rf.st.1.end: "Výborně! Tohle už vypadá jako továrna. A teď ji musíme uživit."
 
 rf.st.2.title: "První zakázka"
 
-rf.st.2.l1: "Přišla první spěšná zakázka. Zákazníci nečekají."
+rf.st.2.l1: "Přišla první zakázka. Zákazníci nečekají."
 
-rf.st.2.l2: "Splň zakázku a třikrát ulož peníze v bance na náměstí."
+rf.st.2.l2: "Vezmi ji na tabuli u příjezdu, nalož bedny do dodávky a třikrát ulož peníze."
 
 rf.st.2.end: "Peníze v bance, zákazník spokojený. Ale nejsme ve městě sami…"
 
@@ -3350,7 +3333,7 @@ rf.st.3.title: "Konkurence"
 
 rf.st.3.l1: "Ve městě jsou další továrny. Někdo bude přítel, někdo zloděj."
 
-rf.st.3.l2: "Navštiv dvě továrny, jednu lajkni a vykraď trezor nebo chyť zloděje."
+rf.st.3.l2: "Seznam se s městem a ubraň trezor před Rezavým gangem. Nebo ho někomu vykraď."
 
 rf.st.3.end: "Teď už víš, jak to tu chodí. Pojďme růst."
 
@@ -3358,7 +3341,7 @@ rf.st.4.title: "Expanze"
 
 rf.st.4.l1: "Malá dílna nestačí. Potřebujeme kancelář, sklad a vlastní dopravu."
 
-rf.st.4.l2: "Postav kancelář, sklad a kup nákladák."
+rf.st.4.l2: "Postav kancelář, sklad, kup nákladák a splň tři zakázky."
 
 rf.st.4.end: "Logistika běží. Teď potřebujeme víc energie."
 
@@ -3366,7 +3349,7 @@ rf.st.5.title: "Energie"
 
 rf.st.5.l1: "Stroje žerou proud a bouřky nám ho berou."
 
-rf.st.5.l2: "Rozšiř elektrárnu a oprav aspoň jeden výpadek."
+rf.st.5.l2: "Rozšiř elektrárnu a nauč se opravovat, co se pokazí."
 
 rf.st.5.end: "Světla svítí. Je čas nechat práci strojům."
 
@@ -3374,7 +3357,7 @@ rf.st.6.title: "Automatizace"
 
 rf.st.6.l1: "Lidé jsou pomalí. Roboti ne."
 
-rf.st.6.l2: "Najmi všechny čtyři roboty a postav všechny upgradery."
+rf.st.6.l2: "Najmi čtyři roboty, postav upgradery a desetkrát přetiž stroj."
 
 rf.st.6.end: "Linka je dokonalá. Zbývá poslední krok: začít znovu a silnější."
 
@@ -3382,7 +3365,7 @@ rf.st.7.title: "Impérium"
 
 rf.st.7.l1: "Rebirth: všechno zboříme a postavíme znovu, rychleji a bohatší."
 
-rf.st.7.l2: "Udělej svůj první rebirth."
+rf.st.7.l2: "Udělej první rebirth. A Rezavému gangu ukaž, že na nás nemá."
 
 rf.st.7.end: "Znovuzrození! Tohle je začátek impéria."
 
@@ -3390,7 +3373,7 @@ rf.st.8.title: "Magnát"
 
 rf.st.8.l1: "Skutečný magnát potřebuje sídlo, které je vidět z celého města."
 
-rf.st.8.l2: "Dosáhni 3. rebirthu a postav mrakodrap Redline HQ."
+rf.st.8.l2: "Dosáhni 3. rebirthu, postav Redline HQ a doruč pět beden po městě."
 
 rf.st.8.end: "Z naší věže je vidět celé město. A teď… vesmír."
 
@@ -3398,7 +3381,7 @@ rf.st.9.title: "Do vesmíru"
 
 rf.st.9.l1: "Naše produkty chce celá planeta. Pošleme je raketou."
 
-rf.st.9.l2: "Dosáhni 5. rebirthu, postav rampu a vypusť raketu."
+rf.st.9.l2: "Dosáhni 5. rebirthu, rozbij meteorit kvůli vzácnému kovu a odpal raketu."
 
 rf.st.9.end: "Export do vesmíru! Zbývá poslední hranice, já sama."
 
@@ -3406,7 +3389,7 @@ rf.st.10.title: "Singularita"
 
 rf.st.10.l1: "Postav mi laboratoř a já se stanu dokonalou."
 
-rf.st.10.l2: "Dosáhni 10. rebirthu a postav AI laboratoř."
+rf.st.10.l2: "Dosáhni 10. rebirthu, postav AI laboratoř a ubraň mě před Rezavým gangem."
 
 rf.st.10.end: "Děkuji, řediteli. Společně jsme postavili budoucnost."
 
@@ -3414,15 +3397,13 @@ rf.goal.droppers: "Měj {0} droppery"
 
 rf.goal.walls: "Postav stěny haly"
 
-rf.goal.rush: "Splň spěšnou zakázku"
+rf.goal.rush: "Splň zakázku"
 
-rf.goal.deposits: "Ulož peníze v bance ({0}×)"
+rf.goal.deposits: "Ulož peníze na účet ({0}×)"
 
-rf.goal.like: "Lajkni cizí továrnu"
 
-rf.goal.visits: "Navštiv {0} továrny"
 
-rf.goal.crime: "Vykraď trezor nebo chyť zloděje"
+rf.goal.crime: "Ubraň trezor nebo někoho vykraď"
 
 rf.goal.office: "Postav kancelář"
 
@@ -3460,9 +3441,9 @@ rf.reason.daily: "Denní bonus v Redline Factory"
 
 rf.daily.title: "<gold><bold>🎁 DENNÍ BONUS: {0}. DEN"
 
-rf.daily.chat: "<gold>🎁 Denní bonus (série {0} dní): <green>{1}</green> <gray>+ <gold>{2} coinů</gold>. <gray>Přijď zítra pro víc!"
+rf.daily.chat: "<gold>🎁 Denní bonus (dní v řadě: {0}): <green>{1}</green> <gray>+ <gold>{2} coinů</gold>. <gray>Přijď zítra pro víc!"
 
-rf.daily.token: "<light_purple>✦ 7. den v řadě: máš rebirth token!"
+rf.daily.token: "<light_purple>✦ Sedm dní v řadě: máš token na perky!"
 
 rf.dr.title: "Mazlíček: dron"
 
@@ -3570,7 +3551,7 @@ rf.i.ailab: "AI laboratoř"
 
 rf.pad.hq: "<light_purple>Prestiž</light_purple> · příjem <green>+25 %"
 
-rf.pad.rocket: "<light_purple>Prestiž</light_purple> · raketa každých 10 min"
+rf.pad.rocket: "<light_purple>Prestiž</light_purple> · každých 10 min můžeš vypustit raketu"
 
 rf.pad.ailab: "<light_purple>Prestiž</light_purple> · produkty <green>+50 %"
 
@@ -3586,7 +3567,7 @@ rf.tab.gang.none: "<dark_gray>žádný"
 
 rf.tab.wanted: "<red><bold>🚨 Nejhledanější"
 
-rf.tab.wanted.lore: "<gray>Hledaní zloději teď: <white>{0}\n<gray>Tvoje horko: <white>{1}/{2}\n<gray>Zabij hledaného a vezmi si odměnu.\n\n<yellow>Klikni"
+rf.tab.wanted.lore: "<gray>Hledaní zloději teď: <white>{0}\n<gray>Pátrání po tobě: <white>{1}/{2}\n<gray>Zabij hledaného a vezmi si odměnu.\n\n<yellow>Klikni"
 
 rf.rob.ally: "<gray>Tohle je továrna tvého gangu, tu nevykradeš."
 
@@ -3608,15 +3589,15 @@ rf.pad.defense.4: "Druhá věžička, kryje trezor z druhé strany"
 
 rf.pad.defense.5: "Dva drony krouží nad trezorem a omračují zloděje"
 
-rf.pad.truck.1: "Nákladák vydrží 160 zásahů"
+rf.pad.truck.1: "Nákladák vydrží 160 poškození místo 80"
 
-rf.pad.truck.2: "260 zásahů a o čtvrtinu menší poškození"
+rf.pad.truck.2: "Vydrží 260 a každý zásah je o čtvrtinu slabší"
 
 rf.pad.truck.3: "Jede za nákladákem a střílí po útočnících"
 
 rf.tur.shot: "<red>⚠ Střílí po tobě obrana trezoru!"
 
-rf.tur.down: "<green>Věžička je zničená!</green> <gray>Půldruhé minuty mlčí."
+rf.tur.down: "<green>Věžička je zničená!</green> <gray>Na 90 sekund je vyřazená."
 
 rf.tur.drone.down: "<green>Strážní dron je dole!</green> <gray>Vrátí se za 2 minuty."
 
@@ -3640,7 +3621,7 @@ rf.truck.route.2.lore: "<gray>Objížďka uličkami a zadní ulicí.\n<gray>Del�
 
 rf.truck.info: "<gold><bold>Výbava nákladáku"
 
-rf.truck.info.lore: "<gray>Výdrž: <white>{0}\n<gray>Pancíř: {1}\n<gray>Doprovod: {2}\n\n<gray>Pancíř a doprovod se kupují na podložkách v garáži."
+rf.truck.info.lore: "<gray>Výdrž: <white>{0}\n<gray>Pancíř: {1}\n<gray>Doprovod: {2}\n\n<gray>Pancíř a doprovod se kupují na plošinách v garáži."
 
 rf.truck.armor.0: "<dark_gray>žádný"
 
@@ -3654,7 +3635,7 @@ rf.truck.escort.no: "<dark_gray>žádný"
 
 rf.truck.escort.shot: "<red>⚠ Doprovod nákladáku po tobě střílí!"
 
-rf.wanted.heat: "<gold>🔥 Horko: {0}/{1}</gold><gray>. Při {1} tě začne hledat celé město."
+rf.wanted.heat: "<gold>🔥 Pátrání: {0}/{1}</gold><gray>. Policie si tě všímá. Při 2 tě začne honit."
 
 rf.wanted.you.title: "<red><bold>🚨 JSI HLEDANÝ!"
 
@@ -3666,7 +3647,7 @@ rf.wanted.more: "<red>🚨 Odměna na tvoji hlavu roste: <gold>{0}"
 
 rf.wanted.cooled: "<green>Situace se uklidnila, už tě nehledají."
 
-rf.wanted.sign: "<red><bold>🚨 HLEDANÝ</bold>\n<gold>{0}"
+rf.wanted.sign: "<red><bold>🚨 HLEDANÝ / WANTED</bold>\n<gold>{0}"
 
 rf.wanted.got.title: "<gold><bold>💰 ODMĚNA!"
 
@@ -3678,7 +3659,7 @@ rf.wanted.police.all: "<blue>🚓 Policie zadržela hledaného <white>{0}</white
 
 rf.wanted.menu: "Nejhledanější"
 
-rf.wanted.menu.line: "<gray>Odměna: <gold>{0}\n<gray>Horko: <red>{1}\n<gray>Teď: {2}"
+rf.wanted.menu.line: "<gray>Odměna: <gold>{0}\n<gray>Pátrání: <red>{1}\n<gray>Teď: {2}"
 
 rf.wanted.where.street: "<yellow>na ulici"
 
@@ -3690,7 +3671,7 @@ rf.wanted.none.lore: "<gray>Město je zatím klidné.\n<gray>Kdo vykrádá trezo
 
 rf.sb.wanted: "<red>🚨 Hledaný: <gold>{0}"
 
-rf.sb.heat: "<gold>Horko: {0} <gray>/{1}"
+rf.sb.heat: "<gold>Pátrání: {0} <gray>/{1}"
 
 rf.police.label: "<blue><bold>🚓 POLICIE"
 
@@ -3704,7 +3685,7 @@ rf.police.caught: "<blue>🚓 Policie ti zabavila kradené peníze ({0}) a vrát
 
 rf.police.returned: "<green>🚓 Policie ti vrátila <gold>{0}</gold> do trezoru (chytila {1})."
 
-rf.police.wrecked: "<red>Zničil jsi policejní auto! <gray>To ti horko nesníží…"
+rf.police.wrecked: "<red>Zničil jsi policejní auto! <gray>Teď po tobě půjdou ještě víc."
 
 rf.gang.noff: "<gray>To je člen tvého gangu."
 
@@ -3746,7 +3727,7 @@ rf.gang.maxlevel: "<gold><bold>Gang má maximální level"
 
 rf.gang.war: "<red><bold>Vyhlásit válku"
 
-rf.gang.war.lore: "<gray>20 minut boje s jiným gangem:\n<gray>zabití nepřítele <white>+10</white>, vykradení <white>+25</white> bodů.\n<gray>Vítěz bere 20 % z banky poraženého.\n\n{0}"
+rf.gang.war.lore: "<gray>20 minut boje s jiným gangem:\n<gray>zabití nepřítele <white>+10</white>, vykradení <white>+25</white> bodů.\n<gray>Vítěz bere 20 % z banky poraženého\n<gray>(10 %, když je poražený sám).\n\n{0}"
 
 rf.gang.war.now: "<red><bold>⚔ Válka s [{0}]"
 
@@ -3850,7 +3831,7 @@ rf.sb.gang: "<gray>Gang: {0} <gray>lvl {1}"
 
 rf.sb.war: "<red>⚔ [{0}] <green>{1}<gray>:<red>{2} <gray>{3}"
 
-rf.def.door.off.self: "<yellow>Elektrické dveře jsi vypnul. <gray>Klikni na pult znovu a zapneš je."
+rf.def.door.off.self: "<yellow>Elektrické dveře jsi vypnul. <gray>Klikni na panel znovu a zapneš je."
 
 discord.coins: "<gold>🎁 Discord: <green>+{0} coinů</green> <gray>({1})"
 
@@ -3938,7 +3919,7 @@ skin.reset.hint: "<gray>Svůj původní skin si vrátíš kdykoli přes <white>/
 
 skin.expired: "<gray>VIP ti vypršelo, takže máš zase svůj skin."
 
-rf.ev.meteor.where: "<gold>☄ Meteorit dopadl na náměstí</gold> <gray>(x {0}, z {1}). Hledej sloup kouře a bouchni do něj levým tlačítkem!"
+rf.ev.meteor.where: "<gold>☄ Meteorit dopadl na náměstí</gold> <gray>(x {0}, z {1}). Hledej sloup kouře."
 
 
 cosmetic.wa_disco: "Disko|Obří disko koule s paprsky, svítící parket, mlha a nejdivočejší tanec na serveru"
@@ -4006,13 +3987,9 @@ rf.tab.head: "<gold><bold>Ředitel {0}"
 
 rf.tab.head.lore: "<gray>Hotovost: <green>{0}\n<gray>Příjem: <green>{1}/s\n<gray>V trezoru: <gold>{2}\n<gray>Rebirthy: <light_purple>{3}</light_purple> <dark_gray>(tokeny: {4})\n<gray>Ochrana nováčka: <white>{5}"
 
-rf.tab.sec.factory: "<gold><bold>🏭 Továrna →"
 
-rf.tab.sec.progress: "<yellow><bold>⭐ Postup →"
 
-rf.tab.sec.fight: "<red><bold>⚔ Boj →"
 
-rf.tab.sec.town: "<green><bold>🏙 Město →"
 rf.shop.bakery: "<white><bold>PEKÁRNA</bold>"
 rf.shop.books: "<white><bold>KNIHY</bold>"
 rf.shop.flowers: "<white><bold>KVĚTINY</bold>"
@@ -4023,7 +4000,7 @@ rf.shop.cafe: "<white><bold>KAVÁRNA</bold>"
 rf.shop.sweets: "<white><bold>CUKRÁRNA</bold>"
 rf.shop.pharmacy: "<white><bold>LÉKÁRNA</bold>"
 rf.shop.music: "<white><bold>HUDBA</bold>"
-rf.atm.label: "<gold><bold>🏧 BANKOMAT</bold>"
+rf.atm.label: "<gold><bold>🏧 BANKOMAT</bold>\n<gray>šlápni na plošinu, poplatek 10 %"
 rf.atm.sub: "<green>+{0}</green> <gray>na účtu, poplatek {1}. V bance na náměstí se neplatí."
 rf.atm.empty: "<gray>Nemáš co uložit. Peníze nejdřív vyber ze <gold>zlaté plošiny</gold> u trezoru."
 rf.atm.hot: "<red>Kradené peníze bankomat nebere, <gray>musíš s nimi do banky na náměstí."
@@ -4043,13 +4020,13 @@ rf.tab.turbo.ready: "<green>připravené, klikni"
 rf.tab.home: "<green><bold>Domů k bráně"
 rf.tab.home.lore: "<gray>Přenese tě k bráně tvé továrny.\n<gray>Ne s penězi v batohu ani z boje.\n\n<yellow>Klikni"
 rf.tab.plaza: "<aqua><bold>Na náměstí"
-rf.tab.plaza.lore: "<gray>Přenese tě na náměstí k bance,\n<gray>kavárně a žebříčkům.\n<gray>Ne s penězi v batohu ani z boje.\n\n<yellow>Klikni"
+rf.tab.plaza.lore: "<gray>Přenese tě na náměstí k bance, tržišti,\n<gray>rozvozu před radnicí a žebříčkům.\n<gray>Ne s penězi v batohu ani z boje.\n\n<yellow>Klikni"
 rf.travel.money: "<red>S penězi v batohu se přenést nejde, ty musíš donést pěšky nebo autem."
 rf.travel.wanted: "<red>Hledaný zloděj se nikam nepřenese."
-rf.travel.fight: "<red>Z boje se přenést nejde, počkej 10 sekund."
+rf.travel.fight: "<red>Z boje ani z raidu se přenést nejde, počkej, až skončí."
 rf.top.week: "Továrna týdne"
 rf.top.week.board: "Počet výrobků od pondělí, první tři berou coiny"
-rf.top.week.lore: "<gray>Kdo od pondělí vyrobí nejvíc výrobků.\n<gray>Ceny: <gold>{0}</gold>, <gold>{1}</gold> a <gold>{2} coinů</gold>.\n<gray>Ty: <white>{3}</white> (aspoň 500)"
+rf.top.week.lore: "<gray>Kdo od pondělí vyrobí nejvíc výrobků.\n<gray>Ceny: <gold>{0}</gold>, <gold>{1}</gold> a <gold>{2} coinů</gold>.\n<gray>Ty: <white>{3}</white> (aspoň 3000)"
 rf.week.won.title: "<gold><bold>🏆 {0}. místo týdne!"
 rf.week.won.sub: "<gray>Tvoje továrna vyhrála <gold>{0} coinů"
 rf.week.won.chat: "<gold>🏆 V soutěži Továrna týdne jsi {0}. a máš <white>{1} coinů</white>!</gold> <gray>Nový týden začíná od nuly."
@@ -4083,8 +4060,359 @@ rf.raid.timeout: "<red>Čas raidu vypršel, hackování je přerušené."
 rf.raid.over: "<gray>Raid skončil. Další můžeš za <white>10 minut</white>."
 
 rf.raid.timer: "<red>⏱ Raid na {1}: <white>{0}</white><gray>, stoupni si na zlatou plošinu"
+rf.mach.hint: "<gray>levým: přetížit\n<gray>pravým: vylepšit"
+rf.mach.stopped: "<red>Chladne <white>{0} s"
+rf.mach.hot: "<red>Stroj se přehřál, počkej <white>{0} s"
+rf.mach.nopower: "<red>Nejde proud, nejdřív oprav výpadek"
+rf.mach.start: "<yellow>Bouchni znovu, až bude světlo ve <gold>zlatém poli"
+rf.mach.perfect: "<gold>★ Přesně!</gold> <gray>Stroj jede dvakrát rychleji"
+rf.mach.golden: "<gold>★★★ Další kus bude zlatý!"
+rf.mach.good: "<green>Dobře, <gray>stroj jede dvakrát rychleji"
+rf.mach.miss: "<red>Vedle! <gray>Stroj se hodně zahřál"
+rf.mach.overheated: "<red><bold>Přehřátí!</bold> <gray>Stroj <white>{0} s</white> stojí"
+rf.mach.up: "<green><bold>Vylepšit na {0}"
+rf.mach.up.max: "<gold><bold>Nejlepší stroj"
+rf.mach.up.lore: "<gray>Jeden výrobek má teď cenu <green>{0}</green>.\n<dark_gray>Po rebirthu začínají stroje znovu na Mk I."
+rf.mach.up.next: "<gray>{0}: <green>{1}</green> za výrobek"
+rf.mach.up.done: "<green>⚙ {0} <gray>je teď <white>{1}</white>."
+rf.mach.focus: "<yellow><bold>Zaměřit výrobu"
+rf.mach.focus.on: "<yellow><bold>◎ Výroba je zaměřená sem"
+rf.mach.focus.lore: "<gray>Tenhle stroj jede o <green>{0} %</green> rychleji,\n<gray>všechny ostatní o <red>{1} %</red> pomaleji.\n<gray>Hodí se, když zakázka chce jeden výrobek.\n\n<yellow>Klikni a zapni nebo vypni"
+rf.mach.focus.need: "<gray>Nejdřív potřebuješ aspoň tři stroje."
+rf.mach.how: "<red><bold>Přetížit stroj"
+rf.mach.how.lore: "<gray>Bouchni do stroje <white>levým tlačítkem</white>\n<gray>a pak znovu, když je světlo ve <gold>zlatém poli</gold>.\n<gray>Stroj chvíli jede dvakrát rychleji,\n<gray>za tři přesné zásahy je další kus zlatý.\n\n<gray>Každý zásah ho zahřeje, ten vedle nejvíc.\n<gray>Na <red>100 °C</red> se zastaví."
+rf.pad.fx.power1: "Turbo o 5 s delší, nabité o 20 s dřív"
+rf.pad.fx.power2: "Turbo o 5 s delší, nabité o 20 s dřív"
+rf.pad.fx.power3: "Turbo o 5 s delší, nabité o 20 s dřív"
+rf.pad.fx.office: "Otevře výzkum"
+rf.pad.fx.office2: "Výzkum o 15 % levnější"
+rf.pad.fx.warehouse: "Když jsi pryč, vydělá až o 30 min víc"
+rf.pad.fx.helipad: "Každých 10 min odveze trezor do banky"
+rf.pad.fx.water_tower: "Stroje rychleji chladnou"
+rf.pad.fx.billboard: "Lajky platí dvakrát, +3 % zlatých výrobků"
+rf.pad.fx.solar: "Na slunci +10 %, v noci a v dešti nic"
+rf.pad.fx.hall_lights: "Noční směna +35 % místo +25 %"
+rf.rocket.ready: "<gold><bold>🚀 RAKETA</bold>\n<green>klikni a odstartuj ji"
+rf.rocket.loading: "<gold><bold>🚀 RAKETA</bold>\n<gray>další za <white>{0}"
+rf.rocket.wait: "<gray>Další raketa bude za <white>{0}"
+rf.heli.ready: "<aqua><bold>VRTULNÍK</bold>\n<green>odletí, až bude co vézt"
+rf.heli.wait: "<aqua><bold>VRTULNÍK</bold>\n<gray>další let za <white>{0}"
+rf.heli.away: "<aqua><bold>VRTULNÍK</bold>\n<gold>letí do banky"
+rf.heli.off: "<aqua>🚁 Vrtulník veze do banky <green>{0}</green>."
+rf.heli.done: "<aqua>🚁 <green>{0}</green> <gray>z vrtulníku máš na účtu."
+rf.rob.nothing: "<gray>Trezor je prázdný, peníze už někdo odvezl."
+rf.robbed.nothing: "<green>{0} se dostal do tvého trezoru, ale nic v něm nebylo."
+rf.robbed.sub.secured: "<white>{0}</white> <gray>ti ukradl <red>{1}</red>, chyť ho!"
+rf.pk.legacy: "<gold><bold>Odkaz"
+rf.pk.legacy.lore: "<gray>Příjem <green>+5 %</green> za úroveň, navždy.\n<gray>Úrovně nikdy nekončí."
+rf.arm.worse: "<gray>Máš lepší, tohle nepotřebuješ"
+rf.safe.target: "<gray>Tenhle hráč se právě oživil, dej mu pár vteřin."
+rf.car.fight: "<red>Teď do auta nenastoupíš, ještě před chvílí ses bil."
+rf.pick.start: "<gray>Bílá značka jezdí po liště. <white>Klikni na zámek znovu, když je na zelené.</white> Když se netrefíš, přijdeš o jeden zásah."
+rf.pick.bar: "{0} <white>{1}/{2}"
+rf.pick.stop: "<gray>Páčení skončilo."
+rf.pick.hit: "<red>Někdo tě trefil, začni znovu!"
+rf.tur.attack: "<red>⚠ {0} útočí na obranu tvého trezoru!"
+rf.wanted.heat2: "<gold>🔥 Pátrání: {0}/{1}</gold><gray>. Policie tě teď na ulici honí. Při {1} tě začne hledat celé město."
+rf.wanted.hunt: "<red>🚓 Policie jede ze všech stran a stojí i před bankou!"
+rf.sb.seen: "<red>👁 Policie tě vidí"
+rf.sb.cool: "<gray>Pátrání poleví za <white>{0}"
+rf.police.watch: "<blue>🚓 Policie si tě prohlíží. <gray>Zatím ti nic neudělá."
+rf.fine.none: "<gray>Nemáš co platit, policie po tobě nejde."
+rf.fine.paid: "<green>✔ Pokuta <gold>{0}</gold> je zaplacená, policie tě nechá být."
+rf.gang.war.gone: "<gray>⚔ Gang {0} se rozpadl, válka skončila."
+rf.gang.boost: "<gold><bold>Přesčas"
+rf.gang.boost.lore: "<gray>Všichni členové mají 30 minut\n<gray>příjem <green>+15 %</green>.\n<gray>Cena z banky: {0}\n\n{1}"
+rf.gang.boost.on: "<green>Běží ještě <white>{0}"
+rf.gang.boosted: "<gold>{0} zaplatil přesčas: <gray>30 minut mají všichni příjem <green>+15 %</green>."
+rf.gang.fort: "<aqua><bold>Pevnější zámky <gray>{0}/{1}"
+rf.gang.fort.lore: "<gray>Zámek brány a panel dveří u všech\n<gray>členů vydrží o zásah víc a Rezavý gang\n<gray>se přes bránu dostane později.\n<gray>Cena z banky: {0}\n\n{1}"
+rf.gang.fort.max: "<green>✔ Pevnější už být nemůžou"
+rf.gang.fort.done: "<aqua>Zámky celého gangu jsou pevnější <gray>({0}/{1})."
+rf.gang.ct: "<yellow><bold>Dnešní úkol gangu"
+rf.gang.ct.lore: "{0}\n<gray>Hotovo: <white>{1} / {2}\n\n<gray>Odměna: <gold>{3} bodů</gold> a <gold>{4}</gold> do banky\n<dark_gray>Zítra přijde nový."
+rf.gang.ct.lore.done: "{0}\n<green>✔ Splněno\n<dark_gray>Zítra přijde nový."
+rf.gang.ct.deposit: "<white>Vložte do banky gangu {0}"
+rf.gang.ct.raiders: "<white>Ubraňte továrnu před Rezavým gangem ({0}×)"
+rf.gang.ct.convoys: "<white>Přepadněte konvoj Rezavého gangu ({0}×)"
+rf.gang.ct.done: "<green><bold>Úkol gangu je splněný!</bold> <gray>+{0} bodů a <gold>{1}</gold> do banky."
+rf.rg.warn.title: "<dark_red><bold>⚠ REZAVÝ GANG!"
+rf.rg.warn.sub: "<gray>Za {0} s je u tvé brány, vezmi si zbraň"
+rf.rg.warn.chat: "<red>⚠ Rezavý gang jede vykrást tvůj trezor.</red> <gray>Rozbije bránu, pak elektrické dveře a pak trezor. Kdo dostane zásah, na chvíli přestane. Když je porazíš všechny, máš odměnu."
+rf.rg.here.title: "<red><bold>JSOU TADY!"
+rf.rg.here.sub: "<gray>Lupiči: <white>{0}</white>, jdou na bránu"
+rf.rg.gate: "<red>⚠ Rezavý gang páčí tvoji bránu!"
+rf.rg.gate.broken: "<red>⚠ Brána povolila, jsou uvnitř!"
+rf.rg.door: "<red>⚠ Ničí ovládání elektrických dveří!"
+rf.rg.door.broken: "<red>⚠ Elektrické dveře jsou vypnuté, jdou k trezoru!"
+rf.rg.vault: "<dark_red><bold>⚠ Jsou u trezoru!</bold> <gray>Zastav je, nebo trezor rychle vyber."
+rf.rg.empty: "<green>Trezor byl prázdný, Rezavý gang odchází s prázdnou."
+rf.rg.loot.title: "<red><bold>MAJÍ TVOJE PENÍZE!"
+rf.rg.loot.sub: "<gray>Doběhni toho, co svítí: nese <gold>{0}"
+rf.rg.dropped: "<green>Lupič upustil pytel s <gold>{0}</gold>, seber ho!"
+rf.rg.lost.title: "<dark_red><bold>UTEKLI"
+rf.rg.lost.sub: "<gray>Rezavý gang ti ukradl <red>{0}"
+rf.rg.gone: "<gray>Rezavý gang utekl s prázdnou. Odměna je jen za všechny."
+rf.rg.off: "<gray>Odjel jsi ze čtvrti, Rezavý gang to vzdal."
+rf.rg.won.title: "<green><bold>UBRÁNĚNO!"
+rf.rg.won.sub: "<gray>Rezavý gang je poražený: <green>+{0}"
+rf.rg.helped: "<green>Pomohl jsi ubránit továrnu hráče {0}: <gold>+{1}"
+rf.rg.bar.warn: "<red>⚠ Rezavý gang dorazí za <white>{0} s"
+rf.rg.bar.gate: "<red>⚠ Páčí bránu: <white>{0} %"
+rf.rg.bar.door: "<red>⚠ Ničí ovládání dveří: <white>{0} %"
+rf.rg.bar.vault: "<dark_red><bold>⚠ Otevírají trezor: <white>{0} %"
+rf.rg.bar.loot: "<red>💰 Utíkají s <gold>{0}</gold>, dožeň je!"
+rf.rg.bar.leave: "<yellow>Rezavý gang utíká, nenech ho odejít!"
+rf.sb.rg.warn: "<red>⚠ Rezavý gang: <white>{0}"
+rf.sb.rg: "<red>⚔ Rezavý gang: <white>{0}/{1}"
+rf.cv.main: "<#d9773f>🚚 Městem jede konvoj Rezavého gangu, po hlavní ulici.</#d9773f> <gray>Rozbij ho a vezmi si náklad. Policie to ale neuvidí ráda."
+rf.cv.back: "<#d9773f>🚚 Městem jede konvoj Rezavého gangu, po zadní ulici.</#d9773f> <gray>Rozbij ho a vezmi si náklad. Policie to ale neuvidí ráda."
+rf.cv.shot: "<red>⚠ Doprovod konvoje po tobě střílí!"
+rf.cv.away: "<gray>Konvoj ti ujel."
+rf.cv.won.title: "<gold><bold>KONVOJ JE TVŮJ!"
+rf.cv.won.sub: "<gray>Seber pytel s <gold>{0}</gold> a dones ho do banky"
+rf.sb.cv.main: "<#d9773f>🚚 Konvoj na hlavní: <white>{0} m {1}"
+rf.sb.cv.back: "<#d9773f>🚚 Konvoj vzadu: <white>{0} m {1}"
+rf.snow.title: "<white><bold>❄ SNĚŽÍ"
+rf.snow.sub: "<gray>Solární panely zapadaly, teď nic nedávají"
+rf.blizzard.title: "<yellow><bold>❄ SNĚHOVÁ BOUŘE!"
+rf.blizzard.sub: "<gray>Blesky míří na elektrárny, připrav si hromosvody"
+rf.clear.snow: "<gray>☀ Přestalo sněžit."
+rf.sb.snow: "<white>❄ Sněží (solár stojí)"
+rf.sb.blizzard: "<yellow>❄ Sněhová bouře"
+rf.ev.done.quick: "<green><bold>⚡ RYCHLÁ PRÁCE! +50 %"
+rf.ev.outage.box: "<red><bold>⚡ POJISTKY</bold>\n<white>klikni"
+rf.ev.outage.next: "<green>✔ Zapnuto. <gray>Zbývá: <white>{0}"
+rf.ev.outage.generator: "<green>✔ Pojistky drží! <gray>Teď ke generátoru u zadní stěny haly"
+rf.ev.outage.wait: "<yellow><bold>⚡ NAHOĎ GENERÁTOR</bold>\n<white>pojď blíž"
+rf.ev.outage.watch: "<yellow><bold>👁 SLEDUJ TLAČÍTKA"
+rf.ev.outage.repeat: "<green><bold>ZOPAKUJ POŘADÍ</bold>\n<white>{0}/{1}"
+rf.ev.outage.wrong: "<red>Špatné tlačítko. <gray>Dívej se znovu, teď to bude snazší"
+rf.ev.outage.auto: "<gray>Technici nahodili proud za tebe (bez odměny)."
+rf.ev.jam.bar: "<yellow><bold>⚠ TLAK V PÁSU</bold><gray>: <white>{0} %"
+rf.ev.jam.wrong: "<red>Tenhle drží, tlak stoupl. <gray>Ber ten zelený"
+rf.ev.rods.title: "<yellow><bold>⚡ HROMOSVODY!"
+rf.ev.rods.sub: "<gray>Vysuň 3 hromosvody před halou, máš {0} s"
+rf.ev.rods.chat: "<yellow>⚡ Bouřka je nad tvou továrnou! <gray>Klikni na <white>3 hromosvody</white> před halou do {0} s. Blesk ti pak nabije turbo. Když to nestihneš, může vypadnout proud."
+rf.ev.rods.rod: "<yellow><bold>⚡ HROMOSVOD</bold>\n<white>klikni"
+rf.ev.rods.next: "<green>✔ Vysunuto. <gray>Zbývá: <white>{0}"
+rf.ev.rods.time: "<yellow>⚡ Hromosvody: <white>{0} s"
+rf.ev.rods.done: "<gray>Blesk nabil turbo na 30 s! Odměna <green>{0}"
+rf.ev.rods.late: "<gray>Blesk uhodil do střechy. Naštěstí se nic nestalo."
+rf.sb.ev.rods: "<yellow>⚡ HROMOSVODY"
+rf.ev.meteor.spot: "<gray>Tady je kámen moc tvrdý, bouchej do <gold>svítícího místa"
+rf.ev.meteor.part: "<gray>Meteorit vychladl a rozpadl se. Za svou práci máš <green>{0}"
+rf.ev.meteor.shard: "<gold>☄ Úlomek: <green>+{0}"
+rf.or.menu: "Zakázky"
+rf.or.board: "<aqua><bold>📦 ZAKÁZKY</bold>\n<gray>klikni a vyber si"
+rf.or.board.busy: "<aqua><bold>📦 ZAKÁZKA</bold>\n<white>naloženo {0}/{1}"
+rf.or.board.urgent: "<gold><bold>📦 SPĚŠNÁ ZAKÁZKA!</bold>\n<white>ještě {0} s"
+rf.or.urgent.title: "<gold><bold>📦 SPĚŠNÁ ZAKÁZKA!"
+rf.or.urgent.sub: "<gray>Bedny: <white>{0}</white>, odměna <green>{1}"
+rf.or.urgent.chat: "<gold>📦 Spěšná zakázka platí o polovinu víc! <gray>Vezmi si ji do {0} s na tabuli u příjezdu nebo v tabletu."
+rf.or.state.none: "<gray>Nejdřív si kup první stroj."
+rf.or.state.busy: "<aqua>Naloženo {0}/{1} beden"
+rf.or.state.free: "<gray>Tři zakázky čekají, vyber si"
+rf.or.state.urgent: "<gold>Čeká spěšná zakázka!"
+rf.or.running: "<gray>Produkt: <white>{0}\n<gray>Zbývá: <white>{1}\n<gray>Odměna: <green>{2}\n\n<gray>Bedny vylézají u sběrače na konci pásu,\n<gray>odnes je do dodávky u příjezdu."
+rf.or.cancel: "<red>Zrušit zakázku"
+rf.or.cancel.lore: "<gray>Peníze za naložené bedny ti zůstanou."
+rf.or.cancelled: "<gray>Zakázka je zrušená, dodávka odjíždí."
+rf.or.offer.0: "<green><bold>Malá zakázka"
+rf.or.offer.1: "<yellow><bold>Střední zakázka"
+rf.or.offer.2: "<red><bold>Velká zakázka"
+rf.or.offer.urgent: "<gold><bold>⚡ Spěšná zakázka"
+rf.or.offer.lore: "<gray>Zákazník: <white>{0}\n<gray>Bedny: <white>{1}</white>, v každé <white>{2}×</white>\n<gray>Produkt: <white>{3}\n<gray>Čas: <white>{4}\n<gray>Odměna: <green>{5}</green> a bonus za rychlost\n\n<yellow>Klikni a vezmi ji"
+rf.or.c.0: "Autoservis U Mostu"
+rf.or.c.1: "Hračkářství Kolečko"
+rf.or.c.2: "Městská nemocnice"
+rf.or.c.3: "Škola robotiky"
+rf.or.c.4: "Loděnice Sever"
+rf.or.c.5: "Kosmická agentura"
+rf.or.gone: "<red>Tahle zakázka už neplatí."
+rf.or.notnow: "<red>Teď ne, nejdřív vyřeš, co se v továrně děje."
+rf.or.taken: "<aqua>📦 Zakázka je tvoje! <gray>Beden: <white>{0}</white>, do každé se vejde <white>{1}×</white> {2}. Plní se samy u sběrače na konci pásu, ty je nosíš do dodávky u příjezdu."
+rf.or.taken.title: "<aqua><bold>📦 DODÁVKA COUVÁ"
+rf.or.taken.sub: "<gray>Nos do ní bedny od sběrače"
+rf.or.bar: "<aqua>📦 Naloženo <white>{0}/{1}</white> <dark_gray>|</dark_gray> <gray>{2} <dark_gray>|</dark_gray> <white>{3}"
+rf.or.bar.stop: "<aqua>📦 Naloženo <white>{0}/{1}</white> <dark_gray>|</dark_gray> <gray>{2} <dark_gray>|</dark_gray> <yellow>⏸ {3}"
+rf.or.bar.pack: "další bedna {0}/{1}× {2}"
+rf.or.bar.load: "vše zabaleno, nos bedny"
+rf.or.packed: "<aqua>📦 Bedna <white>{0}/{1}</white> je zabalená <gray>u sběrače"
+rf.or.carry: "<aqua>📦 Neseš bednu, <white>odnes ji do dodávky u příjezdu"
+rf.or.one: "<gray>Uneseš jen jednu bednu."
+rf.or.returned: "<gray>Bedna se vrátila ke sběrači."
+rf.or.van: "<aqua><bold>📦 DODÁVKA</bold>\n<white>{0}/{1}"
+rf.or.van.empty: "<gray>Přines sem bednu od sběrače."
+rf.or.foreign: "<gray>Tohle je cizí zakázka."
+rf.or.helped: "<green>+{0} <gray>za pomoc se zakázkou."
+rf.or.loaded: "<green>✔ Naloženo {0}/{1} <gray>(+{2})"
+rf.or.late: "<red>Čas vypršel, dodávka odjela. <gray>Naloženo {0}/{1}, za tyhle bedny peníze máš."
+rf.or.done.title: "<green><bold>✔ ZAKÁZKA HOTOVÁ!"
+rf.or.done.sub: "<gray>Celkem <green>{0}"
+rf.or.done.chat: "<green>✔ Zakázka je hotová! <gray>Doplatek i s bonusem za rychlost: <green>{0}</green> (zbývalo {1})."
+rf.sb.order: "<aqua>📦 Zakázka: {0}/{1}"
+rf.tab.orders: "<aqua><bold>Zakázky"
+rf.tab.orders.lore: "<gray>Zabal bedny a nalož je do dodávky.\n{0}"
+rf.dr.do.fetch: "<aqua><bold>Přines pytel"
+rf.dr.do.fetch.lore: "<gray>Najde pytel s penězi do <white>40</white> bloků.\n<gray>Znovu za <white>{1}"
+rf.dr.do.courier: "<aqua><bold>Odnes peníze do banky"
+rf.dr.do.courier.lore: "<gray>Vezme z trezoru až <green>{0}</green>\n<gray>a uloží je na účet.\n<gray>Znovu za <white>{1}"
+rf.dr.do.repair: "<aqua><bold>Pomoz v továrně"
+rf.dr.do.repair.lore: "<gray>Udělá kus opravy\n<gray>nebo naloží jednu bednu.\n<gray>Znovu za <white>{1}"
+rf.dr.go.fetch: "<aqua>🤖 Dron hledá pytel…"
+rf.dr.go.courier: "<aqua>🤖 Dron letí pro peníze, <white>za 15 s je má v bance"
+rf.dr.go.repair: "<aqua>🤖 Dron letí pomáhat"
+rf.dr.brought: "<aqua>🤖 Dron uložil do banky <green>{0}"
+rf.dr.nothing: "<gray>🤖 Dron nic nenašel, za chvíli ho můžeš poslat znovu."
+rf.dr.no.home: "<gray>Nejdřív si drona přivolej."
+rf.dr.no.busy: "<gray>Dron teď nemůže."
+rf.dr.no.rest: "<gray>Dron se nabíjí, ještě <white>{0}"
+rf.dr.no.vault: "<gray>V trezoru nic není."
+rf.dr.no.repair: "<gray>Není co opravovat ani nakládat."
+rf.cu.later.facade: "<gray>Fasáda je vybraná, uvidíš ji, až postavíš stěny haly."
+rf.cu.later.neon: "<gray>Neon je vybraný, uvidíš ho, až koupíš světla haly."
+rf.cu.later.billboard: "<gray>Text je uložený, uvidíš ho, až postavíš billboard."
+rf.film.notnow: "<red>Teď ne. Počkej, až budeš v klidu a bez kradených peněz."
+rf.guide.overdrive: "<gold>▶ Příběh: <white>přetiž stroj <gray>(bouchni do něj levým tlačítkem)"
+rf.guide.order: "<gold>▶ Příběh: <white>vezmi si zakázku <gray>(tabule u příjezdu nebo tablet)"
+rf.guide.town: "<gold>▶ Příběh: <white>doruč bednu do obchodu <gray>(úředník před radnicí na náměstí)"
+rf.guide.rocket: "<gold>▶ Příběh: <white>raketa je připravená, odpal ji <gray>(panel u skladu)"
+rf.guide.can: "<green>▶ Máš na: <white>{0}"
+rf.guide.invault: "<gold>▶ S penězi z trezoru máš na: <white>{0}"
+rf.guide.next: "<gray>Další nákup: <white>{0}</white>, asi za <gold>{1}"
+rf.goal.overdrive: "Přetiž stroj"
+rf.goal.overdrives: "Přetiž stroj ({0}×)"
+rf.goal.orders: "Splň zakázky ({0}×)"
+rf.goal.town: "Doruč bednu ve městě nebo někoho navštiv"
+rf.goal.repairs: "Oprav poruchy ({0}×)"
+rf.goal.raiders: "Ubraň trezor před Rezavým gangem ({0}×)"
+rf.goal.deliveries: "Doruč bedny po městě ({0}×)"
+rf.goal.meteor: "Rozbij meteorit"
+rf.bag.claimed.hot: "<red>Kradené peníze!</red> <gray>Vezme je jen banka na náměstí"
+rf.bag.toomuch: "<gray>Víc do batohu nedáš, zbylých <gold>{0}</gold> se vrátilo majiteli."
+rf.bag.bar.hot: "<red>💰 V batohu: <white>{0}</white><gray>, z toho část kradená: 🏦 dones to do banky na náměstí"
+rf.travel.crate: "<red>S bednou na zádech se přenést nejde, donést ji musíš pěšky nebo autem."
+rf.truck.state: "<gold><bold>Kde je nákladák"
+rf.truck.state.lore: "{0}\n\n<yellow>Klikni a obnov"
+rf.truck.st.none: "<gray>Nákladák tu teď není."
+rf.truck.st.starting: "<green>Za chvíli vyjíždí k trezoru"
+rf.truck.st.strike: "<red>Stojí v garáži: dopravci stávkují"
+rf.truck.st.off: "<gray>Stojí v garáži, je vypnutý"
+rf.truck.st.waiting: "<gray>Stojí v garáži a čeká, až bude v trezoru aspoň <gold>{0}"
+rf.truck.st.loading: "<yellow>Nakládá peníze z trezoru"
+rf.truck.st.bank: "<yellow>Veze <gold>{0}</gold> do banky, bude tam za <white>{1} s</white>\n<gray>Výdrž: <white>{2}/{3}"
+rf.truck.st.unloading: "<green>Vykládá v bance <gold>{0}"
+rf.truck.st.back: "<gray>Jede prázdný domů, doma bude za <white>{0} s"
+rf.truck.st.wrecked: "<red>Je zničený, nový přijede za <white>{0} s"
+rf.truck.send: "<green><bold>Poslat hned do banky"
+rf.truck.send.lore: "<gray>Vyjede s tím, co je teď v trezoru: <gold>{0}\n<gray>Jde to i s vypnutým nákladákem.\n\n<yellow>Klikni"
+rf.truck.sent: "<green>🚚 Nákladák jede k trezoru pro peníze."
+rf.truck.busy: "<gray>Nákladák teď není v garáži, počkej, až se vrátí."
+rf.truck.novault: "<gray>Trezor je prázdný, není co vézt."
+rf.sb.truck: "<gold>🚚 {0} <gray>do banky za <white>{1} s"
+rf.acc.sign: "<gold><bold>PŘEPÁŽKA</bold><gray>: klikni na úředníka"
+rf.acc.title: "Tvůj účet v bance"
+rf.acc.head: "<gold><bold>Účet"
+rf.acc.head.lore: "<gray>Na účtu: <green>{0}\n<gray>V batohu: <gold>{1}\n<gray>V trezoru: <gold>{2}"
+rf.acc.deposit: "<green><bold>Uložit batoh"
+rf.acc.deposit.lore: "<gray>V batohu máš <gold>{0}</gold>.\n<gray>Bez poplatku, banka bere i kradené peníze.\n\n<yellow>Klikni"
+rf.acc.empty: "<gray>V batohu nic nemáš."
+rf.acc.fine: "<red><bold>Zaplatit pokutu"
+rf.acc.fine.lore: "<gray>Pokuta: {0}\n<gray>Policie tě přestane hledat.\n\n<yellow>Klikni"
+rf.acc.fine.none: "<green>Žádnou pokutu nemáš."
+rf.acc.term: "<aqua><bold>Termínovaný vklad: {0} %"
+rf.acc.term.lore: "<gray>Uložíš <gold>{0}</gold> na <white>{1} minut</white> hraní\n<gray>a dostaneš navíc úrok <green>{2}</green>.\n<gray>Nejvyšší vklad: <white>{3}\n<gray>Čas běží, jen když hraješ. Rebirth vklad smaže.\n\n<yellow>Klikni"
+rf.acc.term.little: "<gray>Na vklad potřebuješ aspoň $100 na účtu."
+rf.acc.term.runs: "<aqua><bold>Termínovaný vklad běží"
+rf.acc.term.runs.lore: "<gray>Uloženo: <gold>{0}\n<gray>Úrok: <green>{1}\n<gray>Zbývá: <white>{2}</white> hraní\n\n<gray>Peníze ti pak přijdou samy na účet.\n<yellow>Shift + klik: vybrat hned, bez úroku"
+rf.acc.term.out: "<gray>Vklad je zrušený, <gold>{0}</gold> máš zpátky na účtu."
+rf.acc.term.done: "<gold>🏦 Termínovaný vklad skončil: <green>{0}</green> <gray>a úrok <green>{1}</green> <gray>máš na účtu."
+rf.reb.title: "Rebirth #{0}"
+rf.reb.lose: "<red><bold>O co přijdeš"
+rf.reb.lose.lore: "<gray>Všechny peníze: <red>{0}\n<gray>(účet, trezor, batoh i vklad v bance)\n<gray>Všechny stroje (i jejich úrovně) a budovy\n<gray>Výzkum\n<gray>Zbraně, zbroj, auta a drona\n<gray>Vzhled továrny"
+rf.reb.keep: "<green><bold>Co ti zůstane"
+rf.reb.keep.lore: "<gray>Perky a tokeny <light_purple>({0})\n<gray>Achievementy a statistiky\n<gray>Příběh, gang a lajky"
+rf.reb.gain: "<light_purple><bold>Co získáš"
+rf.reb.gain.lore: "<gray>Příjem z rebirthů: <white>{0} %</white> → <green>{1} %\n<gray>Tokeny na perky: <light_purple>+{2}\n<gray>Coiny: <gold>+{3}"
+rf.reb.opens: "<gray>Nová stavba: <light_purple>{0}"
+rf.reb.fewer: "<dark_gray>Dneska už máš dva rebirthy,\n<dark_gray>za další je jen desetina coinů."
+rf.reb.do: "<light_purple><bold>⟳ Udělat rebirth"
+rf.reb.do.lore: "<gray>Cena: <green>{0}\n\n<yellow>Shift + klik"
+rf.reb.do.poor: "<gray>Cena: <red>{0}\n<red>Na účtu ti chybí {1}"
+rf.reb.shift: "<gray>Rebirth potvrdíš <white>Shiftem a kliknutím</white>."
+rf.reb.fight: "<red>Během boje nebo přepadení rebirth udělat nejde."
+rf.del.clerk: "<gold><bold>📦 ROZVOZ</bold><gray>: klikni na mě"
+rf.del.title: "Rozvoz po městě"
+rf.del.offer: "<gray>Vezeš: <white>{0}\n<gray>Cesta: <white>{1} m</white>, čas <white>{2}\n<gray>Odměna: <green>{3}</green> <dark_gray>(+25 % za rychlost)\n<gray>Bednu dostaneš tady u radnice.\n\n<yellow>Klikni a vezmi ji"
+rf.del.offer.own: "<gray>Vezeš: <white>{0}\n<gray>Cesta: <white>{1} m</white>, čas <white>{2}\n<gray>Odměna: <green>{3}</green> <dark_gray>(+25 % za rychlost)\n<gray>Bedna čeká ve tvé továrně za bránou,\n<gray>čas běží, až ji zvedneš.\n\n<yellow>Klikni a jdi pro ni"
+rf.del.now: "<gold><bold>Vezeš bednu: {0}"
+rf.del.now.lore: "<gray>Zboží: <white>{0}\n<gray>Zbývá: <white>{1}\n<gray>Odměna: <green>{2}"
+rf.del.cancel: "<red>Zrušit rozvoz"
+rf.del.cancel.lore: "<gray>Bednu odložíš, odměna nebude.\n\n<yellow>Klikni"
+rf.del.cancelled: "<gray>Rozvoz je zrušený."
+rf.del.wait: "<gray>Nové zakázky budou za <white>{0}"
+rf.del.notyet: "<gray>Úředník teprve otevírá, zkus to za chvilku"
+rf.del.fetch.title: "<gold><bold>📦 DOJDI SI PRO BEDNU"
+rf.del.fetch.sub: "<gray>Čeká ve tvé továrně hned za bránou"
+rf.del.here.crate: "<gold><bold>📦 Tvoje bedna"
+rf.del.go: "<gray>{0} m, máš na to <white>{1}</white>. Jdi po modrých světlech"
+rf.del.bar: "<gold>📦 {0}</gold> <dark_gray>|</dark_gray> <white>{1} m</white> <dark_gray>|</dark_gray> <white>{2}"
+rf.del.bar.fetch: "<gold>📦 Zvedni bednu ve své továrně</gold> <dark_gray>|</dark_gray> <white>{2}"
+rf.del.late: "<red>📦 Nestihl jsi to, obchod už bednu nechce."
+rf.del.lost: "<red>📦 O bednu jsi přišel, rozvoz skončil."
+rf.del.done.title: "<green><bold>📦 DORUČENO!"
+rf.del.done.sub: "<green>+{0}</green> <gray>na účet"
+rf.del.done.quick: "<green>+{0}</green> <gray>na účet, i s příplatkem za rychlost"
+rf.del.done.chat: "<gold>📦 {0}: <gray>zboží je na místě, <green>+{1}</green><gray>. Další zakázky má úředník před radnicí."
+rf.del.goods.bakery: "pytle mouky"
+rf.del.goods.books: "nové knihy"
+rf.del.goods.flowers: "květináče"
+rf.del.goods.toys: "plechoví roboti"
+rf.del.goods.tools: "šrouby a klíče"
+rf.del.goods.clothes: "pracovní kombinézy"
+rf.del.goods.cafe: "zrnková káva"
+rf.del.goods.sweets: "cukr a čokoláda"
+rf.del.goods.pharmacy: "léky"
+rf.del.goods.music: "gramofonové desky"
+rf.tab.del: "<gold><bold>Rozvoz po městě"
+rf.tab.del.lore: "<gray>Odnes nebo odvez bednu do obchodu\n<gray>a dostaneš zaplaceno podle vzdálenosti.\n<gray>Doručeno: <white>{0}\n\n<yellow>Klikni"
+rf.stall.4: "🍋 Limonády: klikni"
+rf.stall.5: "🍰 Dorty: klikni"
+rf.stall.6: "🎨 Vzhled továrny: klikni"
+rf.cafe.title: "Občerstvení"
+rf.cafe.coffee: "<gold><bold>Káva"
+rf.cafe.coffee.lore: "<gray>Příjem <green>+15 %</green> na 5 minut.\n<gray>Najednou působí jen jedna věc."
+rf.cafe.lemonade: "<yellow><bold>Limonáda"
+rf.cafe.lemonade.lore: "<gray>5 minut běháš rychleji.\n<gray>Najednou působí jen jedna věc."
+rf.cafe.cake: "<light_purple><bold>Dort"
+rf.cafe.cake.lore: "<gray>4 srdíčka navíc na 5 minut.\n<gray>Najednou působí jen jedna věc."
+rf.cafe.on: "<green>Působí ještě <white>{0}"
+rf.cafe.other: "<gray>Počkej <white>{0}</white>, ještě na tebe působí něco jiného"
+rf.cafe.had: "<green>Dobrou chuť! <gray>{0}</gray> <gray>působí 5 minut."
+rf.sb.treat.coffee: "<gold>☕ Káva +15 %: <white>{0}"
+rf.sb.treat.lemonade: "<yellow>🍋 Rychlost: <white>{0}"
+rf.sb.treat.cake: "<light_purple>🍰 Srdíčka: <white>{0}"
+rf.q.orders: "Splň {0} zakázku"
+rf.q.raidersBeaten: "Ubraň trezor před Rezavým gangem ({0}×)"
+rf.q.convoys: "Přepadni konvoj Rezavého gangu ({0}×)"
+rf.q.deliveries: "Doruč {0} bedny po městě"
+rf.q.overdrives: "Přetiž stroj ({0}×)"
+rf.q.repairs: "Oprav poruchy ({0}×)"
+rf.a.orders10: "Spolehlivý dodavatel"
+rf.a.orders10.lore: "Splň 10 zakázek."
+rf.a.deliveries10: "Městský kurýr"
+rf.a.deliveries10.lore: "Doruč 10 beden do obchodů."
+rf.a.raiders5: "Ochránce továrny"
+rf.a.raiders5.lore: "Ubraň trezor pětkrát před Rezavým gangem."
+rf.a.convoy3: "Přepadení století"
+rf.a.convoy3.lore: "Přepadni 3 konvoje Rezavého gangu."
+rf.a.overdrive25: "Cit pro stroje"
+rf.a.overdrive25.lore: "Přetiž stroj pětadvacetkrát."
+rf.guide.raid.wait: "<gold>▶ Příběh: <white>Rezavý gang přijde, až ti skončí ochrana nováčka <gray>({0})"
+rf.guide.raid.walls: "<gold>▶ Příběh: <white>nejdřív postav stěny haly, pak přijde Rezavý gang"
+rf.or.board.pause: "<gray>Další zakázky za <white>{0}"
 
-rf.hit.left: "<gray>Na tohle bouchej <white>levým tlačítkem</white>."
 
 duels.ed.short: "arény a spawny"
 

@@ -78,6 +78,8 @@ final class FactoryLogistics implements Listener {
         UUID attacker;
         long attackedAt;
         boolean backWay;
+        /** The owner sent it off themselves: it goes with whatever is in the vault. */
+        boolean now;
 
         Truck(Tycoon.Site site) {
             this.site = site;
@@ -87,7 +89,8 @@ final class FactoryLogistics implements Listener {
     private static final class Bag {
         Location at;
         double amount;
-        UUID from;
+        /** Whose money it is (stolen money stays the victim's, whoever dropped it); null = nobody's any more. */
+        UUID owner;
         ItemDisplay model;
         Interaction hit;
         TextDisplay label;
@@ -109,8 +112,15 @@ final class FactoryLogistics implements Listener {
         for (Bag b : new ArrayList<>(bags)) if (Tycoon.districtOf(b.at) == district) giveBack(b);
     }
 
+    /** Money in bags that belongs to this player (saved as if it were still in their vault: a restart must not eat it). */
+    double lying(UUID owner) {
+        double sum = 0;
+        for (Bag b : bags) if (owner.equals(b.owner)) sum += b.amount;
+        return sum;
+    }
+
     private void giveBack(Bag b) {
-        Tycoon.Profile o = b.from == null ? null : ty.profiles.get(b.from);
+        Tycoon.Profile o = b.owner == null ? null : ty.profiles.get(b.owner);
         if (o != null) o.vault += b.amount;
         ty.dirty();
         remove(b);
@@ -187,6 +197,7 @@ final class FactoryLogistics implements Listener {
         o.carried -= own;
         if (o.carried < 1) o.carried = 0;
         o.cash += amount;
+        o.add("deposits", 1);
         ty.dirty();
         ty.menus.progress(o, "collect", amount);
         Sfx.play(p, Sfx.TYCOON_CASH);
@@ -209,22 +220,42 @@ final class FactoryLogistics implements Listener {
         if (!ty.isTycoon(p.getWorld())) return;
         Tycoon.Profile o = ty.profiles.get(p.getUniqueId());
         if (o == null || o.carried < 1) return;
-        drop(p.getLocation(), o.carried, p.getUniqueId());
         Lang.msg(p, "rf.bag.lost", Tycoon.money(o.carried));
+        drop(p, p.getLocation());
+    }
+
+    // ---------------------------------------------------------------- bags
+
+    /**
+     * Everything in the backpack falls to the ground: the stolen part as a bag that still belongs to the one it was
+     * stolen from, the rest as the player's own. The backpack is empty after it.
+     */
+    void drop(Player p, Location at) {
+        Tycoon.Profile o = ty.profiles.get(p.getUniqueId());
+        if (o == null) return;
+        double hot = o.hotFrom == null ? 0 : Math.min(o.hot, o.carried), own = o.carried - hot;
+        if (hot >= 1) drop(at, hot, o.hotFrom);
+        if (own >= 1) drop(hot >= 1 ? at.clone().add(1.2, 0, 0) : at, own, o.id);
         o.carried = 0;
         o.hot = 0;
         o.hotFrom = null;
         ty.dirty();
     }
 
-    // ---------------------------------------------------------------- bags
+    /** Somebody shot in the air or on a roof's edge: the bag lies on what is under them, where it can be reached. */
+    private Location ground(Location at) {
+        Location l = at.clone();
+        l.setY(Math.floor(at.getY() + 0.01));
+        while (l.getY() > Tycoon.Y + 1 && l.getBlock().getRelative(0, -1, 0).isPassable()) l.setY(l.getY() - 1);
+        if (l.getY() < Tycoon.Y + 1) l.setY(Tycoon.Y + 1);
+        return l;
+    }
 
-    void drop(Location at, double amount, UUID from) {
+    void drop(Location at, double amount, UUID owner) {
         Bag b = new Bag();
-        b.at = at.clone();
-        b.at.setY(Math.floor(at.getY()));
+        b.at = ground(at);
         b.amount = amount;
-        b.from = from;
+        b.owner = owner;
         b.until = System.currentTimeMillis() + 5 * 60_000;
         b.model = ty.world.spawn(b.at.clone().add(0, 0.6, 0), ItemDisplay.class, d -> {
             d.setItemStack(ty.modelItem("rf_cash"));
@@ -250,17 +281,24 @@ final class FactoryLogistics implements Listener {
         ty.world.playSound(b.at, Sound.ITEM_BUNDLE_DROP_CONTENTS, 1f, 0.8f);
     }
 
-    /** A rebirth: this player's dropped bags no longer go back into their (new, empty) vault. */
+    /**
+     * A rebirth: this player's bags and term deposit are gone with the rest of their money. What thieves still carry of
+     * it stays stolen, but nobody's: else the police or a shot thief would hand the old run's money to the new factory.
+     */
     void forget(UUID owner) {
-        for (Bag b : bags) if (owner.equals(b.from)) b.from = null;
+        for (Bag b : new ArrayList<>(bags)) if (owner.equals(b.owner)) remove(b);
+        for (Tycoon.Profile x : ty.profiles.values()) if (owner.equals(x.hotFrom)) x.hotFrom = FactoryRaiders.CONVOY;
+        Tycoon.Profile o = ty.profiles.get(owner);
+        if (o != null) closeTerm(o);
     }
 
-    /** The pet drone picks up a bag near its player: true when it got one. */
+    /** The pet drone picks up a bag near its player: true when it got one. Never a stranger's: that would be a theft nobody asked for. */
     boolean pickNear(Player p, Location at, double radius) {
+        if (p.isDead() || p.getGameMode() == GameMode.SPECTATOR) return false;
         for (Bag b : new ArrayList<>(bags)) {
             if (!b.at.getWorld().equals(at.getWorld()) || b.at.distanceSquared(p.getLocation()) > radius * radius) continue;
-            claim(p, b);
-            return true;
+            if (b.owner != null && !ty.gangs.ally(b.owner, p.getUniqueId())) continue;
+            if (claim(p, b)) return true;
         }
         return false;
     }
@@ -277,22 +315,37 @@ final class FactoryLogistics implements Listener {
         return true;
     }
 
-    private void claim(Player p, Bag b) {
-        {
-            Tycoon.Profile o = ty.profile(p.getUniqueId());
-            o.carried += b.amount;
-            if (b.from != null && !ty.gangs.ally(b.from, p.getUniqueId())) {
-                o.hot += b.amount;
-                o.hotFrom = b.from;
-            }
-            ty.dirty();
-            remove(b);
-            p.playSound(p.getLocation(), Sound.ITEM_BUNDLE_INSERT, 1f, 0.8f);
-            p.showTitle(Title.title(Text.mm(Lang.t(p, "rf.bag.title", Tycoon.money(o.carried))), Text.mm(Lang.t(p, "rf.bag.claimed")),
-                    Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(300))));
-            Player from = b.from == null ? null : Bukkit.getPlayer(b.from);
-            if (from != null && !from.equals(p)) Lang.msg(from, "rf.bag.taken", Disguise.shown(p), Tycoon.money(b.amount));
+    /** The most of somebody else's money one bag gives: 15 minutes of the taker's own income (a rich friend's bag would skip half the game). */
+    double takeable(Tycoon.Profile o) {
+        return Math.max(2500, ty.income(o) * 900);
+    }
+
+    private boolean claim(Player p, Bag b) {
+        if (!bags.contains(b) || p.isDead()) return false;
+        Tycoon.Profile o = ty.profile(p.getUniqueId());
+        boolean mine = p.getUniqueId().equals(b.owner), stolen = b.owner != null && !ty.gangs.ally(b.owner, p.getUniqueId());
+        if (stolen && o.protect > 0) {
+            p.sendActionBar(Text.mm(Lang.t(p, "rf.protect.norob")));
+            return false;
         }
+        double got = mine ? b.amount : Math.min(b.amount, takeable(o)), rest = b.amount - got;
+        o.carried += got;
+        if (stolen) {
+            // loot of two victims at once: it counts as the bigger one's, a few coins must not redirect a fortune
+            if (o.hotFrom == null || o.hot < got) o.hotFrom = b.owner;
+            o.hot += got;
+        }
+        Tycoon.Profile owner = b.owner == null ? null : ty.profiles.get(b.owner);
+        if (owner != null) owner.vault += rest;
+        ty.dirty();
+        remove(b);
+        p.playSound(p.getLocation(), Sound.ITEM_BUNDLE_INSERT, 1f, 0.8f);
+        p.showTitle(Title.title(Text.mm(Lang.t(p, "rf.bag.title", Tycoon.money(o.carried))), Text.mm(Lang.t(p, stolen ? "rf.bag.claimed.hot" : "rf.bag.claimed")),
+                Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(300))));
+        if (rest >= 1) Lang.msg(p, "rf.bag.toomuch", Tycoon.money(rest));
+        Player from = b.owner == null || mine ? null : Bukkit.getPlayer(b.owner);
+        if (from != null) Lang.msg(from, "rf.bag.taken", Disguise.shown(p), Tycoon.money(got));
+        return true;
     }
 
     private void remove(Bag b) {
@@ -383,10 +436,11 @@ final class FactoryLogistics implements Listener {
 
     private List<double[]> back(Truck t) {
         Tycoon.Site s = t.site;
-        List<double[]> l = new ArrayList<>(toBank(t));
+        // the way there without its first three points, which are inside the hall: from the gate straight into the bay
+        List<double[]> l = toBank(t);
+        l = new ArrayList<>(l.subList(3, l.size()));
         java.util.Collections.reverse(l);
-        l.remove(l.size() - 1);
-        l.addAll(List.of(w(s, 47.5, 62), w(s, 47.5, 81), w(s, 56.5, 81)));
+        l.addAll(List.of(w(s, 47.5, 81), w(s, 56.5, 81)));
         return l;
     }
 
@@ -394,14 +448,83 @@ final class FactoryLogistics implements Listener {
         return s.has("truck") && !s.owner.truckOff;
     }
 
+    /** Is a money truck on the street right in front of a car here (driving along x, {@code way} 1 or -1)? */
+    boolean truckAhead(double x, double z, double way) {
+        for (Truck t : trucks.values()) {
+            if (t.state != State.TO_BANK && t.state != State.UNLOADING && t.state != State.BACK) continue;
+            double gap = (t.x - x) * way;
+            if (gap > 0 && gap < 7 && Math.abs(t.z - z) < 1.9) return true;
+        }
+        return false;
+    }
+
+    /** What the vault has to hold before the truck goes by itself. */
+    private double worthIt(Tycoon.Profile o) {
+        return Math.max(1, ty.income(o) * 10);
+    }
+
+    /** Seconds until the truck is at the end of its way. */
+    private int eta(Truck t) {
+        double x = t.x, z = t.z, way = 0;
+        for (int i = t.node; i < t.path.size(); i++) {
+            double[] n = t.path.get(i);
+            way += Math.hypot(n[0] - x, n[1] - z);
+            x = n[0];
+            z = n[1];
+        }
+        return (int) Math.ceil(way / (SPEED * 20));
+    }
+
+    /** Where the truck is and what it waits for, in words. */
+    private String state(Player p, Tycoon.Site s) {
+        Truck t = s == null ? null : trucks.get(s.tag());
+        if (t == null) return Lang.t(p, "rf.truck.st.none");
+        Tycoon.Profile o = s.owner;
+        return switch (t.state) {
+            case PARKED -> ty.events.strike(s.district) ? Lang.t(p, "rf.truck.st.strike") : t.now ? Lang.t(p, "rf.truck.st.starting") : o.truckOff ? Lang.t(p, "rf.truck.st.off")
+                    : o.vault < worthIt(o) ? Lang.t(p, "rf.truck.st.waiting", Tycoon.money(worthIt(o))) : Lang.t(p, "rf.truck.st.starting");
+            case TO_VAULT, LOADING -> Lang.t(p, "rf.truck.st.loading");
+            case TO_BANK -> Lang.t(p, "rf.truck.st.bank", Tycoon.money(t.load), eta(t), t.hp, maxHp(s));
+            case UNLOADING -> Lang.t(p, "rf.truck.st.unloading", Tycoon.money(t.load));
+            case BACK -> Lang.t(p, "rf.truck.st.back", eta(t));
+            case WRECKED -> Lang.t(p, "rf.truck.st.wrecked", Math.max(1, t.wait / 20));
+        };
+    }
+
+    /** The owner sends the truck off now, also when it is switched off for its own trips. */
+    private void send(Player p, Tycoon.Site s) {
+        Truck t = s == null || !s.active ? null : trucks.get(s.tag());
+        String no = t == null || t.state != State.PARKED || t.now ? "rf.truck.busy" : ty.events.strike(s.district) ? "rf.truck.st.strike" : s.owner.vault < 1 ? "rf.truck.novault" : null;
+        if (no != null) {
+            Lang.msg(p, no);
+            Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
+            return;
+        }
+        t.now = true;
+        t.wait = 0;
+        Lang.msg(p, "rf.truck.sent");
+        p.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, 0.6f, 0.9f);
+    }
+
     /** Every 2 ticks: trucks drive their routes. */
     private void tick() {
         for (Truck t : new ArrayList<>(trucks.values())) {
             Tycoon.Site s = t.site;
             if (!s.active || t.model == null || !t.model.isValid()) continue;
+            try {
+                run(t, s);
+            } catch (RuntimeException e) {
+                ty.broken("a truck", s, e);
+            }
+        }
+    }
+
+    private void run(Truck t, Tycoon.Site s) {
+        {
             switch (t.state) {
                 case PARKED -> {
-                    if ((t.wait -= 2) > 0 || !truckOn(s) || ty.events.strike(s.district) || s.owner.vault < Math.max(1, ty.income(s.owner) * 10)) break;
+                    if ((t.wait -= 2) > 0 || ty.events.strike(s.district) || !t.now && (!truckOn(s) || s.owner.vault < worthIt(s.owner))) break;
+                    t.now = false;
                     go(t, State.TO_VAULT, toVault(s));
                 }
                 case LOADING -> {
@@ -576,13 +699,14 @@ final class FactoryLogistics implements Listener {
         for (Truck t : trucks.values()) {
             if (t.hit == null || !t.hit.getUniqueId().equals(en.getUniqueId())) continue;
             if (ty.gangs.ally(t.site.owner.id, p.getUniqueId())) return true;
-            if (protectedNow(p)) {
-                p.sendActionBar(Text.mm(Lang.t(p, "rf.protect.noattack")));
+            if (protectedNow(p) || t.site.owner.protect > 0) {
+                p.sendActionBar(Text.mm(Lang.t(p, protectedNow(p) ? "rf.protect.noattack" : "rf.protect.target")));
                 return true;
             }
             int before = t.hp;
             t.hp -= (int) Math.ceil(damage * (t.site.has("armor2") ? 0.75 : 1));
             t.attacker = p.getUniqueId();
+            ty.combat.fought(p);
             t.attackedAt = System.currentTimeMillis();
             ty.world.spawnParticle(Particle.CRIT, t.model.getLocation(), 8, 0.6, 0.6, 0.6, 0.1);
             ty.world.playSound(t.model.getLocation(), Sound.ENTITY_IRON_GOLEM_HURT, 0.6f, 1.4f);
@@ -621,7 +745,9 @@ final class FactoryLogistics implements Listener {
     void menu(Player p) {
         Tycoon.Profile o = ty.profile(p.getUniqueId());
         Tycoon.Site s = ty.sites.get(p.getUniqueId());
-        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 3, Lang.t(p, "rf.truck.menu"));
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 5, Lang.t(p, "rf.truck.menu"));
+        m.label(4, "KDE JE|~KLIKNI A OBNOV", "WHERE IT IS|~CLICK TO REFRESH");
+        m.set(4, PackIcons.model(Items.make(Material.PAPER, Lang.t(p, "rf.truck.state"), Lang.lines(p, "rf.truck.state.lore", state(p, s))), "rf_ic_visit"), e -> menu(p));
         m.set(10, PackIcons.model(Items.make(Material.PAPER, Lang.t(p, o.truckOff ? "rf.tab.truck.off" : "rf.tab.truck.on"), Lang.lines(p, "rf.tab.truck.lore")),
                 o.bought.contains("armor1") ? "rf_truck_armored" : "rf_truck"), e -> {
             o.truckOff = !o.truckOff;
@@ -647,9 +773,102 @@ final class FactoryLogistics implements Listener {
         m.set(16, PackIcons.model(Items.make(Material.PAPER, Lang.t(p, "rf.truck.info"), Lang.lines(p, "rf.truck.info.lore", hp,
                 Lang.t(p, o.bought.contains("armor2") ? "rf.truck.armor.2" : o.bought.contains("armor1") ? "rf.truck.armor.1" : "rf.truck.armor.0"),
                 Lang.t(p, o.bought.contains("escort") ? "rf.truck.escort.yes" : "rf.truck.escort.no"))), "rf_car_escort"), e -> {});
-        m.set(18, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> ty.menus.tablet(p));
+        m.set(22, PackIcons.model(Items.make(Material.PAPER, Lang.t(p, "rf.truck.send"), Lang.lines(p, "rf.truck.send.lore", Tycoon.money(o.vault))), "rf_ic_cash"), e -> {
+            send(p, s);
+            menu(p);
+        });
+        m.set(36, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> ty.menus.tablet(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
+    }
+
+    // ---------------------------------------------------------------- the account (the bank's tellers)
+
+    /** A term deposit: for 20 minutes of play, 8 % interest, at most 10 minutes of income. */
+    static final int TERM_SECONDS = 20 * 60;
+    static final double TERM_RATE = 0.08;
+
+    private long termCap(Tycoon.Profile o) {
+        return (long) Math.min(1e17, Math.max(500, ty.income(o) * 600));
+    }
+
+    /**
+     * The teller's page: put the backpack on the account, lock money away for interest, pay the police fine. The term
+     * deposit runs only while you play (not away, not AFK) and is part of the run: a rebirth takes it.
+     */
+    void account(Player p) {
+        Tycoon.Profile o = ty.profile(p.getUniqueId());
+        Menu m = Menu.paint(p, PackArt.Theme.TYCOON, 4, Lang.t(p, "rf.acc.title"));
+        m.label(4, Tycoon.money(o.cash));
+        m.set(4, PackIcons.model(Items.make(Material.PAPER, Lang.t(p, "rf.acc.head"), Lang.lines(p, "rf.acc.head.lore", Tycoon.money(o.cash), Tycoon.money(o.carried), Tycoon.money(o.vault))), "rf_ic_cash"));
+        m.set(10, PackIcons.model(Items.make(Material.PAPER, Lang.t(p, "rf.acc.deposit"), Lang.lines(p, "rf.acc.deposit.lore", Tycoon.money(o.carried))), "rf_ic_coin"), e -> {
+            if (o.carried < 1) {
+                Lang.msg(p, "rf.acc.empty");
+                Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
+                return;
+            }
+            deposit(p);
+            account(p);
+        });
+        double fine = ty.police.fine(o);
+        m.set(16, PackIcons.model(Items.make(Material.PAPER, Lang.t(p, "rf.acc.fine"), fine > 0 ? Lang.lines(p, "rf.acc.fine.lore", (o.cash >= fine ? "<green>" : "<red>") + Tycoon.moneyUp(fine)) : Lang.lines(p, "rf.acc.fine.none")), "rf_ic_wanted"), e -> {
+            if (ty.police.fine(o) <= 0) return;
+            if (!ty.police.payFine(p)) Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
+            account(p);
+        });
+        long term = o.stat("term");
+        if (term > 0) {
+            m.set(22, Items.glow(PackIcons.model(Items.make(Material.PAPER, Lang.t(p, "rf.acc.term.runs"), Lang.lines(p, "rf.acc.term.runs.lore", Tycoon.money(term), Tycoon.money(term * TERM_RATE), Text.mmss((int) o.stat("termLeft")))), "rf_ic_lock")), e -> {
+                if (!e.isShiftClick() || o.stat("term") != term) return;
+                // out early: the money back, no interest
+                closeTerm(o);
+                o.cash += term;
+                ty.dirty();
+                Lang.msg(p, "rf.acc.term.out", Tycoon.money(term));
+                account(p);
+            });
+        } else for (int i = 0; i < 3; i++) {
+            int part = new int[]{25, 50, 100}[i];
+            long amount = (long) Math.min(termCap(o), Math.floor(o.cash * part / 100));
+            m.label(21 + i, "VKLAD|~" + part + " %", "TERM|~" + part + " %");
+            m.set(21 + i, PackIcons.model(Items.make(Material.PAPER, Lang.t(p, "rf.acc.term", part), Lang.lines(p, "rf.acc.term.lore", Tycoon.money(amount), TERM_SECONDS / 60, Tycoon.money(amount * TERM_RATE), Tycoon.money(termCap(o)))), "rf_ic_lock"), e -> {
+                if (amount < 100 || o.cash < amount || o.stat("term") > 0) {
+                    Lang.msg(p, "rf.acc.term.little");
+                    Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
+                    return;
+                }
+                o.cash -= amount;
+                o.stats.put("term", amount);
+                o.stats.put("termLeft", (long) TERM_SECONDS);
+                ty.dirty();
+                Sfx.play(p, Sfx.BANK, 0.8f, 1f);
+                account(p);
+            });
+        }
+        m.set(31, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory());
+        m.fill(Material.GRAY_STAINED_GLASS_PANE);
+        p.openInventory(m.getInventory());
+    }
+
+    void closeTerm(Tycoon.Profile o) {
+        o.stats.remove("term");
+        o.stats.remove("termLeft");
+        ty.dirty();
+    }
+
+    /** One second of play more on a term deposit; at its end the money and the interest are on the account. */
+    private void term(Player p, Tycoon.Profile o) {
+        long term = o.stat("term");
+        Tycoon.Site s = ty.sites.get(p.getUniqueId());
+        if (term <= 0 || s == null || System.currentTimeMillis() - s.lastMove > Tycoon.AFK_MS) return;
+        long left = o.stat("termLeft") - 1;
+        o.stats.put("termLeft", left);
+        if (left > 0) return;
+        closeTerm(o);
+        o.cash += term * (1 + TERM_RATE);
+        ty.earn(o, term * TERM_RATE);
+        Lang.msg(p, "rf.acc.term.done", Tycoon.money(term), Tycoon.money(term * TERM_RATE));
+        Sfx.play(p, Sfx.BANK, 0.8f, 1.2f);
     }
 
     // ---------------------------------------------------------------- every second
@@ -667,6 +886,7 @@ final class FactoryLogistics implements Listener {
         for (Player p : ty.world.getPlayers()) {
             Tycoon.Profile o = ty.profiles.get(p.getUniqueId());
             if (o == null || ty.tutorial.playing(p)) continue;
+            term(p, o);
             if (o.protect > 0) {
                 o.protect--;
                 if (o.protect == 0) {
@@ -677,7 +897,7 @@ final class FactoryLogistics implements Listener {
             }
             if (o.carried >= 1 && now - lastBar.getOrDefault(p.getUniqueId(), 0L) > 2500) {
                 lastBar.put(p.getUniqueId(), now);
-                p.sendActionBar(Text.mm(Lang.t(p, "rf.bag.bar", Tycoon.money(o.carried))));
+                p.sendActionBar(Text.mm(Lang.t(p, o.hot >= 1 ? "rf.bag.bar.hot" : "rf.bag.bar", Tycoon.money(o.carried))));
             }
         }
     }
@@ -686,6 +906,9 @@ final class FactoryLogistics implements Listener {
         List<String> l = new ArrayList<>();
         if (o.carried >= 1) l.add(Lang.t(p, "rf.sb.carried", Tycoon.money(o.carried)));
         if (o.protect > 0) l.add(Lang.t(p, "rf.sb.protect", Text.mmss(o.protect)));
+        Tycoon.Site s = ty.sites.get(p.getUniqueId());
+        Truck t = s == null ? null : trucks.get(s.tag());
+        if (t != null && t.state == State.TO_BANK) l.add(Lang.t(p, "rf.sb.truck", Tycoon.money(t.load), eta(t)));
         return l;
     }
 }

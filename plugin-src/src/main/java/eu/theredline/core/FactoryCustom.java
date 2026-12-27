@@ -70,7 +70,7 @@ final class FactoryCustom {
                 o.billboard = clean.isEmpty() ? null : clean;
                 ty.dirty();
                 ty.billboardChanged(p);
-                Lang.msg(p, "rf.cu.done");
+                Lang.msg(p, o.bought.contains("billboard") ? "rf.cu.done" : "rf.cu.later.billboard");
             });
         });
         m.set(36, Items.make(Material.ARROW, Lang.t(p, "word.back")), e -> ty.menus.tablet(p));
@@ -85,6 +85,8 @@ final class FactoryCustom {
 
     private void apply(Player p, String what) {
         ty.dirty();
+        // chosen before it stands: said, so nobody thinks it is broken
+        if (!ty.profile(p.getUniqueId()).bought.contains(what.equals("facade") ? "hall_walls" : "hall_lights")) Lang.msg(p, "rf.cu.later." + what);
         ty.repaint(p, what);
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.3f);
         menu(p);
@@ -97,6 +99,8 @@ final class FactoryCustom {
         if (s != null && s.built) {
             BlockData from = ty.bd(old), to = ty.bd(ty.profile(p.getUniqueId()).floor);
             for (int x = 7; x <= 88; x++) for (int z = 19; z <= 59; z++) {
+                // the vault's steel plate isn't floor, even when the floor looks the same
+                if (x >= 81 && z >= 46 && z <= 51) continue;
                 var b = ty.world.getBlockAt(s.ox() + x, Tycoon.Y, s.oz() + z);
                 if (b.getBlockData().equals(from)) b.setBlockData(to, false);
             }

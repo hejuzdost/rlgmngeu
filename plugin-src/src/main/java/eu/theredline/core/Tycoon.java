@@ -81,7 +81,7 @@ public final class Tycoon implements Listener {
     static final double[] VALUE = new double[TIERS];
     static final double[] UPG = {1.25, 1.5, 1.75, 2.0};
     /** Price growth per stage and the first price. */
-    static final double GROWTH = 5.5, BASE = 50;
+    static final double GROWTH = 6.1, BASE = 50;
     /** Plot-local geometry: the belt along x at z 24, droppers and upgraders over it, the collector at its end. */
     static final int BELT_Z = 39, BELT_X0 = 12, BELT_X1 = 80, COLLECT_X = 81, GATE_X = 48;
     /** The pads that are not for sale: the vault's gold pad, research (in the office), rebirth (corner, plot-local). */
@@ -103,24 +103,59 @@ public final class Tycoon implements Listener {
         return nice(BASE * Math.pow(GROWTH, stage - 1));
     }
 
+    /**
+     * What everything costs more after rebirths. The income grows by half with every rebirth and the perks come on
+     * top; with fixed prices a run took minutes in the end. Tuned so a run stays about half an hour.
+     */
+    static double scale(Profile o) {
+        return Math.pow(1 + 0.5 * o.rebirths, 0.95) * (1 + 0.05 * o.rebirths);
+    }
+
+    /** A price at a stage of this player's run. */
+    static long price(Profile o, double stage) {
+        if (stage <= 0) return 0;
+        return nice(BASE * Math.pow(GROWTH, stage - 1) * scale(o));
+    }
+
+    /** Research at a stage: the office's upper floor makes it 15 % cheaper. */
+    static long researchPrice(Profile o, double stage) {
+        return nice(price(o, stage) * (o.bought.contains("office2") ? 0.85 : 1));
+    }
+
     static long nice(double v) {
         if (v < 100) return Math.round(v);
         double mag = Math.pow(10, Math.floor(Math.log10(v)) - 1);
         return (long) (Math.round(v / mag) * mag);
     }
 
-    /** $1.25M style. */
+    /** $1.25M style, rounded down: what you have never looks like more than it is. */
     static String money(double v) {
-        String[] units = {"", "K", "M", "B", "T", "Qa", "Qi"};
+        return money(v, false);
+    }
+
+    /** The same rounded up, for what is still missing. */
+    static String moneyUp(double v) {
+        return money(v, true);
+    }
+
+    private static String money(double v, boolean up) {
+        String[] units = {"", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp"};
         int u = 0;
         double x = Math.abs(v);
         while (x >= 1000 && u < units.length - 1) {
             x /= 1000;
             u++;
         }
-        String s = u == 0 ? String.valueOf((long) Math.floor(x)) : x >= 100 ? String.format(java.util.Locale.ROOT, "%.0f", x)
-                : x >= 10 ? String.format(java.util.Locale.ROOT, "%.1f", x) : String.format(java.util.Locale.ROOT, "%.2f", x);
-        return (v < 0 ? "-$" : "$") + s + units[u];
+        int digits = u == 0 || x >= 100 ? 0 : x >= 10 ? 1 : 2;
+        double f = Math.pow(10, digits);
+        // the small step takes care of 2.3 being 2.2999...
+        x = up ? Math.ceil(x * f - 1e-6) / f : Math.floor(x * f + 1e-6) / f;
+        if (x >= 1000 && u < units.length - 1) {
+            x /= 1000;
+            u++;
+            digits = 2;
+        }
+        return (v < 0 ? "-$" : "$") + String.format(java.util.Locale.ROOT, "%." + digits + "f", x) + units[u];
     }
 
     // ---------------------------------------------------------------- what can be bought
@@ -130,6 +165,7 @@ public final class Tycoon implements Listener {
     /** One purchase: its price stage, what it needs, its pad (2 x 2, plot-local corner), its pad icon model and what it builds. */
     record Item(String id, double stage, String[] needs, Kind kind, int arg, int px, int pz, String icon, int rebirths) {
         long price() { return Tycoon.price(stage); }
+        long price(Profile o) { return Tycoon.price(o, stage); }
     }
 
     final Map<String, Item> items = new LinkedHashMap<>();
@@ -145,9 +181,9 @@ public final class Tycoon implements Listener {
     private void defineItems() {
         for (int t = 0; t < TIERS; t++) {
             String need = t == 0 ? "" : "d" + (t - 1) + (t == 4 ? ",power1" : t == 7 ? ",power2" : t == 9 ? ",power3" : "");
-            add("d" + t, t, need, Kind.DROPPER, t, dropperX(t) - 1, BELT_Z + 4, "rf_dropper_" + t);
+            add("d" + t, t == 8 ? 7.85 : t, need, Kind.DROPPER, t, dropperX(t) - 1, BELT_Z + 4, "rf_dropper_" + t);
         }
-        double[] us = {2.6, 4.6, 6.6, 8.6};
+        double[] us = {2.6, 4.6, 6.5, 8.4};
         String[] un = {"d2", "d4", "d6", "d8"};
         for (int k = 0; k < 4; k++) add("u" + k, us[k], un[k], Kind.UPGRADER, k, upgraderX(k) - 1, BELT_Z + 4, "rf_upg_" + k);
         // inside the hall, north of the belt: everything for the machines, so nobody has to walk round the building
@@ -242,6 +278,9 @@ public final class Tycoon implements Listener {
         String week = "";
         long weekMade, prize;
         int prizePlace;
+        /** Only in memory, so leaving and coming back resets nothing: when the turbo, the rocket and the helicopter are ready again, seconds towards the play reward. */
+        long turboReady, rocketReady, heliReady;
+        int playSeconds;
 
         int likesNow() { return LocalDate.now().toString().equals(gotDay) ? likesToday : 0; }
         /** Today's quests: "id:goal:progress:done". */
@@ -273,13 +312,19 @@ public final class Tycoon implements Listener {
         final int tier;
         double value, x;
         final boolean golden;
+        /** How many products this one stands for (a fast factory puts several into one). */
+        final int count;
+        /** Where its model was last sent, runs of the tick till it is sent on, how far it may go (a jam). */
+        double shown = Double.NaN, limit;
+        int next = 2;
 
-        Product(ItemDisplay d, int tier, double value, double x, boolean golden) {
+        Product(ItemDisplay d, int tier, double value, double x, boolean golden, int count) {
             this.d = d;
             this.tier = tier;
             this.value = value;
             this.x = x;
             this.golden = golden;
+            this.count = count;
         }
     }
 
@@ -294,11 +339,14 @@ public final class Tycoon implements Listener {
         final Map<String, ItemDisplay> icons = new HashMap<>();
         final Map<String, Boolean> padAffordable = new HashMap<>();
         final List<Product> products = new ArrayList<>();
-        final int[] timers = new int[TIERS];
+        final double[] timers = new double[TIERS];
         final Map<Integer, ItemDisplay> droppers = new HashMap<>();
         /** The warehouse's forklift; the export rocket and when it goes next; the billboard's text. */
-        ItemDisplay forklift, rocket;
-        long rocketAt;
+        ItemDisplay forklift, rocket, heli;
+        boolean launching;
+        TextDisplay rocketLabel, heliLabel;
+        /** The vault's money in the helicopter, on its way to the bank. */
+        double airlift;
         TextDisplay billboardLabel;
         /** Green arrows over the pads you can afford. */
         final Map<String, ItemDisplay> arrows = new HashMap<>();
@@ -313,15 +361,7 @@ public final class Tycoon implements Listener {
         // events
         long nextEvent;
         boolean outage;
-        int outageClicks;
         double jamX = -1;
-        int jamClicks;
-        long jamUntil;
-        int rushTier = -1, rushGoal, rushCount;
-        long rushUntil;
-        Interaction fix;
-        TextDisplay fixLabel;
-        BossBar rushBar;
         /** The turbo: runs until, may be started again at; its sign. */
         long turboUntil, turboReady;
         TextDisplay turboLabel;
@@ -330,6 +370,8 @@ public final class Tycoon implements Listener {
         Site(int district, int index) {
             this.district = district;
             this.index = index;
+            // the machines don't all drop at once
+            for (int t = 0; t < TIERS; t++) timers[t] = Math.random() * 20;
         }
 
         int ox() { return district * DISTRICT + PX[index % 4]; }
@@ -347,7 +389,7 @@ public final class Tycoon implements Listener {
     final Map<UUID, Site> sites = new HashMap<>();
     final List<Site[]> districts = new ArrayList<>();
     World world;
-    private boolean dirty;
+    private volatile boolean dirty;
     long tickNo;
     final Random rnd = new Random();
     private final ArrayDeque<Runnable> work = new ArrayDeque<>();
@@ -368,6 +410,10 @@ public final class Tycoon implements Listener {
     final FactoryPolice police;
     final FactoryBackpack backpack;
     final FactoryGuide guide;
+    final FactoryMachines machines;
+    final FactoryOrders orders;
+    final FactoryRaiders raiders;
+    final FactoryDeliveries deliveries;
     private final Map<UUID, BossBar> cashBars = new HashMap<>();
     /** Theft cooldowns: thief -> until, victim -> until. */
     private final Map<UUID, Long> thiefCooldown = new HashMap<>(), victimCooldown = new HashMap<>();
@@ -395,6 +441,10 @@ public final class Tycoon implements Listener {
         this.police = new FactoryPolice(this);
         this.backpack = new FactoryBackpack(this);
         this.guide = new FactoryGuide(this);
+        this.machines = new FactoryMachines(this);
+        this.orders = new FactoryOrders(this);
+        this.raiders = new FactoryRaiders(this);
+        this.deliveries = new FactoryDeliveries(this);
     }
 
     public boolean isTycoon(World w) {
@@ -432,6 +482,10 @@ public final class Tycoon implements Listener {
         turrets.start();
         police.start();
         backpack.start();
+        machines.start();
+        orders.start();
+        raiders.start();
+        deliveries.start();
         Bukkit.getPluginManager().registerEvents(police, plugin);
         districts.add(new Site[PER_DISTRICT]);
         if (Worlds.needsBuild(plugin, world, "rf_map", MAP_VERSION)) buildDistrict(0);
@@ -448,9 +502,27 @@ public final class Tycoon implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, () -> { if (dirty) save(); }, 600L, 600L);
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             long until = System.nanoTime() + 15_000_000L;
-            while (!work.isEmpty() && System.nanoTime() < until) work.poll().run();
+            while (!work.isEmpty() && System.nanoTime() < until) {
+                Runnable job = work.poll();
+                try {
+                    job.run();
+                } catch (RuntimeException e) {
+                    broken("building", null, e);
+                }
+            }
         }, 1L, 1L);
         events.start();
+    }
+
+    private final Map<String, Long> reported = new HashMap<>();
+
+    /** One factory failed in a task everybody shares: the others go on, the log gets it once a minute (not 10 times a second). */
+    void broken(String what, Site s, RuntimeException e) {
+        long now = System.currentTimeMillis();
+        String key = what + (s == null ? "" : s.tag());
+        if (now - reported.getOrDefault(key, 0L) < 60_000) return;
+        reported.put(key, now);
+        plugin.getLogger().log(java.util.logging.Level.SEVERE, "Redline Factory: " + what + " failed" + (s == null || s.owner == null ? "" : " for " + s.owner.name), e);
     }
 
     // ---------------------------------------------------------------- saving
@@ -468,8 +540,65 @@ public final class Tycoon implements Listener {
         dirty = true;
     }
 
+    /** Profiles that could not be read: written back as they are, for a repair by hand. */
+    private final Map<String, Map<String, Object>> unread = new HashMap<>();
+
+    /**
+     * The saved file; a broken one is put aside and the last good backup taken instead (an unreadable file used to
+     * count as an empty one, and the next save wrote that emptiness over everybody's progress).
+     */
+    private YamlConfiguration read() {
+        File dir = new File(plugin.getDataFolder(), "factory-backup");
+        if (!file.exists()) return new YamlConfiguration();
+        if (file.length() > 0) {
+            try {
+                YamlConfiguration y = new YamlConfiguration();
+                y.load(file);
+                backup(dir);
+                return y;
+            } catch (IOException | org.bukkit.configuration.InvalidConfigurationException | RuntimeException e) {
+                plugin.getLogger().log(java.util.logging.Level.SEVERE, "factory.yml cannot be read, looking for a backup", e);
+                try {
+                    java.nio.file.Files.copy(file.toPath(), new File(file.getParentFile(), "factory.yml.broken-" + System.currentTimeMillis()).toPath());
+                } catch (IOException ex) {
+                    plugin.getLogger().warning("Could not put the broken factory.yml aside: " + ex.getMessage());
+                }
+            }
+        }
+        File[] old = dir.listFiles((d, n) -> n.endsWith(".yml"));
+        if (old != null) {
+            java.util.Arrays.sort(old, java.util.Comparator.comparing(File::getName).reversed());
+            for (File f : old) {
+                try {
+                    YamlConfiguration y = new YamlConfiguration();
+                    y.load(f);
+                    if (y.getConfigurationSection("profiles") == null) continue;
+                    plugin.getLogger().warning("Redline Factory: progress taken from the backup " + f.getName());
+                    return y;
+                } catch (IOException | org.bukkit.configuration.InvalidConfigurationException | RuntimeException e) {
+                    plugin.getLogger().warning("Backup " + f.getName() + " cannot be read either: " + e.getMessage());
+                }
+            }
+        }
+        return new YamlConfiguration();
+    }
+
+    /** One good copy a day, the last seven. */
+    private void backup(File dir) {
+        try {
+            dir.mkdirs();
+            java.nio.file.Files.copy(file.toPath(), new File(dir, LocalDate.now() + ".yml").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            File[] all = dir.listFiles((d, n) -> n.endsWith(".yml"));
+            if (all == null) return;
+            java.util.Arrays.sort(all, java.util.Comparator.comparing(File::getName));
+            for (int i = 0; i < all.length - 7; i++) all[i].delete();
+        } catch (IOException e) {
+            plugin.getLogger().warning("Could not back up factory.yml: " + e.getMessage());
+        }
+    }
+
     private void load() {
-        YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration y = read();
         week = y.getString("week", "");
         ConfigurationSection s = y.getConfigurationSection("profiles");
         if (s == null) {
@@ -478,71 +607,87 @@ public final class Tycoon implements Listener {
         }
         for (String k : s.getKeys(false)) {
             ConfigurationSection c = s.getConfigurationSection(k);
-            Profile p = new Profile();
-            p.id = UUID.fromString(k);
-            p.name = c.getString("name", "?");
-            p.cash = c.getDouble("cash");
-            p.vault = c.getDouble("vault");
-            p.lifetime = c.getDouble("lifetime");
-            p.run = c.getDouble("run");
-            p.rebirths = c.getInt("rebirths");
-            p.tokens = c.getInt("tokens");
-            p.likes = c.getInt("likes");
-            p.tutorial = c.getBoolean("tutorial");
-            p.carried = c.getDouble("carried");
-            p.protect = c.getInt("protect", FactoryLogistics.PROTECTION);
-            p.truckOff = c.getBoolean("truck-off");
-            p.story = c.getInt("story");
-            p.streak = c.getInt("streak");
-            p.loginDay = c.getString("login-day", "");
-            p.drone = c.getInt("drone");
-            p.droneOff = c.getBoolean("drone-off");
-            p.heat = c.getInt("heat");
-            p.bounty = c.getDouble("bounty");
-            p.hot = c.getDouble("hot");
-            String hf = c.getString("hot-from");
-            p.hotFrom = hf == null ? null : UUID.fromString(hf);
-            p.route = c.getInt("route");
-            p.facade = c.getString("facade", "rf_wall_red");
-            p.floor = c.getString("floor", "rf_epoxy");
-            p.neon = c.getString("neon", "rf_neon_red");
-            p.billboard = c.getString("billboard");
-            p.bought.addAll(c.getStringList("bought"));
-            p.gear.addAll(c.getStringList("gear"));
-            p.achievements.addAll(c.getStringList("achievements"));
-            ConfigurationSection r = c.getConfigurationSection("research");
-            if (r != null) for (String rk : r.getKeys(false)) p.research.put(rk, r.getInt(rk));
-            ConfigurationSection pk = c.getConfigurationSection("perks");
-            if (pk != null) for (String rk : pk.getKeys(false)) p.perks.put(rk, pk.getInt(rk));
-            ConfigurationSection st = c.getConfigurationSection("stats");
-            if (st != null) for (String rk : st.getKeys(false)) p.stats.put(rk, st.getLong(rk));
-            p.lastSeen = c.getLong("last-seen");
-            p.slot = c.getInt("slot", -1);
-            p.likesToday = c.getInt("likes-today");
-            p.likeDay = c.getString("like-day", "");
-            p.week = c.getString("week", "");
-            p.weekMade = c.getLong("week-made");
-            p.prize = c.getLong("prize");
-            p.prizePlace = c.getInt("prize-place");
-            p.gotDay = c.getString("got-day", "");
-            p.liked.addAll(c.getStringList("liked"));
-            p.questDay = c.getString("quest-day", "");
-            for (String q : c.getStringList("quests")) {
-                String[] a = q.split(":");
-                if (a.length < 4) continue;
-                Quest qu = new Quest(a[0], Double.parseDouble(a[1]));
-                qu.progress = Double.parseDouble(a[2]);
-                qu.done = Boolean.parseBoolean(a[3]);
-                p.quests.add(qu);
+            if (c == null) continue;
+            try {
+                Profile p = read(k, c);
+                profiles.put(p.id, p);
+            } catch (RuntimeException e) {
+                unread.put(k, c.getValues(true));
+                plugin.getLogger().log(java.util.logging.Level.SEVERE, "Factory of " + k + " cannot be read, kept in the file as it is", e);
             }
-            profiles.put(p.id, p);
         }
+        if (!unread.isEmpty()) try {
+            java.nio.file.Files.copy(file.toPath(), new File(file.getParentFile(), "factory.yml.broken-" + System.currentTimeMillis()).toPath());
+        } catch (IOException e) {
+            plugin.getLogger().warning("Could not copy factory.yml: " + e.getMessage());
+        }
+    }
+
+    private static Profile read(String k, ConfigurationSection c) {
+        Profile p = new Profile();
+        p.id = UUID.fromString(k);
+        p.name = c.getString("name", "?");
+        p.cash = c.getDouble("cash");
+        p.vault = c.getDouble("vault");
+        p.lifetime = c.getDouble("lifetime");
+        p.run = c.getDouble("run");
+        p.rebirths = c.getInt("rebirths");
+        p.tokens = c.getInt("tokens");
+        p.likes = c.getInt("likes");
+        p.tutorial = c.getBoolean("tutorial");
+        p.carried = c.getDouble("carried");
+        p.protect = c.getInt("protect", FactoryLogistics.PROTECTION);
+        p.truckOff = c.getBoolean("truck-off");
+        p.story = c.getInt("story");
+        p.streak = c.getInt("streak");
+        p.loginDay = c.getString("login-day", "");
+        p.drone = c.getInt("drone");
+        p.droneOff = c.getBoolean("drone-off");
+        p.heat = c.getInt("heat");
+        p.bounty = c.getDouble("bounty");
+        p.hot = c.getDouble("hot");
+        String hf = c.getString("hot-from");
+        p.hotFrom = hf == null ? null : UUID.fromString(hf);
+        p.route = c.getInt("route");
+        p.facade = c.getString("facade", "rf_wall_red");
+        p.floor = c.getString("floor", "rf_epoxy");
+        p.neon = c.getString("neon", "rf_neon_red");
+        p.billboard = c.getString("billboard");
+        p.bought.addAll(c.getStringList("bought"));
+        p.gear.addAll(c.getStringList("gear"));
+        p.achievements.addAll(c.getStringList("achievements"));
+        ConfigurationSection r = c.getConfigurationSection("research");
+        if (r != null) for (String rk : r.getKeys(false)) p.research.put(rk, r.getInt(rk));
+        ConfigurationSection pk = c.getConfigurationSection("perks");
+        if (pk != null) for (String rk : pk.getKeys(false)) p.perks.put(rk, pk.getInt(rk));
+        ConfigurationSection st = c.getConfigurationSection("stats");
+        if (st != null) for (String rk : st.getKeys(false)) p.stats.put(rk, st.getLong(rk));
+        p.lastSeen = c.getLong("last-seen");
+        p.slot = c.getInt("slot", -1);
+        p.likesToday = c.getInt("likes-today");
+        p.likeDay = c.getString("like-day", "");
+        p.week = c.getString("week", "");
+        p.weekMade = c.getLong("week-made");
+        p.prize = c.getLong("prize");
+        p.prizePlace = c.getInt("prize-place");
+        p.gotDay = c.getString("got-day", "");
+        p.liked.addAll(c.getStringList("liked"));
+        p.questDay = c.getString("quest-day", "");
+        for (String q : c.getStringList("quests")) {
+            String[] a = q.split(":");
+            if (a.length < 4) continue;
+            Quest qu = new Quest(a[0], Double.parseDouble(a[1]));
+            qu.progress = Double.parseDouble(a[2]);
+            qu.done = Boolean.parseBoolean(a[3]);
+            p.quests.add(qu);
+        }
+        return p;
     }
 
     /** The contest's running week ("2026-W52"), and what its three best factories win. */
     String week = "";
     static final long[] WEEK_PRIZES = {1000, 600, 300};
-    static final int WEEK_MIN = 500;
+    static final int WEEK_MIN = 3000;
 
     private static String thisWeek() {
         LocalDate d = LocalDate.now();
@@ -604,15 +749,58 @@ public final class Tycoon implements Listener {
         plugin.getLogger().info("Redline Factory: new factory - rebirths of " + profiles.size() + " players kept as perk tokens");
     }
 
+    /** Writes the snapshots one after another, off the main thread. */
+    private final java.util.concurrent.ExecutorService writer = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "redline-factory-save");
+        t.setDaemon(true);
+        return t;
+    });
+    /** Snapshots are numbered: an older one is never written over a newer one. */
+    private final java.util.concurrent.atomic.AtomicLong asked = new java.util.concurrent.atomic.AtomicLong();
+    private long written;
+
+    /** The progress is copied here and now; turning it into text and writing it (the slow part) goes to the writer - except when the server stops. */
     public void save() {
+        dirty = false;
+        YamlConfiguration y = snapshot();
+        long no = asked.incrementAndGet();
+        if (plugin.isEnabled()) writer.execute(() -> write(y, no));
+        else {
+            write(y, no);
+            writer.shutdown();
+        }
+        if (gangs != null) gangs.save();
+    }
+
+    private synchronized void write(YamlConfiguration y, long no) {
+        // a newer one is done, or already waiting right behind this one
+        if (no <= written || no < asked.get()) return;
+        try {
+            // written next to it and swapped in: a crash in the middle never leaves half a file
+            File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
+            y.save(tmp);
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            written = no;
+        } catch (IOException | RuntimeException e) {
+            // tried again with the next save
+            dirty = true;
+            plugin.getLogger().warning("Could not save factory.yml: " + e.getMessage());
+        }
+    }
+
+    private YamlConfiguration snapshot() {
         YamlConfiguration y = new YamlConfiguration();
+        // (whoever started anew meanwhile: the old one is in the copy load() made)
+        for (Map.Entry<String, Map<String, Object>> e : unread.entrySet()) if (profiles.keySet().stream().noneMatch(u -> u.toString().equals(e.getKey())))
+            e.getValue().forEach((a, b) -> { if (!(b instanceof ConfigurationSection)) y.set("profiles." + e.getKey() + "." + a, b); });
         y.set("week", week);
         for (Profile p : profiles.values()) {
             String k = "profiles." + p.id + ".";
             y.set(k + "name", p.name);
             y.set(k + "cash", p.cash);
-            // what a truck is just carrying is only in memory: counted back into the vault
-            y.set(k + "vault", p.vault + logistics.onTheWay(p.id));
+            // what a truck or the helicopter is just carrying, or lies in a bag on the street, is only in memory: counted back into the vault
+            Site at = sites.get(p.id);
+            y.set(k + "vault", p.vault + logistics.onTheWay(p.id) + logistics.lying(p.id) + (at == null ? 0 : at.airlift));
             y.set(k + "lifetime", p.lifetime);
             y.set(k + "run", p.run);
             y.set(k + "rebirths", p.rebirths);
@@ -642,8 +830,7 @@ public final class Tycoon implements Listener {
             p.research.forEach((a, b) -> y.set(k + "research." + a, b));
             p.perks.forEach((a, b) -> y.set(k + "perks." + a, b));
             p.stats.forEach((a, b) -> y.set(k + "stats." + a, b));
-            Site s = sites.get(p.id);
-            y.set(k + "last-seen", s != null && s.active ? System.currentTimeMillis() : p.lastSeen);
+            y.set(k + "last-seen", at != null && at.active ? System.currentTimeMillis() : p.lastSeen);
             y.set(k + "slot", p.slot);
             y.set(k + "likes-today", p.likesToday);
             y.set(k + "like-day", p.likeDay);
@@ -658,16 +845,7 @@ public final class Tycoon implements Listener {
             for (Quest q : p.quests) qs.add(q.id + ":" + q.goal + ":" + q.progress + ":" + q.done);
             y.set(k + "quests", qs);
         }
-        if (gangs != null) gangs.save();
-        try {
-            // written next to it and swapped in: a crash in the middle never leaves half a file
-            File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
-            y.save(tmp);
-            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            dirty = false;
-        } catch (IOException e) {
-            plugin.getLogger().warning("Could not save factory.yml: " + e.getMessage());
-        }
+        return y;
     }
 
     // ---------------------------------------------------------------- blocks
@@ -1388,12 +1566,11 @@ public final class Tycoon implements Listener {
         return i;
     }
 
-    private static final float DROPPER_SCALE = 2.2f;
-
     private void spawnDropper(Site s, int t) {
-        ItemDisplay d = model(s, "rf_dropper_" + t, dropperX(t) + 0.5, Y + 2, BELT_Z + 0.5, 0, DROPPER_SCALE);
+        ItemDisplay d = model(s, "rf_dropper_" + t, dropperX(t) + 0.5, Y + 2, BELT_Z + 0.5, 0, machines.size(s.owner, t));
         d.setInterpolationDuration(3);
         s.droppers.put(t, d);
+        machines.spawn(s, t);
     }
 
     private ItemDisplay spawnRobot(Site s, int n) {
@@ -1455,14 +1632,21 @@ public final class Tycoon implements Listener {
                 model(s, "rf_camera", 8.5, Y + 7.5, 19.5, 135f, 0.9f);
                 model(s, "rf_camera", 87.5, Y + 7.5, 59.5, -45f, 0.9f);
             }
-            case "helipad" -> model(s, "rf_heli", 20.5, Y + 14, 81.5, 30f, 2.4f);
+            case "helipad" -> {
+                s.heli = model(s, "rf_heli", 20.5, Y + 14, 81.5, 30f, 2.4f);
+                s.heli.setTeleportDuration(59);
+                s.heliLabel = label(s, 20.5, Y + 18.5, 81.5, "", 1.2f);
+            }
             case "wire", "edoor", "traps" -> combat.spawn(s, id);
             case "turret", "turret2", "guards" -> turrets.spawn(s, id);
             case "hq" -> label(s, 29.5, Y + 50.5, 81.5, "<red><bold>REDLINE HQ", 4f);
             case "rocket" -> {
                 s.rocket = model(s, "rf_rocket", 75.5, Y + 11, 81.5, 0, 6f);
                 s.rocket.setTeleportDuration(59);
-                s.rocketAt = System.currentTimeMillis() + 10 * 60_000;
+                // the launch panel by the driveway
+                model(s, "rf_panel", ROCKET_PANEL[0], Y + 1, ROCKET_PANEL[1], 180f, 1.3f);
+                hitbox(s, ROCKET_PANEL[0], Y + 1, ROCKET_PANEL[1], 1.4f, 1.8f, "rf_click").addScoreboardTag("rf_rocket");
+                s.rocketLabel = label(s, ROCKET_PANEL[0], Y + 3.5, ROCKET_PANEL[1], "", 0.8f);
             }
             case "ailab" -> {
                 ItemDisplay core = model(s, "rf_prod_9", 48.5, Y + 13, 39.5, 0, 6f);
@@ -1614,7 +1798,7 @@ public final class Tycoon implements Listener {
     }
 
     private void showPad(Site s, Item it, Player p) {
-        boolean can = s.owner.cash >= it.price();
+        boolean can = s.owner.cash >= it.price(s.owner);
         Build b = build(s).box(it.px(), 0, it.pz(), it.px() + 1, 0, it.pz() + 1, can ? "rf_pad_buy" : "rf_pad_locked");
         b.place();
         s.padAffordable.put(it.id(), can);
@@ -1666,8 +1850,12 @@ public final class Tycoon implements Listener {
         return ground(s, x, z);
     }
 
+    /** Buildings that do more than add to the income; the pad says what (rf.pad.fx.<id>). */
+    static final Set<String> EFFECTS = Set.of("power1", "power2", "power3", "office", "office2", "warehouse", "helipad", "water_tower", "billboard", "solar", "hall_lights");
+
     String padText(Site s, Item it, Player p) {
-        String price = it.price() == 0 ? Lang.t(p, "rf.free.price") : (s.owner.cash >= it.price() ? "<green>" : "<red>") + money(it.price());
+        long cost = it.price(s.owner);
+        String price = cost == 0 ? Lang.t(p, "rf.free.price") : (s.owner.cash >= cost ? "<green>" : "<red>") + money(cost);
         String what = Lang.t(p, "rf.i." + it.id());
         String bonus = switch (it.kind()) {
             case DROPPER -> Lang.t(p, "rf.pad.dropper", Lang.t(p, "rf.p." + PRODUCTS[it.arg()]), money(VALUE[it.arg()] * valueMult(s.owner)));
@@ -1677,7 +1865,8 @@ public final class Tycoon implements Listener {
             case TRUCK -> Lang.t(p, it.arg() == 0 ? "rf.pad.truck" : "rf.pad.truck." + it.arg());
             case SECURITY -> Lang.t(p, "rf.pad.security");
             case DEFENSE -> Lang.t(p, "rf.pad.defense." + it.arg());
-            case BUILD -> it.rebirths() > 0 ? Lang.t(p, "rf.pad." + it.id()) : Lang.t(p, "rf.pad.build", Math.round(BUILD_BONUS * 100));
+            case BUILD -> it.rebirths() > 0 ? Lang.t(p, "rf.pad." + it.id()) : Lang.t(p, "rf.pad.build", Math.round(BUILD_BONUS * 100))
+                    + (EFFECTS.contains(it.id()) ? "\n<aqua>" + Lang.t(p, "rf.pad.fx." + it.id()) : "");
         };
         return "<white><bold>" + what + "</bold>\n" + price + "\n<gray>" + bonus;
     }
@@ -1700,11 +1889,24 @@ public final class Tycoon implements Listener {
     }
 
     static long rebirthPrice(Profile o) {
-        return nice(BASE * Math.pow(GROWTH, 9.4) * (o.rebirths + 1));
+        return price(o, 10.4);
+    }
+
+    /** Rebirths a day that pay their coins in full; the ones after them pay a tenth (coins buy things in the whole server's shop). */
+    static final int FULL_REBIRTHS = 2;
+
+    static int fullRebirthsLeft(Profile o) {
+        return o.stat("rbDay") != LocalDate.now().toEpochDay() ? FULL_REBIRTHS : (int) Math.max(0, FULL_REBIRTHS - o.stat("rbToday"));
     }
 
     static long rebirthCoins(Profile o) {
-        return 300L + 150L * Math.min(o.rebirths, 10);
+        long full = 300L + 150L * Math.min(o.rebirths, 10);
+        return fullRebirthsLeft(o) > 0 ? full : full / 10;
+    }
+
+    /** The endless perk "legacy" (+5 % income a level): what its next level costs in tokens. */
+    static int legacyCost(Profile o) {
+        return 1 + o.perk("legacy") / 4;
     }
 
     static int tokensFor(Profile o) {
@@ -1714,24 +1916,43 @@ public final class Tycoon implements Listener {
     // ---------------------------------------------------------------- the economy
 
     double valueMult(Profile o) {
-        double m = (1 + 0.5 * o.rebirths) * (1 + 0.08 * o.level("value")) * (1 + 0.10 * o.perk("investor"));
-        long builds = o.bought.stream().filter(b -> items.containsKey(b) && items.get(b).kind() == Kind.BUILD).count();
-        if (o.bought.contains("solar") && weather != null && (weather.night() || weather.raining())) builds--;
-        m *= 1 + BUILD_BONUS * builds + 0.01 * Math.min(20, o.likesNow());
-        if (weather != null && weather.night()) m *= 1.25;
+        double m = (1 + 0.5 * o.rebirths) * (1 + 0.08 * o.level("value")) * (1 + 0.10 * o.perk("investor")) * (1 + 0.05 * o.perk("legacy"));
+        boolean night = weather != null && weather.night();
+        int builds = 0;
+        for (String b : o.bought) {
+            Item it = items.get(b);
+            if (it != null && it.kind() == Kind.BUILD) builds++;
+        }
+        // the panels: twice a building's bonus in the sun, nothing at night and in the rain
+        if (o.bought.contains("solar")) builds += weather != null && (night || weather.raining()) ? -1 : 1;
+        // the billboard makes every like count twice
+        m *= 1 + BUILD_BONUS * builds + 0.01 * Math.min(20, o.likesNow()) * (o.bought.contains("billboard") ? 2 : 1);
+        if (night) m *= o.bought.contains("hall_lights") ? 1.35 : 1.25;
         if (o.bought.contains("hq")) m *= 1.25;
         if (o.bought.contains("ailab")) m *= 1.5;
         if (gangs != null) m *= gangs.incomeMult(o.id);
+        if (deliveries != null) m *= deliveries.incomeMult(o.id);
         return m;
     }
 
-    /** Ticks between two drops of one dropper. */
-    int interval(Profile o) {
+    /** Ticks between two drops of one dropper, exactly (without turbo, focus and overdrive). */
+    double interval(Profile o) {
         int belt = o.bought.contains("belt4") ? 4 : o.bought.contains("belt3") ? 3 : o.bought.contains("belt2") ? 2 : 1;
         double base = new int[]{0, 30, 22, 16, 11}[belt];
-        long robots = o.bought.stream().filter(b -> b.startsWith("robot") && !b.equals("robot_dock")).count();
-        double f = (1 - 0.06 * o.level("speed")) * (1 - 0.05 * o.perk("overclock")) / (1 + (ROBOT_SPEED + 0.02 * o.level("robots")) * robots);
-        return Math.max(4, (int) Math.round(base * f));
+        int robots = 0;
+        for (int n = 1; n <= 4; n++) if (o.bought.contains("robot" + n)) robots++;
+        return base * (1 - 0.06 * o.level("speed")) * (1 - 0.05 * o.perk("overclock")) / (1 + (ROBOT_SPEED + 0.02 * o.level("robots")) * robots);
+    }
+
+    /** What one machine really makes a second right now (0 = not there, no power, overheated). */
+    double perSecond(Site s, int tier) {
+        if (!s.has("d" + tier) || s.outage) return 0;
+        return 20 / interval(s.owner) * (turbo(s) ? 2 : 1) * machines.factor(s, tier);
+    }
+
+    /** The chance of a golden product. */
+    static double goldenChance(Profile o) {
+        return 0.03 * o.level("crit") + 0.02 * o.perk("golden") + (o.bought.contains("billboard") ? 0.03 : 0);
     }
 
     double beltSpeed(Profile o) {
@@ -1748,9 +1969,8 @@ public final class Tycoon implements Listener {
     /** Income per second right now (sidebar, offline earnings, rewards). */
     double income(Profile o) {
         double per = 0;
-        for (int t = 0; t < TIERS; t++) if (o.bought.contains("d" + t)) per += VALUE[t];
-        double crit = 0.03 * o.level("crit") + 0.02 * o.perk("golden");
-        return per * valueMult(o) * upgMult(o) * (1 + crit * 4) * 20.0 / interval(o);
+        for (int t = 0; t < TIERS; t++) if (o.bought.contains("d" + t)) per += VALUE[t] * machines.worth(o, t) * machines.focus(o, t);
+        return per * valueMult(o) * upgMult(o) * (1 + goldenChance(o) * 4) * 20.0 / interval(o);
     }
 
     void earn(Profile o, double amount) {
@@ -1774,7 +1994,11 @@ public final class Tycoon implements Listener {
         Site s = sites.get(p.getUniqueId());
         if (s == null) s = claim(p, o);
         Site site = s;
-        p.teleport(gate(s));
+        if (!p.teleport(gate(s))) {
+            // somebody stopped the teleport: no plot stays taken by a player who is not here
+            release(s);
+            return;
+        }
         p.getInventory().clear();
         p.getInventory().setItem(0, Items.tag(PackIcons.model(Items.make(Material.PAPER, Lang.t(p, "rf.item.tablet"), Lang.lines(p, "rf.item.tablet.lore")), "rf_ic_tablet"), "rf_tablet"));
         p.getInventory().setItem(8, Items.tag(Items.make(Material.OAK_DOOR, Lang.t(p, "rf.item.leave")), "rf_leave"));
@@ -1804,7 +2028,7 @@ public final class Tycoon implements Listener {
     /** Quick travel from the tablet: not out of a fight, not with money on your back, not while the town hunts you. */
     boolean mayTravel(Player p) {
         Profile o = profile(p.getUniqueId());
-        String no = o.carried >= 1 ? "rf.travel.money" : police.wanted(o) ? "rf.travel.wanted" : combat.fighting(p) || p.isDead() ? "rf.travel.fight" : null;
+        String no = o.carried >= 1 ? "rf.travel.money" : deliveries.carrying(p) ? "rf.travel.crate" : police.wanted(o) ? "rf.travel.wanted" : combat.fighting(p) || p.isDead() ? "rf.travel.fight" : null;
         if (no == null) {
             cars.park(p);
             return true;
@@ -1841,6 +2065,8 @@ public final class Tycoon implements Listener {
         wake(d);
         Site s = new Site(d, i);
         s.owner = o;
+        s.turboReady = o.turboReady;
+        s.playSeconds = o.playSeconds;
         o.slot = d * PER_DISTRICT + i;
         districts.get(d)[i] = s;
         sites.put(o.id, s);
@@ -1876,9 +2102,17 @@ public final class Tycoon implements Listener {
     private void release(Site s) {
         s.gone = true;
         s.owner.lastSeen = System.currentTimeMillis();
+        s.owner.turboReady = s.turboReady;
+        s.owner.playSeconds = s.playSeconds;
         logistics.despawnTruck(s);
+        // the helicopter turns back
+        s.owner.vault += s.airlift;
+        s.airlift = 0;
         s.active = false;
         events.endAll(s);
+        machines.release(s);
+        orders.release(s);
+        raiders.release(s);
         for (Entity e : s.entities) e.remove();
         for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(s.tag())) e.remove();
         s.entities.clear();
@@ -1895,7 +2129,7 @@ public final class Tycoon implements Listener {
 
     /** The most the factory makes while its owner is away, in seconds of its income. */
     static long offlineCap(Profile o) {
-        return 1800 + 720L * o.level("offline");
+        return 1800 + 720L * o.level("offline") + (o.bought.contains("warehouse") ? 1800 : 0);
     }
 
     /** While you're away the factory keeps running at half speed (research: more), for up to 8 hours (research: more). */
@@ -1903,7 +2137,7 @@ public final class Tycoon implements Listener {
         if (o.lastSeen <= 0) return;
         long secs = Math.min((8 + 2L * o.level("offline")) * 3600, (System.currentTimeMillis() - o.lastSeen) / 1000);
         o.lastSeen = 0;
-        // at most half an hour of full income (research: up to an hour and a half): worth coming back to, never better than playing
+        // at most half an hour of full income (research and a warehouse: up to two hours): worth coming back to, never better than playing
         double earned = Math.min(income(o) * offlineCap(o), income(o) * secs * (0.5 + 0.1 * o.level("offline")));
         if (earned < 1 || secs < 60) return;
         o.vault += earned;
@@ -1913,7 +2147,7 @@ public final class Tycoon implements Listener {
 
     /** Every 10 active minutes: real server coins (up to the daily limit). */
     private void playReward() {
-        for (Site s : sites.values()) {
+        for (Site s : new ArrayList<>(sites.values())) {
             if (!s.active || System.currentTimeMillis() - s.lastMove > AFK_MS) continue;
             Player p = Bukkit.getPlayer(s.owner.id);
             if (p == null || !isTycoon(p.getWorld())) continue;
@@ -1941,63 +2175,124 @@ public final class Tycoon implements Listener {
     }
 
     private void leftWorld(Player p) {
+        // first: running from a fight or with loot drops the money, before the plot is packed up
+        combat.left(p);
         Site s = sites.get(p.getUniqueId());
         if (s != null) release(s);
         Sfx.stopMusic(p, Sfx.F_MUSIC);
         BossBar bar = cashBars.remove(p.getUniqueId());
         if (bar != null) p.hideBossBar(bar);
         events.hideBars(p);
-        combat.left(p);
         police.left(p);
+        orders.left(p);
+        raiders.left(p);
+        deliveries.left(p);
         visiting.remove(p.getUniqueId());
-        if (dirty) save();
+        clickGap.remove(p.getUniqueId());
+        meleeGap.remove(p.getUniqueId());
+        handAt.remove(p.getUniqueId());
+        leapers.remove(p.getUniqueId());
+        dirty = true;
     }
 
     // ---------------------------------------------------------------- the factory running
 
+    /** At most one drop per machine in this many ticks is shown: a faster one puts several products into one. */
+    private static final double SHOWN = 8;
+    /** The belt's things are sent on every so many runs of the tick (2 ticks each); the client draws the way between. */
+    private static final int GLIDE = 4;
+    private static final int BELT_FULL = 160;
+
     /** Every 2 ticks: droppers drop, products ride the belt, pass upgraders, reach the collector. */
     private void tick() {
-        for (Site s : sites.values()) {
+        for (Site s : new ArrayList<>(sites.values())) {
             if (!s.active || !s.built) continue;
-            Profile o = s.owner;
-            boolean afk = System.currentTimeMillis() - s.lastMove > AFK_MS;
-            if (!afk && !s.outage) {
-                int interval = turbo(s) ? Math.max(3, interval(o) / 2) : interval(o);
-                for (int t = 0; t < TIERS; t++) {
-                    if (!o.bought.contains("d" + t)) continue;
-                    s.timers[t] -= 2;
-                    if (s.timers[t] > 0) continue;
-                    s.timers[t] = interval + rnd.nextInt(3);
-                    drop(s, t);
-                }
+            try {
+                produce(s);
+            } catch (RuntimeException e) {
+                broken("production", s, e);
             }
-            double step = beltSpeed(o) / 10.0 * (turbo(s) ? 1.5 : 1);
-            Iterator<Product> it = s.products.iterator();
-            while (it.hasNext()) {
-                Product pr = it.next();
-                double nx = pr.x + step;
-                if (s.jamX > 0 && pr.x < s.jamX && nx >= s.jamX - 0.6) nx = Math.max(pr.x, s.jamX - 0.6 - 0.45 * countBefore(s, pr));
-                for (int k = 0; k < 4; k++) {
-                    double ux = upgraderX(k) + 0.5;
-                    if (pr.x < ux && nx >= ux && o.bought.contains("u" + k)) upgrade(s, pr, k);
-                }
-                if (nx >= COLLECT_X + 0.3) {
-                    pr.d.remove();
-                    it.remove();
-                    collected(s, pr);
-                    continue;
-                }
-                if (nx != pr.x) {
-                    pr.x = nx;
-                    pr.d.teleport(new Location(world, s.ox() + nx, Y + 2.22, s.oz() + BELT_Z + 0.5));
-                }
+        }
+    }
+
+    private void produce(Site s) {
+        Profile o = s.owner;
+        boolean afk = System.currentTimeMillis() - s.lastMove > AFK_MS;
+        boolean turbo = turbo(s);
+        if (!afk && !s.outage) {
+            double interval = interval(o);
+            for (int t = 0; t < TIERS; t++) {
+                if (!o.bought.contains("d" + t)) continue;
+                double speed = machines.factor(s, t) * (turbo ? 2 : 1);
+                if (speed <= 0 || (s.timers[t] -= 2 * speed) > 0) continue;
+                // what is left over counts for the next one, so the speed on the pads is the real one
+                int n = Math.max(1, (int) Math.ceil(SHOWN * speed / interval - 1e-9));
+                s.timers[t] = Math.max(0, s.timers[t] + interval * n);
+                drop(s, t, n);
             }
+        }
+        double step = beltSpeed(o) / 10.0 * (turbo ? 1.5 : 1);
+        if (s.jamX > 0) queue(s, step);
+        Iterator<Product> it = s.products.iterator();
+        while (it.hasNext()) {
+            Product pr = it.next();
+            double limit = s.jamX > 0 ? pr.limit : Double.MAX_VALUE;
+            double nx = Math.max(pr.x, Math.min(limit, pr.x + step));
+            for (int k = 0; k < 4; k++) if (passes(o, pr.x, nx, k)) upgrade(s, pr, k);
+            if (nx >= COLLECT_X + 0.3) {
+                pr.d.remove();
+                it.remove();
+                collected(s, pr);
+                continue;
+            }
+            pr.x = nx;
+            if (--pr.next > 0) continue;
+            pr.next = GLIDE;
+            double to = Math.max(nx, Math.min(Math.min(limit, COLLECT_X + 0.3), nx + step * GLIDE));
+            if (Math.abs(to - pr.shown) < 0.01) continue;
+            pr.shown = to;
+            pr.d.teleport(new Location(world, s.ox() + to, Y + 2.22, s.oz() + BELT_Z + 0.5));
+        }
+    }
+
+    private static boolean passes(Profile o, double from, double to, int k) {
+        double ux = upgraderX(k) + 0.5;
+        return from < ux && to >= ux && o.bought.contains("u" + k);
+    }
+
+    /** A jammed belt: what is before the jam queues up behind it, one after another. */
+    private void queue(Site s, double step) {
+        List<Product> before = new ArrayList<>();
+        for (Product pr : s.products) {
+            pr.limit = Double.MAX_VALUE;
+            if (pr.x < s.jamX) before.add(pr);
+        }
+        before.sort((a, b) -> Double.compare(b.x, a.x));
+        double wall = s.jamX - 0.6;
+        for (Product pr : before) {
+            pr.limit = wall;
+            wall = Math.max(pr.x, Math.min(wall, pr.x + step)) - 0.45;
         }
     }
 
     // ---------------------------------------------------------------- the turbo
 
     static final long TURBO_MS = 30_000, TURBO_GAP = 4 * 60_000;
+
+    private static int plants(Profile o) {
+        int n = 0;
+        for (int i = 1; i <= 3; i++) if (o.bought.contains("power" + i)) n++;
+        return n;
+    }
+
+    /** Every power plant: 5 s more turbo, ready again 20 s sooner. */
+    static long turboMs(Profile o) {
+        return TURBO_MS + 5000L * plants(o);
+    }
+
+    static long turboGap(Profile o) {
+        return TURBO_GAP - 20_000L * plants(o);
+    }
 
     boolean turbo(Site s) {
         return s.turboUntil > System.currentTimeMillis();
@@ -2015,10 +2310,10 @@ public final class Tycoon implements Listener {
             p.sendActionBar(Text.mm(Lang.t(p, "rf.turbo.nothing")));
             return;
         }
-        s.turboUntil = now + TURBO_MS;
-        s.turboReady = now + TURBO_GAP;
+        s.turboUntil = now + turboMs(s.owner);
+        s.turboReady = now + turboGap(s.owner);
         s.owner.add("turbos", 1);
-        p.showTitle(Title.title(Text.mm(Lang.t(p, "rf.turbo.title")), Text.mm(Lang.t(p, "rf.turbo.sub", TURBO_MS / 1000)),
+        p.showTitle(Title.title(Text.mm(Lang.t(p, "rf.turbo.title")), Text.mm(Lang.t(p, "rf.turbo.sub", turboMs(s.owner) / 1000)),
                 Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1600), Duration.ofMillis(300))));
         p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1f, 1.8f);
         p.playSound(p.getLocation(), Sound.ITEM_FIRECHARGE_USE, 0.7f, 1.2f);
@@ -2035,22 +2330,22 @@ public final class Tycoon implements Listener {
             world.spawnParticle(Particle.FLAME, s.ox() + x + rnd.nextDouble() * 6, Y + 2.1, s.oz() + BELT_Z + (rnd.nextBoolean() ? -0.6 : 1.6), 2, 0.1, 0.05, 0.05, 0.01);
     }
 
-    private int countBefore(Site s, Product pr) {
-        int n = 0;
-        for (Product o : s.products) if (o != pr && o.x > pr.x && o.x < s.jamX) n++;
-        return n;
-    }
-
-    private void drop(Site s, int t) {
+    /** A machine drops one thing standing for {@code n} products. */
+    private void drop(Site s, int t, int n) {
         Profile o = s.owner;
-        if (s.products.size() >= 120) {
+        if (s.products.size() >= BELT_FULL) {
+            // a jam: the machines before it wait till there is room again
+            if (s.jamX > dropperX(t)) return;
             Product old = s.products.removeFirst();
             old.d.remove();
+            // the upgraders it has not reached yet count too
+            for (int k = 0; k < 4; k++) if (passes(o, old.x, COLLECT_X, k)) old.value *= UPG[k];
             collected(s, old);
         }
-        double crit = 0.03 * o.level("crit") + 0.02 * o.perk("golden");
-        boolean golden = events.golden(s.district) || rnd.nextDouble() < crit;
-        double value = VALUE[t] * valueMult(o) * (golden ? (events.golden(s.district) ? 3 : 5) : 1);
+        boolean rush = events.golden(s.district), hand = machines.takeGolden(s, t), lucky = !hand && rnd.nextDouble() < goldenChance(o);
+        boolean golden = rush || hand || lucky;
+        // a golden product is worth five, one earned by hand is one of the n; the golden rush counts on top
+        double value = VALUE[t] * machines.worth(o, t) * valueMult(o) * (lucky ? n * 5 : hand ? n + 4 : n) * (rush ? 3 : 1);
         double x = dropperX(t) + 0.5;
         ItemDisplay d = world.spawn(new Location(world, s.ox() + x, Y + 2.85, s.oz() + BELT_Z + 0.5), ItemDisplay.class, e -> {
             e.setItemStack(modelItem("rf_prod_" + t));
@@ -2059,23 +2354,25 @@ public final class Tycoon implements Listener {
             e.addScoreboardTag(TAG);
             e.addScoreboardTag(s.tag());
             e.setBrightness(new Display.Brightness(15, 15));
-            e.setTeleportDuration(2);
+            e.setTeleportDuration(GLIDE * 2);
             e.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f((float) (rnd.nextDouble() * Math.PI * 2), 0, 1, 0), new Vector3f(0.42f, 0.42f, 0.42f), new AxisAngle4f()));
             if (golden) {
                 e.setGlowing(true);
                 e.setGlowColorOverride(Color.fromRGB(0xFFC830));
             }
         });
-        s.products.add(new Product(d, t, value, x, golden));
+        s.products.add(new Product(d, t, value, x, golden, n));
         ItemDisplay body = s.droppers.get(t);
         if (body != null && body.isValid()) {
-            float sc = DROPPER_SCALE;
+            float sc = machines.size(o, t);
             body.setInterpolationDelay(0);
             body.setTransformation(new Transformation(new Vector3f(0, -0.06f, 0), new AxisAngle4f(), new Vector3f(sc * 1.04f, sc * 0.94f, sc * 1.04f), new AxisAngle4f()));
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (!body.isValid()) return;
+                // (it may have been upgraded, and grown, in between)
+                float now = machines.size(o, t);
                 body.setInterpolationDelay(0);
-                body.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(sc, sc, sc), new AxisAngle4f()));
+                body.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(now, now, now), new AxisAngle4f()));
             }, 3L);
         }
         Player p = Bukkit.getPlayer(o.id);
@@ -2084,17 +2381,18 @@ public final class Tycoon implements Listener {
             p.playSound(at, "rlgmng:" + Sfx.F_PRESS, org.bukkit.SoundCategory.BLOCKS, 0.12f, 1.1f + t * 0.05f);
         }
         if (golden) world.spawnParticle(Particle.WAX_ON, at, 4, 0.15, 0.15, 0.15, 0);
-        o.add("products", 1);
+        o.add("products", n);
         if (!week.equals(o.week)) {
             o.week = week;
             o.weekMade = 0;
         }
-        o.weekMade++;
+        o.weekMade += n;
         if (golden) {
-            o.add("golden", 1);
-            menus.progress(o, "golden", 1);
+            int many = rush || lucky ? n : 1;
+            o.add("golden", many);
+            menus.progress(o, "golden", many);
         }
-        menus.progress(o, "produce", 1);
+        menus.progress(o, "produce", n);
     }
 
     private void upgrade(Site s, Product pr, int k) {
@@ -2122,7 +2420,7 @@ public final class Tycoon implements Listener {
         s.owner.vault += pr.value;
         earn(s.owner, pr.value);
         s.popup += pr.value;
-        events.delivered(s, pr);
+        orders.delivered(s, pr);
     }
 
     /** Every tick: the belt's things wobble, icons turn, robots walk, the truck drives. */
@@ -2205,19 +2503,37 @@ public final class Tycoon implements Listener {
             if (!s.active || !s.built) continue;
             Player p = Bukkit.getPlayer(s.owner.id);
             if (p == null) continue;
+            try {
+                second(s, p);
+            } catch (RuntimeException e) {
+                broken("a factory's second", s, e);
+            }
+        }
+        events.districtSecond();
+        // the factory music (about a minute, again and again) and the hall's hum for whoever is in a hall
+        if (tickNo % 1200 < 20) for (Player p : world.getPlayers()) if (!tutorial.playing(p)) Sfx.music(p, Sfx.F_MUSIC, 0.35f);
+        if (tickNo % 900 < 20) for (Player p : world.getPlayers()) {
+            Site s = siteAt(p.getLocation());
+            if (s != null && s.has("hall_walls") && hall(p.getLocation().getBlockX() - s.ox(), p.getLocation().getBlockZ() - s.oz()))
+                p.playSound(p, "rlgmng:" + Sfx.F_HUM, org.bukkit.SoundCategory.AMBIENT, 0.12f, 1f);
+        }
+    }
+
+    private void second(Site s, Player p) {
+        {
             Profile o = s.owner;
             standing(p, s);
             guide.second(p, s);
             turboSign(s, p);
             cashBar(s, p);
             if (s.vaultLabel != null && s.vaultLabel.isValid())
-                s.vaultLabel.text(Text.mm(Lang.t(p, o.bought.contains("truck") ? "rf.vault.auto" : "rf.vault", money(o.vault))
+                s.vaultLabel.text(Text.mm(Lang.t(p, logistics.truckOn(s) && !events.strike(s.district) ? "rf.vault.auto" : "rf.vault", money(o.vault))
                         + (o.bought.contains("security") ? "\n" + Lang.t(p, "rf.vault.secure") : "")));
             for (Map.Entry<String, TextDisplay> e : s.labels.entrySet()) {
                 Item it = items.get(e.getKey());
                 if (it != null) {
                     e.getValue().text(Text.mm(padText(s, it, p)));
-                    boolean can = o.cash >= it.price();
+                    boolean can = o.cash >= it.price(o);
                     if (!Boolean.valueOf(can).equals(s.padAffordable.get(it.id()))) {
                         s.padAffordable.put(it.id(), can);
                         build(s).box(it.px(), 0, it.pz(), it.px() + 1, 0, it.pz() + 1, can ? "rf_pad_buy" : "rf_pad_locked").place();
@@ -2240,25 +2556,21 @@ public final class Tycoon implements Listener {
             shieldSign(s);
             ownerOnly(s, p);
             events.second(s, p);
-            if (s.rocket != null && s.rocket.isValid() && System.currentTimeMillis() >= s.rocketAt && System.currentTimeMillis() - s.lastMove < AFK_MS) launch(s, p);
-        }
-        events.districtSecond();
-        // the factory music (about a minute, again and again) and the hall's hum for whoever is in a hall
-        if (tickNo % 1200 < 20) for (Player p : world.getPlayers()) if (!tutorial.playing(p)) Sfx.music(p, Sfx.F_MUSIC, 0.35f);
-        if (tickNo % 900 < 20) for (Player p : world.getPlayers()) {
-            Site s = siteAt(p.getLocation());
-            if (s != null && s.has("hall_walls") && hall(p.getLocation().getBlockX() - s.ox(), p.getLocation().getBlockZ() - s.oz()))
-                p.playSound(p, "rlgmng:" + Sfx.F_HUM, org.bukkit.SoundCategory.AMBIENT, 0.12f, 1f);
+            machines.second(s, p);
+            orders.second(s, p);
+            raiders.second(s, p);
+            rocketSign(s, p);
+            airlift(s, p);
         }
     }
 
     /** Waiting on a pad: it is bought the moment there is enough money, without stepping off and on again. */
     private void standing(Player p, Site s) {
-        if (tutorial.playing(p) || p.getGameMode() == GameMode.SPECTATOR || siteAt(p.getLocation()) != s || p.getLocation().getBlockY() != Y + 1) return;
+        if (tutorial.playing(p) || !plays(p) || siteAt(p.getLocation()) != s || p.getLocation().getBlockY() != Y + 1) return;
         int x = p.getLocation().getBlockX() - s.ox(), z = p.getLocation().getBlockZ() - s.oz();
         for (Item it : items.values()) {
             if (x < it.px() || x > it.px() + 1 || z < it.pz() || z > it.pz() + 1 || !available(s.owner, it)) continue;
-            if (s.owner.cash >= it.price()) buy(p, s, it);
+            if (s.owner.cash >= it.price(s.owner)) buy(p, s, it);
             return;
         }
     }
@@ -2281,7 +2593,7 @@ public final class Tycoon implements Listener {
     private void ownerOnly(Site s, Player owner) {
         List<Entity> pads = new ArrayList<>(s.labels.values());
         pads.addAll(s.icons.values());
-        if (s.turboLabel != null) pads.add(s.turboLabel);
+        for (TextDisplay t : new TextDisplay[]{s.turboLabel, s.rocketLabel, s.heliLabel}) if (t != null) pads.add(t);
         pads.addAll(s.arrows.values());
         for (Entity e : pads) {
             if (!e.isValid()) continue;
@@ -2290,9 +2602,80 @@ public final class Tycoon implements Listener {
         }
     }
 
+    /** Where the rocket's launch panel stands (plot-local x, z), and how long the next rocket takes. */
+    static final double[] ROCKET_PANEL = {58.0, 71.0};
+    private static final long ROCKET_GAP = 10 * 60_000, AIRLIFT_GAP = 10 * 60_000;
+
+    boolean rocketReady(Site s) {
+        return s.active && !s.launching && s.rocket != null && s.rocket.isValid() && System.currentTimeMillis() >= s.owner.rocketReady;
+    }
+
+    /** The launch panel: off it goes (or how long it still takes). */
+    void launchRocket(Player p, Site s) {
+        if (!s.active || s.rocket == null) return;
+        if (!rocketReady(s)) {
+            p.sendActionBar(Text.mm(Lang.t(p, "rf.rocket.wait", Text.mmss((int) Math.max(1, (s.owner.rocketReady - System.currentTimeMillis()) / 1000)))));
+            Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
+            return;
+        }
+        launch(s, p);
+    }
+
+    private void rocketSign(Site s, Player p) {
+        if (s.rocketLabel == null || !s.rocketLabel.isValid()) return;
+        long left = (s.owner.rocketReady - System.currentTimeMillis()) / 1000;
+        s.rocketLabel.text(Text.mm(rocketReady(s) ? Lang.t(p, "rf.rocket.ready") : Lang.t(p, "rf.rocket.loading", Text.mmss((int) Math.max(0, left)))));
+    }
+
+    /** The helicopter: every 10 minutes it takes the vault to the bank, over the heads of all robbers. */
+    private void airlift(Site s, Player p) {
+        if (s.heli == null || !s.heli.isValid()) return;
+        Profile o = s.owner;
+        long now = System.currentTimeMillis(), left = o.heliReady - now;
+        if (s.heliLabel != null && s.heliLabel.isValid())
+            s.heliLabel.text(Text.mm(s.airlift > 0 ? Lang.t(p, "rf.heli.away") : left > 0 ? Lang.t(p, "rf.heli.wait", Text.mmss((int) (left / 1000))) : Lang.t(p, "rf.heli.ready")));
+        if (left > 0 || s.airlift > 0 || now - s.lastMove > AFK_MS || o.vault < Math.max(1, income(o) * 20) || combat.raided(s) || raiders.active(s)) return;
+        o.heliReady = now + AIRLIFT_GAP;
+        s.airlift = o.vault;
+        o.vault = 0;
+        dirty = true;
+        Lang.msg(p, "rf.heli.off", money(s.airlift));
+        Location pad = s.heli.getLocation(), up = pad.clone().add(0, 26, 0);
+        Location bank = new Location(world, s.district * DISTRICT + 26.5, up.getY() + 6, 20.5);
+        float yaw = (float) Math.toDegrees(Math.atan2(-(bank.getX() - up.getX()), bank.getZ() - up.getZ())) + 180f;
+        world.spawnParticle(Particle.CLOUD, pad, 40, 2.5, 0.2, 2.5, 0.08);
+        fly(s, up, yaw, 1);
+        fly(s, bank, yaw, 62);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            // the plot was given up meanwhile: release() has put the money back
+            if (s.gone || s.airlift <= 0) return;
+            double got = s.airlift;
+            s.airlift = 0;
+            o.cash += got;
+            o.add("deposits", 1);
+            dirty = true;
+            menus.progress(o, "collect", got);
+            if (!p.isOnline()) return;
+            Lang.msg(p, "rf.heli.done", money(got));
+            Sfx.play(p, Sfx.BANK, 0.7f, 1f);
+        }, 125L);
+        fly(s, up, yaw + 180f, 150);
+        fly(s, pad, pad.getYaw(), 212);
+    }
+
+    private void fly(Site s, Location to, float yaw, long after) {
+        Location l = to.clone();
+        l.setYaw(yaw);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (s.gone || !s.heli.isValid()) return;
+            world.playSound(s.heli.getLocation(), Sound.ENTITY_ENDER_DRAGON_FLAP, 1.2f, 1.7f);
+            s.heli.teleport(l);
+        }, after);
+    }
+
     /** The export rocket: a countdown, it goes up in fire and smoke, the export pays 2 minutes of income into the vault. */
     private void launch(Site s, Player p) {
-        s.rocketAt = System.currentTimeMillis() + 10 * 60_000;
+        s.launching = true;
         Location pad = new Location(world, s.ox() + 75.5, Y + 11, s.oz() + 81.5);
         TextDisplay count = label(s, 75.5, Y + 32, 81.5, "", 2.5f);
         for (int i = 5; i >= 0; i--) {
@@ -2307,6 +2690,8 @@ public final class Tycoon implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             count.remove();
             if (!s.active || s.rocket == null || !s.rocket.isValid()) return;
+            // only now: who left during the countdown still has their rocket
+            s.owner.rocketReady = System.currentTimeMillis() + ROCKET_GAP;
             s.rocket.teleport(pad.clone().add(0, 3 + 90, 0));
             world.playSound(pad, Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 3f, 0.5f);
             world.playSound(pad, Sound.ENTITY_GENERIC_EXPLODE, 1.5f, 0.6f);
@@ -2328,6 +2713,7 @@ public final class Tycoon implements Listener {
             }
             // a new rocket on the pad after a while
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                s.launching = false;
                 if (s.rocket == null || !s.rocket.isValid()) return;
                 s.rocket.setTeleportDuration(0);
                 s.rocket.teleport(pad.clone().add(0, 3, 0));
@@ -2359,8 +2745,8 @@ public final class Tycoon implements Listener {
         BossBar bar = cashBars.computeIfAbsent(p.getUniqueId(), k -> BossBar.bossBar(Component.empty(), 0f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS));
         Profile o = s.owner;
         Item next = null;
-        for (Item it : items.values()) if (available(o, it) && it.price() > 0 && (next == null || it.price() < next.price())) next = it;
-        long price = next == null ? rebirthPrice(o) : next.price();
+        for (Item it : items.values()) if (available(o, it) && it.price(o) > 0 && (next == null || it.price(o) < next.price(o))) next = it;
+        long price = next == null ? rebirthPrice(o) : next.price(o);
         String what = next == null ? Lang.t(p, "rf.bar.rebirth") : Lang.t(p, "rf.i." + next.id());
         bar.name(Text.mm(Lang.t(p, "rf.bar", PackIcons.CASH, money(o.cash), what, money(price), money(income(o)))));
         bar.progress((float) Math.max(0, Math.min(1, o.cash / Math.max(1.0, price))));
@@ -2372,12 +2758,14 @@ public final class Tycoon implements Listener {
 
     @EventHandler
     public void onMove(PlayerMoveEvent e) {
-        if (!e.hasChangedBlock() || !isTycoon(e.getTo().getWorld())) return;
+        if (!isTycoon(e.getTo().getWorld()) || !e.hasChangedBlock() && !e.hasChangedOrientation()) return;
         Player p = e.getPlayer();
         Location to = e.getTo();
         if (tutorial.playing(p)) return;
         Site mine = sites.get(p.getUniqueId());
+        // looking round counts too: waiting on a pad or working at a machine is not being away
         if (mine != null) mine.lastMove = System.currentTimeMillis();
+        if (!e.hasChangedBlock()) return;
         if (to.getY() < Y - 10) {
             p.teleport(mine != null ? gate(mine) : spawn(0));
             return;
@@ -2391,7 +2779,8 @@ public final class Tycoon implements Listener {
             return;
         }
         visit(p, here != null ? here : siteAt(to.clone().add(0, 0, -4)));
-        if (here == null || !here.built || to.getBlockY() != Y + 1) return;
+        // nobody buys or robs as a ghost
+        if (here == null || !here.built || !plays(p) || to.getBlockY() != Y + 1) return;
         int x = to.getBlockX() - here.ox(), z = to.getBlockZ() - here.oz();
         boolean owner = here == mine;
         if ((x == COLLECT_PAD[0] || x == COLLECT_PAD[0] + 1) && (z == COLLECT_PAD[1] || z == COLLECT_PAD[1] + 1)) {
@@ -2402,15 +2791,15 @@ public final class Tycoon implements Listener {
         if (!owner) return;
         Profile o = here.owner;
         if (o.bought.contains("office") && (x == RESEARCH_PAD[0] || x == RESEARCH_PAD[0] + 1) && (z == RESEARCH_PAD[1] || z == RESEARCH_PAD[1] + 1)) {
-            menus.research(p);
+            if (entered(e, here, RESEARCH_PAD)) menus.research(p);
             return;
         }
         if ((x == ATM_PAD[0] || x == ATM_PAD[0] + 1) && (z == ATM_PAD[1] || z == ATM_PAD[1] + 1)) {
-            logistics.atm(p);
+            if (entered(e, here, ATM_PAD)) logistics.atm(p);
             return;
         }
         if (everything(o) && (x == REBIRTH_PAD[0] || x == REBIRTH_PAD[0] + 1) && (z == REBIRTH_PAD[1] || z == REBIRTH_PAD[1] + 1)) {
-            rebirth(p, here);
+            if (entered(e, here, REBIRTH_PAD)) menus.rebirth(p, here);
             return;
         }
         for (Item it : items.values()) {
@@ -2420,6 +2809,16 @@ public final class Tycoon implements Listener {
         }
     }
 
+    /** Came onto a 2 x 2 pad just now (not from its other half). */
+    private static boolean entered(PlayerMoveEvent e, Site s, int[] pad) {
+        int x = e.getFrom().getBlockX() - s.ox(), z = e.getFrom().getBlockZ() - s.oz();
+        return x < pad[0] || x > pad[0] + 1 || z < pad[1] || z > pad[1] + 1;
+    }
+
+    private static boolean plays(Player p) {
+        return p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE;
+    }
+
     Site siteAt(Location l) {
         for (Site s : sites.values()) {
             int x = l.getBlockX() - s.ox(), z = l.getBlockZ() - s.oz();
@@ -2427,6 +2826,10 @@ public final class Tycoon implements Listener {
         }
         return null;
     }
+
+    /** "visitor:owner" of today: walking in and out of a gate is one visit, and the owner hears of it once. */
+    private final Set<String> visitedToday = new HashSet<>();
+    private String visitDay = "";
 
     private void visit(Player p, Site here) {
         String now = here == null || here.owner.id.equals(p.getUniqueId()) ? null : here.tag();
@@ -2439,6 +2842,13 @@ public final class Tycoon implements Listener {
         visiting.put(p.getUniqueId(), now);
         p.showTitle(Title.title(Component.empty(), Text.mm(Lang.t(p, "rf.visit.title", here.owner.name, here.owner.rebirths)),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(1500), Duration.ofMillis(300))));
+        if (!plays(p)) return;
+        String today = LocalDate.now().toString();
+        if (!today.equals(visitDay)) {
+            visitDay = today;
+            visitedToday.clear();
+        }
+        if (!visitedToday.add(p.getUniqueId() + ":" + here.owner.id)) return;
         Profile me = profile(p.getUniqueId());
         menus.progress(me, "visit", 1);
         me.add("visits", 1);
@@ -2479,12 +2889,12 @@ public final class Tycoon implements Listener {
         }, 10L);
     }
 
-    /** A visitor on someone's gold pad: 10 % of their vault (at most 2 minutes of their income), unless they have security. */
     /** After a raid (stolen or its 3 minutes are up): 10 minutes before this thief, or anyone on this victim, can raid again. */
     void raidCooldown(UUID thief, UUID victim) {
         long until = System.currentTimeMillis() + RAID_COOLDOWN;
-        thiefCooldown.put(thief, until);
-        victimCooldown.put(victim, until);
+        if (thief != null) thiefCooldown.put(thief, until);
+        // a raid that brought nothing does not protect the victim
+        if (victim != null) victimCooldown.put(victim, until);
     }
 
     static final long RAID_WINDOW = 3 * 60_000L, RAID_COOLDOWN = 10 * 60_000L;
@@ -2513,14 +2923,20 @@ public final class Tycoon implements Listener {
     void steal(Player thief, Site s, double share, int maxSeconds) {
         Profile victim = s.owner;
         Player owner = Bukkit.getPlayer(victim.id);
-        long now = System.currentTimeMillis();
         double stolen = Math.min(victim.vault * share, Math.max(50, income(victim) * maxSeconds));
-        if (stolen < 1) return;
+        if (stolen < 1) {
+            // emptied in the meantime (the owner, the truck)
+            raidCooldown(thief.getUniqueId(), null);
+            Lang.msg(thief, "rf.rob.nothing");
+            if (owner != null) Lang.msg(owner, "rf.robbed.nothing", Disguise.shown(thief));
+            return;
+        }
         victim.vault -= stolen;
         Profile me = profile(thief.getUniqueId());
         me.carried += stolen;
+        // loot from two robberies belongs to whoever lost more
+        if (me.hotFrom == null || me.hot < stolen) me.hotFrom = victim.id;
         me.hot += stolen;
-        me.hotFrom = victim.id;
         me.add("raids", 1);
         police.crime(thief, stolen);
         gangs.raid(thief, victim.id);
@@ -2533,7 +2949,7 @@ public final class Tycoon implements Listener {
         thief.playSound(thief.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 0.6f);
         Sfx.play(thief, Sfx.TYCOON_CASH);
         if (owner == null) return;
-        owner.showTitle(Title.title(Text.mm(Lang.t(owner, "rf.robbed.title")), Text.mm(Lang.t(owner, "rf.robbed.sub", Disguise.shown(thief), money(stolen))),
+        owner.showTitle(Title.title(Text.mm(Lang.t(owner, "rf.robbed.title")), Text.mm(Lang.t(owner, victim.bought.contains("security") ? "rf.robbed.sub.secured" : "rf.robbed.sub", Disguise.shown(thief), money(stolen))),
                 Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(3), Duration.ofMillis(300))));
         for (int i = 0; i < 4; i++) {
             int n = i;
@@ -2545,12 +2961,13 @@ public final class Tycoon implements Listener {
 
     void buy(Player p, Site s, Item it) {
         Profile o = s.owner;
-        if (o.cash < it.price()) {
-            p.sendActionBar(Text.mm(Lang.t(p, "rf.needcash", money(it.price() - o.cash))));
+        long price = it.price(o);
+        if (o.cash < price) {
+            p.sendActionBar(Text.mm(Lang.t(p, "rf.needcash", moneyUp(price - o.cash))));
             Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
             return;
         }
-        o.cash -= it.price();
+        o.cash -= price;
         o.bought.add(it.id());
         dirty = true;
         hidePad(s, it);
@@ -2600,28 +3017,33 @@ public final class Tycoon implements Listener {
         }
     }
 
+    /** The rebirth itself (the pad opens a menu that asks first). */
     void rebirth(Player p, Site s) {
+        // an old menu, or a second click while the plot is being cleared
+        if (s.gone || !s.active || sites.get(p.getUniqueId()) != s || !everything(s.owner)) return;
         Profile o = s.owner;
         long price = rebirthPrice(o);
         if (o.cash < price) {
-            p.sendActionBar(Text.mm(Lang.t(p, "rf.needcash", money(price - o.cash))));
+            p.sendActionBar(Text.mm(Lang.t(p, "rf.needcash", moneyUp(price - o.cash))));
             return;
         }
         long coins = rebirthCoins(o);
         int tokens = tokensFor(o);
+        long day = LocalDate.now().toEpochDay();
+        o.stats.put("rbToday", o.stat("rbDay") == day ? o.stat("rbToday") + 1 : 1);
+        o.stats.put("rbDay", day);
         o.rebirths++;
         o.tokens += tokens;
-        o.cash = 5000.0 * o.perk("head_start") * Math.max(1, o.perk("head_start"));
+        o.cash = 5000.0 * o.perk("head_start") * Math.max(1, o.perk("head_start")) * scale(o);
         o.vault = 0;
         o.run = 0;
         o.bought.clear();
         o.research.clear();
+        machines.reset(o);
         if (o.perk("auto_truck") > 0) {
             o.bought.add("warehouse");
             o.bought.add("truck");
         }
-        dirty = true;
-        save();
         plugin.addCoins(p, coins, Lang.t(p, "rf.reason.rebirth"));
         p.showTitle(Title.title(Text.mm("<light_purple><bold>REBIRTH " + o.rebirths), Text.mm(Lang.t(p, "rf.rebirth.sub", (int) ((1 + 0.5 * o.rebirths) * 100), tokens)),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(700))));
@@ -2637,6 +3059,7 @@ public final class Tycoon implements Listener {
         o.hot = 0;
         o.hotFrom = null;
         logistics.forget(o.id);
+        logistics.closeTerm(o);
         // everything bought starts over too: weapons, armour, cars, the drone, the factory's look
         // (what stays: rebirths with their multiplier, perk tokens, achievements, the story, the gang)
         o.gear.clear();
@@ -2647,9 +3070,10 @@ public final class Tycoon implements Listener {
         o.neon = "rf_neon_red";
         o.billboard = null;
         combat.equip(p);
-        dirty = true;
+        save();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!p.isOnline() || !isTycoon(p.getWorld())) return;
+            // left and back again within the two seconds: they have a plot already
+            if (!p.isOnline() || !isTycoon(p.getWorld()) || sites.containsKey(o.id)) return;
             Site again = claim(p, o);
             p.teleport(gate(again));
         }, 40L);
@@ -2669,7 +3093,7 @@ public final class Tycoon implements Listener {
         if (can && !p.getAllowFlight() && ((Entity) p).isOnGround()) {
             p.setAllowFlight(true);
             leapers.add(p.getUniqueId());
-        } else if (!can && leapers.remove(p.getUniqueId())) {
+        } else if (!can && leapers.remove(p.getUniqueId()) && plays(p)) {
             p.setFlying(false);
             p.setAllowFlight(false);
         }
@@ -2705,11 +3129,18 @@ public final class Tycoon implements Listener {
         String tag = Items.tag(e.getItem());
         // guns fire with the left button (all damage is the left button)
         if (e.getAction().isLeftClick()) {
+            // the swing that belongs to a hit on a machine is not a shot
+            if (System.currentTimeMillis() - handAt.getOrDefault(p.getUniqueId(), 0L) < 150) return;
             if (tag != null && tag.startsWith("rf_gun:")) combat.shoot(p, tag.substring(7));
             return;
         }
         if (!e.getAction().isRightClick()) return;
-        if ("rf_leave".equals(tag)) leave(p);
+        if ("rf_leave".equals(tag)) {
+            if (combat.fighting(p)) {
+                Lang.msg(p, "rf.travel.fight");
+                Sfx.play(p, Sfx.ERROR, 0.5f, 1f);
+            } else leave(p);
+        }
         else if ("rf_tablet".equals(tag)) menus.tablet(p);
         else if ("rf_carkey".equals(tag)) cars.key(p);
     }
@@ -2719,18 +3150,23 @@ public final class Tycoon implements Listener {
         if (!isTycoon(e.getPlayer().getWorld())) return;
         e.setCancelled(true);
         if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
-        // the right button never hurts anything (meteor, generator, jam: the left button)
-        Set<String> t = e.getRightClicked().getScoreboardTags();
-        if (t.contains("rf_meteor") || t.contains("rf_fix") || t.contains("rf_jam")) {
-            e.getPlayer().sendActionBar(Text.mm(Lang.t(e.getPlayer(), "rf.hit.left")));
-            return;
-        }
-        clicked(e.getPlayer(), e.getRightClicked());
+        clicked(e.getPlayer(), e.getRightClicked(), false);
     }
+
+    /** Things for bare hands: a gun in the hand does not shoot at them. */
+    private static final Set<String> HANDS = Set.of("rf_click", "rf_machine", "rf_turbo", "rf_fix", "rf_jam", "rf_meteor", "rf_bag", "rf_like", "rf_tutorial");
+    /** The last work by hand and the last blow with the melee weapon. */
+    private final Map<UUID, Long> handAt = new HashMap<>(), meleeGap = new HashMap<>();
 
     @EventHandler
     public void onAttack(PrePlayerAttackEntityEvent e) {
         if (!isTycoon(e.getPlayer().getWorld())) return;
+        for (String t : e.getAttacked().getScoreboardTags()) if (HANDS.contains(t)) {
+            e.setCancelled(true);
+            handAt.put(e.getPlayer().getUniqueId(), System.currentTimeMillis());
+            clicked(e.getPlayer(), e.getAttacked(), true);
+            return;
+        }
         String held = Items.tag(e.getPlayer().getInventory().getItemInMainHand());
         if (held != null && held.startsWith("rf_gun:")) {
             // a gun shoots instead of hitting with the butt
@@ -2740,22 +3176,32 @@ public final class Tycoon implements Listener {
         }
         if (e.getAttacked() instanceof Player) return;
         e.setCancelled(true);
-        if (hitThing(e.getPlayer(), e.getAttacked(), combat.meleeDamage(e.getPlayer()))) return;
-        clicked(e.getPlayer(), e.getAttacked());
+        // twice a second at most: clicking fast is no weapon
+        long now = System.currentTimeMillis();
+        if (now - meleeGap.getOrDefault(e.getPlayer().getUniqueId(), 0L) >= 500) {
+            double damage = combat.meleeDamage(e.getPlayer());
+            if (hitThing(e.getPlayer(), e.getAttacked(), damage)) {
+                meleeGap.put(e.getPlayer().getUniqueId(), now);
+                return;
+            }
+        }
+        clicked(e.getPlayer(), e.getAttacked(), true);
     }
 
     /** A hit on something that can be wrecked: a truck, a turret or guard drone, a police car. */
     boolean hitThing(Player p, Entity en, double damage) {
-        return logistics.hitTruck(p, en, damage) || turrets.hit(p, en, damage) || police.hit(p, en, damage);
+        return logistics.hitTruck(p, en, damage) || turrets.hit(p, en, damage) || police.hit(p, en, damage) || raiders.hit(p, en, damage);
     }
 
     private final Map<UUID, Long> clickGap = new HashMap<>();
 
-    private void clicked(Player p, Entity en) {
+    private void clicked(Player p, Entity en, boolean left) {
         long now = System.currentTimeMillis();
         if (now - clickGap.getOrDefault(p.getUniqueId(), 0L) < 150) return;
         clickGap.put(p.getUniqueId(), now);
         Set<String> tags = en.getScoreboardTags();
+        Site own = sites.get(p.getUniqueId());
+        if (own != null) own.lastMove = now;
         if (tags.contains("rf_door_panel") || tags.contains("rf_gate_panel")) {
             for (Site x : sites.values()) if (tags.contains(x.tag())) {
                 if (tags.contains("rf_door_panel")) combat.panel(p, x);
@@ -2764,7 +3210,12 @@ public final class Tycoon implements Listener {
             return;
         }
         if (tags.contains("rf_tutorial")) {
-            tutorial.start(p);
+            // your own robot, and not to get out of a fight in the middle of the film
+            if (own != null && tags.contains(own.tag()) && !tutorial.playing(p) && mayTravel(p)) tutorial.start(p);
+            return;
+        }
+        if (tags.contains("rf_rocket")) {
+            if (own != null && tags.contains(own.tag()) && plays(p)) launchRocket(p, own);
             return;
         }
         if (tags.contains("rf_turbo")) {
@@ -2778,7 +3229,7 @@ public final class Tycoon implements Listener {
             if (s != null) like(p, s);
             return;
         }
-        if (logistics.clicked(p, en)) return;
+        if (logistics.clicked(p, en) || machines.clicked(p, en, left) || orders.clicked(p, en) || deliveries.clicked(p, en)) return;
         events.clicked(p, en);
     }
 
@@ -2843,6 +3294,7 @@ public final class Tycoon implements Listener {
         if (sky != null) l.add(sky);
         String ev = s == null ? null : events.line(s, p);
         if (ev != null) l.add(ev);
+        for (String extra : new String[]{s == null ? null : raiders.line(s, p), s == null ? null : orders.line(s, p), deliveries.line(p)}) if (extra != null) l.add(extra);
         if (s != null && System.currentTimeMillis() - s.lastMove > AFK_MS) l.add(Lang.t(p, "rf.sb.afk"));
         return l;
     }
@@ -2861,6 +3313,8 @@ public final class Tycoon implements Listener {
 
     @EventHandler
     public void onInvClick(org.bukkit.event.inventory.InventoryClickEvent e) {
+        Site s = sites.get(e.getWhoClicked().getUniqueId());
+        if (s != null) s.lastMove = System.currentTimeMillis();
         if (e.getWhoClicked() instanceof Player p && isTycoon(p.getWorld()) && p.getGameMode() != GameMode.CREATIVE
                 && e.getClickedInventory() == p.getInventory()) e.setCancelled(true);
     }
@@ -2895,14 +3349,23 @@ public final class Tycoon implements Listener {
         return s.ox() + " " + Y + " " + s.oz();
     }
 
-    /** A player's UUID changed: their progress follows them. */
+    /** A player's UUID changed: their progress follows them (unless the new one has got further already). */
     public void migrate(UUID from, UUID to) {
-        Profile o = profiles.remove(from);
-        if (o != null) {
-            o.id = to;
-            profiles.put(to, o);
-            save();
+        Profile o = profiles.get(from), there = profiles.get(to);
+        if (o == null || from.equals(to)) return;
+        if (sites.containsKey(to) || there != null && (there.rebirths != o.rebirths ? there.rebirths > o.rebirths : there.lifetime > o.lifetime)) {
+            plugin.getLogger().warning("Redline Factory: " + to + " plays already or is further on than " + from + ", both factories are kept");
+            return;
         }
+        profiles.remove(from);
+        o.id = to;
+        profiles.put(to, o);
+        for (Profile x : profiles.values()) {
+            if (from.equals(x.hotFrom)) x.hotFrom = to;
+            if (x.liked.remove(from.toString())) x.liked.add(to.toString());
+        }
+        gangs.migrate(from, to);
+        save();
     }
 
     List<Profile> ranked(java.util.Comparator<Profile> by) {

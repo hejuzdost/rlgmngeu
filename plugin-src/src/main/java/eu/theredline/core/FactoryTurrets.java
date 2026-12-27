@@ -3,13 +3,13 @@ package eu.theredline.core;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.FluidCollisionMode;
-import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.potion.PotionEffect;
@@ -17,12 +17,14 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The vault's automatic defences: two turrets by the vault and a pair of guard drones circling it. They fire
- * at intruders (anyone not the owner or their gang) inside the factory, need power (an outage stops them)
- * and can be shot or hit to pieces - a wrecked turret is repaired after 90 s, a drone comes back after 2 min.
+ * at intruders (anyone not the owner or their gang, and the server's robbers) inside the factory, need power (an outage stops them)
+ * and can be shot or hit to pieces, but whoever attacks one becomes their target - a wrecked turret is repaired after 90 s, a drone comes back after 2 min.
  */
 final class FactoryTurrets {
     /** Plot-local turret spots (by the vault) and the vault's middle the drones circle. */
@@ -32,6 +34,8 @@ final class FactoryTurrets {
 
     private final Tycoon ty;
     private final List<Gun> guns = new ArrayList<>();
+    /** "site:player" -> until when the defences go for them outside the vault's corner too; the owner's last warning. */
+    private final Map<String, Long> hostile = new HashMap<>(), warned = new HashMap<>();
 
     /** One turret or guard drone. */
     private static final class Gun {
@@ -126,6 +130,15 @@ final class FactoryTurrets {
                 p.sendActionBar(Text.mm(Lang.t(p, "rf.protect.noattack")));
                 return true;
             }
+            long now = System.currentTimeMillis();
+            hostile.put(g.site.tag() + ":" + p.getUniqueId(), now + 10_000);
+            ty.combat.guilty(g.site, p);
+            ty.combat.fought(p);
+            Player owner = Bukkit.getPlayer(g.site.owner.id);
+            if (owner != null && now - warned.getOrDefault(g.site.tag(), 0L) > 20_000) {
+                warned.put(g.site.tag(), now);
+                Lang.msg(owner, "rf.tur.attack", Disguise.shown(p));
+            }
             g.hp -= (int) Math.ceil(damage);
             Location at = g.model.getLocation();
             ty.world.spawnParticle(Particle.ELECTRIC_SPARK, at, 10, 0.4, 0.4, 0.4, 0.1);
@@ -150,36 +163,53 @@ final class FactoryTurrets {
         if (o != null) Lang.msg(o, g.drone ? "rf.tur.drone.lost" : "rf.tur.lost", Disguise.shown(by));
     }
 
-    /** Someone who may be shot here: in this factory, not an ally, playing, not protected. */
+    /** Someone who may be shot here: not an ally, playing, not protected, and up to something. */
     private boolean intruder(Tycoon.Site s, Player p) {
-        if (p.getGameMode() != GameMode.SURVIVAL && p.getGameMode() != GameMode.ADVENTURE) return false;
-        if (p.isDead() || ty.gangs.ally(s.owner.id, p.getUniqueId()) || ty.logistics.protectedNow(p) || ty.tutorial.playing(p)) return false;
+        if (!ty.combat.fair(p) || ty.gangs.ally(s.owner.id, p.getUniqueId())) return false;
+        if (angry(s, p)) return true;
         if (ty.siteAt(p.getLocation()) != s) return false;
         // visitors walking through the hall are left alone: only the vault's corner or a hack in progress
         double x = p.getLocation().getX() - s.ox(), z = p.getLocation().getZ() - s.oz();
         return ty.combat.raiding(p, s) || x >= 78 && x <= 91 && z >= 42 && z <= 59;
     }
 
-    private Player target(Gun g, double range) {
+    /** Attacked one of the defences a moment ago. */
+    private boolean angry(Tycoon.Site s, Player p) {
+        return hostile.getOrDefault(s.tag() + ":" + p.getUniqueId(), 0L) > System.currentTimeMillis();
+    }
+
+    private LivingEntity target(Gun g, double range) {
         Location from = new Location(ty.world, g.site.ox() + g.x, g.y + 1.2, g.site.oz() + g.z);
-        Player best = null;
-        double bd = range * range;
+        LivingEntity best = null;
+        double bd = Double.MAX_VALUE;
         for (Player p : ty.world.getPlayers()) {
-            if (!intruder(g.site, p)) continue;
             double d = p.getLocation().distanceSquared(from);
-            if (d >= bd) continue;
-            Location eye = p.getEyeLocation();
-            Vector dir = eye.toVector().subtract(from.toVector());
-            if (ty.world.rayTraceBlocks(from, dir, dir.length(), FluidCollisionMode.NEVER, true) != null) continue;
+            // it shoots back as far as a rifle carries
+            double r = angry(g.site, p) ? 45 : range;
+            if (d >= Math.min(bd, r * r) || !intruder(g.site, p) || !sees(from, p)) continue;
             best = p;
+            bd = d;
+        }
+        for (LivingEntity m : ty.raiders.mobs(g.site)) {
+            double d = m.getLocation().distanceSquared(from);
+            if (d >= Math.min(bd, range * range) || !sees(from, m)) continue;
+            best = m;
             bd = d;
         }
         return best;
     }
 
+    private boolean sees(Location from, LivingEntity t) {
+        Vector dir = t.getEyeLocation().toVector().subtract(from.toVector());
+        double len = dir.length();
+        return len < 0.1 || ty.world.rayTraceBlocks(from, dir, len, FluidCollisionMode.NEVER, true) == null;
+    }
+
     /** Every 5 ticks: wrecks come back, turrets aim and fire, drones circle or hunt. */
     private void tick() {
         long now = System.currentTimeMillis();
+        if (guns.isEmpty()) return;
+        hostile.values().removeIf(until -> until < now);
         guns.removeIf(g -> !g.site.active || g.site.owner == null || ty.sites.get(g.site.owner.id) != g.site);
         for (Gun g : guns) {
             Tycoon.Site s = g.site;
@@ -202,7 +232,7 @@ final class FactoryTurrets {
     }
 
     private void turret(Gun g) {
-        Player t = target(g, 14);
+        LivingEntity t = target(g, 14);
         if (t == null) {
             // a slow look round
             g.yaw += 6f;
@@ -215,12 +245,14 @@ final class FactoryTurrets {
         g.model.setRotation(g.yaw + 180f, 0f);
         if (g.cooldown > 0) return;
         g.cooldown = 30;
-        fire(from, t, 2.5, Color.fromRGB(0xFF5040));
+        fire(from, t, 3.5, Color.fromRGB(0xFF5040));
         Sfx.at(from, Sfx.GUN_RIFLE, 0.7f, 1.3f);
     }
 
     private void drone(Gun g) {
-        Player t = target(g, 18);
+        LivingEntity t = target(g, 18);
+        // it guards the vault: whoever shoots from afar is the turrets' business
+        if (t != null && Math.hypot(t.getLocation().getX() - g.site.ox() - VX, t.getLocation().getZ() - g.site.oz() - VZ) > 24) t = null;
         double tx, ty2, tz;
         if (t == null) {
             double a = (this.ty.tickNo / 20.0) * 0.6 + g.n * Math.PI;
@@ -247,21 +279,23 @@ final class FactoryTurrets {
         g.bar.teleport(new Location(ty.world, g.site.ox() + g.x, g.y + 1.5, g.site.oz() + g.z));
         if (t == null || g.cooldown > 0 || t.getLocation().distanceSquared(at) > 25) return;
         g.cooldown = 40;
-        fire(at, t, 2, Color.fromRGB(0x35D6E6));
+        fire(at, t, 2.5, Color.fromRGB(0x35D6E6));
         t.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 1, true, false));
         ty.world.spawnParticle(Particle.ELECTRIC_SPARK, t.getLocation().add(0, 1, 0), 15, 0.3, 0.5, 0.3, 0.1);
         Sfx.at(at, Sfx.F_ZAP, 0.8f, 1.2f);
     }
 
     /** A shot: a line of dust to the target, who takes the damage (and loses a hack in progress). */
-    private void fire(Location from, Player t, double damage, Color c) {
+    private void fire(Location from, LivingEntity t, double damage, Color c) {
         Vector to = t.getLocation().add(0, 1.1, 0).toVector();
         Vector dir = to.clone().subtract(from.toVector());
         double len = dir.length();
         dir.normalize();
         for (double d = 0.5; d < len; d += 0.5)
             ty.world.spawnParticle(Particle.DUST, from.clone().add(dir.clone().multiply(d)), 1, 0, 0, 0, 0, new Particle.DustOptions(c, 0.7f));
-        ty.combat.hurt(t, damage);
-        t.sendActionBar(Text.mm(Lang.t(t, "rf.tur.shot")));
+        if (t instanceof Player p) {
+            ty.combat.hurt(p, damage);
+            p.sendActionBar(Text.mm(Lang.t(p, "rf.tur.shot")));
+        } else ty.raiders.harm(t, damage);
     }
 }
