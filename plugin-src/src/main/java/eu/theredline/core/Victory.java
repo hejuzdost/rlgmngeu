@@ -39,6 +39,8 @@ import java.util.UUID;
 public final class Victory implements Listener {
     private static final String WORLD = "rl_victory";
     private static final int TICKS = 200, Y = 100, VIEW_DZ = 16;
+    /** "Play again" shows up this long after the show starts (3 s; a multiple of 20, see tick). */
+    private static final int AGAIN_AFTER = 60;
 
     private final RedlineCore plugin;
     private final Random rnd = new Random();
@@ -188,7 +190,8 @@ public final class Victory implements Listener {
             v.setAllowFlight(false);
             v.getInventory().clear();
             for (var e : v.getActivePotionEffects()) v.removePotionEffect(e.getType());
-            items(v);
+            v.getInventory().setHeldItemSlot(4);
+            items(v, s);
             v.showTitle(Title.title(Text.mm(pd.side != null ? Lang.t(v, pd.side) : Lang.t(v, "vic.title")), Text.mm(Lang.t(v, "vic.sub", names)),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(700))));
             Lang.msg(v, "vic.info");
@@ -315,10 +318,17 @@ public final class Victory implements Listener {
         return new VictoryRig(at, who, colour(s.anim), Text.mm("<gold><bold>" + plugin.disguise().shownName(who)), scale);
     }
 
-    private void items(Player v) {
-        v.getInventory().setItem(3, Items.tag(Items.make(Material.LIME_DYE, Lang.t(v, "vic.again"), Lang.lines(v, "vic.again.lore")), "vic_again"));
-        v.getInventory().setItem(5, Items.tag(Items.make(Material.RED_DYE, Lang.t(v, "vic.lobby")), "vic_lobby"));
-        v.getInventory().setHeldItemSlot(3);
+    /**
+     * The two buttons: the way to the lobby at once, "play again" only {@link #AGAIN_AFTER} ticks in. Until then the
+     * hand is empty, so a click left over from the game never sends anyone off to the next one.
+     */
+    private void items(Player v, Show s) {
+        var inv = v.getInventory();
+        if (inv.getItem(5) == null) inv.setItem(5, Items.tag(Items.make(Material.RED_DYE, Lang.t(v, "vic.lobby")), "vic_lobby"));
+        if (s.t < AGAIN_AFTER || inv.getItem(3) != null) return;
+        inv.setItem(3, Items.tag(Items.make(Material.LIME_DYE, Lang.t(v, "vic.again"), Lang.lines(v, "vic.again.lore")), "vic_again"));
+        // into the hand, unless they already picked another slot
+        if (inv.getHeldItemSlot() == 4) inv.setHeldItemSlot(3);
     }
 
     private void tick(Show s) {
@@ -326,7 +336,7 @@ public final class Victory implements Listener {
         // the game may clear inventories while it closes: the two buttons come back
         if (s.t % 20 == 0 && !s.preview) for (UUID u : s.viewers) {
             Player v = Bukkit.getPlayer(u);
-            if (v != null && v.getInventory().getItem(3) == null) items(v);
+            if (v != null) items(v, s);
         }
         // a broken effect must never keep the show (and the players in it) from ending
         try {
@@ -445,6 +455,7 @@ public final class Victory implements Listener {
             p.setInvulnerable(false);
             plugin.lobby().sendToLobby(p, true);
         } else if (tag.equals("vic_again")) {
+            if (s.t < AGAIN_AFTER) return;
             hush(p, s);
             release(p.getUniqueId());
             p.setInvulnerable(false);

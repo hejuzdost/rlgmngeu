@@ -1260,7 +1260,7 @@ cosmetic.wa_dragon: "Drak|Přiletí opravdový drak, socha mu naskočí na hřbe
 cosmetic.wa_redline: "Redline|Rudé čáry, roztočené prstence, dva obří meče z nebe a křídla ze světla"
 vic.title: "<gold><bold>VÍTĚZ!"
 vic.sub: "<white>{0}"
-vic.info: "<gray>Za 10 s jdeš rovnou do další hry. <green>Hrát znovu</green> <gray>hned, <red>Do lobby</red> <gray>a končíš."
+vic.info: "<gray>Za 10 s jdeš rovnou do další hry. <green>Hrát znovu</green> <gray>můžeš už za 3 s, <red>Do lobby</red> <gray>a končíš."
 vic.requeued: "<green>Jdeš do další hry!</green> <gray>Zpátky se kdykoli vrátíš přes /lobby."
 vic.again: "<green><bold>Hrát znovu</bold> <gray>(pravé tlačítko)"
 vic.again.lore: "<gray>Zařadí tě rovnou do fronty\n<gray>na další hru stejného typu."

@@ -1260,7 +1260,7 @@ cosmetic.wa_dragon: "Dragon|A real dragon flies in, the statue jumps on its back
 cosmetic.wa_redline: "Redline|Red lines, spinning rings, two colossal swords from the sky and wings of light"
 vic.title: "<gold><bold>WINNER!"
 vic.sub: "<white>{0}"
-vic.info: "<gray>In 10 s you go straight into the next game. <green>Play again</green> <gray>= now, <red>To the lobby</red> <gray>= done."
+vic.info: "<gray>In 10 s you go straight into the next game. <green>Play again</green> <gray>shows up in 3 s, <red>To the lobby</red> <gray>= done."
 vic.requeued: "<green>On to the next game!</green> <gray>You can always go back with /lobby."
 vic.again: "<green><bold>Play again</bold> <gray>(right-click)"
 vic.again.lore: "<gray>Puts you straight into the queue\n<gray>for the next game of this kind."
