@@ -99,18 +99,18 @@ public final class BwLayout {
 
     // ---------------------------------------------------------------- loading
 
-    /** Every map with this many teams (4 or 8) for one server. */
-    public static List<BwLayout> loadAll(RedlineCore plugin, int id) {
-        List<BwLayout> out = new ArrayList<>();
-        for (BwMap.Theme t : BwMap.Theme.values()) out.add(built(BwMap.load(plugin, t, id), t));
-        for (Imported m : IMPORTED) {
+    /** The older maps for one server, each loaded when it is asked for (null: it could not be). */
+    static List<java.util.function.Supplier<BwLayout>> loaders(RedlineCore plugin, int id) {
+        List<java.util.function.Supplier<BwLayout>> out = new ArrayList<>();
+        for (BwMap.Theme t : BwMap.Theme.values()) out.add(() -> built(BwMap.load(plugin, t, id), t));
+        for (Imported m : IMPORTED) out.add(() -> {
             try {
-                out.add(imported(plugin, m, id));
+                return imported(plugin, m, id);
             } catch (Exception e) {
                 plugin.getLogger().warning("Could not load the BedWars map " + m.name() + ": " + e);
+                return null;
             }
-        }
-        for (BwLayout l : out) plugin.mapEdits().applyBw(l);
+        });
         return out;
     }
 

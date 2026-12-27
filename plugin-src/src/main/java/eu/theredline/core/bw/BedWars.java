@@ -158,9 +158,15 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
     }
 
     public void start() {
-        maps.addAll(BwLayout.loadAll(plugin, id));
+        // at once while the server starts, one by one when a second server opens while people play
+        List<java.util.function.Supplier<BwLayout>> older = BwLayout.loaders(plugin, id);
+        for (int i = 0; i < older.size(); i++) {
+            var one = older.get(i);
+            if (id == 1 || i == 0) addMap(one.get());
+            else Bukkit.getScheduler().runTaskLater(plugin, () -> addMap(one.get()), 20L * i);
+        }
         useMap(0);
-        // the Redline maps: at once while the server starts, one by one when a second server opens while people play
+        // the Redline maps after them
         List<BwMaps.Kind> kinds = List.of(BwMaps.Kind.values());
         for (int i = 0; i < kinds.size(); i++) {
             BwMaps.Kind k = kinds.get(i);
@@ -168,7 +174,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             else Bukkit.getScheduler().runTaskLaterAsynchronously(plugin, () -> {
                 BwMaps m = BwMaps.of(k);
                 Bukkit.getScheduler().runTask(plugin, () -> addMap(k, m));
-            }, 40L + 60L * i);
+            }, 20L * older.size() + 60L * i);
         }
         Bukkit.getScheduler().runTaskTimer(plugin, this::second, 20L, 20L);
         extras.start();
@@ -178,10 +184,17 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
 
     private void addMap(BwMaps.Kind k, BwMaps m) {
         try {
-            maps.add(BwLayout.redline(plugin, k, m, id));
+            addMap(BwLayout.redline(plugin, k, m, id));
         } catch (RuntimeException e) {
             plugin.getLogger().log(java.util.logging.Level.WARNING, "Could not load the BedWars map " + k.name, e);
         }
+    }
+
+    private void addMap(BwLayout l) {
+        if (l == null) return;
+        plugin.mapEdits().applyBw(l);
+        maps.add(l);
+        BwChunks.prepare(plugin, l);
     }
 
     // ---------------------------------------------------------------- for the extras
