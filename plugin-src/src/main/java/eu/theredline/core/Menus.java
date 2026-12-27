@@ -460,7 +460,7 @@ public final class Menus {
         });
         m.chip(30, 3, Items.make(Material.CHEST, Lang.t(p, "menu.crate.name"), Lang.t(p, "word.click.open")), e -> {
             click(p);
-            pl.crates().openPreview(p);
+            pl.crates().openPreview(p, () -> wardrobe(p));
         });
         m.back(p, () -> game(p));
         m.fill(Material.GRAY_STAINED_GLASS_PANE);
@@ -507,7 +507,7 @@ public final class Menus {
     }
 
     /** A list of cosmetics in one menu (the Christmas collection preview). */
-    public static void collection(Player p, List<Cosmetic> list, String title) {
+    public static void collection(Player p, List<Cosmetic> list, String title, Runnable back) {
         RedlineCore pl = RedlineCore.get();
         PlayerData d = pl.data(p);
         Menu m = Menu.look(p, MenuLook.CHRISTMAS, title.replaceAll("<[^>]+>", ""));
@@ -515,7 +515,7 @@ public final class Menus {
             Cosmetic c = list.get(i);
             m.set(i, icon(p, d, c), e -> { if (Vip.owns(p, d, c.id())) toggle(p, d, c); });
         }
-        m.back(p, () -> pl.crates().openPreview(p));
+        m.back(p, back);
         m.fill(Material.RED_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }

@@ -76,7 +76,7 @@ public final class DailyShop {
             m.set(slots[i], it, e -> buy(p, c));
         }
         m.chip(9, 3, PackMenuIcons.with(Items.make(Material.GOLD_INGOT, Lang.t(p, "shop.balance", Text.fmt(d.coins))), "m_coins"), null);
-        m.chip(15, 3, PackMenuIcons.with(Items.make(Material.CHEST, Lang.t(p, "menu.crate.name"), Lang.t(p, "word.click.open")), "m_crate"), e -> plugin.crates().openPreview(p));
+        m.chip(15, 3, PackMenuIcons.with(Items.make(Material.CHEST, Lang.t(p, "menu.crate.name"), Lang.t(p, "word.click.open")), "m_crate"), e -> plugin.crates().openPreview(p, () -> menu(p)));
         m.chip(12, 3, PackMenuIcons.with(Items.make(Material.ARMOR_STAND, Lang.t(p, "menu.wardrobe.name"), Lang.lines(p, "menu.wardrobe.lore")), "lobby_wardrobe"), e -> Menus.wardrobe(p));
         m.back(p, () -> Menus.game(p));
         m.fill(Material.BLACK_STAINED_GLASS_PANE);

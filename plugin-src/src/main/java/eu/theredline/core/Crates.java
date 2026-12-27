@@ -127,7 +127,13 @@ public final class Crates implements Listener {
 
     // ---------------------------------------------------------------- preview menu
 
+    /** From the crate itself: back leads to the compass. */
     public void openPreview(Player p) {
+        openPreview(p, () -> Menus.game(p));
+    }
+
+    /** Opened from another menu (the wardrobe, the daily shop): {@code back} returns there, also from the menus further in. */
+    public void openPreview(Player p, Runnable back) {
         if (plugin.busy(p)) return;
         if (!plugin.lobby().inMainLobby(p)) {
             Lang.msg(p, "lobby.only");
@@ -140,7 +146,7 @@ public final class Crates implements Listener {
         Menu m = Menu.look(p, three ? MenuLook.CRATES_XMAS : MenuLook.CRATES, Lang.t(p, "crate.title")).icons();
         m.chip(20, 4, Items.make(Material.NETHER_STAR, Lang.t(p, "crate.info.name"), Lang.lines(p, "crate.info.lore")), null);
         m.chip(24, 3, Items.make(Material.ARMOR_STAND, Lang.t(p, "menu.wardrobe.name"), Lang.lines(p, "menu.wardrobe.lore")), e -> Menus.wardrobe(p));
-        m.back(p, () -> Menus.game(p));
+        m.back(p, back);
         for (boolean relic : new boolean[]{false, true}) {
             int[] w = Cosmetics.weights(relic);
             List<String> lore = new ArrayList<>(Lang.lines(p, relic ? "crate.relic.lore" : "crate.regular.lore"));
@@ -162,7 +168,7 @@ public final class Crates implements Listener {
                 // shift: all the free ones at once, or a few bought at once
                 if (!e.isShiftClick()) buy(p, t);
                 else if (t == Type.REGULAR && freeLeft(p) > 0) openMany(p, t, FREE_AT_ONCE, true);
-                else countMenu(p, t);
+                else countMenu(p, t, back);
             });
         }
         if (three) {
@@ -178,8 +184,8 @@ public final class Crates implements Listener {
             lore.addAll(Lang.lines(p, afford ? "crate.buy" : "crate.poor.lore", Text.fmt(price(p, Type.CHRISTMAS)), Text.fmt(d.coins)));
             lore.add(Lang.t(p, "crate.xmas.preview"));
             m.card(3, 3, 2, Items.make(Material.RED_SHULKER_BOX, Lang.t(p, "crate.xmas.name"), lore), e -> {
-                if (e.isShiftClick()) countMenu(p, Type.CHRISTMAS);
-                else if (e.isRightClick()) Menus.collection(p, xmas, Lang.t(p, "crate.xmas.name"));
+                if (e.isShiftClick()) countMenu(p, Type.CHRISTMAS, back);
+                else if (e.isRightClick()) Menus.collection(p, xmas, Lang.t(p, "crate.xmas.name"), () -> openPreview(p, back));
                 else buy(p, Type.CHRISTMAS);
             });
         }
@@ -341,7 +347,7 @@ public final class Crates implements Listener {
     public static final int FREE_AT_ONCE = 8, BUY_AT_ONCE = 5;
 
     /** How many: 1 up to 5, with the total price (VIP discount included). */
-    public void countMenu(Player p, Type type) {
+    public void countMenu(Player p, Type type, Runnable back) {
         Menu m = Menu.look(p, MenuLook.CRATE_COUNT, Lang.t(p, "crate.many.title")).icons();
         int price = price(p, type);
         long coins = plugin.data(p).coins;
@@ -356,7 +362,7 @@ public final class Crates implements Listener {
                 else openMany(p, type, count, false);
             });
         }
-        m.back(p, () -> openPreview(p));
+        m.back(p, () -> openPreview(p, back));
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
         p.openInventory(m.getInventory());
     }
