@@ -606,7 +606,7 @@ public final class Duels implements Listener {
 
     /** The hub NPC and the compass: go to the Duels lobby. */
     public void toggle(Player p) {
-        if (plugin.busy(p) && !isWorld(p.getWorld())) return;
+        if (plugin.busy(p)) return; // a fight in this very world too: its way out is forfeit
         if (lobby == null) {
             Lang.msg(p, "duels.notready");
             return;
@@ -875,7 +875,7 @@ public final class Duels implements Listener {
             return;
         }
         // a minute is long enough to be in another game by now: nobody is pulled out of the middle of it
-        for (Player x : List.of(p, t)) if (plugin.busy(x)) {
+        for (Player x : List.of(p, t)) if (plugin.busy(x) || plugin.occupied(x) || !isWorld(x.getWorld()) && !plugin.lobby().isLobby(x.getWorld())) {
             Lang.msg(t, "duels.challenge.busy", Disguise.shown(x));
             return;
         }
@@ -1308,8 +1308,9 @@ public final class Duels implements Listener {
     }
 
     private void finish(Match m) {
-        matches.remove(m.a);
-        matches.remove(m.b);
+        // (only this match: one of them may be in the next one already)
+        matches.remove(m.a, m);
+        matches.remove(m.b, m);
         if (m.bot != null) m.bot.remove();
         if (m.botChunk != null) m.botChunk.removePluginChunkTicket(plugin);
         // a Mini UHC copy goes back to how it was
@@ -1322,6 +1323,7 @@ public final class Duels implements Listener {
         }
         if (m.slot >= 0) busySlots.remove(m.slot);
         for (Player p : m.online()) {
+            if (matches.containsKey(p.getUniqueId())) continue;
             p.setInvulnerable(false);
             if (isWorld(p.getWorld())) {
                 p.teleport(lobby);

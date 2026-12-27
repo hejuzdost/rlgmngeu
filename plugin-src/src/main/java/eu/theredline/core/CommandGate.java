@@ -66,8 +66,8 @@ public final class CommandGate implements Listener {
         boolean inLobby = plugin.lobby().isLobby(p.getWorld()) && !plugin.gameLobby().inside(p.getLocation()) && !plugin.busy(p);
         if (GAMES.contains(label)) {
             if (sub.equals("leave")) return;
-            // duel challenges (/duel <player>, accept, deny) still work, but only from the main lobby
-            if (DUEL.contains(label) && inLobby && !sub.isEmpty()) return;
+            // duel challenges (/duel <player>, accept, deny) still work, but only from the main lobby or the Duels one
+            if (DUEL.contains(label) && !sub.isEmpty() && (inLobby || plugin.duels().isWorld(p.getWorld()) && !plugin.duels().fighting(p))) return;
             e.setCancelled(true);
             Lang.msg(p, "cmd.lobbyonly");
             return;
