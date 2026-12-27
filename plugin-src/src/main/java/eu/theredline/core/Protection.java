@@ -41,6 +41,8 @@ public final class Protection implements Listener {
     public void start() {
         plugin.lobby().world().setGameRule(GameRules.PROJECTILES_CAN_BREAK_BLOCKS, false);
         plugin.lobby().world().setGameRule(GameRules.MOB_GRIEFING, false);
+        // nothing grows, melts or weathers there: the lobby stays as it was drawn
+        plugin.lobby().world().setGameRule(GameRules.RANDOM_TICK_SPEED, 0);
         // PvP is on for the duel arena; everywhere else in the lobby damage is cancelled by the lobby code
         plugin.lobby().world().setGameRule(GameRules.PVP, true);
     }

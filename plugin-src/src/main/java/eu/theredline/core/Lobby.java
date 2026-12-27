@@ -123,6 +123,8 @@ public final class Lobby implements Listener {
             Hub.ensure(plugin, world(), () -> {
                 setupWorld();
                 plugin.leaderboards().spawnHub();
+                // the banners and the logo need a wall to hang on
+                plugin.logoBoard().start();
             });
             Location s = Hub.spawn(world());
             world().setSpawnLocation(s);
@@ -197,6 +199,8 @@ public final class Lobby implements Listener {
                 sign(Hub.loc(w, HubPlaza.SIGN_X - 0.1, HubPlaza.SIGN_Y, HubPlaza.SIGN_Z + 0.5, 90f), 4f, l, "holo.sign.community");
                 sign(Hub.loc(w, 0.5, LobbyBuilder.Y + 14.05, HubPlaza.HALL_Z - 1.1, 180f), 3.4f, l, "holo.sign.fame");
                 sign(Hub.loc(w, 25.9, LobbyBuilder.Y + 7.05, HubPlaza.BAY[4] + 0.5, 90f), 2f, l, "holo.sign.lake");
+                // it hangs on ivory stone, where light letters would be lost
+                ((TextDisplay) langHolos.get(l).get(langHolos.get(l).size() - 1)).setBackgroundColor(Color.fromARGB(150, 45, 25, 12));
             }
             // on the board left of the spawn's view: the server, who is online and the running coin event
             Location at = Hub.loc(w, 0.5 - HubPlaza.BOARD_X, LobbyBuilder.Y + 1.55, HubPlaza.BOARD_Z + 1.06, 0f);
@@ -678,7 +682,7 @@ public final class Lobby implements Listener {
         }
         if (b != null && e.getAction() == Action.RIGHT_CLICK_BLOCK && !creative) {
             String n = b.getType().name();
-            if (!(n.endsWith("_DOOR") || n.endsWith("_TRAPDOOR") || n.endsWith("_FENCE_GATE"))) e.setUseInteractedBlock(Event.Result.DENY);
+            if (Hub.inside(b.getLocation()) || !(n.endsWith("_DOOR") || n.endsWith("_TRAPDOOR") || n.endsWith("_FENCE_GATE"))) e.setUseInteractedBlock(Event.Result.DENY);
         }
     }
 

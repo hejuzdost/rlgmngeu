@@ -8,6 +8,8 @@ import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockSupport;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.BlockDisplay;
@@ -199,7 +201,16 @@ public final class Christmas {
         snowCover(-REACH, -REACH, REACH, REACH);
     }
 
-    /** A layer of snow on grass, leaves and (in the hub) sand, rocks and the red roofs; the paving stays swept. */
+    /** What the plaza's roofs, spires and gables are made of (every shape of it: stairs and slabs too). */
+    private static final String[] ROOF = {"MANGROVE", "CINNABAR_BRICK", "POLISHED_CINNABAR", "OXIDIZED_CUT_COPPER", "OXIDIZED_COPPER", "WEATHERED_CUT_COPPER", "QUARTZ_BRICKS", "SMOOTH_QUARTZ", "CALCITE", "MUSHROOM_STEM"};
+
+    /** A roof snow can lie on: its whole top is flat, so a layer never hangs in the air over the low half of a stair. */
+    private static boolean roof(Block top, String name) {
+        for (String m : ROOF) if (name.contains(m)) return top.getBlockData().isFaceSturdy(BlockFace.UP, BlockSupport.FULL);
+        return false;
+    }
+
+    /** A layer of snow on grass, leaves and (in the hub) sand, rocks and the roofs; the paving stays swept. */
     private void snowCover(int x0, int z0, int x1, int z1) {
         World w = w();
         boolean hub = Hub.on();
@@ -210,7 +221,7 @@ public final class Christmas {
             String n = top.getType().name();
             boolean soft = n.equals("GRASS_BLOCK") || n.equals("PODZOL") || n.equals("MOSS_BLOCK") || n.endsWith("_LEAVES") || n.equals("COARSE_DIRT")
                     || hub && (n.equals("SAND") || !HubPlaza.paved(x - Hub.HX, z - Hub.HZ) && y < Y + 12 && (n.equals("STONE") || n.equals("ANDESITE") || n.equals("COBBLESTONE") || n.equals("MOSSY_COBBLESTONE"))
-                    || y > Y + 6 && (n.equals("POLISHED_CINNABAR") || n.equals("QUARTZ_BRICKS")));
+                    || y > Y + 6 && roof(top, n));
             if (soft && w.getBlockAt(x, y + 1, z).getType().isAir()) put(x, y + 1, z, "snow[layers=1]");
         }
     }
@@ -291,7 +302,7 @@ public final class Christmas {
         World w = w();
         if (Hub.on()) {
             hubModels();
-            greeting(Hub.loc(w, 0.5, Y + 16.9, HubPlaza.GATE_Z + 2.1, 0f), Display.Billboard.FIXED, 5f);
+            greeting(Hub.loc(w, 0.5, Y + 16.9, HubPlaza.GATE_Z + 3.1, 0f), Display.Billboard.FIXED, 5f);
             return;
         }
         // the lamp posts around the plaza, as LobbyBuilder places them
@@ -339,7 +350,7 @@ public final class Christmas {
 
     private TextDisplay greeting(Location at, Display.Billboard billboard, float scale, String text) {
         return at.getWorld().spawn(at, TextDisplay.class, t -> {
-            t.text(Text.mm("<gradient:#ff2a2a:#ffffff:#2ee05a><bold>" + text + "</bold></gradient>"));
+            t.text(Text.mm("<gradient:#ff2a2a:#ffb400:#1fae45><bold>" + text + "</bold></gradient>"));
             t.setVisibleByDefault(false);
             t.setBillboard(billboard);
             t.setRotation(0, 0);

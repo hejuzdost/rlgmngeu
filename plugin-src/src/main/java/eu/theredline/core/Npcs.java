@@ -143,7 +143,7 @@ public final class Npcs implements Listener {
                 l -> Lang.t(l, "npc.main") + "\n<gradient:#ff3b3b:#ffb03b>" + PackIcons.title("ROGUELIKE TOWER") + "</gradient>\n" + Lang.t(l, "npc.playing", plugin.tower().playingCount()),
                 p -> plugin.tower().enter(p)));
         if (at("dis") != null) defs.add(new Def("npc:survivor", false, at("dis"), -90, Material.TNT, null,
-                l -> Lang.t(l, "npc.main") + "\n<dark_red>" + PackIcons.title(Lang.t(l, "npc.dis")) + "\n" + Lang.t(l, "npc.playing", plugin.disasters().playingCount()),
+                l -> Lang.t(l, "npc.main") + "\n<#ff5a3b>" + PackIcons.title(Lang.t(l, "npc.dis")) + "\n" + Lang.t(l, "npc.playing", plugin.disasters().playingCount()),
                 p -> plugin.disasters().join(p)));
         if (at("bubble") != null) defs.add(new Def("npc:bubble", false, at("bubble"), -90, Material.AIR, null,
                 l -> Lang.t(l, "npc.main") + "\n<light_purple>" + PackIcons.title(Lang.t(l, "npc.bubble.title")) + "\n" + Lang.t(l, "npc.bubble") + "\n" + Lang.t(l, "npc.playing", plugin.survival().bubbleCount()),
@@ -281,7 +281,8 @@ public final class Npcs implements Listener {
                 d.text(Text.mm(text.apply(l)));
                 d.setBillboard(Display.Billboard.CENTER);
                 d.setShadowed(true);
-                d.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+                // the plaza's walls are cream: a soft dark plate keeps white and yellow words readable
+                d.setBackgroundColor(Hub.on() ? Color.fromARGB(100, 30, 16, 10) : Color.fromARGB(0, 0, 0, 0));
                 d.setPersistent(false);
                 d.setVisibleByDefault(false);
                 d.addScoreboardTag(TAG);

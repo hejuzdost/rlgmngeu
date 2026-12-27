@@ -8,7 +8,6 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 
 /**
@@ -28,7 +27,7 @@ public final class Hub {
 
     public static final int HX = 0, HZ = -5000;
     /** Bump when HubPlaza draws something else: the plaza is laid again on the next start. */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     private static final String KEY = "plaza_version";
     private static final int F = HubPlaza.F;
     /** The part kept loaded (NPCs and displays are not saved, so their chunks must not unload). */
@@ -79,6 +78,11 @@ public final class Hub {
         LobbyBuilder.CRATE[1] = HZ + HubPlaza.CRATE_Z;
         LobbyBuilder.POND[0] = HX + HubPlaza.LAKE_X;
         LobbyBuilder.POND[1] = HZ + HubPlaza.LAKE_Z;
+    }
+
+    /** Is this a block of the plaza (and not of the game lobby or the old hub in the same world)? */
+    public static boolean inside(Location l) {
+        return on() && Math.abs(l.getX() - HX) < 120 && Math.abs(l.getZ() - HZ) < 120;
     }
 
     /** Is this one of the stages of the Redline Originals (bigger characters with bigger names)? */
@@ -147,20 +151,27 @@ public final class Hub {
         // the ground under the spawn first
         int sx = HX >> 4, sz = (HZ + HubPlaza.SPAWN_Z) >> 4;
         chunks.sort(java.util.Comparator.comparingInt(q -> (q[0] - sx) * (q[0] - sx) + (q[1] - sz) * (q[1] - sz)));
-        Iterator<int[]> it = chunks.iterator();
+        int[] at = {0, 0}; // the chunk and the column in it that come next
         Bukkit.getScheduler().runTaskTimer(plugin, task -> {
             long t0 = System.nanoTime();
-            while (it.hasNext() && System.nanoTime() - t0 < 30_000_000L) {
-                int[] q = it.next();
-                int xa = Math.max(c.x0, (q[0] << 4) - HX), xb = Math.min(c.x0 + c.sx - 1, (q[0] << 4) + 15 - HX);
-                int za = Math.max(c.z0, (q[1] << 4) - HZ), zb = Math.min(c.z0 + c.sz - 1, (q[1] << 4) + 15 - HZ);
-                for (int x = xa; x <= xb; x++) for (int z = za; z <= zb; z++) for (int y = c.y0; y < c.y0 + c.sy; y++) {
+            // column by column, so that no tick takes much longer than its share (a whole chunk took 200 ms)
+            while (at[0] < chunks.size() && System.nanoTime() - t0 < 30_000_000L) {
+                int[] q = chunks.get(at[0]);
+                int x = (q[0] << 4) + (at[1] >> 4) - HX, z = (q[1] << 4) + (at[1] & 15) - HZ;
+                if (++at[1] == 256) {
+                    at[0]++;
+                    at[1] = 0;
+                }
+                if (x < c.x0 || x >= c.x0 + c.sx || z < c.z0 || z >= c.z0 + c.sz) continue;
+                for (int y = c.y0; y < c.y0 + c.sy; y++) {
                     BlockData b = pal[c.id(x, y, z)];
-                    if (b != null) w.getBlockAt(HX + x, y, HZ + z).setBlockData(b, false);
-                    else if (wipe) w.getBlockAt(HX + x, y, HZ + z).setBlockData(air, false);
+                    if (b == null && !wipe) continue;
+                    // what already stands there stays: over an older plaza most cells are the same air or rock
+                    org.bukkit.block.Block cell = w.getBlockAt(HX + x, y, HZ + z);
+                    if (b == null ? !cell.getType().isAir() : !wipe || !b.equals(cell.getBlockData())) cell.setBlockData(b == null ? air : b, false);
                 }
             }
-            if (it.hasNext()) return;
+            if (at[0] < chunks.size()) return;
             task.cancel();
             c.free();
             w.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, VERSION);

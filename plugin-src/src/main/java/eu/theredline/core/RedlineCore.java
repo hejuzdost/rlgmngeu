@@ -495,6 +495,7 @@ public final class RedlineCore extends JavaPlugin {
     public AntiCheat antiCheat() { return antiCheat; }
     public AdminMenu admin() { return admin; }
     public CosmeticManager cosmetics() { return cosmetics; }
+    public LogoBoard logoBoard() { return logoBoard; }
     public Crates crates() { return crates; }
     public Survival survival() { return survival; }
     public ResourcePack pack() { return pack; }
