@@ -73,6 +73,10 @@ public final class Boards {
 
     /** The right sidebar for wherever the player is (BedWars and the others draw their own). */
     public static void refresh(RedlineCore pl, Player p) {
+        if (Spectate.watching(p)) {
+            Spectate.board(p);
+            return;
+        }
         org.bukkit.World w = p.getWorld();
         String n = w.getName();
         if (eu.theredline.core.bw.BwMap.isWorld(n) || n.startsWith("bb_") || eu.theredline.core.pl.Pillars.isWorld(n) || eu.theredline.core.spb.SpeedBuilders.isWorld(n) || n.equals(Duels.WORLD)) return;

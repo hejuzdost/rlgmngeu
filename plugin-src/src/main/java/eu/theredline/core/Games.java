@@ -101,6 +101,8 @@ public final class Games<T extends Arena> {
 
     /** Joins a server playing {@code mode} (players per team; -1 = whatever is open). */
     public void join(Player p, int mode) {
+        // the lobby tour's camera would keep pulling them back out of the queue
+        if (plugin.lobbyTutorial().playing(p)) return;
         T mine = of(p);
         if (mine != null && mode > 0 && mine.mode() != mode && mine.inQueue(p)) {
             mine.leaveQueue(p);

@@ -328,6 +328,7 @@ public final class Lobby implements Listener {
     public void sendToLobby(Player p, boolean teleport) {
         if (plugin.victory().holds(p)) return; // still watching the victory show; it sends them itself
         Spectate.forget(p);
+        Spectate.forget(p);
         if (teleport) p.teleport(spawn());
         if (p.getGameMode() != GameMode.CREATIVE) p.setGameMode(GameMode.ADVENTURE);
         // a win celebration (Bridge, Pillars, Duels) makes winners invulnerable; it must not follow them into the next game

@@ -200,6 +200,12 @@ public final class Parkour implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, this::refreshBoards, 100L, 600L);
     }
 
+    /** The course this player is running (null when none). */
+    public Kind courseOf(Player p) {
+        Run r = runs.get(p.getUniqueId());
+        return r == null ? null : r.kind;
+    }
+
     public boolean inRun(Player p) {
         return runs.containsKey(p.getUniqueId());
     }

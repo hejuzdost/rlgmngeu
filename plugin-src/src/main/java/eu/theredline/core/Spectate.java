@@ -38,6 +38,7 @@ public final class Spectate {
             case "spb" -> new Game("<aqua><bold>Speed Builders", Material.SEA_LANTERN, pl.speedBuilders()::inQueue, pl.speedBuilders()::isPlaying, p -> pl.speedBuilders().join(p));
             case "bb" -> new Game("<light_purple><bold>Build Battle", Material.BRICKS, pl.buildBattle()::inQueue, pl.buildBattle()::isPlaying, p -> pl.buildBattle().join(p));
             case "pg" -> new Game("<gradient:#ff5fd2:#ffd36a><bold>Party Games", Material.CAKE, pl.partyGames()::inQueue, pl.partyGames()::isPlaying, p -> pl.partyGames().join(p));
+            case "dis" -> new Game("<dark_red><bold>Katastrofy", Material.TNT, pl.disasters()::inQueue, pl.disasters()::isPlaying, p -> pl.disasters().join(p));
             default -> new Game("<aqua><bold>Find the Spy", Material.SPYGLASS, pl.spy()::inQueue, pl.spy()::isPlaying, p -> pl.spy().join(p));
         };
     }
@@ -160,6 +161,19 @@ public final class Spectate {
             int n = (int) r.getWorld().getPlayers().stream().filter(g.playing()).count();
             if (n > best) { best = n; target = r; }
         }
+        watch(p, g, target);
+    }
+
+    /** The round {@code target} plays in (or watches). False when they are in none. */
+    static boolean watch(Player p, Player target) {
+        Game g = watching.get(target.getUniqueId());
+        if (g == null) for (String key : new String[]{"bw", "pl", "spb", "bb", "pg", "spy", "dis"}) if (game(key).playing().test(target)) g = game(key);
+        if (g == null) return false;
+        watch(p, g, target);
+        return true;
+    }
+
+    private static void watch(Player p, Game g, Player target) {
         RedlineCore pl = RedlineCore.get();
         pl.leaveQueues(p);
         pl.cosmetics().stopMorph(p);
@@ -168,12 +182,35 @@ public final class Spectate {
         p.teleport(target.getLocation().add(0, 2.5, 0));
         watching.put(p.getUniqueId(), g);
         pl.gameLobby().refreshVisibility();
+        pl.lobby().refreshSidebar(p);
         p.showTitle(net.kyori.adventure.title.Title.title(Text.mm(g.name()), Text.mm(Lang.t(p, "play.watching.sub"))));
         Lang.msg(p, "play.watching", g.name());
     }
 
     public static boolean watching(Player p) {
         return watching.containsKey(p.getUniqueId());
+    }
+
+    /** Out of watching (to the lobby, to the winners' show). */
+    static void forget(Player p) {
+        watching.remove(p.getUniqueId());
+    }
+
+    /** The watcher's sidebar: the game's own ones are only for its players, so the lobby's stayed on the screen. */
+    static void board(Player p) {
+        Game g = watching.get(p.getUniqueId());
+        if (g == null) return;
+        List<String> l = new ArrayList<>();
+        l.add(Lang.t(p, "play.sb.you"));
+        RedlineCore pl = RedlineCore.get();
+        for (Games<?> all : List.of(pl.bedwars(), pl.pillars(), pl.speedBuilders(), pl.buildBattle(), pl.partyGames(), pl.spy(), pl.disasters()))
+            for (Arena a : all.all()) if (p.getWorld().equals(a.world())) {
+                l.add(Lang.t(p, "play.sb.map", a.mapName()));
+                l.add("<gray>" + a.statusLine(p));
+            }
+        l.add(" ");
+        l.add(Lang.t(p, "play.sb.back"));
+        Boards.gameBoard(p, g.name().replaceAll("<[^>]+>", ""), g.name(), l);
     }
 
     /** Every 2 s: watchers whose round ended (or who left the game's world) go back to the lobby. */

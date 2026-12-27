@@ -138,7 +138,8 @@ public final class Victory implements Listener {
         Pending pd = pending.remove(from);
         if (pd == null || world == null) return;
         List<Player> viewers = new ArrayList<>();
-        for (Player o : from.getPlayers()) if (!holds(o)) viewers.add(o);
+        // (the team following a suspect or building there is no audience: it would end up in the queue of the next round)
+        for (Player o : from.getPlayers()) if (!holds(o) && !plugin.occupied(o)) viewers.add(o);
         List<Player> winners = new ArrayList<>();
         for (UUID u : pd.winners) { Player w = Bukkit.getPlayer(u); if (w != null) winners.add(w); }
         if (viewers.isEmpty() || winners.isEmpty()) return;
@@ -176,11 +177,17 @@ public final class Victory implements Listener {
         };
         plugin.discord().gameLog("🏆 **" + String.join(", ", winners.stream().map(Player::getName).toList()) + "** `[" + gameName + "]` vyhrál");
         int i = 0;
-        for (Player v : viewers) plugin.boosts().afterGame(v, winners.contains(v));
+        // who only watched sees the show too, but gets nothing for the round
+        Set<UUID> watched = new HashSet<>();
+        for (Player v : viewers) {
+            if (Spectate.watching(v)) watched.add(v.getUniqueId());
+            else plugin.boosts().afterGame(v, winners.contains(v));
+            Spectate.forget(v);
+        }
         for (Player v : viewers) {
             held.put(v.getUniqueId(), s);
             s.viewers.add(v.getUniqueId());
-            plugin.afterGame().openGg(v);
+            if (!watched.contains(v.getUniqueId())) plugin.afterGame().openGg(v);
             Location at = s.base().add((i % 7) - 3, 0, (i / 7) % 3 - 1);
             at.setYaw(180f);
             at.setPitch(-8f);
@@ -195,7 +202,7 @@ public final class Victory implements Listener {
             v.showTitle(Title.title(Text.mm(pd.side != null ? Lang.t(v, pd.side) : Lang.t(v, "vic.title")), Text.mm(Lang.t(v, "vic.sub", names)),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(700))));
             Lang.msg(v, "vic.info");
-            Lang.msg(v, "vic.gg");
+            if (!watched.contains(v.getUniqueId())) Lang.msg(v, "vic.gg");
             i++;
         }
         plugin.gameLobby().refreshVisibility();
@@ -439,6 +446,15 @@ public final class Victory implements Listener {
         if (s != null) s.viewers.remove(u);
     }
 
+    /** Out of the show before its end (the party leader calls); they are taken on from here by whoever asked. */
+    public void letGo(Player p) {
+        Show s = held.get(p.getUniqueId());
+        if (s == null) return;
+        hush(p, s);
+        release(p.getUniqueId());
+        p.setInvulnerable(false);
+    }
+
     // ---------------------------------------------------------------- buttons and safety
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -469,6 +485,8 @@ public final class Victory implements Listener {
      */
     private boolean again(Player p, Show s) {
         plugin.lobby().sendToLobby(p, true);
+        // the party leader waits somewhere already: there, not into a queue of their own
+        if (plugin.parties().rejoin(p)) return true;
         switch (s.game) {
             case "bw" -> plugin.bedwars().join(p, s.mode);
             case "pl" -> plugin.pillars().join(p);

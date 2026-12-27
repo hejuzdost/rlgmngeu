@@ -37,7 +37,7 @@ public final class Parties implements Listener {
         final LinkedHashSet<UUID> members = new LinkedHashSet<>();
     }
 
-    private record Invite(UUID party, long at) {}
+    private record Invite(Party party, UUID from, long at) {}
 
     private final RedlineCore plugin;
     private final Map<UUID, Party> byPlayer = new HashMap<>();
@@ -84,16 +84,42 @@ public final class Parties implements Listener {
 
     // ---------------------------------------------------------------- following the leader into games
 
+    /** How bringing one member to the leader ended. */
+    private enum Came { HERE, CAME, WATCHING, STAYED }
+
+    /** What became of everybody, for the message to the leader. */
+    private static final class Trip {
+        int came, here;
+        final List<String> watching = new ArrayList<>(), stayed = new ArrayList<>();
+
+        void add(Player m, Came c) {
+            switch (c) {
+                case HERE -> here++;
+                case CAME -> came++;
+                case WATCHING -> watching.add(Disguise.shown(m));
+                case STAYED -> stayed.add(Disguise.shown(m));
+            }
+        }
+    }
+
     /**
      * Can this member be taken along? Not from a running game, nor out of survival or skyblock (their own
-     * long sessions with their own inventory) - those just hear where the party went.
+     * long sessions with their own inventory), nor from staff work or the AFK cell - those just hear where
+     * the party went.
      */
     private boolean movable(Player m, Player leader) {
-        if (plugin.busy(m) || plugin.survival().isSurvival(m.getWorld()) || plugin.skyblock().isSkyblock(m.getWorld())) {
+        if (m.isDead() || plugin.busy(m) || plugin.occupied(m) || plugin.survival().isSurvival(m.getWorld()) || plugin.skyblock().isSkyblock(m.getWorld())) {
             Lang.msg(m, "party.follow.busy", Disguise.shown(leader));
             return false;
         }
         return true;
+    }
+
+    /** Into the hub first, properly out of wherever they are: every game and world is entered from there. */
+    private void toHub(Player m) {
+        plugin.victory().letGo(m);
+        plugin.leaveQueues(m);
+        if (!plugin.lobby().inMainLobby(m)) plugin.toLobby(m);
     }
 
     /** The members who are online, without the leader. */
@@ -108,50 +134,86 @@ public final class Parties implements Listener {
         return pt != null && pt.leader.equals(leader.getUniqueId()) && pt.members.size() > 1 ? pt : null;
     }
 
-    /** The leader just joined {@code target}'s queue: the rest of the party comes along. */
-    public void follow(Player leader, Arena target) {
-        Party pt = led(leader);
-        if (pt == null || !target.inQueue(leader)) return;
-        int brought = 0;
-        for (Player m : others(pt)) {
-            if (target.inQueue(m)) { brought++; continue; }
-            if (!movable(m, leader)) continue;
-            // games are joined from the lobby: from the Duels lobby or factory first back there
-            if (!plugin.lobby().isLobby(m.getWorld())) plugin.lobby().sendToLobby(m, true);
-            plugin.leaveQueues(m);
-            target.join(m);
-            if (target.inQueue(m)) {
-                brought++;
-                Lang.msg(m, "party.follow", Disguise.shown(leader));
-            }
+    /** One member to the leader's game: the same queue, into the running game if it takes newcomers, else to watch it. */
+    private Came bring(Player m, Player leader, Arena a) {
+        if (a.inQueue(m) || a.isPlaying(m)) return Came.HERE;
+        boolean waiting = a.inQueue(leader);
+        if (!waiting && Spectate.watching(m) && m.getWorld().equals(leader.getWorld())) return Came.HERE;
+        if (!movable(m, leader)) return Came.STAYED;
+        toHub(m);
+        if (waiting || a.joinsLate()) a.join(m);
+        if (a.inQueue(m) || a.isPlaying(m)) {
+            Lang.msg(m, "party.follow", Disguise.shown(leader));
+            return Came.CAME;
         }
-        if (brought > 0) Lang.msg(leader, "party.brought", brought);
+        if (!waiting && Spectate.watch(m, leader)) {
+            Lang.msg(m, "party.follow.watch", Disguise.shown(leader));
+            return Came.WATCHING;
+        }
+        return Came.STAYED;
     }
 
-    /** The leader went to the Duels lobby, survival, skyblock, or the factory: the party comes too. */
+    /** One member to the world the leader is in. */
+    private Came bring(Player m, Player leader, String dest) {
+        if (here(m).equals(dest)) return Came.HERE;
+        if (!movable(m, leader)) return Came.STAYED;
+        toHub(m);
+        if (dest.equals("parkour")) plugin.parkour().play(m, plugin.parkour().courseOf(leader));
+        else go(m, dest);
+        if (!here(m).equals(dest)) return Came.STAYED;
+        Lang.msg(m, "party.follow", Disguise.shown(leader));
+        return Came.CAME;
+    }
+
+    /** The leader hears who came; after /party warp also who couldn't and that nobody was missing. */
+    private void report(Player leader, Trip t, boolean asked) {
+        if (t.came > 0) Lang.msg(leader, "party.brought", t.came);
+        if (!t.watching.isEmpty()) Lang.msg(leader, "party.brought.watch", String.join(", ", t.watching));
+        if (!asked) return;
+        if (!t.stayed.isEmpty()) Lang.msg(leader, "party.stayed", String.join(", ", t.stayed));
+        else if (t.came == 0 && t.watching.isEmpty()) Lang.msg(leader, t.here > 0 ? "party.warp.allhere" : "party.warp.alone");
+    }
+
+    /** The leader just joined {@code target} (its queue, or a running game that takes newcomers): the rest of the party comes along. */
+    public void follow(Player leader, Arena target) {
+        Party pt = led(leader);
+        if (pt == null || !target.inQueue(leader) && !target.isPlaying(leader)) return;
+        Trip t = new Trip();
+        for (Player m : others(pt)) {
+            // still at the winners' show: they come when it lets them go (see rejoin)
+            if (!plugin.victory().holds(m)) t.add(m, bring(m, leader, target));
+        }
+        report(leader, t, false);
+    }
+
+    /** After the winners' show: a member goes where the leader waits or plays by now. False: nowhere to follow them to. */
+    public boolean rejoin(Player m) {
+        Party pt = byPlayer.get(m.getUniqueId());
+        Player leader = pt == null || pt.leader.equals(m.getUniqueId()) ? null : Bukkit.getPlayer(pt.leader);
+        Arena a = leader == null ? null : plugin.arenaOf(leader);
+        if (a == null || !a.inQueue(leader) && !a.joinsLate()) return false;
+        Came c = bring(m, leader, a);
+        return c == Came.CAME || c == Came.HERE;
+    }
+
+    /** The leader went to the Duels lobby, survival, skyblock, the factory or the tower: the party comes too. */
     public void followTo(Player leader, String dest) {
         Party pt = led(leader);
         if (pt == null) return;
-        int brought = 0;
-        for (Player m : others(pt)) {
-            if (here(m).equals(dest)) { brought++; continue; }
-            if (!movable(m, leader)) continue;
-            if (go(m, dest)) {
-                brought++;
-                Lang.msg(m, "party.follow", Disguise.shown(leader));
-            }
-        }
-        if (brought > 0) Lang.msg(leader, "party.brought", brought);
+        Trip t = new Trip();
+        for (Player m : others(pt)) if (!plugin.victory().holds(m)) t.add(m, bring(m, leader, dest));
+        report(leader, t, false);
     }
 
-    /** The leader got into the Duels lobby, survival, skyblock, or the factory (any way): the party comes. */
+    /** The leader got into one of those worlds (any way): the party comes. Not for a portal inside the same survival. */
     @EventHandler
     public void onWorld(org.bukkit.event.player.PlayerChangedWorldEvent e) {
         Player p = e.getPlayer();
-        if (led(p) == null) return;
+        if (led(p) == null || place(e.getFrom()).equals(place(p.getWorld()))) return;
         Bukkit.getScheduler().runTask(plugin, () -> {
-            String dest = p.isOnline() ? here(p) : "";
-            if (!dest.isEmpty() && !dest.equals("lobby")) followTo(p, dest);
+            if (!p.isOnline() || plugin.occupied(p) || Spectate.watching(p)) return;
+            String dest = here(p);
+            if (!dest.isEmpty() && !dest.equals("lobby") && !dest.equals("parkour")) followTo(p, dest);
         });
     }
 
@@ -197,15 +259,23 @@ public final class Parties implements Listener {
         };
     }
 
-    /** Where a player is now, in warp ids ("" = somewhere else, e.g. in a running game). */
-    private String here(Player p) {
-        org.bukkit.World w = p.getWorld();
+    /** The world of its own this is, in warp ids ("" = none of them: the lobby world, a game's map...). */
+    private String place(org.bukkit.World w) {
         if (plugin.duels().isWorld(w)) return "duels";
         if (plugin.survival().isBubble(w)) return "bubble";
         if (plugin.survival().isSurvival(w)) return "survival";
         if (plugin.skyblock().isSkyblock(w)) return "skyblock";
         if (plugin.tycoon().isTycoon(w)) return "tycoon";
-        if (plugin.lobby().isLobby(w) && !plugin.gameLobby().inside(p.getLocation())) return "lobby";
+        if (plugin.tower().isTower(w)) return "tower";
+        return "";
+    }
+
+    /** Where a player is now, in warp ids ("" = somewhere else, e.g. in a running game). */
+    private String here(Player p) {
+        String own = place(p.getWorld());
+        if (!own.isEmpty()) return own;
+        if (plugin.parkour().inRun(p)) return "parkour";
+        if (plugin.lobby().isLobby(p.getWorld()) && !plugin.gameLobby().inside(p.getLocation())) return "lobby";
         return "";
     }
 
@@ -217,6 +287,7 @@ public final class Parties implements Listener {
             case "bubble" -> plugin.survival().enterBubble(p);
             case "skyblock" -> plugin.skyblock().enter(p);
             case "tycoon" -> plugin.tycoon().enter(p);
+            case "tower" -> plugin.tower().enter(p);
             case "lobby" -> {
                 plugin.leaveQueues(p);
                 plugin.lobby().sendToLobby(p, true);
@@ -249,22 +320,7 @@ public final class Parties implements Listener {
         }
         String dest = alias(where);
         if (dest.equals("here")) {
-            // everyone to where the leader is: the same queue, the same world, or right next to them in the hub
-            Arena a = plugin.queuedArena(p);
-            if (a != null) follow(p, a);
-            else if (!here(p).isEmpty() && !here(p).equals("lobby")) followTo(p, here(p));
-            else {
-                int brought = 0;
-                for (Player m : others(pt)) {
-                    if (!movable(m, p)) continue;
-                    plugin.leaveQueues(m);
-                    if (!plugin.lobby().isLobby(m.getWorld())) plugin.lobby().sendToLobby(m, true);
-                    m.teleport(p.getLocation());
-                    Lang.msg(m, "party.follow", Disguise.shown(p));
-                    brought++;
-                }
-                if (brought > 0) Lang.msg(p, "party.brought", brought);
-            }
+            warpHere(p, pt);
             return;
         }
         boolean known = dest.equals("lobby") || games(dest) != null;
@@ -283,6 +339,39 @@ public final class Parties implements Listener {
         if (dest.equals("lobby")) {
             for (Player m : others(pt)) if (movable(m, p) && !here(m).equals("lobby")) go(m, "lobby");
         }
+    }
+
+    /**
+     * Everyone to where the leader is: the same queue, the same game (playing if it takes newcomers, else watching it
+     * until the round ends), the round the leader watches, the same world, or right next to them in the hub.
+     */
+    private void warpHere(Player p, Party pt) {
+        Arena a = plugin.arenaOf(p);
+        String dest = here(p);
+        if (plugin.occupied(p) || plugin.crates().inSession(p) || a == null && dest.isEmpty() && !Spectate.watching(p)) {
+            Lang.msg(p, "party.warp.notnow");
+            return;
+        }
+        Trip t = new Trip();
+        for (Player m : others(pt)) {
+            if (a != null) t.add(m, bring(m, p, a));
+            else if (Spectate.watching(p)) {
+                if (Spectate.watching(m) && m.getWorld().equals(p.getWorld())) t.add(m, Came.HERE);
+                else if (!movable(m, p)) t.add(m, Came.STAYED);
+                else {
+                    toHub(m);
+                    t.add(m, Spectate.watch(m, p) ? Came.CAME : Came.STAYED);
+                }
+            } else if (!dest.equals("lobby")) t.add(m, bring(m, p, dest));
+            else if (!movable(m, p)) t.add(m, Came.STAYED);
+            else {
+                toHub(m);
+                m.teleport(p.getLocation());
+                Lang.msg(m, "party.follow", Disguise.shown(p));
+                t.add(m, Came.CAME);
+            }
+        }
+        report(p, t, true);
     }
 
     private static String name(String dest) {
@@ -365,7 +454,8 @@ public final class Parties implements Listener {
             Lang.msg(p, "party.already", Disguise.shown(t));
             return;
         }
-        if (byPlayer.containsKey(t.getUniqueId())) {
+        // (someone who only invited others and is still alone can be invited)
+        if (byPlayer.containsKey(t.getUniqueId()) && byPlayer.get(t.getUniqueId()).members.size() > 1) {
             Lang.msg(p, "party.other", Disguise.shown(t));
             return;
         }
@@ -373,7 +463,7 @@ public final class Parties implements Listener {
             Lang.msg(p, "party.full", max(pt));
             return;
         }
-        invites.put(t.getUniqueId(), new Invite(p.getUniqueId(), System.currentTimeMillis()));
+        invites.put(t.getUniqueId(), new Invite(pt, p.getUniqueId(), System.currentTimeMillis()));
         Lang.msg(p, "party.invited", Disguise.shown(t));
         Lang.msg(t, "party.invite", Disguise.shown(p));
         Sfx.play(t, Sfx.NOTIFY, 1f, 1f);
@@ -385,16 +475,20 @@ public final class Parties implements Listener {
             Lang.msg(p, "party.noinvite");
             return;
         }
-        Party pt = byPlayer.get(inv.party());
-        if (pt == null || !pt.leader.equals(inv.party()) && !pt.members.contains(inv.party())) {
+        Party pt = inv.party(), mine = byPlayer.get(p.getUniqueId());
+        // disbanded meanwhile, or whoever invited them is no longer in it
+        if (!pt.members.contains(inv.from()) || pt == mine) {
             Lang.msg(p, "party.noinvite");
             return;
         }
-        if (byPlayer.containsKey(p.getUniqueId())) leave(p);
         if (pt.members.size() >= max(pt)) {
             Lang.msg(p, "party.full", max(pt));
             return;
         }
+        if (mine != null && mine.members.size() == 1) {
+            mine.members.clear();
+            byPlayer.remove(p.getUniqueId());
+        } else if (mine != null) leave(p);
         pt.members.add(p.getUniqueId());
         byPlayer.put(p.getUniqueId(), pt);
         tell(pt, "party.joined", p.getName(), pt.members.size(), max(pt));
@@ -518,7 +612,8 @@ public final class Parties implements Listener {
             for (UUID u : pt.members) {
                 boolean leader = u.equals(pt.leader);
                 Player o = Bukkit.getPlayer(u);
-                String where = o == null ? Lang.t(p, "report.offline") : plugin.busy(o) ? Lang.t(p, "party.where.game") : Lang.t(p, "party.where.lobby");
+                String where = o == null ? Lang.t(p, "report.offline") : Lang.t(p, Spectate.watching(o) ? "party.where.watch"
+                        : plugin.inAnyQueue(o) ? "party.where.queue" : plugin.busy(o) ? "party.where.game" : "party.where.free", plugin.gameLobby().serverName(o));
                 List<String> lore = new ArrayList<>(Lang.lines(p, "party.member.lore", where));
                 if (isLeader(p) && !leader) lore.add(Lang.t(p, "party.member.kick"));
                 UUID id = u;

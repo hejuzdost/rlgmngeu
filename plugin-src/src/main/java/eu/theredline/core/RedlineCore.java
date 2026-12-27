@@ -538,7 +538,22 @@ public final class RedlineCore extends JavaPlugin {
     public Parties parties() { return parties; }
     public Parkour parkour() { return parkour; }
 
-    /** In a game, a crate opening or a parkour run (can't join anything else). */
+    /** The arena of any minigame this player waits for, plays in or was knocked out of (Katastrofy too), or null. */
+    public Arena arenaOf(Player p) {
+        for (Games<?> g : java.util.List.of(bedwars, buildBattle, pillars, speedBuilders, partyGames, spy, disasters)) {
+            Arena a = g.of(p);
+            if (a != null) return a;
+        }
+        return null;
+    }
+
+    /** At something nobody may be pulled out of although it is no game: staff work, building, the lobby tour, the AFK cell, not logged in. */
+    public boolean occupied(Player p) {
+        return !accounts.authenticated(p) || duty.isOnDuty(p) || devMode.isActive(p) || buildMode.isActive(p) || mapEdits.isActive(p)
+                || watch.isWatching(p) || lobbyTutorial.playing(p) || afk.isJail(p.getWorld())
+                || speedBuilders.all().stream().anyMatch(a -> a.editing(p));
+    }
+
     /** /lobby: out of wherever the player is, the proper way (saved, left the game...). */
     public void toLobby(Player p) {
         if (crates.inSession(p)) Lang.msg(p, "crate.wait");
@@ -560,6 +575,7 @@ public final class RedlineCore extends JavaPlugin {
         }
     }
 
+    /** In a game, a crate opening or a parkour run (can't join anything else). */
     public boolean busy(Player p) {
         return disasters.isPlaying(p) || bedwars.isPlaying(p) || buildBattle.isPlaying(p) || pillars.isPlaying(p) || speedBuilders.isPlaying(p) || duels.fighting(p) || partyGames.isPlaying(p) || spy.isPlaying(p) || parkour.inRun(p) || tower.inRun(p) || crates.inSession(p);
     }
