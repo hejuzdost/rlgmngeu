@@ -137,6 +137,7 @@ public final class Lobby implements Listener {
             }
         }, 40L, 40L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::updateRods, 10L, 10L);
+        Bukkit.getPluginManager().registerEvents(new StuckTerrain(plugin), plugin);
     }
 
     /** Hand out the rod at the pond and take it back when the player walks away. */
@@ -326,6 +327,7 @@ public final class Lobby implements Listener {
 
     public void sendToLobby(Player p, boolean teleport) {
         if (plugin.victory().holds(p)) return; // still watching the victory show; it sends them itself
+        Spectate.forget(p);
         if (teleport) p.teleport(spawn());
         if (p.getGameMode() != GameMode.CREATIVE) p.setGameMode(GameMode.ADVENTURE);
         // a win celebration (Bridge, Pillars, Duels) makes winners invulnerable; it must not follow them into the next game
@@ -628,12 +630,6 @@ public final class Lobby implements Listener {
                 onPackSettled(p);
             } else plugin.packRoom().send(p); // waits in the room until the pack is in
         }, 5L);
-        // standing in a void again? then the console says how much of the lobby reached them
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!p.isOnline() || !isLobby(p.getWorld())) return;
-            int sent = p.getSentChunks().size();
-            if (sent < 50) plugin.getLogger().warning(p.getName() + " has only " + sent + " chunks of the lobby 10 s after joining");
-        }, 20L * 10);
         // after the AuthMe login: the daily bonus and the coin event notice
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!p.isOnline()) return;
