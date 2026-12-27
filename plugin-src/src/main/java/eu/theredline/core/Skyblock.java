@@ -91,6 +91,7 @@ public final class Skyblock implements Listener {
 
     public Skyblock(RedlineCore plugin) {
         this.plugin = plugin;
+        this.survivalEnder = new org.bukkit.NamespacedKey(plugin, "ender_survival");
         this.dir = new File(plugin.getDataFolder(), "skyblock");
         this.file = new File(dir, "islands.yml");
     }
@@ -252,12 +253,37 @@ public final class Skyblock implements Listener {
         }
     }
 
-    private void loadState(Player p, Location fallback) {
+    /** The survival ender chest, kept with the player while the skyblock one is in its place. */
+    private final org.bukkit.NamespacedKey survivalEnder;
+
+    /**
+     * There is only one real ender chest and it belongs to survival (see GameEnderChests): out of skyblock it gets its
+     * survival contents back. The island's are in its own file by then.
+     */
+    void enderBack(Player p) {
+        var pdc = p.getPersistentDataContainer();
+        byte[] kept = pdc.get(survivalEnder, org.bukkit.persistence.PersistentDataType.BYTE_ARRAY);
+        if (kept == null || plugin.devMode().isActive(p)) return;
+        p.getEnderChest().setContents(ItemStack.deserializeItemsFromBytes(kept));
+        pdc.remove(survivalEnder);
+    }
+
+    @EventHandler
+    public void onLeft(org.bukkit.event.player.PlayerChangedWorldEvent e) {
+        if (isSkyblock(e.getFrom()) && !isSkyblock(e.getPlayer().getWorld())) enderBack(e.getPlayer());
+    }
+
+    /** False when they were not let in (nothing was touched then). */
+    private boolean loadState(Player p, Location fallback) {
         YamlConfiguration y = YamlConfiguration.loadConfiguration(invFile(p.getUniqueId()));
         // teleport first: changing worlds resets the lobby saturation, the saved values come after
         Location l = y.getLocation("location");
-        p.teleport(l != null && l.getWorld() != null && isSkyblock(l.getWorld()) ? l : fallback);
+        // where they left, but only on their own island: not on one they have left or been kicked from
+        Island at = l == null || l.getWorld() == null ? null : islandAt(l);
+        if (!p.teleport(at != null && at.member(p.getUniqueId()) ? l : fallback)) return false;
         p.getInventory().clear();
+        var pdc = p.getPersistentDataContainer();
+        if (!pdc.has(survivalEnder)) pdc.set(survivalEnder, org.bukkit.persistence.PersistentDataType.BYTE_ARRAY, ItemStack.serializeItemsAsBytes(p.getEnderChest().getContents()));
         p.getEnderChest().clear();
         for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
         String inv = y.getString("inventory"), ender = y.getString("ender");
@@ -274,6 +300,7 @@ public final class Skyblock implements Listener {
         p.setRemainingAir(y.getInt("air", p.getMaximumAir()));
         p.setFireTicks(y.getInt("fire"));
         for (Object o : y.getList("effects", List.of())) if (o instanceof PotionEffect e && !e.isInfinite()) p.addPotionEffect(e);
+        return true;
     }
 
     // ---------------------------------------------------------------- entering & leaving
@@ -303,7 +330,7 @@ public final class Skyblock implements Listener {
             save();
             Lang.msg(p, "sb.created");
         }
-        loadState(p, is.home);
+        if (!loadState(p, is.home)) return;
         p.setGameMode(GameMode.SURVIVAL);
         p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 0.7f, 1f);
         Lang.msg(p, "sb.welcome");
@@ -657,6 +684,9 @@ public final class Skyblock implements Listener {
         m.set(11, Items.make(Material.LIME_CONCRETE, Lang.t(p, "sb.switch.yes", is.ownerName), Lang.lines(p, "sb.switch.yes.lore")), e -> {
             p.closeInventory();
             if (!islands.containsKey(is.id)) { Lang.msg(p, "sb.noinvite"); return; }
+            // full by now: their own island must not go for nothing
+            if (is.members.size() >= 4 + is.slots * 2) { Lang.msg(p, "sb.full", 5 + is.slots * 2); return; }
+            if (islands.get(old.id) != old || !old.members.isEmpty()) return;
             islands.remove(old.id);
             byPlayer.remove(p.getUniqueId());
             join(p, null, is);

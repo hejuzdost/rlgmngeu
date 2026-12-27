@@ -181,7 +181,9 @@ public final class Survival implements Listener {
 
         // the new world still has to reach their game, which holds them still in the air until then
         plugin.antiCheat().exempt(p, 6000);
-        p.teleport(to);
+        // not let in: their things stay in the file, handing them out elsewhere would lose them
+        if (!p.teleport(to)) return;
+        plugin.skyblock().enderBack(p);
         p.getInventory().clear();
         for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
         p.setGameMode(GameMode.SURVIVAL);

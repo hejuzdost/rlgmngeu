@@ -185,8 +185,10 @@ public final class SurvivalExtras implements Listener {
     private void go(Player p, Location to, String doneKey, Object... args) {
         // the player may have left survival meanwhile (they'd arrive with the wrong inventory)
         if (!p.isOnline() || !plugin.survival().sameRealm(p.getWorld(), to.getWorld())) return;
-        p.teleportAsync(to).thenAccept(ok -> {
-            if (!ok) return;
+        to.getWorld().getChunkAtAsync(to).thenAccept(chunk -> {
+            // and once more: far land takes a while to load, long enough for a /lobby. Teleported from there, they
+            // would come with the lobby's things and those would be saved over their survival ones
+            if (!p.isOnline() || p.isDead() || !plugin.survival().sameRealm(p.getWorld(), to.getWorld()) || !p.teleport(to)) return;
             p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 0.7f, 1.2f);
             p.getWorld().spawnParticle(Particle.PORTAL, p.getLocation().add(0, 1, 0), 40, .4, .8, .4, .3);
             if (doneKey != null) Lang.msg(p, doneKey, args);
