@@ -1027,6 +1027,13 @@ public final class RedlineCore extends JavaPlugin {
                             else buildBattle.leaveQueue(p);
                         }
                     }
+                    case "head", "hlava" -> {
+                        if (sender instanceof Player p) {
+                            var g = buildBattle.of(p);
+                            if (g == null) Lang.msg(p, "bb.head.where");
+                            else g.headCommand(p, args.length > 1 ? args[1] : null);
+                        }
+                    }
                     default -> Lang.msg(sender, "bb.usage");
                 }
                 return true;

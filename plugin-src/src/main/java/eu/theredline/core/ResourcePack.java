@@ -321,6 +321,8 @@ public final class ResourcePack implements Listener {
             var pictures = new java.util.HashMap<>(flat);
             pictures.putAll(FactoryArt.icons());
             for (var piece : MenuPaint.textures(pictures).entrySet()) put(z, "assets/rlgmng/textures/menu/" + piece.getKey() + ".png", png(piece.getValue()));
+            // the heads of Build Battle: skins that are in the pack
+            for (var head : eu.theredline.core.bb.BbHeads.textures().entrySet()) put(z, "assets/rlgmng/textures/head/" + head.getKey() + ".png", png(head.getValue()));
             for (var icon : flat.entrySet()) {
                 put(z, "assets/rlgmng/items/" + icon.getKey() + ".json",
                         "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"rlgmng:item/icons/" + icon.getKey() + "\"}}");

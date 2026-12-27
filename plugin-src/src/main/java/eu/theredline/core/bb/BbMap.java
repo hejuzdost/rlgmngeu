@@ -78,7 +78,10 @@ public final class BbMap {
             });
         } else if (crashed) {
             BbMap m = new BbMap(w);
-            for (int i = 0; i < PLOTS; i++) m.resetPlot(i);
+            for (int i = 0; i < PLOTS; i++) {
+                m.resetPlot(i);
+                biome(w, i, null);
+            }
         }
         w.getPersistentDataContainer().remove(dirty);
         return w;
@@ -221,7 +224,24 @@ public final class BbMap {
         }
     }
 
+    /** Empties the plot; its biome stays. */
+    static void clear(World w, int i) {
+        new BbMap(w).resetPlot(i);
+    }
+
     static void reset(World w, int i) {
         new BbMap(w).resetPlot(i);
+        biome(w, i, null);
+    }
+
+    /** The biome of plot i (null: the one the world has everywhere else): the colours of grass, leaves, water and sky. */
+    static void biome(World w, int i, org.bukkit.block.Biome b) {
+        int[] c = plot(i);
+        // the middle of the map belongs to no plot
+        if (b == null) b = w.getBiome(0, Y, 0);
+        if (w.getBiome(c[0], Y, c[1]).equals(b)) return;
+        int r = HALF + 2;
+        for (int x = c[0] - r; x <= c[0] + r; x += 4) for (int z = c[1] - r; z <= c[1] + r; z += 4) for (int y = Y - 4; y <= Y + HEIGHT + 4; y += 4) w.setBiome(x, y, z, b);
+        for (int x = c[0] - r >> 4; x <= c[0] + r >> 4; x++) for (int z = c[1] - r >> 4; z <= c[1] + r >> 4; z++) w.refreshChunk(x, z);
     }
 }

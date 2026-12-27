@@ -33,6 +33,8 @@ public final class Menu implements InventoryHolder {
     private int accent;
     private final Map<Integer, Consumer<InventoryClickEvent>> actions = new HashMap<>();
     public Runnable onClose;
+    /** A click on the player's own inventory under the menu (nothing moves); null: nothing happens. */
+    public Consumer<InventoryClickEvent> onOwn;
     /** The buttons are part of the background's picture (see MenuLook): items over them are invisible, nothing is filled with glass. */
     private boolean drawn;
     /** Buttons get the pack's icons by what they are made of (see PackMenuIcons): only for menus of buttons. */
@@ -65,6 +67,11 @@ public final class Menu implements InventoryHolder {
      */
     public static Menu paint(org.bukkit.entity.Player p, PackArt.Theme theme, int rows, String title) {
         return new Menu(rows, title, theme, backgrounds() && RedlineCore.get().pack().hasPack(p), Lang.of(p));
+    }
+
+    /** Whether this player's menus are painted (they have the pack), or plain chests. */
+    public static boolean painted(org.bukkit.entity.Player p) {
+        return backgrounds() && RedlineCore.get().pack().hasPack(p);
     }
 
     public static Menu paint(org.bukkit.entity.Player p, int rows, String title) {
@@ -642,7 +649,10 @@ public final class Menu implements InventoryHolder {
         public void onClick(InventoryClickEvent e) {
             if (!(e.getView().getTopInventory().getHolder() instanceof Menu m)) return;
             e.setCancelled(true);
-            if (e.getClickedInventory() != e.getView().getTopInventory()) return;
+            if (e.getClickedInventory() != e.getView().getTopInventory()) {
+                if (m.onOwn != null && e.getClickedInventory() != null) m.onOwn.accept(e);
+                return;
+            }
             Consumer<InventoryClickEvent> a = m.actions.get(e.getSlot());
             if (a == null) return;
             if (e.getWhoClicked() instanceof org.bukkit.entity.Player p) Sfx.play(p, Sfx.CLICK, 0.35f, 1f);
