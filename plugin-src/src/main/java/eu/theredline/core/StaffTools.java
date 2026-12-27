@@ -619,6 +619,12 @@ public final class StaffTools implements Listener {
         Sfx.play(p, Sfx.LEVELUP, 0.7f, 1.4f);
     }
 
+    /** For everybody to read: under a nick the nick. */
+    private String shown(UUID u) {
+        Player p = Bukkit.getPlayer(u);
+        return p != null ? Disguise.shown(p) : name(u);
+    }
+
     private void tourMsg(String key, Object... args) {
         for (Player o : tour == null ? hub() : tourAudience(tour)) Lang.msg(o, key, args);
     }
@@ -643,21 +649,23 @@ public final class StaffTools implements Listener {
         if (list.size() % 2 == 1) {
             UUID bye = list.remove(list.size() - 1);
             t.winners.add(bye);
-            tourMsg("staff.tour.bye", name(bye));
+            tourMsg("staff.tour.bye", shown(bye));
         }
         List<UUID[]> pairs = new ArrayList<>();
         for (int i = 0; i + 1 < list.size(); i += 2) pairs.add(new UUID[]{list.get(i), list.get(i + 1)});
         t.pending = pairs.size();
         for (UUID[] pair : pairs) {
             Player a = Bukkit.getPlayer(pair[0]), b = Bukkit.getPlayer(pair[1]);
-            boolean aOk = a != null && !plugin.busy(a), bOk = b != null && !plugin.busy(b);
-            tourMsg("staff.tour.pair", name(pair[0]), name(pair[1]));
+            boolean aOk = a != null && !plugin.busy(a) && !plugin.occupied(a), bOk = b != null && !plugin.busy(b) && !plugin.occupied(b);
+            tourMsg("staff.tour.pair", shown(pair[0]), shown(pair[1]));
             if (!aOk || !bOk) {
                 UUID w = aOk ? pair[0] : bOk ? pair[1] : null;
-                tourMsg("staff.tour.noshow", name(!aOk ? pair[0] : pair[1]));
+                tourMsg("staff.tour.noshow", shown(!aOk ? pair[0] : pair[1]));
                 matchDone(t, pair, w);
                 continue;
             }
+            // the dead can't be teleported: they would get the kit over their own things where they lie
+            for (Player p : new Player[]{a, b}) if (p.isDead()) p.spigot().respawn();
             if (!plugin.duels().tournamentMatch(a, b, t.mode, w -> matchDone(t, pair, w)))
                 matchDone(t, pair, ThreadLocalRandom.current().nextBoolean() ? pair[0] : pair[1]);
         }
@@ -670,7 +678,7 @@ public final class StaffTools implements Listener {
         t.winners.add(winner);
         t.alive.remove(loser);
         if (t.pending == 1) t.runnerUp = loser;
-        tourMsg("staff.tour.result", name(winner), name(loser));
+        tourMsg("staff.tour.result", shown(winner), shown(loser));
         if (--t.pending > 0) return;
         t.alive.clear();
         t.alive.addAll(t.winners);
@@ -681,9 +689,9 @@ public final class StaffTools implements Listener {
     private void finishTour(Tour t, UUID champion) {
         tour = null;
         for (Player o : tourAudience(t)) {
-            o.showTitle(Title.title(Text.mm(Lang.t(o, "staff.tour.won.title")), Text.mm(Lang.t(o, "staff.tour.won.sub", name(champion), t.mode.name)),
+            o.showTitle(Title.title(Text.mm(Lang.t(o, "staff.tour.won.title")), Text.mm(Lang.t(o, "staff.tour.won.sub", shown(champion), t.mode.name)),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(800))));
-            Lang.msg(o, "staff.tour.won", name(champion), t.mode.name, t.runnerUp == null ? "-" : name(t.runnerUp));
+            Lang.msg(o, "staff.tour.won", shown(champion), t.mode.name, t.runnerUp == null ? "-" : shown(t.runnerUp));
             Sfx.play(o, Sfx.ACHIEVEMENT, 1f, 1f);
         }
         prize(champion, FIRST_PRIZE);
@@ -706,7 +714,7 @@ public final class StaffTools implements Listener {
         tour = null;
         if (t.timer != null) t.timer.cancel();
         hide(t.bars);
-        tourMsg("staff.tour.cancelled", by.getName());
+        tourMsg("staff.tour.cancelled", Disguise.shown(by));
     }
 
     // ---------------------------------------------------------------- planned restart

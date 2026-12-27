@@ -25,7 +25,7 @@ import java.util.function.Supplier;
  * end takes the prizes. (Duels has its own knock-out tournament in {@link StaffTools}.)
  */
 public final class Tournaments {
-    private static final int SIGNUP_SECONDS = 60, WIN_POINTS = 3, PLAY_POINTS = 1, ROUND_LIMIT_SECONDS = 30 * 60;
+    private static final int SIGNUP_SECONDS = 60, WIN_POINTS = 3, PLAY_POINTS = 1, ROUND_LIMIT_SECONDS = 30 * 60, QUEUE_LIMIT_SECONDS = 10 * 60;
     private static final long[] PRIZES = {1000, 500, 250};
 
     /** A game that can be played: its key in {@link Victory}, its name, its icon. */
@@ -38,6 +38,8 @@ public final class Tournaments {
     private Game game;
     private int rounds, round, timer;
     private Stage stage;
+    /** Somebody has been seen playing this round (before that they may still be waiting for a free server). */
+    private boolean begun;
     private BukkitTask task;
     private final Set<UUID> players = new LinkedHashSet<>(), wonThisRound = new HashSet<>();
     private final Map<UUID, Integer> points = new HashMap<>();
@@ -150,10 +152,15 @@ public final class Tournaments {
                 timer = ROUND_LIMIT_SECONDS;
             }
             case PLAYING -> {
-                boolean anyone = false;
+                boolean playing = false, waiting = false;
                 Games<? extends Arena> g = game.games().get();
-                for (Player p : online()) if (g.isPlaying(p) || g.inQueue(p)) anyone = true;
-                if (anyone && timer > 0) return;
+                for (Player p : online()) {
+                    playing |= g.isPlaying(p);
+                    waiting |= g.inQueue(p);
+                }
+                if (playing) begun = true;
+                // who queues again after the round (or their party does it for them) doesn't keep it going
+                if (timer > 0 && (playing || !begun && waiting && timer > ROUND_LIMIT_SECONDS - QUEUE_LIMIT_SECONDS)) return;
                 finishRound();
             }
             case BETWEEN -> {
@@ -179,24 +186,33 @@ public final class Tournaments {
     private void nextRound() {
         round++;
         wonThisRound.clear();
+        begun = false;
         Games<? extends Arena> g = game.games().get();
-        int joined = 0;
+        List<Player> in = new ArrayList<>();
         for (Player p : online()) {
-            if (plugin.busy(p)) {
+            if (plugin.busy(p) || plugin.occupied(p)) {
                 Lang.msg(p, "tour.busy");
                 continue;
             }
+            // the dead can't be teleported
+            if (p.isDead()) p.spigot().respawn();
             plugin.leaveQueues(p);
             if (!plugin.lobby().isLobby(p.getWorld())) plugin.lobby().sendToLobby(p, true);
             g.join(p);
-            joined++;
+            if (g.inQueue(p) || g.isPlaying(p)) in.add(p);
+            else Lang.msg(p, "tour.busy");
+        }
+        if (in.size() < 2) {
+            for (Player p : in) plugin.leaveQueues(p);
+            for (Player p : online()) Lang.msg(p, "tour.ended.few");
+            // no round was played: nobody has won anything
+            if (round == 1) close();
+            else finish();
+            return;
+        }
+        for (Player p : in) {
             Lang.msg(p, "tour.round", round, rounds, game.name());
             points.merge(p.getUniqueId(), PLAY_POINTS, Integer::sum);
-        }
-        if (joined < 2) {
-            for (Player p : online()) Lang.msg(p, "tour.ended.few");
-            finish();
-            return;
         }
         stage = Stage.STARTING;
         timer = 5;
@@ -225,6 +241,8 @@ public final class Tournaments {
     }
 
     private static String name(UUID u) {
+        Player p = Bukkit.getPlayer(u);
+        if (p != null) return Disguise.shown(p);
         var o = Bukkit.getOfflinePlayer(u);
         return o.getName() == null ? "?" : o.getName();
     }
