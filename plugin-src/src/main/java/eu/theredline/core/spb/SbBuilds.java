@@ -36,6 +36,11 @@ public final class SbBuilds {
      * only shown, the players don't rebuild it.
      */
     public record Build(String name, Map<Integer, BlockData> blocks, Map<Integer, EntityType> mobs, Map<Integer, BlockData> floor) {
+        /** Fences, walls and stairs always as they look beside each other, however they were written down. */
+        public Build {
+            blocks = SbJoin.all(blocks);
+        }
+
         public Build(String name, Map<Integer, BlockData> blocks, Map<Integer, EntityType> mobs) {
             this(name, blocks, mobs, Map.of());
         }

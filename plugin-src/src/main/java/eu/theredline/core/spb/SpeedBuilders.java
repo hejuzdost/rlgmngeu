@@ -189,6 +189,8 @@ public final class SpeedBuilders implements Arena {
     private final Map<UUID, Integer> combo = new HashMap<>(), bestCombo = new HashMap<>();
     private final Map<UUID, Set<Integer>> counted = new HashMap<>();
     private final Set<UUID> comboPaid = new HashSet<>();
+    /** The other halves of the doors and beds being broken right now: their item has been given back already. */
+    private final Set<Block> halves = new HashSet<>();
     private final List<SbButton> buttons = new ArrayList<>();
     /** The one choosing a trick to play on the others (null = nobody). */
     private UUID trickster;
@@ -1090,6 +1092,7 @@ public final class SpeedBuilders implements Arena {
             b.setType(Material.AIR, false);
             doom.blowOff(b.getLocation().add(0.5, 0, 0.5), d, mid[0] / len, mid[1] / len);
         }
+        rejoin(players.get(u));
         return Math.min(most, loose.size());
     }
 
@@ -1671,7 +1674,22 @@ public final class SpeedBuilders implements Arena {
             world.spawnParticle(Particle.HAPPY_VILLAGER, b.getLocation().add(0.5, 0.5, 0.5), 6, 0.4, 0.4, 0.4);
             done++;
         }
+        rejoin(players.get(p.getUniqueId()));
         return done;
+    }
+
+    /** Fences, walls and stairs of an island take hold of each other again after blocks were put down or taken away without a builder. */
+    private void rejoin(int plot) {
+        int[] c = corner(plot);
+        int s = SbBuilds.SIZE;
+        Map<Integer, BlockData> now = new HashMap<>();
+        for (int i = 0; i < s * s * s; i++) {
+            Block b = world.getBlockAt(c[0] + i % s, Y + i / (s * s), c[1] + (i / s) % s);
+            if (!b.getType().isAir()) now.put(i, b.getBlockData());
+        }
+        SbJoin.all(now).forEach((i, d) -> {
+            if (!d.equals(now.get(i))) world.getBlockAt(c[0] + i % s, Y + i / (s * s), c[1] + (i / s) % s).setBlockData(d, false);
+        });
     }
 
     /** What is still missing on a builder's island, for them alone. */
@@ -2374,6 +2392,20 @@ public final class SpeedBuilders implements Arena {
         BlockData d = e.getBlock().getBlockData();
         List<ItemStack> back = secondary(d) ? List.of(new ItemStack(d.getPlacementMaterial())) : items(d);
         for (ItemStack it : back) if (it.getType().isItem() && !it.getType().name().endsWith("BUCKET")) p.getInventory().addItem(it);
+        for (Block o : parts(e.getBlock())) if (!o.equals(e.getBlock())) halves.add(o);
+        if (!halves.isEmpty()) Bukkit.getScheduler().runTask(plugin, halves::clear);
+    }
+
+    /** A carpet, a torch, a door... whose block is gone falls off by itself: back into the builder's inventory with it. */
+    @EventHandler(ignoreCancelled = true)
+    public void onFallOff(com.destroystokyo.paper.event.block.BlockDestroyEvent e) {
+        Block b = e.getBlock();
+        if (world == null || !b.getWorld().equals(world) || halves.remove(b) || phase != Phase.BUILD) return;
+        for (UUID u : builders()) {
+            if (!inArea(players.get(u), b)) continue;
+            for (ItemStack it : items(b.getBlockData())) if (!it.getType().name().endsWith("BUCKET")) Bukkit.getPlayer(u).getInventory().addItem(it);
+            return;
+        }
     }
 
     /** Buckets: only into your own build area, and they never run out (or fill up). */
