@@ -19,7 +19,13 @@ enum SbTwist {
     /** Halfway through everyone moves on to the next island and finishes that one. */
     SWAP,
     /** Two builders go at once. */
-    HUNGRY;
+    HUNGRY,
+    /** While the music plays everyone builds; when it stops, nobody may move. */
+    STATUES,
+    /** Hens land on the islands and stand in the way. */
+    HENS,
+    /** What is missing shows for a moment, twice. */
+    ECHO;
 
     String key() {
         return "spb.whim." + name().toLowerCase();

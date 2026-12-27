@@ -53,7 +53,9 @@ final class SbGuardian {
     /** Where he is and where he wants to be. */
     private double x = 0.5, y = HOME + 14, z = 0.5, tx = 0.5, ty = HOME, tz = 0.5, size = SIZE, wantSize = SIZE, haste = 0.12;
     private float yaw, pitch, wantYaw, wantPitch;
-    private int time, quiet, bubbleLeft;
+    private int time, quiet, bubbleLeft, blips;
+    /** How far his crystals have gone round him; 0 = each towards its island. */
+    private double parade;
     private boolean beam;
     /** The scene being played instead of idling: its step gets the ticks since it began, below 0 = none. */
     private IntConsumer scene;
@@ -103,7 +105,7 @@ final class SbGuardian {
             t.setLineWidth(180);
             t.setTeleportDuration(STEP);
             t.setBackgroundColor(Color.fromARGB(140, 4, 30, 40));
-            t.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(2.6f, 2.6f, 2.6f), new Quaternionf()));
+            t.setTransformation(bubble(2.6f));
             t.addScoreboardTag(TAG);
         }));
     }
@@ -146,6 +148,7 @@ final class SbGuardian {
 
     /** Plays a scene of so many ticks; the one before ends at once. */
     void act(int ticks, IntConsumer step) {
+        parade = 0;
         scene = step;
         sceneAt = 0;
         sceneLen = ticks;
@@ -155,6 +158,7 @@ final class SbGuardian {
     void rest() {
         scene = null;
         sceneAt = -1;
+        parade = 0;
         beamOff();
         wantSize = SIZE;
         goHome();
@@ -220,7 +224,69 @@ final class SbGuardian {
             else p.hideEntity(plugin, t);
         });
         bubbleLeft = 60;
-        voice(Sound.ENTITY_ELDER_GUARDIAN_AMBIENT, 0.8f, 1.1f + rnd.nextFloat() * 0.4f);
+        for (TextDisplay t : bubbles.values()) {
+            t.setInterpolationDuration(0);
+            t.setTransformation(bubble(0.3f));
+        }
+        voice(Sound.ENTITY_ELDER_GUARDIAN_AMBIENT, 0.5f, 1.1f + rnd.nextFloat() * 0.4f);
+        babble(4 + rnd.nextInt(5));
+    }
+
+    private static Transformation bubble(float size) {
+        return new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(size, size, size), new Quaternionf());
+    }
+
+    /** He has a voice of his own: so many quick blips up and down. */
+    private void babble(int syllables) {
+        blips = syllables;
+    }
+
+    /** On every beat of the music he and the crystals give a little throb. */
+    void beat() {
+        if (scene != null || held) return;
+        size = Math.max(size, wantSize * 1.05);
+        for (Crystal c : crystals.values()) c.size = Math.max(c.size, 1.25);
+    }
+
+    /** The start of a game: he drops out of the sky into his place. */
+    void arrive() {
+        y = HOME + 34;
+        size = SIZE * 0.6;
+        act(44, t -> {
+            to(0.5, HOME + (t < 26 ? 0 : Math.max(0, 3 - (t - 26) * 0.3)), 0.5, 0.2);
+            wantYaw = wrap(wantYaw + 24);
+            if (t < 24) world.spawnParticle(Particle.FALLING_WATER, x, y + 5, z, 20, 1.5, 3, 1.5);
+            if (t != 24) return;
+            size = SIZE * 1.4;
+            splash();
+            voice(Sound.ENTITY_GENERIC_SPLASH, 1f, 0.5f);
+            voice(Sound.ENTITY_ELDER_GUARDIAN_FLOP, 1f, 0.6f);
+        });
+    }
+
+    private void splash() {
+        for (int i = 0; i < 48; i++) {
+            double a = i * Math.PI / 24;
+            world.spawnParticle(Particle.CLOUD, 0.5, SpeedBuilders.Y + 2.6, 0.5, 0, Math.cos(a), 0.15, Math.sin(a), 0.7);
+        }
+        world.spawnParticle(Particle.SPLASH, 0.5, SpeedBuilders.Y + 3, 0.5, 120, 3, 1, 3);
+    }
+
+    /** The music has stopped: he swells, stands dead still and his eye goes over everyone. */
+    void stare() {
+        rest();
+        float from = yaw;
+        voice(Sound.ENTITY_ELDER_GUARDIAN_CURSE, 0.35f, 1.5f);
+        act(56, t -> {
+            wantSize = SIZE * 1.3;
+            wantPitch = 12;
+            if (t >= 16) wantYaw = yaw = wrap(from + (t - 16) * 9);
+            if (t % 8 == 0) {
+                world.spawnParticle(Particle.DUST, eye(), 25, 2.5, 1.5, 2.5, 0, new Particle.DustOptions(Color.RED, 1.8f));
+                world.playSound(eye(), Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 2.5f, 0.5f);
+            }
+            if (t >= 54) rest();
+        });
     }
 
     void voice(Sound s, float volume, float pitch) {
@@ -304,8 +370,18 @@ final class SbGuardian {
         Location l = new Location(world, x, y + hover, z, yaw, pitch);
         body.teleport(l);
         body.setBodyYaw(yaw);
+        if (blips > 0 && time % 4 < STEP) {
+            blips--;
+            voice(Sound.BLOCK_NOTE_BLOCK_COW_BELL, 0.18f, 0.55f + rnd.nextFloat() * 0.5f);
+        }
         if (bubbleLeft > 0) {
             Location m = mouth();
+            // (a tick after it was made small: it pops up)
+            if (bubbleLeft == 58) for (TextDisplay t : bubbles.values()) {
+                t.setInterpolationDelay(0);
+                t.setInterpolationDuration(4);
+                t.setTransformation(bubble(2.6f));
+            }
             boolean over = (bubbleLeft -= STEP) <= 0;
             for (TextDisplay t : bubbles.values()) {
                 t.teleport(m);
@@ -316,7 +392,8 @@ final class SbGuardian {
             c.turn += hurried ? 1.5f : 0.6f;
             c.size += (1 - c.size) * 0.5;
             turn(c);
-            c.d.teleport(c.at.clone().add(0, Math.sin(time / 16.0 + c.at.getX()) * 0.5, 0));
+            double cos = Math.cos(parade), sin = Math.sin(parade), dx = c.at.getX() - 0.5, dz = c.at.getZ() - 0.5;
+            c.d.teleport(new Location(world, 0.5 + dx * cos - dz * sin, c.at.getY() + Math.sin(time / 16.0 + c.at.getX()) * 0.5, 0.5 + dx * sin + dz * cos));
         }
         if (time % 6 == 0) world.spawnParticle(Particle.BUBBLE_POP, x, y + size, z, 2, size * 0.6, size * 0.5, size * 0.6, 0.02);
     }
@@ -342,11 +419,15 @@ final class SbGuardian {
         if ((quiet -= STEP) > 0) return;
         Location who = watched.get(rnd.nextInt(watched.size()));
         quiet = 36 + rnd.nextInt(30);
-        switch (rnd.nextInt(hurried ? 4 : 9)) {
+        switch (rnd.nextInt(hurried ? 4 : 13)) {
             case 0, 1 -> visit(who);
             case 5 -> hop();
             case 6 -> doze();
             case 7 -> dizzy();
+            case 8 -> sing();
+            case 9 -> peekaboo();
+            case 10 -> juggle();
+            case 11 -> bubbles();
             default -> {
                 goHome();
                 face(who, false);
@@ -361,6 +442,11 @@ final class SbGuardian {
         double d = Math.hypot(island.getX() - 0.5, island.getZ() - 0.5), k = 11 / Math.max(1, d);
         boolean no = rnd.nextBoolean();
         act(76, t -> {
+            if (t == 26 || t == 34) world.playSound(eye(), Sound.ENTITY_FOX_SNIFF, 2f, 0.5f);
+            if (t == 48) {
+                world.playSound(eye(), no ? Sound.ENTITY_VILLAGER_NO : Sound.ENTITY_VILLAGER_YES, 2f, 0.5f);
+                babble(3);
+            }
             if (t < 56) {
                 to(0.5 + (island.getX() - 0.5) * k, SpeedBuilders.Y + 4.5, 0.5 + (island.getZ() - 0.5) * k, 0.16);
                 face(island, false);
@@ -410,6 +496,7 @@ final class SbGuardian {
     void dizzy() {
         act(60, t -> {
             if (t < 40) {
+                if (t % 8 == 0) world.playSound(eye(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.5f, 0.6f + t / 50f);
                 yaw = wrap(yaw + 12 + t);
                 wantYaw = yaw;
                 wantPitch = 25;
@@ -418,6 +505,58 @@ final class SbGuardian {
                 wantPitch = (float) Math.cos(t / 2.0) * 25;
                 if (t % 6 == 0) world.spawnParticle(Particle.CRIT, mouth(), 10, 1, 0.2, 1, 0.1);
             }
+        });
+    }
+
+    /** Sings a phrase, swaying from side to side, note after note. */
+    void sing() {
+        say("sing", 3);
+        float to = yaw;
+        int[] tune = {64, 67, 69, 72, 69, 67, 64, 60};
+        act(68, t -> {
+            wantYaw = wrap(to + (float) Math.sin(t / 5.0) * 28);
+            wantPitch = -20 + (float) Math.cos(t / 5.0) * 12;
+            if (t % 8 != 0 || t / 8 >= tune.length) return;
+            world.playSound(eye(), Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 2f, SbMusic.pitch(Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, tune[t / 8] - 24));
+            world.spawnParticle(Particle.NOTE, mouth(), 3, 1.2, 0.4, 1.2, 1);
+            size = SIZE * 1.08;
+        });
+    }
+
+    /** Shrinks until he is hardly there, and pops up again. */
+    void peekaboo() {
+        act(64, t -> {
+            wantSize = t < 34 ? 0.4 : SIZE;
+            to(0.5, t < 34 ? HOME - 3 : HOME, 0.5, 0.3);
+            if (t == 0) world.playSound(eye(), Sound.ENTITY_PUFFER_FISH_BLOW_OUT, 2.5f, 0.6f);
+            if (t != 34) return;
+            size = SIZE * 1.35;
+            world.playSound(eye(), Sound.ENTITY_PUFFER_FISH_BLOW_UP, 3f, 0.7f);
+            splash();
+            say("peek", 2);
+        });
+    }
+
+    /** Sends his crystals once round himself. */
+    void juggle() {
+        act(80, t -> {
+            double part = Math.min(1, t / 70.0);
+            parade = t >= 78 ? 0 : Math.PI * 2 * part * part * (3 - 2 * part);
+            wantYaw = wrap(wantYaw + 10);
+            wantPitch = -25;
+            if (t % 10 == 0 && t < 70) world.playSound(eye(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 2f, 0.7f + t / 80f);
+        });
+    }
+
+    /** Blows bubbles over the islands. */
+    void bubbles() {
+        act(50, t -> {
+            wantPitch = -35;
+            wantYaw = wrap(wantYaw + 7);
+            if (t % 4 != 0) return;
+            Vector v = new Location(world, 0, 0, 0, yaw, -20).getDirection();
+            for (int i = 1; i < 12; i++) world.spawnParticle(Particle.BUBBLE_POP, x + v.getX() * i * 1.5, y + size + v.getY() * i, z + v.getZ() * i * 1.5, 3, 0.4, 0.4, 0.4, 0.03);
+            world.playSound(eye(), Sound.BLOCK_BUBBLE_COLUMN_BUBBLE_POP, 2f, 0.7f + rnd.nextFloat() * 0.8f);
         });
     }
 

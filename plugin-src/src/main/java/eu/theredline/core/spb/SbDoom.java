@@ -36,7 +36,9 @@ final class SbDoom {
         /** He freezes it, and it shatters. */
         ICE(42, 28),
         /** Burning rocks fall on it. */
-        METEOR(42, 16);
+        METEOR(42, 16),
+        /** He pulls the plug: the island goes round and round and down the drain. */
+        FLUSH(54, 22);
 
         final int ticks, hit;
 
@@ -72,6 +74,7 @@ final class SbDoom {
             case GULP -> gulp(plot, m, g, later);
             case ICE -> ice(plot, m, g, later);
             case METEOR -> meteor(plot, m, g, later);
+            case FLUSH -> flush(plot, m, g, later);
         }
     }
 
@@ -240,6 +243,47 @@ final class SbDoom {
             later.in(hit + 3, () -> crumble(plot, n * 2 + 1));
             // whatever ends the scene early, no rock stays in the sky
             plugin.getServer().getScheduler().runTaskLater(plugin, rock::remove, hit + 4L);
+        }
+    }
+
+    private void flush(int plot, Location m, SbGuardian g, Later later) {
+        g.act(50, t -> {
+            g.face(m, false);
+            // a nod down on the handle, then he watches it go
+            g.to(0.5, SpeedBuilders.Y + (t < 8 ? 9 : 4.5), 0.5, 0.5);
+            if (t == 8) {
+                g.voice(Sound.BLOCK_LEVER_CLICK, 1f, 0.6f);
+                g.voice(Sound.ITEM_BUCKET_EMPTY, 1f, 0.6f);
+            }
+            if (t > 8 && t % 6 == 0) world.playSound(m, Sound.BLOCK_BUBBLE_COLUMN_WHIRLPOOL_INSIDE, 3f, 0.6f + t / 60f);
+            if (t > 6 && t < 46) for (int i = 0; i < 24; i++) {
+                double a = t * 0.35 + i * Math.PI / 6, r = 8 - i * 0.3;
+                world.spawnParticle(Particle.SPLASH, m.getX() + Math.cos(a) * r, SpeedBuilders.Y + 1.2 - i * 0.12, m.getZ() + Math.sin(a) * r, 3, 0.2, 0.1, 0.2);
+            }
+            if (t == 46) {
+                g.say("flush", 2);
+                world.playSound(m, Sound.ENTITY_PLAYER_BURP, 2f, 0.6f);
+                g.rest();
+            }
+        });
+        // from the rim to the drain in the middle
+        for (int w = 0; w < WAVES; w++) {
+            int wave = w;
+            later.in(12 + w * 5, () -> {
+                double band = (R + 1) / (double) WAVES;
+                int k = WAVES - 1 - wave, n = 0;
+                if (wave == 0) clearMobs(plot);
+                for (Block b : blocks(plot, k * band, wave == 0 ? 99 : (k + 1) * band)) {
+                    BlockData d = b.getBlockData();
+                    b.setType(Material.AIR, false);
+                    if (n >= 34 || !d.getMaterial().isSolid() || b.getY() < SpeedBuilders.Y - 2 && rnd.nextInt(3) != 0) continue;
+                    n++;
+                    double dx = b.getX() + 0.5 - m.getX(), dz = b.getZ() + 0.5 - m.getZ(), len = Math.max(0.7, Math.hypot(dx, dz));
+                    // round the middle and towards it
+                    debris(b.getLocation().add(0.5, 0, 0.5), d).setVelocity(new Vector((-dz * 0.42 - dx * 0.2) / len, 0.12, (dx * 0.42 - dz * 0.2) / len));
+                }
+                world.playSound(m, Sound.ENTITY_GENERIC_SPLASH, 2f, 0.5f + wave * 0.12f);
+            });
         }
     }
 

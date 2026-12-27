@@ -89,6 +89,8 @@ public final class PlayerData {
     /** Speed Builders: the chosen island style and the ones bought for good. */
     public String sbStyle = "CLASSIC";
     public final Set<String> sbStylesOwned = new LinkedHashSet<>();
+    /** Speed Builders: the music switched off. */
+    public boolean sbMusicOff;
     /** Build Battle has its own: chosen and bought separately from Speed Builders. */
     public String bbStyle = "CLASSIC";
     public final Set<String> bbStylesOwned = new LinkedHashSet<>();

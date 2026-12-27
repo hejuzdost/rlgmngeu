@@ -157,6 +157,7 @@ public final class DataStore {
             d.sbGames = s.getInt("speedbuilders.games");
             d.sbStyle = s.getString("speedbuilders.style", "CLASSIC");
             d.sbStylesOwned.addAll(s.getStringList("speedbuilders.styles"));
+            d.sbMusicOff = s.getBoolean("speedbuilders.music-off");
             d.bbStyle = s.getString("buildbattle.style", "CLASSIC");
             d.bbStylesOwned.addAll(s.getStringList("buildbattle.styles"));
             d.sbWins = s.getInt("speedbuilders.wins");
@@ -400,6 +401,7 @@ public final class DataStore {
             s.set("speedbuilders.games", d.sbGames);
             s.set("speedbuilders.style", d.sbStyle);
             s.set("speedbuilders.styles", d.sbStylesOwned.stream().toList());
+            s.set("speedbuilders.music-off", d.sbMusicOff ? true : null);
             s.set("buildbattle.style", d.bbStyle);
             s.set("buildbattle.styles", d.bbStylesOwned.stream().toList());
             s.set("speedbuilders.wins", d.sbWins);

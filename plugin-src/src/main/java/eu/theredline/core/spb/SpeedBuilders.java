@@ -105,7 +105,10 @@ import java.util.UUID;
  * Guardian ({@link SbGuardian}) judges, in six to eight seconds: who is safe, the best first, a look between the last
  * two, and the island of the least accurate build (ties: the slowest) goes down in one of several ways ({@link SbDoom}).
  * Some rounds have a whim of the Guardian ({@link SbTwist}), the queue votes how often ({@link SbMode}), and everyone can
- * ask him for help three times ({@link SbPower}). With two or three players everybody has two lives.
+ * ask him for help three times ({@link SbPower}). While looking he may offer a deal ({@link SbDeal}), a red button beside
+ * the build begs to be pressed ({@link SbButton}), and whoever finishes first may play a trick on the rest ({@link SbTrick}).
+ * Every right block sounds a note of the music that is playing ({@link SbMusic}); many in a row bring one more helper.
+ * With two or three players everybody has two lives.
  * The last builder standing wins.
  */
 public final class SpeedBuilders implements Arena {
@@ -122,9 +125,12 @@ public final class SpeedBuilders implements Arena {
     /** The admin's editing island, away from the game. */
     private static final int EDIT_X = 0, EDIT_Z = 200;
     /** Tags: mobs of the builds (+ "spb_p" + island), mobs on the editor island, the score labels, what a helper shows; the helper item. */
-    private static final String MOB = "spb_mob", EDIT_MOB = "spb_edit", HOLO = "spb_holo", GHOST = "spb_ghost", POWER = "spb_power";
+    private static final String MOB = "spb_mob", EDIT_MOB = "spb_edit", HOLO = "spb_holo", GHOST = "spb_ghost", POWER = "spb_power", HEN = "spb_hen",
+            DEAL = "spb_deal", MUSIC = "spb_music", TRICK = "spb_trick_", MERCY = "spb_trick_mercy", WATCH = "spb_trick_watch";
     /** The last slot of the hotbar is the helper's. */
     private static final int POWER_SLOT = 8;
+    /** So many right blocks in a row bring a helper, once a round. */
+    private static final int COMBO = 20;
 
     private final RedlineCore plugin;
     private final int id;
@@ -172,10 +178,30 @@ public final class SpeedBuilders implements Arena {
     private final Map<UUID, Long> powerClick = new HashMap<>();
     /** Who has looked enough and wants to build. */
     private final Set<UUID> ready = new HashSet<>();
+    private final SbMusic music;
+    private SbMusic.Tune lastTune;
+    /** What the Guardian offers in this round, and who has agreed; who has already won a life that way in this game. */
+    private final Map<UUID, SbDeal> offers = new HashMap<>();
+    private final Set<UUID> agreed = new HashSet<>(), lifeWon = new HashSet<>();
+    /** Whose time was up before the others' (the deal for haste). */
+    private final Set<UUID> locked = new HashSet<>();
+    /** Right blocks in a row, the best run in this game, the cells that have counted this round, who got a helper for it. */
+    private final Map<UUID, Integer> combo = new HashMap<>(), bestCombo = new HashMap<>();
+    private final Map<UUID, Set<Integer>> counted = new HashMap<>();
+    private final Set<UUID> comboPaid = new HashSet<>();
+    private final List<SbButton> buttons = new ArrayList<>();
+    /** The one choosing a trick to play on the others (null = nobody). */
+    private UUID trickster;
+    /** The music has stopped and nobody may move: where everyone stood (whoever has been caught isn't in it any more). */
+    private boolean frozen;
+    private final Map<UUID, Location> stood = new HashMap<>();
+    /** How long the building was to take when it began (the button can add to it). */
+    private int span;
 
     public SpeedBuilders(RedlineCore plugin, int id) {
         this.plugin = plugin;
         this.id = id;
+        music = new SbMusic(p -> !plugin.data(p).sbMusicOff, this::band, () -> { if (guardian != null) guardian.beat(); });
         for (Lang.Language l : Lang.Language.values())
             queueBars.put(l, BossBar.bossBar(Component.empty(), 0f, BossBar.Color.BLUE, BossBar.Overlay.PROGRESS));
     }
@@ -193,6 +219,7 @@ public final class SpeedBuilders implements Arena {
         doom = new SbDoom(plugin, world);
         Bukkit.getScheduler().runTaskTimer(plugin, this::second, 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(plugin, () -> { if (guardian != null) guardian.tick(); }, 20L, SbGuardian.STEP);
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> { if (!open()) music.tick(online()); }, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::editorFrame, 40L, 10L);
     }
 
@@ -274,7 +301,7 @@ public final class SpeedBuilders implements Arena {
         Random r = new Random(9);
         for (Entity e : w.getEntities()) {
             Set<String> t = e.getScoreboardTags();
-            if ((t.contains(MOB) && !t.contains(EDIT_MOB)) || t.contains(HOLO) || t.contains(GHOST) || t.contains(SbDoom.DEBRIS)) e.remove();
+            if ((t.contains(MOB) && !t.contains(EDIT_MOB)) || t.contains(HOLO) || t.contains(GHOST) || t.contains(HEN) || t.contains(SbButton.TAG) || t.contains(SbDoom.DEBRIS)) e.remove();
         }
         // only the islands change in a game (their builds, styles, one crumbles every round): each one laid afresh
         for (int i = 0; i < PLOTS; i++) {
@@ -530,7 +557,7 @@ public final class SpeedBuilders implements Arena {
         int units = build.mobs().size();
         for (BlockData d : build.blocks().values()) if (!secondary(d)) units++;
         double s = Math.min(Math.max(min, start - step * (round - 1)) + Math.min(25, units / 6.0), 15 + units * 0.9);
-        return Math.max(min, (int) Math.round(s * mode.build) + (twist == SbTwist.GLIMPSE ? 6 : 0));
+        return Math.max(min, (int) Math.round(s * mode.build) + (twist == SbTwist.GLIMPSE ? 6 : twist == SbTwist.STATUES ? 8 : 0));
     }
 
     // ---------------------------------------------------------------- queue
@@ -650,6 +677,9 @@ public final class SpeedBuilders implements Arena {
         hadTwists.clear();
         lives.clear();
         powers.clear();
+        lifeWon.clear();
+        bestCombo.clear();
+        clearRound();
         round = 0;
         mode = voted();
         modeVotes.clear();
@@ -692,6 +722,11 @@ public final class SpeedBuilders implements Arena {
             Lang.msg(p, "spb.mode.now", Lang.t(p, mode.key()), Lang.t(p, mode.key() + ".lore").replace("\n", " "));
             if (hearts > 1) Lang.msg(p, "spb.life.start", hearts);
         }
+        // he falls out of the sky to a fanfare
+        guardian.arrive();
+        music.stop();
+        music.phrase(null, Sound.BLOCK_NOTE_BLOCK_TRUMPET, 4, 0.5f, 60, 60, 64, 67, 0, 64, 67);
+        music.phrase(null, Sound.BLOCK_NOTE_BLOCK_BASS, 4, 0.6f, 36, 0, 36, 43, 0, 43, 48);
         for (Player p : online()) {
             PlayerData d = plugin.data(p);
             d.sbGames++;
@@ -848,11 +883,14 @@ public final class SpeedBuilders implements Arena {
         perfectAt.clear();
         judged.clear();
         ready.clear();
+        clearRound();
         twist = whim();
         phase = Phase.SHOW;
         total = countdown = Math.max(4, (int) Math.round(SHOW_SECONDS[builds().difficulty(build)] * mode.look * (twist == SbTwist.GLIMPSE ? 0.5 : 1)));
         for (UUID u : alive) guardian.score(players.get(u), -1);
         grow(build);
+        if (round == 1) later(Phase.SHOW, 34, () -> music.play(SbMusic.Tune.LOOK));
+        else music.play(SbMusic.Tune.LOOK);
         SbTwist whim = twist;
         if (whim != null) {
             for (Player p : online()) Lang.msg(p, "spb.whim.now", Lang.t(p, twist.key()), Lang.t(p, twist.key() + ".how"));
@@ -879,13 +917,15 @@ public final class SpeedBuilders implements Arena {
             p.showTitle(Title.title(Text.mm(whim == SbTwist.GLIMPSE ? Lang.t(p, "spb.whim.title", Lang.t(p, whim.key())) : Lang.t(p, "spb.show.title", round)), Text.mm(Lang.t(p, "spb.show.sub", SbBuilds.label(p, build.name())) + " " + Lang.t(p, "spb.diff." + builds().difficulty(build))),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1400), Duration.ofMillis(200))));
             p.playSound(p.getLocation(), Sound.ENTITY_ELDER_GUARDIAN_AMBIENT, 0.7f, 1.2f);
+            if (in) lookItems(p);
         }
+        if (!offers.isEmpty() && whim == null) guardian.say("deal", 4);
     }
 
     private void startBuilding() {
         phase = Phase.BUILD;
         cancelSteps();
-        total = countdown = buildSeconds();
+        total = countdown = span = buildSeconds();
         roundStart = System.currentTimeMillis();
         // the blocks the build needs, as items (a door or a bed once, not per half); buckets once
         Map<Material, Integer> need = new LinkedHashMap<>();
@@ -907,6 +947,10 @@ public final class SpeedBuilders implements Arena {
         }
         if (twist == SbTwist.NIGHT) world.setTime(18000);
         guardian.watch(alive.stream().map(u -> middle(players.get(u))).toList());
+        music.play(tune());
+        startDeals();
+        placeButtons();
+        if (twist == SbTwist.HENS) for (UUID u : alive) hens(players.get(u), 4);
         for (UUID u : alive) {
             clearArea(players.get(u));
             world.spawnParticle(Particle.POOF, middle(players.get(u)).add(0, 1.5, 0), 40, 2, 2, 2, 0.03);
@@ -935,7 +979,9 @@ public final class SpeedBuilders implements Arena {
 
     private void building() {
         countdown--;
+        music.hurry(countdown <= 10);
         whimSecond();
+        hasteOver();
         boolean allPerfect = true;
         for (UUID u : alive) {
             int acc = score(players.get(u));
@@ -957,14 +1003,13 @@ public final class SpeedBuilders implements Arena {
                             Title.Times.times(Duration.ZERO, Duration.ofSeconds(2), Duration.ofMillis(300))));
                     eu.theredline.core.Sfx.play(p, eu.theredline.core.Sfx.ACHIEVEMENT, 0.8f, 1.4f);
                     for (Player o : online()) if (o != p) Lang.msg(o, "spb.perfect.other", eu.theredline.core.Disguise.shown(p));
-                    // done: fly round and watch the others until the judging
                     p.getInventory().clear();
-                    p.setGameMode(GameMode.SPECTATOR);
-                    Lang.msg(p, "spb.perfect.spectate");
+                    finished(p);
                 }
+                promiseKept(u);
             }
-            if (acc < 100) allPerfect = false;
-            if (p != null) p.sendActionBar(Text.mm(Lang.t(p, "spb.bar.build", acc, countdown)));
+            if (acc < 100 && !locked.contains(u)) allPerfect = false;
+            if (p != null && !u.equals(trickster)) p.sendActionBar(Text.mm(Lang.t(p, "spb.bar.build", acc, countdown) + (combo.getOrDefault(u, 0) < 3 ? "" : Lang.t(p, "spb.combo.bar", combo.get(u)))));
         }
         if (countdown <= 5 && countdown > 0) for (Player p : online()) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.5f);
         if (countdown <= 0 || allPerfect) startJudging();
@@ -983,26 +1028,34 @@ public final class SpeedBuilders implements Arena {
     /** What a whim does while everyone builds, once a second. */
     private void whimSecond() {
         int past = total - countdown;
-        if (twist == SbTwist.SHUFFLE && past % 8 == 0 && countdown > 2) for (UUID u : builders()) {
-            Player p = Bukkit.getPlayer(u);
-            List<ItemStack> bar = new ArrayList<>();
-            List<Integer> slots = new ArrayList<>();
-            for (int i = 0; i < 9; i++) if (!POWER.equals(Items.tag(p.getInventory().getItem(i)))) {
-                slots.add(i);
-                bar.add(p.getInventory().getItem(i));
-            }
-            Collections.shuffle(bar, rnd);
-            for (int i = 0; i < slots.size(); i++) p.getInventory().setItem(slots.get(i), bar.get(i));
-            p.playSound(p.getLocation(), Sound.ITEM_BUNDLE_DROP_CONTENTS, 1f, 1.2f);
+        if (twist == SbTwist.SHUFFLE && past % 8 == 0 && countdown > 2) for (UUID u : builders()) mix(Bukkit.getPlayer(u));
+        if (twist == SbTwist.SNEEZE && (past == span * 2 / 5 || past == span * 3 / 4)) guardian.sneeze(this::sneeze);
+        if (twist == SbTwist.SWAP && past == span * 9 / 20) swap();
+        if (twist == SbTwist.STATUES && past % 11 == 6 && countdown > 6) statues();
+        if (twist == SbTwist.HENS && past == span / 2) for (UUID u : builders()) hens(players.get(u), 3);
+        if (twist == SbTwist.ECHO && (past == span * 2 / 5 || past == span * 7 / 10)) {
+            guardian.say("echo", 2);
+            for (UUID u : builders()) showMissing(Bukkit.getPlayer(u), 40);
         }
-        if (twist == SbTwist.SNEEZE && (past == total * 2 / 5 || past == total * 3 / 4)) guardian.sneeze(this::sneeze);
-        if (twist == SbTwist.SWAP && past == total * 9 / 20) swap();
+    }
+
+    /** The blocks in the hotbar change places; the helper stays where it is. */
+    private void mix(Player p) {
+        List<ItemStack> bar = new ArrayList<>();
+        List<Integer> slots = new ArrayList<>();
+        for (int i = 0; i < 9; i++) if (!POWER.equals(Items.tag(p.getInventory().getItem(i)))) {
+            slots.add(i);
+            bar.add(p.getInventory().getItem(i));
+        }
+        Collections.shuffle(bar, rnd);
+        for (int i = 0; i < slots.size(); i++) p.getInventory().setItem(slots.get(i), bar.get(i));
+        p.playSound(p.getLocation(), Sound.ITEM_BUNDLE_DROP_CONTENTS, 1f, 1.2f);
     }
 
     /** Those still building, online, by their islands. */
     private List<UUID> builders() {
         List<UUID> l = new ArrayList<>();
-        for (UUID u : alive) if (!perfectAt.containsKey(u) && Bukkit.getPlayer(u) != null) l.add(u);
+        for (UUID u : alive) if (!perfectAt.containsKey(u) && !locked.contains(u) && Bukkit.getPlayer(u) != null) l.add(u);
         l.sort((a, b) -> Integer.compare(players.get(a), players.get(b)));
         return l;
     }
@@ -1011,26 +1064,33 @@ public final class SpeedBuilders implements Arena {
     private void sneeze() {
         if (phase != Phase.BUILD) return;
         for (UUID u : builders()) {
+            int n = blowOff(u, 3);
             Player p = Bukkit.getPlayer(u);
-            int[] c = corner(players.get(u));
-            List<Block> loose = new ArrayList<>();
-            for (int x = 0; x < SbBuilds.SIZE; x++) for (int y = 0; y < SbBuilds.SIZE; y++) for (int z = 0; z < SbBuilds.SIZE; z++) {
-                Block b = world.getBlockAt(c[0] + x, Y + y, c[1] + z);
-                // only what nothing stands on: a torch without its block would be lost
-                if (b.getType().isAir() || b.isLiquid() || secondary(b.getBlockData()) || parts(b).size() > 1 || !b.getRelative(BlockFace.UP).getType().isAir()) continue;
-                loose.add(b);
-            }
-            Collections.shuffle(loose, rnd);
-            int[] mid = center(players.get(u));
-            double len = Math.hypot(mid[0], mid[1]);
-            for (Block b : loose.subList(0, Math.min(3, loose.size()))) {
-                BlockData d = b.getBlockData();
-                for (ItemStack it : items(d)) p.getInventory().addItem(it);
-                b.setType(Material.AIR, false);
-                doom.blowOff(b.getLocation().add(0.5, 0, 0.5), d, mid[0] / len, mid[1] / len);
-            }
-            if (!loose.isEmpty()) p.sendActionBar(Text.mm(Lang.t(p, "spb.whim.sneeze.now", Math.min(3, loose.size()))));
+            if (n > 0) p.sendActionBar(Text.mm(Lang.t(p, "spb.whim.sneeze.now", n)));
         }
+    }
+
+    /** Up to so many blocks fly off this builder's work, back into their inventory; how many it were. */
+    private int blowOff(UUID u, int most) {
+        Player p = Bukkit.getPlayer(u);
+        int[] c = corner(players.get(u));
+        List<Block> loose = new ArrayList<>();
+        for (int x = 0; x < SbBuilds.SIZE; x++) for (int y = 0; y < SbBuilds.SIZE; y++) for (int z = 0; z < SbBuilds.SIZE; z++) {
+            Block b = world.getBlockAt(c[0] + x, Y + y, c[1] + z);
+            // only what nothing stands on: a torch without its block would be lost
+            if (b.getType().isAir() || b.isLiquid() || secondary(b.getBlockData()) || parts(b).size() > 1 || !b.getRelative(BlockFace.UP).getType().isAir()) continue;
+            loose.add(b);
+        }
+        Collections.shuffle(loose, rnd);
+        int[] mid = center(players.get(u));
+        double len = Math.hypot(mid[0], mid[1]);
+        for (Block b : loose.subList(0, Math.min(most, loose.size()))) {
+            BlockData d = b.getBlockData();
+            for (ItemStack it : items(d)) p.getInventory().addItem(it);
+            b.setType(Material.AIR, false);
+            doom.blowOff(b.getLocation().add(0.5, 0, 0.5), d, mid[0] / len, mid[1] / len);
+        }
+        return Math.min(most, loose.size());
     }
 
     /** Everyone still building goes on with the next one's island, and with what is left of its blocks. */
@@ -1078,12 +1138,423 @@ public final class SpeedBuilders implements Arena {
 
     private void endWhim() {
         world.setTime(6000);
+        frozen = false;
+        stood.clear();
+        trickster = null;
+        for (SbButton b : buttons) b.remove();
+        buttons.clear();
+        for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(HEN)) e.remove();
         for (Player p : online()) endWhim(p);
     }
 
     private static void endWhim(Player p) {
         p.removePotionEffect(org.bukkit.potion.PotionEffectType.JUMP_BOOST);
         p.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOW_FALLING);
+        p.removePotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS);
+    }
+
+    // ---------------------------------------------------------------- music, deals, tricks, the red button
+
+    /** Nothing of the last round's games is left. */
+    private void clearRound() {
+        offers.clear();
+        agreed.clear();
+        locked.clear();
+        combo.clear();
+        counted.clear();
+        comboPaid.clear();
+        stood.clear();
+        trickster = null;
+        frozen = false;
+    }
+
+    /** How much of the band a player hears: a builder as much as stands of their build, everyone else all of it. */
+    private int band(Player p) {
+        return phase == Phase.BUILD && stillBuilding(p.getUniqueId()) ? accuracy.getOrDefault(p.getUniqueId(), 0) : 100;
+    }
+
+    private SbMusic.Tune tune() {
+        if (twist == SbTwist.STATUES) return lastTune = SbMusic.Tune.DISCO;
+        List<SbMusic.Tune> l = new ArrayList<>(List.of(SbMusic.Tune.WORKSHOP, SbMusic.Tune.DEEP, SbMusic.Tune.SHANTY, SbMusic.Tune.CIRCUS));
+        l.remove(lastTune);
+        return lastTune = twist == SbTwist.NIGHT ? SbMusic.Tune.DEEP : l.get(rnd.nextInt(l.size()));
+    }
+
+    private boolean stillBuilding(UUID u) {
+        return alive.contains(u) && !perfectAt.containsKey(u) && !locked.contains(u);
+    }
+
+    /** While looking: the Guardian's offer in hand (not in every round) and the switch of the music. */
+    private void lookItems(Player p) {
+        UUID u = p.getUniqueId();
+        p.getInventory().setItem(8, musicItem(p));
+        if (!mode.powers || round == 1 && mode != SbMode.CHAOS || rnd.nextInt(4) == 0) return;
+        List<SbDeal> can = new ArrayList<>(List.of(SbDeal.values()));
+        if (lives.getOrDefault(u, 1) > 1 || lifeWon.contains(u)) can.remove(SbDeal.PROMISE);
+        offers.put(u, can.get(rnd.nextInt(can.size())));
+        p.getInventory().setItem(4, dealItem(p));
+        p.getInventory().setHeldItemSlot(4);
+    }
+
+    private ItemStack musicItem(Player p) {
+        boolean off = plugin.data(p).sbMusicOff;
+        return Items.tag(Items.make(off ? Material.NOTE_BLOCK : Material.JUKEBOX, Lang.t(p, off ? "spb.music.off" : "spb.music.on"), Lang.lines(p, "spb.music.lore")), MUSIC);
+    }
+
+    private ItemStack dealItem(Player p) {
+        SbDeal d = offers.get(p.getUniqueId());
+        boolean yes = agreed.contains(p.getUniqueId());
+        ItemStack it = Items.make(d.icon, Lang.t(p, yes ? "spb.deal.item.yes" : "spb.deal.item", Lang.t(p, d.key())), Lang.lines(p, d.key() + ".lore"));
+        return Items.tag(yes ? Items.glow(it) : it, DEAL);
+    }
+
+    /** Clicks with the things in the hotbar that aren't blocks or helpers. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onThing(PlayerInteractEvent e) {
+        Player p = e.getPlayer();
+        String tag = e.getAction() == Action.PHYSICAL || !inArena(p) ? null : Items.tag(e.getItem());
+        if (tag == null || !tag.equals(DEAL) && !tag.equals(MUSIC) && !tag.startsWith(TRICK)) return;
+        e.setCancelled(true);
+        UUID u = p.getUniqueId();
+        long now = System.currentTimeMillis();
+        if (now - powerClick.getOrDefault(u, 0L) < 350) return;
+        powerClick.put(u, now);
+        if (tag.equals(MUSIC)) {
+            PlayerData d = plugin.data(p);
+            d.sbMusicOff = !d.sbMusicOff;
+            plugin.dataStore().markDirty();
+            p.getInventory().setItem(p.getInventory().getHeldItemSlot(), musicItem(p));
+            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, d.sbMusicOff ? 0.8f : 1.4f);
+        } else if (tag.equals(DEAL)) {
+            if (phase != Phase.SHOW || !offers.containsKey(u)) return;
+            boolean yes = agreed.add(u);
+            if (!yes) agreed.remove(u);
+            p.getInventory().setItem(p.getInventory().getHeldItemSlot(), dealItem(p));
+            p.sendActionBar(Text.mm(Lang.t(p, yes ? "spb.deal.yes" : "spb.deal.no", Lang.t(p, offers.get(u).key()))));
+            p.playSound(p.getLocation(), yes ? Sound.ENTITY_VILLAGER_YES : Sound.ENTITY_VILLAGER_NO, 0.8f, 0.8f);
+            if (yes) music.phrase(p, Sound.BLOCK_NOTE_BLOCK_TRUMPET, 3, 0.45f, 59, 64, 71);
+        } else playTrick(p, tag);
+    }
+
+    /** What was agreed on starts to count. */
+    private void startDeals() {
+        for (UUID u : agreed) {
+            Player p = Bukkit.getPlayer(u);
+            if (p == null || !alive.contains(u)) continue;
+            switch (offers.get(u)) {
+                case PROMISE -> Lang.msg(p, "spb.deal.promise.now");
+                case HASTE -> {
+                    for (int i = 0; i < 2; i++) powers.get(u).add(SbPower.values()[rnd.nextInt(SbPower.values().length)]);
+                    Lang.msg(p, "spb.deal.haste.now", SbDeal.SOONER);
+                }
+                case COIN -> {
+                    boolean heads = rnd.nextBoolean();
+                    Lang.msg(p, heads ? "spb.deal.coin.heads" : "spb.deal.coin.tails");
+                    p.playSound(p.getLocation(), heads ? Sound.ENTITY_PLAYER_LEVELUP : Sound.ENTITY_WITCH_CELEBRATE, 0.7f, 1f);
+                    for (int part : new int[]{3, 6}) later(Phase.BUILD, span * 2 * part, () -> {
+                        if (!builders().contains(u)) return;
+                        if (heads) showMissing(Bukkit.getPlayer(u), 60);
+                        else mix(Bukkit.getPlayer(u));
+                    });
+                }
+            }
+        }
+    }
+
+    private boolean took(UUID u, SbDeal d) {
+        return agreed.contains(u) && offers.get(u) == d;
+    }
+
+    /** The time of those in haste is up before the others'. */
+    private void hasteOver() {
+        if (countdown > SbDeal.SOONER) return;
+        for (UUID u : alive) {
+            if (!took(u, SbDeal.HASTE) || perfectAt.containsKey(u) || !locked.add(u)) continue;
+            Player p = Bukkit.getPlayer(u);
+            if (p == null) continue;
+            p.getInventory().clear();
+            p.setGameMode(GameMode.SPECTATOR);
+            p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.judge.timeup.title")), Text.mm(Lang.t(p, "spb.deal.haste.over")), Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(200))));
+            p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 1f, 0.8f);
+        }
+    }
+
+    private void promiseKept(UUID u) {
+        if (!took(u, SbDeal.PROMISE) || !lifeWon.add(u)) return;
+        lives.merge(u, 1, Integer::sum);
+        rounds++;
+        Location m = middle(players.get(u));
+        world.spawnParticle(Particle.TOTEM_OF_UNDYING, m, 80, 2, 2, 2, 0.4);
+        Player p = Bukkit.getPlayer(u);
+        if (p != null) {
+            Lang.msg(p, "spb.deal.promise.kept");
+            p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.6f, 1.2f);
+        }
+        for (Player o : online()) if (o != p) Lang.msg(o, "spb.deal.promise.other", name(u));
+    }
+
+    private void promiseBroken(UUID u) {
+        if (!took(u, SbDeal.PROMISE) || perfectAt.containsKey(u)) return;
+        accuracy.merge(u, -SbDeal.PENALTY, (a, b) -> Math.max(0, a + b));
+        Player p = Bukkit.getPlayer(u);
+        if (p != null) Lang.msg(p, "spb.deal.promise.broken", SbDeal.PENALTY);
+    }
+
+    /** One more helper, whichever; into a free slot when there was none left. */
+    private SbPower givePower(Player p) {
+        List<SbPower> l = powers.computeIfAbsent(p.getUniqueId(), k -> new ArrayList<>());
+        SbPower w = SbPower.values()[rnd.nextInt(SbPower.values().length)];
+        l.add(w);
+        if (l.size() == 1) {
+            int slot = p.getInventory().getItem(POWER_SLOT) == null ? POWER_SLOT : -1;
+            for (int i = 0; i < 36 && slot < 0; i++) if (p.getInventory().getItem(i) == null) slot = i;
+            if (slot >= 0) powerItem(p, slot);
+        }
+        return w;
+    }
+
+    /** A block put down: the right one sounds the next note of the chord, a wrong one a low growl. */
+    private void placed(Player p, Block b) {
+        UUID u = p.getUniqueId();
+        int[] c = corner(players.get(u));
+        int cell = SbBuilds.Build.index(b.getX() - c[0], b.getY() - Y, b.getZ() - c[1]);
+        BlockData want = build.blocks().get(cell), have = b.getBlockData();
+        if (want == null || !same(want, have)) {
+            // the first half of a double slab, a pot that waits for its flower
+            if (want instanceof Slab s && s.getType() == Slab.Type.DOUBLE && want.getMaterial() == have.getMaterial() || want != null && want.getMaterial().name().startsWith("POTTED_") && have.getMaterial() == Material.FLOWER_POT) return;
+            combo.put(u, 0);
+            music.phrase(p, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1, 0.4f, 32);
+            return;
+        }
+        int[] tones = music.tones();
+        boolean fresh = counted.computeIfAbsent(u, k -> new HashSet<>()).add(cell);
+        int n = fresh ? combo.merge(u, 1, Integer::sum) : Math.max(1, combo.getOrDefault(u, 1));
+        music.phrase(p, Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, 1, 0.55f, tones[(n - 1) % tones.length]);
+        if (!fresh) return;
+        bestCombo.merge(u, n, Math::max);
+        if (n % 10 == 0) {
+            p.spawnParticle(Particle.NOTE, b.getLocation().add(0.5, 1.2, 0.5), 8, 0.6, 0.4, 0.6, 1);
+            music.phrase(p, Sound.BLOCK_NOTE_BLOCK_BELL, 2, 0.4f, tones[0] + 24, tones[1] + 24, tones[2] + 24, tones[3] + 24);
+        }
+        if (n >= COMBO && mode.powers && comboPaid.add(u)) {
+            Lang.msg(p, "spb.combo.power", n, Lang.t(p, givePower(p).key()));
+            guardian.say("combo", 2, name(u));
+        }
+    }
+
+    private void bestCombos() {
+        UUID best = bestCombo.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(null);
+        if (best == null || bestCombo.get(best) < 5) return;
+        String who = Bukkit.getPlayer(best) == null ? names.getOrDefault(best, "?") : name(best);
+        for (Player p : online()) Lang.msg(p, "spb.combo.best", who, bestCombo.get(best));
+    }
+
+    /** Beside some builds stands a red button, at arm's length of where the builder starts. */
+    private void placeButtons() {
+        if (!mode.powers || mode != SbMode.CHAOS && rnd.nextInt(100) >= 55) return;
+        for (UUID u : alive) {
+            Player p = Bukkit.getPlayer(u);
+            int plot = players.get(u);
+            Location at = p == null ? null : buttonSpot(plot);
+            if (at != null) buttons.add(new SbButton(world, at, plot, Lang.t(p, "spb.button.sign")));
+        }
+    }
+
+    /** A free place on the island's edge, a little to one side of the builder. */
+    private Location buttonSpot(int plot) {
+        int[] c = center(plot);
+        double out = Math.atan2(c[1], c[0]);
+        for (int turn : new int[]{30, -30, 40, -40, 50, -50, 62, -62, 75, -75, 90, -90, 110, -110}) for (double r : new double[]{6, 5.4}) {
+            double a = out + Math.toRadians(turn);
+            int dx = (int) Math.round(Math.cos(a) * r), dz = (int) Math.round(Math.sin(a) * r);
+            if (Math.max(Math.abs(dx), Math.abs(dz)) <= H + 1) continue;
+            Block b = world.getBlockAt(c[0] + dx, Y, c[1] + dz);
+            if (b.getType().isAir() && b.getRelative(BlockFace.UP).getType().isAir() && b.getRelative(BlockFace.DOWN).getType().isSolid()) return b.getLocation().add(0.5, 0, 0.5);
+        }
+        return null;
+    }
+
+    /** Something on an island that isn't a block was clicked or hit: a hen or the button. */
+    private void touch(Player p, Entity e) {
+        UUID u = p.getUniqueId();
+        if (phase != Phase.BUILD || !stillBuilding(u) || p.getGameMode() == GameMode.SPECTATOR) return;
+        if (e.getScoreboardTags().contains(HEN)) {
+            // off she goes
+            int[] c = center(players.get(u));
+            Vector away = new Vector(e.getLocation().getX() - c[0] - 0.5, 0, e.getLocation().getZ() - c[1] - 0.5);
+            if (away.lengthSquared() < 0.1) away = p.getLocation().getDirection().setY(0);
+            e.removeScoreboardTag(HEN);
+            e.setVelocity(away.lengthSquared() < 0.01 ? new Vector(0.9, 0.7, 0) : away.normalize().multiply(0.9).setY(0.7));
+            world.playSound(e.getLocation(), Sound.ENTITY_CHICKEN_HURT, 1f, 1.3f);
+            world.spawnParticle(Particle.POOF, e.getLocation(), 8, 0.2, 0.2, 0.2, 0.03);
+            Bukkit.getScheduler().runTaskLater(plugin, e::remove, 14L);
+            return;
+        }
+        for (SbButton b : buttons) if (b.is(e) && b.plot == players.get(u) && !frozen && b.press()) pressed(p);
+    }
+
+    /** Nobody knows what the red button does: something good, something bad or nothing at all. */
+    private void pressed(Player p) {
+        UUID u = p.getUniqueId();
+        SbTrick bad = null;
+        String good = null;
+        switch (rnd.nextInt(10)) {
+            case 0 -> {
+                givePower(p);
+                good = "power";
+            }
+            case 1 -> {
+                showMissing(p, 80);
+                good = "show";
+            }
+            case 2 -> {
+                moreTime(5);
+                for (Player o : online()) if (o != p) Lang.msg(o, "spb.button.time.other", name(u));
+                good = "time";
+            }
+            case 3 -> good = putBlocks(p, 3) > 0 ? "blocks" : "nothing";
+            case 4 -> good = "nothing";
+            default -> bad = SbTrick.values()[rnd.nextInt(SbTrick.values().length)];
+        }
+        Location l = p.getLocation();
+        if (bad != null) {
+            trick(p, bad);
+            p.playSound(l, Sound.ENTITY_WITCH_CELEBRATE, 0.8f, 0.8f);
+            guardian.say("button", 3);
+        } else {
+            Lang.msg(p, "spb.button." + good);
+            boolean nothing = good.equals("nothing");
+            p.playSound(l, nothing ? Sound.ENTITY_VILLAGER_NO : Sound.ENTITY_PLAYER_LEVELUP, 0.7f, nothing ? 1f : 1.5f);
+            if (!nothing) world.spawnParticle(Particle.HAPPY_VILLAGER, l.add(0, 1, 0), 20, 0.6, 0.6, 0.6);
+        }
+    }
+
+    /** Some more seconds for everyone. */
+    private void moreTime(int seconds) {
+        countdown += seconds;
+        total += seconds;
+    }
+
+    private void trick(Player p, SbTrick t) {
+        Location l = p.getLocation();
+        switch (t) {
+            case INK -> {
+                p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.BLINDNESS, 60, 0, false, false));
+                world.spawnParticle(Particle.SQUID_INK, p.getEyeLocation(), 30, 0.4, 0.4, 0.4, 0.05);
+                p.playSound(l, Sound.ENTITY_SQUID_SQUIRT, 1f, 0.8f);
+            }
+            case HENS -> hens(players.get(p.getUniqueId()), 5);
+            case SPIN -> {
+                l.setYaw(l.getYaw() + 180);
+                p.teleport(l);
+                p.playSound(l, Sound.ENTITY_BREEZE_WIND_BURST, 0.8f, 1.2f);
+            }
+            case MIX -> mix(p);
+            case HOP -> {
+                p.setVelocity(new Vector(0, 1.2, 0));
+                p.playSound(l, Sound.ENTITY_SLIME_JUMP, 1f, 0.7f);
+            }
+        }
+        Lang.msg(p, t.key() + ".got");
+    }
+
+    /** Hens float down onto a build; a hit sends them flying. */
+    private void hens(int plot, int n) {
+        int[] c = center(plot);
+        for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(HEN) && Math.hypot(e.getLocation().getX() - c[0], e.getLocation().getZ() - c[1]) < ISLAND + 2) n = Math.min(n, 8) - 1;
+        for (int i = 0; i < n; i++) {
+            Location l = new Location(world, c[0] + 0.5 + (rnd.nextDouble() - 0.5) * 6, Y + 6 + rnd.nextDouble() * 3, c[1] + 0.5 + (rnd.nextDouble() - 0.5) * 6, rnd.nextInt(360), 0);
+            world.spawn(l, org.bukkit.entity.Chicken.class, h -> {
+                h.addScoreboardTag(HEN);
+                h.setPersistent(false);
+                h.setCollidable(false);
+                h.setAdult();
+            });
+        }
+        world.playSound(middle(plot), Sound.ENTITY_CHICKEN_AMBIENT, 1.5f, 0.8f);
+        world.playSound(middle(plot), Sound.ENTITY_CHICKEN_AMBIENT, 1.5f, 1.4f);
+    }
+
+    /** A perfect build: the first one may play a trick on the others before flying round and watching. */
+    private void finished(Player p) {
+        UUID u = p.getUniqueId();
+        if (!mode.powers || perfectAt.size() != 1 || countdown <= 7 || builders().isEmpty()) {
+            p.setGameMode(GameMode.SPECTATOR);
+            Lang.msg(p, "spb.perfect.spectate");
+            return;
+        }
+        trickster = u;
+        p.setGameMode(GameMode.ADVENTURE);
+        SbTrick[] all = {SbTrick.INK, SbTrick.HENS, SbTrick.SPIN, SbTrick.MIX};
+        for (int i = 0; i < all.length; i++) p.getInventory().setItem(1 + i, Items.tag(Items.make(all[i].icon, Lang.t(p, "spb.trick.item", Lang.t(p, all[i].key())), Lang.lines(p, all[i].key() + ".lore")), TRICK + all[i].name()));
+        p.getInventory().setItem(6, Items.tag(Items.make(Material.GOLDEN_APPLE, Lang.t(p, "spb.trick.mercy"), Lang.lines(p, "spb.trick.mercy.lore")), MERCY));
+        p.getInventory().setItem(8, Items.tag(Items.make(Material.ENDER_EYE, Lang.t(p, "spb.trick.watch"), List.of()), WATCH));
+        p.getInventory().setHeldItemSlot(0);
+        Lang.msg(p, "spb.trick.pick");
+        later(Phase.BUILD, 200, () -> { if (u.equals(trickster)) watchOn(p); });
+    }
+
+    private void watchOn(Player p) {
+        trickster = null;
+        if (!p.isOnline() || !inArena(p)) return;
+        p.getInventory().clear();
+        p.setGameMode(GameMode.SPECTATOR);
+        Lang.msg(p, "spb.perfect.spectate");
+    }
+
+    private void playTrick(Player p, String tag) {
+        if (phase != Phase.BUILD || !p.getUniqueId().equals(trickster)) return;
+        String who = name(p.getUniqueId());
+        if (tag.equals(MERCY)) {
+            moreTime(5);
+            for (Player o : online()) Lang.msg(o, "spb.trick.mercy.done", who);
+            music.phrase(null, Sound.BLOCK_NOTE_BLOCK_CHIME, 3, 0.5f, 84, 88, 91, 96);
+        } else if (!tag.equals(WATCH)) {
+            SbTrick t = SbTrick.valueOf(tag.substring(TRICK.length()));
+            for (Player o : online()) Lang.msg(o, "spb.trick.done", who, Lang.t(o, t.key()));
+            for (UUID u : builders()) trick(Bukkit.getPlayer(u), t);
+            guardian.say("trick", 3, who);
+        }
+        watchOn(p);
+    }
+
+    /** The music stops: a moment to come to rest, then two seconds in which nobody may move or build. */
+    private void statues() {
+        music.hold(true);
+        guardian.stare();
+        for (UUID u : builders()) {
+            Player p = Bukkit.getPlayer(u);
+            p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.statue.title")), Text.mm(Lang.t(p, "spb.statue.sub")), Title.Times.times(Duration.ZERO, Duration.ofMillis(2300), Duration.ofMillis(200))));
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1f, 0.6f);
+        }
+        later(Phase.BUILD, 16, () -> {
+            frozen = true;
+            for (UUID u : builders()) stood.put(u, Bukkit.getPlayer(u).getLocation());
+        });
+        later(Phase.BUILD, 56, () -> {
+            frozen = false;
+            stood.clear();
+            music.hold(false);
+            for (UUID u : builders()) {
+                Player p = Bukkit.getPlayer(u);
+                p.sendActionBar(Text.mm(Lang.t(p, "spb.statue.go")));
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.8f);
+            }
+        });
+    }
+
+    /** True while nobody may move; whoever does loses two blocks, once each time. */
+    private boolean moved(Player p) {
+        UUID u = p.getUniqueId();
+        if (!frozen || phase != Phase.BUILD || !stillBuilding(u)) return false;
+        if (stood.remove(u) == null) return true;
+        int n = blowOff(u, 2);
+        guardian.face(middle(players.get(u)), true);
+        guardian.say("caught", 3, name(u));
+        world.spawnParticle(Particle.ELECTRIC_SPARK, p.getLocation().add(0, 1, 0), 30, 0.4, 0.7, 0.4, 0.1);
+        p.playSound(p.getLocation(), Sound.ENTITY_GUARDIAN_HURT, 1f, 0.7f);
+        p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.statue.caught")), Text.mm(Lang.t(p, "spb.statue.caught.sub", n)), Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(200))));
+        return true;
     }
 
     // ---------------------------------------------------------------- the helpers
@@ -1109,7 +1580,7 @@ public final class SpeedBuilders implements Arena {
         List<SbPower> l = powers.get(u);
         // (a click on a block comes twice: for the block and for the item)
         long now = System.currentTimeMillis();
-        if (l == null || l.isEmpty() || phase != Phase.BUILD || !alive.contains(u) || perfectAt.containsKey(u) || now - powerClick.getOrDefault(u, 0L) < 350) return;
+        if (l == null || l.isEmpty() || phase != Phase.BUILD || !alive.contains(u) || perfectAt.containsKey(u) || frozen || now - powerClick.getOrDefault(u, 0L) < 350) return;
         powerClick.put(u, now);
         int slot = p.getInventory().getHeldItemSlot();
         if (e.getAction() == Action.LEFT_CLICK_AIR || e.getAction() == Action.LEFT_CLICK_BLOCK) {
@@ -1141,7 +1612,7 @@ public final class SpeedBuilders implements Arena {
                     p.sendActionBar(Text.mm(Lang.t(p, "spb.power.nothing")));
                     return false;
                 }
-                for (int i : missing) ghost(p, world.getBlockAt(c[0] + i % s, Y + i / (s * s), c[1] + (i / s) % s), build.blocks().get(i), 0.86f, null, 60);
+                showMissing(p, 60);
                 p.sendActionBar(Text.mm(Lang.t(p, "spb.power.peek.done")));
                 p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.8f, 1.6f);
             }
@@ -1151,32 +1622,7 @@ public final class SpeedBuilders implements Arena {
                 p.playSound(p.getLocation(), wrong.isEmpty() ? Sound.ENTITY_PLAYER_LEVELUP : Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 1.2f);
             }
             case HELP -> {
-                int done = 0;
-                for (int i : missing) {
-                    if (done >= 5) break;
-                    BlockData d = build.blocks().get(i);
-                    List<ItemStack> cost = items(d);
-                    Block b = world.getBlockAt(c[0] + i % s, Y + i / (s * s), c[1] + (i / s) % s);
-                    if (secondary(d) || cost.isEmpty() || mobIn(b) != null) continue;
-                    boolean has = true;
-                    for (ItemStack it : cost) has &= p.getInventory().containsAtLeast(new ItemStack(it.getType()), it.getAmount());
-                    if (!has) continue;
-                    // both halves of a door or a bed, if the other one's place is free
-                    b.setBlockData(d, false);
-                    List<Block> both = parts(b);
-                    if (both.size() > 1) {
-                        Block o = both.get(1);
-                        BlockData od = build.blocks().get(SbBuilds.Build.index(o.getX() - c[0], o.getY() - Y, o.getZ() - c[1]));
-                        if (od == null || !o.getType().isAir()) {
-                            b.setType(Material.AIR, false);
-                            continue;
-                        }
-                        o.setBlockData(od, false);
-                    }
-                    for (ItemStack it : cost) if (!it.getType().name().endsWith("BUCKET")) p.getInventory().removeItem(it);
-                    world.spawnParticle(Particle.HAPPY_VILLAGER, b.getLocation().add(0.5, 0.5, 0.5), 6, 0.4, 0.4, 0.4);
-                    done++;
-                }
+                int done = putBlocks(p, 5);
                 if (done == 0) {
                     p.sendActionBar(Text.mm(Lang.t(p, "spb.power.nothing")));
                     return false;
@@ -1191,6 +1637,52 @@ public final class SpeedBuilders implements Arena {
             }
         }
         return true;
+    }
+
+    /** The Guardian puts down up to so many missing blocks, the lowest first, out of the builder's own; how many he did. */
+    private int putBlocks(Player p, int most) {
+        int[] c = corner(players.get(p.getUniqueId()));
+        int s = SbBuilds.SIZE;
+        List<Integer> missing = new ArrayList<>();
+        for (int i : new java.util.TreeSet<>(build.blocks().keySet())) if (world.getBlockAt(c[0] + i % s, Y + i / (s * s), c[1] + (i / s) % s).getType().isAir()) missing.add(i);
+        int done = 0;
+        for (int i : missing) {
+            if (done >= most) break;
+            BlockData d = build.blocks().get(i);
+            List<ItemStack> cost = items(d);
+            Block b = world.getBlockAt(c[0] + i % s, Y + i / (s * s), c[1] + (i / s) % s);
+            if (secondary(d) || cost.isEmpty() || mobIn(b) != null) continue;
+            boolean has = true;
+            for (ItemStack it : cost) has &= p.getInventory().containsAtLeast(new ItemStack(it.getType()), it.getAmount());
+            if (!has) continue;
+            // both halves of a door or a bed, if the other one's place is free
+            b.setBlockData(d, false);
+            List<Block> both = parts(b);
+            if (both.size() > 1) {
+                Block o = both.get(1);
+                BlockData od = build.blocks().get(SbBuilds.Build.index(o.getX() - c[0], o.getY() - Y, o.getZ() - c[1]));
+                if (od == null || !o.getType().isAir()) {
+                    b.setType(Material.AIR, false);
+                    continue;
+                }
+                o.setBlockData(od, false);
+            }
+            for (ItemStack it : cost) if (!it.getType().name().endsWith("BUCKET")) p.getInventory().removeItem(it);
+            world.spawnParticle(Particle.HAPPY_VILLAGER, b.getLocation().add(0.5, 0.5, 0.5), 6, 0.4, 0.4, 0.4);
+            done++;
+        }
+        return done;
+    }
+
+    /** What is still missing on a builder's island, for them alone. */
+    private void showMissing(Player p, int ticks) {
+        int[] c = corner(players.get(p.getUniqueId()));
+        int s = SbBuilds.SIZE;
+        build.blocks().forEach((i, d) -> {
+            Block b = world.getBlockAt(c[0] + i % s, Y + i / (s * s), c[1] + (i / s) % s);
+            if (b.getType().isAir()) ghost(p, b, d, 0.86f, null, ticks);
+        });
+        p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.6f, 1.8f);
     }
 
     /** A block only this player sees, for so many ticks. */
@@ -1300,10 +1792,12 @@ public final class SpeedBuilders implements Arena {
         cancelSteps();
         endWhim();
         removeGhosts();
+        music.suspense();
         guardian.watch(List.of());
         guardian.timeUp();
         for (UUID u : alive) {
             accuracy.put(u, score(players.get(u)));
+            promiseBroken(u);
             guardian.score(players.get(u), accuracy.get(u));
             names.put(u, name(u));
         }
@@ -1338,7 +1832,7 @@ public final class SpeedBuilders implements Arena {
             t += n > 5 ? 6 : 8;
         }
         if (take == 0) {
-            later(t, this::results);
+            later(t, () -> { music.stop(); results(); });
             later(t + 30, this::afterJudge);
             return;
         }
@@ -1451,6 +1945,10 @@ public final class SpeedBuilders implements Arena {
         for (UUID u : last) reveal(u);
         results();
         guardian.beamOff();
+        music.stop();
+        // dun, dun, DUUUN
+        for (int n : new int[]{39, 46, 51}) music.phrase(null, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 5, 0.7f, n, 0, n, 0, n - 3);
+        music.phrase(null, Sound.BLOCK_NOTE_BLOCK_PLING, 5, 0.5f, 63, 0, 63, 0, 60);
         String who = String.join("<gray>, </gray>", judged.stream().map(u -> names.getOrDefault(u, "?")).toList());
         for (Player p : online()) {
             boolean me = judged.contains(p.getUniqueId());
@@ -1482,6 +1980,9 @@ public final class SpeedBuilders implements Arena {
         Player p = Bukkit.getPlayer(who);
         if (p != null && players.containsKey(who)) {
             Sfx.play(p, Sfx.OUT, 0.8f, 1f);
+            // the saddest trumpet there is
+            music.phrase(p, Sound.BLOCK_NOTE_BLOCK_TRUMPET, 7, 0.6f, 62, 61, 60, 59, 0, 59);
+            music.phrase(p, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 7, 0.6f, 38, 37, 36, 35, 35, 35);
             p.showTitle(Title.title(Text.mm(Lang.t(p, "spb.out.title")), Text.mm(Lang.t(p, "spb.out.sub", round)),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(500))));
             plugin.gameCoins(p, 15 + 4L * Math.min(round, 10), Lang.t(p, "reason.participation"));
@@ -1515,6 +2016,8 @@ public final class SpeedBuilders implements Arena {
 
     private void endGame(UUID winner) {
         cancelSteps();
+        music.stop();
+        bestCombos();
         endWhim();
         removeGhosts();
         if (guardian != null) {
@@ -1556,6 +2059,8 @@ public final class SpeedBuilders implements Arena {
         powers.clear();
         powerClick.clear();
         ready.clear();
+        music.stop();
+        clearRound();
         twist = null;
         build(world);
         if (guardian != null) guardian.remove();
@@ -1576,6 +2081,7 @@ public final class SpeedBuilders implements Arena {
         Integer plot = players.remove(p.getUniqueId());
         if (alive.remove(p.getUniqueId()) && guardian != null && plot != null) guardian.shatter(plot);
         ready.remove(p.getUniqueId());
+        if (p.getUniqueId().equals(trickster)) trickster = null;
         return plot != null;
     }
 
@@ -1604,8 +2110,9 @@ public final class SpeedBuilders implements Arena {
         if (alive.contains(p.getUniqueId())) {
             lines.add(Lang.t(p, "spb.sb.acc", accuracy.getOrDefault(p.getUniqueId(), 0)));
             int left = lives.getOrDefault(p.getUniqueId(), 1);
-            if (hearts > 1) lines.add(Lang.t(p, "spb.sb.lives", "<red>" + "❤".repeat(left) + "<dark_gray>" + "❤".repeat(Math.max(0, 2 - left))));
+            if (hearts > 1 || left > 1) lines.add(Lang.t(p, "spb.sb.lives", "<red>" + "❤".repeat(left) + "<dark_gray>" + "❤".repeat(Math.max(0, 2 - left))));
         }
+        if (agreed.contains(p.getUniqueId())) lines.add(Lang.t(p, "spb.sb.deal", Lang.t(p, offers.get(p.getUniqueId()).key())));
         lines.add(Lang.t(p, "spb.sb.mode", Lang.t(p, mode.key())));
         if (twist != null) lines.add(Lang.t(p, "spb.sb.whim", Lang.t(p, twist.key())));
         eu.theredline.core.Boards.gameBoard(p, NAME + (id > 1 ? " #" + id : ""), "<aqua><bold>⌂ SPEED BUILDERS", lines);
@@ -1688,15 +2195,16 @@ public final class SpeedBuilders implements Arena {
     }
 
     private void listMenu(Player p) {
-        listMenu(p, 0);
+        listMenu(p, 0, 0);
     }
 
     /** One page for every difficulty. */
-    private void listMenu(Player p, int level) {
+    private void listMenu(Player p, int level, int at) {
         Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 6, Lang.t(p, "spb.ed.list"));
         List<SbBuilds.Build> all = builds().all().stream().filter(b -> builds().difficulty(b) == level).toList();
-        for (int i = 0; i < all.size() && i < 45; i++) {
-            SbBuilds.Build b = all.get(i);
+        int pages = Math.max(1, (all.size() + 44) / 45), page = Math.min(at, pages - 1);
+        for (int i = 0; i < 45 && page * 45 + i < all.size(); i++) {
+            SbBuilds.Build b = all.get(page * 45 + i);
             int d = builds().difficulty(b);
             List<String> lore = new ArrayList<>(Lang.lines(p, "spb.ed.item.lore", b.blocks().size(), b.mobs().size()));
             lore.add("");
@@ -1706,11 +2214,11 @@ public final class SpeedBuilders implements Arena {
                 if (e.isRightClick() && !e.isShiftClick()) {
                     int nd = builds().nextDifficulty(b);
                     Lang.msg(p, "spb.ed.diff.done", b.name(), Lang.t(p, "spb.diff." + nd));
-                    listMenu(p, level);
+                    listMenu(p, level, page);
                 } else if (e.isShiftClick() && e.isRightClick()) {
                     builds().remove(b.name());
                     Lang.msg(p, "spb.ed.deleted", b.name());
-                    listMenu(p, level);
+                    listMenu(p, level, page);
                 } else {
                     loadEdit(b);
                     p.closeInventory();
@@ -1720,9 +2228,11 @@ public final class SpeedBuilders implements Arena {
         }
         for (int i = 0; i < 3; i++) {
             int to = i;
-            m.button(48 + i * 2, 2, i == level ? List.of(MenuPaint.GREEN, MenuPaint.GOLD, MenuPaint.RED).get(i) : MenuPaint.GREY, Items.make(List.of(Material.LIME_DYE, Material.YELLOW_DYE, Material.RED_DYE).get(i), Lang.t(p, "spb.diff." + i)), SbBuilds.LEVELS[i], SbBuilds.LEVELS[i], e -> listMenu(p, to));
+            m.button(48 + i * 2, 2, i == level ? List.of(MenuPaint.GREEN, MenuPaint.GOLD, MenuPaint.RED).get(i) : MenuPaint.GREY, Items.make(List.of(Material.LIME_DYE, Material.YELLOW_DYE, Material.RED_DYE).get(i), Lang.t(p, "spb.diff." + i)), SbBuilds.LEVELS[i], SbBuilds.LEVELS[i], e -> listMenu(p, to, 0));
         }
-        m.close(p);
+        String pageOf = (page + 1) + "/" + pages;
+        if (pages > 1) m.button(45, 1, MenuPaint.GREY, Items.make(Material.BARRIER, Lang.t(p, "word.close")), e -> p.closeInventory()).button(46, 2, MenuPaint.GREY, Items.make(Material.PAPER, "<white><bold>" + pageOf), pageOf, pageOf, e -> listMenu(p, level, (page + 1) % pages));
+        else m.close(p);
         p.openInventory(m.getInventory());
     }
 
@@ -1741,7 +2251,7 @@ public final class SpeedBuilders implements Arena {
     /** May this player build on this island block right now? */
     private boolean canBuild(Player p, Block b) {
         Integer plot = players.get(p.getUniqueId());
-        return phase == Phase.BUILD && plot != null && alive.contains(p.getUniqueId()) && inArea(plot, b);
+        return phase == Phase.BUILD && plot != null && stillBuilding(p.getUniqueId()) && inArea(plot, b);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -1799,6 +2309,7 @@ public final class SpeedBuilders implements Arena {
         Block target = clicked.isReplaceable() ? clicked : clicked.getRelative(e.getBlockFace());
         boolean editor = editors.contains(p.getUniqueId());
         if (editor ? !inEditArea(target) : !canBuild(p, target)) return;
+        if (!editor && moved(p)) return;
         if (!target.isPassable() || mobIn(target) != null) return;
         Location l = target.getLocation().add(0.5, 0, 0.5);
         Vector look = p.getLocation().toVector().subtract(l.toVector()).setY(0);
@@ -1810,13 +2321,19 @@ public final class SpeedBuilders implements Arena {
 
     @EventHandler(ignoreCancelled = true)
     public void onEntityUse(PlayerInteractEntityEvent e) {
-        if (inArena(e.getPlayer())) e.setCancelled(true);
+        if (!inArena(e.getPlayer())) return;
+        e.setCancelled(true);
+        touch(e.getPlayer(), e.getRightClicked());
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent e) {
         Player p = e.getPlayer();
         if (!inArena(p)) return;
+        if (moved(p)) {
+            e.setCancelled(true);
+            return;
+        }
         // a door or a bed: both halves have to fit, and the other half must be free of mobs
         for (Block b : parts(e.getBlock())) {
             boolean ok = editors.contains(p.getUniqueId()) ? inEditArea(b) : canBuild(p, b);
@@ -1824,10 +2341,11 @@ public final class SpeedBuilders implements Arena {
                 e.setCancelled(true);
                 // say why, so a refused block is never a mystery
                 if (!editors.contains(p.getUniqueId())) p.sendActionBar(Text.mm(Lang.t(p, mobIn(b) != null ? "spb.cant.mob"
-                        : phase != Phase.BUILD ? "spb.cant.phase" : !alive.contains(p.getUniqueId()) ? "spb.cant.out" : "spb.cant.area")));
+                        : phase != Phase.BUILD ? "spb.cant.phase" : !stillBuilding(p.getUniqueId()) ? "spb.cant.out" : "spb.cant.area")));
                 return;
             }
         }
+        if (!editors.contains(p.getUniqueId())) placed(p, e.getBlock());
     }
 
     /** Blocks break at once while building, and the block goes back into the inventory. */
@@ -1846,7 +2364,7 @@ public final class SpeedBuilders implements Arena {
             if (!inEditArea(e.getBlock())) e.setCancelled(true);
             return;
         }
-        if (!canBuild(p, e.getBlock())) {
+        if (!canBuild(p, e.getBlock()) || moved(p)) {
             e.setCancelled(true);
             return;
         }
@@ -1911,13 +2429,14 @@ public final class SpeedBuilders implements Arena {
         if (!(e instanceof EntityDamageByEntityEvent ev) || !(ev.getDamager() instanceof Player p)) return;
         Entity mob = e.getEntity();
         Set<String> tags = mob.getScoreboardTags();
+        touch(p, mob);
         if (!tags.contains(MOB)) return;
         if (editors.contains(p.getUniqueId())) {
             if (tags.contains(EDIT_MOB)) mob.remove();
             return;
         }
         Integer plot = players.get(p.getUniqueId());
-        if (phase != Phase.BUILD || plot == null || !alive.contains(p.getUniqueId()) || !tags.contains("spb_p" + plot)) return;
+        if (phase != Phase.BUILD || plot == null || !stillBuilding(p.getUniqueId()) || !tags.contains("spb_p" + plot) || moved(p)) return;
         Material egg = SbBuilds.egg(mob.getType());
         world.spawnParticle(Particle.POOF, mob.getLocation().add(0, 0.5, 0), 8, 0.3, 0.3, 0.3, 0.02);
         mob.remove();
@@ -1964,6 +2483,10 @@ public final class SpeedBuilders implements Arena {
         if (!inArena(p)) return;
         Integer plot = players.get(p.getUniqueId());
         boolean builder = plot != null && alive.contains(p.getUniqueId()) && p.getGameMode() != GameMode.SPECTATOR && !open();
+        if (builder && frozen && e.getTo().getWorld().equals(world)) {
+            Location was = stood.get(p.getUniqueId());
+            if (was != null && Math.hypot(e.getTo().getX() - was.getX(), e.getTo().getZ() - was.getZ()) > 0.35) moved(p);
+        }
         if (builder && phase == Phase.BUILD && p.getGameMode() == GameMode.SURVIVAL && !p.getAllowFlight() && ((Entity) p).isOnGround()) p.setAllowFlight(true);
         if (builder && e.getFrom().getBlockX() != e.getTo().getBlockX() || builder && e.getFrom().getBlockZ() != e.getTo().getBlockZ()) {
             int[] c = center(plot);

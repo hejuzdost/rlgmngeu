@@ -17,7 +17,7 @@ import java.util.Map;
 final class SbCatalog {
     private SbCatalog() {}
 
-    private static final int EASY = 0, MEDIUM = 1, HARD = 2;
+    static final int EASY = 0, MEDIUM = 1, HARD = 2;
 
     /** Czech name -> English. */
     static final Map<String, String> ENGLISH = new HashMap<>();
@@ -42,8 +42,10 @@ final class SbCatalog {
         for (String s : List.of("Toaleta", "Sklenice s mlékem", "Tržní stánek", "Dýňové pole", "Domeček", "Květinový záhon", "Hřbitov")) LEVEL.put(s, HARD);
     }
 
-    /** A built-in build and how hard it is. */
-    record Entry(SbBuilds.Build build, int level) {}
+    /** A built-in build, how hard it is and the version of the built-in builds it came with. */
+    record Entry(SbBuilds.Build build, int level, int since) {}
+
+    private static int since = 3;
 
     private static final List<Entry> LIST = new ArrayList<>();
 
@@ -52,7 +54,7 @@ final class SbCatalog {
      * ("" = the grass). {@code pal}: "a=block b=block[state] P=mob:PIG". Layers go from the ground up, rows north first
      * and split by '/', '.' is air; rows and layers smaller than 7 stand in the middle (so their size is odd).
      */
-    private static void add(int level, String cs, String en, String floor, String pal, String... layers) {
+    static void add(int level, String cs, String en, String floor, String pal, String... layers) {
         int s = SbBuilds.SIZE;
         Map<Character, String> p = new HashMap<>();
         for (String e : pal.split(" ")) p.put(e.charAt(0), e.substring(2));
@@ -76,7 +78,7 @@ final class SbCatalog {
             for (int z = 0; z < s; z++) for (int x = 0; x < s; x++) if (g[z][x] != '.') ground.put(x + z * s, Bukkit.createBlockData("minecraft:" + p.get(g[z][x])));
         } else if (!floor.isEmpty()) for (int i = 0; i < s * s; i++) ground.put(i, Bukkit.createBlockData("minecraft:" + floor));
         ENGLISH.put(cs, en);
-        LIST.add(new Entry(new SbBuilds.Build(cs, blocks, mobs, ground), level));
+        LIST.add(new Entry(new SbBuilds.Build(cs, blocks, mobs, ground), level, since));
     }
 
     private static char[][] grid(String layer) {
@@ -98,6 +100,10 @@ final class SbCatalog {
             easy();
             medium();
             hard();
+            since = 4;
+            SbCatalogMore.easy();
+            SbCatalogMore.medium();
+            SbCatalogMore.hard();
         }
         return List.copyOf(LIST);
     }

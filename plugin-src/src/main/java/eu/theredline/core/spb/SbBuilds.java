@@ -23,7 +23,7 @@ import java.util.Map;
 public final class SbBuilds {
     public static final int SIZE = 7;
     /** Raised when built-in builds are added: a file from before gets the new ones, what admins changed or deleted stays so. */
-    private static final int DEFAULTS = 3;
+    private static final int DEFAULTS = 4;
 
     /** A build's name in the viewer's language. */
     public static String label(org.bukkit.command.CommandSender viewer, String name) {
@@ -123,9 +123,10 @@ public final class SbBuilds {
         boolean fresh = builds.isEmpty();
         if (!fresh && version >= DEFAULTS) return false;
         if (fresh) for (Build b : defaults()) builds.put(b.name(), b);
-        for (SbCatalog.Entry e : SbCatalog.all()) if (builds.putIfAbsent(e.build().name(), e.build()) == null) difficulty.put(e.build().name(), e.level());
+        // (only those newer than the file: the others it has had, and somebody may have deleted one)
+        for (SbCatalog.Entry e : SbCatalog.all()) if ((fresh || e.since() > version) && builds.putIfAbsent(e.build().name(), e.build()) == null) difficulty.put(e.build().name(), e.level());
         // the older ones sorted anew (admins can still change it in the editor)
-        for (String name : builds.keySet()) if (SbCatalog.LEVEL.containsKey(name)) difficulty.put(name, SbCatalog.LEVEL.get(name));
+        if (fresh || version < 3) for (String name : builds.keySet()) if (SbCatalog.LEVEL.containsKey(name)) difficulty.put(name, SbCatalog.LEVEL.get(name));
         return true;
     }
 
