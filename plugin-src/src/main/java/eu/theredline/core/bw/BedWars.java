@@ -41,8 +41,10 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerBedEnterEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
@@ -52,6 +54,7 @@ import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
@@ -1515,6 +1518,24 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
     @EventHandler
     public void onArmorClick(InventoryClickEvent e) {
         if (inArena(e.getWhoClicked()) && e.getSlotType() == InventoryType.SlotType.ARMOR) e.setCancelled(true);
+    }
+
+    /** The other hand is off in BedWars (F starts the drive): no F over an item, no putting things in its slot. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onOffhandClick(InventoryClickEvent e) {
+        if (!inArena(e.getWhoClicked()) || e.getWhoClicked().getGameMode() == GameMode.CREATIVE) return;
+        if (e.getClick() == ClickType.SWAP_OFFHAND || offhand(e.getView(), e.getRawSlot())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onOffhandDrag(InventoryDragEvent e) {
+        if (!inArena(e.getWhoClicked()) || e.getWhoClicked().getGameMode() == GameMode.CREATIVE) return;
+        for (int raw : e.getRawSlots()) if (offhand(e.getView(), raw)) e.setCancelled(true);
+    }
+
+    /** Only the player's own inventory screen shows the slot of the other hand, as its last one. */
+    private static boolean offhand(InventoryView v, int raw) {
+        return raw == 45 && v.getType() == InventoryType.CRAFTING;
     }
 
     @EventHandler

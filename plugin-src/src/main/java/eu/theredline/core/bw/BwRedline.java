@@ -210,12 +210,13 @@ final class BwRedline implements Listener {
 
     // ---------------------------------------------------------------- the red line
 
+    /** F belongs to the engine: nothing ever goes to the other hand here, ready or not. */
     @EventHandler(priority = EventPriority.HIGH)
     public void onSwap(PlayerSwapHandItemsEvent e) {
         Player p = e.getPlayer();
-        if (!p.getWorld().equals(bw.world()) || !bw.fighting(p) || !ready(p)) return;
+        if (!p.getWorld().equals(bw.world()) || p.getGameMode() == org.bukkit.GameMode.CREATIVE) return;
         e.setCancelled(true);
-        launch(p);
+        if (bw.fighting(p) && ready(p)) launch(p);
     }
 
     void launch(Player p) {
