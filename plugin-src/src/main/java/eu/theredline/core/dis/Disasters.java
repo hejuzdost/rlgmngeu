@@ -737,6 +737,7 @@ public final class Disasters implements Arena {
         if (not.isEmpty() && round > 1 && rnd.nextInt(7) == 0) {
             List<DisEvent.Kind> odd = new ArrayList<>(List.of(DisEvent.Kind.values()));
             odd.removeAll(DisEvent.Kind.NATURE);
+            odd.removeAll(not);
             return odd.get(rnd.nextInt(odd.size()));
         }
         while (true) {

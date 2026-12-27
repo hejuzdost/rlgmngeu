@@ -723,7 +723,9 @@ final class DisEvent {
     }
 
     private void wither() {
-        if (t == 20) spawn(Wither.class, 1, b -> {
+        // until it is there: the spot it is tried at may be a hole or water
+        if (phase == 0 && t % 20 == 0) spawn(Wither.class, 1, b -> {
+            phase = 1;
             b.teleport(new Location(w, cx, Y + 16, cz));
             var hp = b.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
             if (hp != null) hp.setBaseValue(100);
@@ -1125,7 +1127,7 @@ final class DisEvent {
                 double yaw = Math.toRadians(p.getLocation().getYaw());
                 double fx = -Math.sin(yaw), fz = Math.cos(yaw);
                 double rel = Math.toDegrees(Math.atan2(fx * dirZ - fz * dirX, fx * dirX + fz * dirZ));
-                String arrow = rel > -45 && rel <= 45 ? "↑" : rel > 45 && rel <= 135 ? "←" : rel < -45 && rel >= -135 ? "→" : "↓";
+                String arrow = rel > -45 && rel <= 45 ? "↑" : rel > 45 && rel <= 135 ? "→" : rel < -45 && rel >= -135 ? "←" : "↓";
                 p.showTitle(net.kyori.adventure.title.Title.title(eu.theredline.core.Text.mm("<aqua><bold>" + arrow),
                         eu.theredline.core.Text.mm(eu.theredline.core.Lang.t(p, "dis.hurricane.turn")),
                         net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1500), java.time.Duration.ofMillis(300))));
