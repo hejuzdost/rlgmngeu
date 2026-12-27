@@ -385,4 +385,20 @@ public final class PackArt {
         }
         return out;
     }
+
+    /** Plain glass: a light tint, a clear frame (bright from the top left, blue-grey from the bottom right) and two glints. */
+    static BufferedImage glass() {
+        BufferedImage im = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+            int c = 0x38BFE3F2;
+            int d = x + y;
+            boolean glint = x >= 2 && x <= 7 && y >= 2 && y <= 7 && (d == 8 || d == 9 && x > 2 && y > 2)
+                    || x >= 9 && x <= 13 && y >= 9 && y <= 13 && d == 22;
+            if (glint) c = 0xC0FFFFFF;
+            if (x == 15 || y == 15) c = 0xF083AEC2;
+            if (x == 0 || y == 0) c = 0xF0E4F6FC;
+            im.setRGB(x, y, c);
+        }
+        return im;
+    }
 }

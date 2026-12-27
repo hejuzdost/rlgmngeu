@@ -375,6 +375,9 @@ public final class ResourcePack implements Listener {
                 BufferedImage logo = ImageIO.read(in);
                 put(z, "assets/redline/textures/font/emblem.png", png(PackArt.crop(logo, 392, 200, 116, 116, 32)));
             }
+            // plain glass (blocks and panes): the vanilla one is nearly invisible; the mcmeta has to come along, a pack's texture does not take the vanilla one
+            put(z, "assets/minecraft/textures/block/glass.png", png(PackArt.glass()));
+            put(z, "assets/minecraft/textures/block/glass.png.mcmeta", "{\"texture\":{\"mipmap_strategy\":\"mean\"}}");
             // invisible filler for menus with a drawn panel
             put(z, "assets/rlgmng/items/blank.json", "{\"model\":{\"type\":\"minecraft:empty\"}}");
             // equipment that draws nothing (the factory cars' horse saddle)
