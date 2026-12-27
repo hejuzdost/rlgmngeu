@@ -86,12 +86,12 @@ public final class Disasters implements Arena {
     private int ticks, round;
     private int map = -1;
     private final List<Integer> mapBag = new ArrayList<>();
-    private final List<DisEvent.Kind> kindBag = new ArrayList<>();
+    private final List<DisEvent.Kind> kindBag = new ArrayList<>(), oddBag = new ArrayList<>();
     private DisEvent.Kind forcedKind;
     private int forcedMap = -1;
     private final List<DisEvent> events = new ArrayList<>();
     private DisEvent.Kind kind;
-    /** What runs together with {@code kind}: the second one of every fifth round, or the rest of an ordered pack. */
+    /** What runs together with {@code kind}: the second one of every third round, or the rest of an ordered pack. */
     private final List<DisEvent.Kind> extra = new ArrayList<>();
     private final List<String> deadThisRound = new ArrayList<>();
     // rebuilding the map a little every tick
@@ -141,8 +141,8 @@ public final class Disasters implements Arena {
     private final List<DisEvent.Kind> waiting = new ArrayList<>();
     private final Map<DisEvent, Integer> eventEnds = new java.util.IdentityHashMap<>();
     private int runLength, runElapsed;
-    private static final Set<String> CHEAP = Set.of("HAIL", "ZOMBIES", "SKELETONS", "SPIDERS", "BEES", "BLIZZARD", "SANDSTORM", "DARKNESS", "PHANTOMS"),
-            DEAR = Set.of("VOLCANO", "METEORS", "TSUNAMI", "WITHER", "BLACKHOLE", "LASER", "RADIATION", "TORNADO", "UFO", "WARDEN");
+    private static final Set<String> CHEAP = Set.of("BLIZZARD", "SANDSTORM", "GEYSERS", "VIRUS"),
+            DEAR = Set.of("VOLCANO", "METEORS", "TSUNAMI", "WITHER", "BLACKHOLE", "LASER", "RADIATION", "TORNADO", "UFO", "WARDEN", "COMET", "LASERWALL", "STAMPEDE", "TIMEBOMB");
 
     public Disasters(RedlineCore plugin, int id) {
         this.plugin = plugin;
@@ -154,8 +154,8 @@ public final class Disasters implements Arena {
             String[] a = line.split("\\|", 4);
             try {
                 List<DisEvent.Kind> more = new ArrayList<>();
-                if (a.length > 3) for (String k : a[3].split(",")) if (k.length() > 1) more.add(DisEvent.Kind.valueOf(k));
-                queue.add(new Order(DisEvent.Kind.valueOf(a[0]), UUID.fromString(a[1]), a[2], more));
+                if (a.length > 3) for (String k : a[3].split(",")) if (k.length() > 1) more.add(DisEvent.Kind.of(k));
+                queue.add(new Order(DisEvent.Kind.of(a[0]), UUID.fromString(a[1]), a[2], more));
             } catch (RuntimeException ignored) {
                 // a disaster that no longer exists
             }
@@ -733,21 +733,27 @@ public final class Disasters implements Arena {
     }
 
     private DisEvent.Kind randomKind(List<DisEvent.Kind> not) {
-        // now and then something nature has nothing to do with
-        if (not.isEmpty() && round > 1 && rnd.nextInt(7) == 0) {
-            List<DisEvent.Kind> odd = new ArrayList<>(List.of(DisEvent.Kind.values()));
-            odd.removeAll(DisEvent.Kind.NATURE);
-            odd.removeAll(not);
-            return odd.get(rnd.nextInt(odd.size()));
-        }
-        while (true) {
-            if (kindBag.isEmpty()) {
-                kindBag.addAll(DisEvent.Kind.NATURE);
-                Collections.shuffle(kindBag, rnd);
+        // every third time or so something nature has nothing to do with
+        if (not.isEmpty() && rnd.nextInt(3) == 0) {
+            if (oddBag.isEmpty()) {
+                oddBag.addAll(List.of(DisEvent.Kind.values()));
+                oddBag.removeAll(DisEvent.Kind.NATURE);
+                Collections.shuffle(oddBag, rnd);
             }
-            DisEvent.Kind k = kindBag.remove(0);
-            if (!not.contains(k)) return k;
+            return oddBag.remove(0);
         }
+        // two at once only when they can be survived together; what doesn't fit now waits in the bag
+        for (int i = 0; i < kindBag.size(); i++) if (fits(kindBag.get(i), not)) return kindBag.remove(i);
+        List<DisEvent.Kind> fresh = new ArrayList<>(DisEvent.Kind.NATURE);
+        Collections.shuffle(fresh, rnd);
+        kindBag.addAll(fresh);
+        for (int i = 0; i < kindBag.size(); i++) if (fits(kindBag.get(i), not)) return kindBag.remove(i);
+        return kindBag.remove(0);
+    }
+
+    private static boolean fits(DisEvent.Kind k, List<DisEvent.Kind> with) {
+        for (DisEvent.Kind o : with) if (k.clashes(o)) return false;
+        return true;
     }
 
     // ---------------------------------------------------------------- the round
@@ -818,7 +824,7 @@ public final class Disasters implements Arena {
         plugin.weekly().game("Katastrofy");
         kind = nextKind(null);
         if (!packMore.isEmpty()) extra.addAll(packMore);
-        else if (round % 5 == 0) extra.add(nextKind(kind));
+        else if (round % 3 == 0) extra.add(nextKind(kind));
         // ordered ones are no secret, everyone read about the order
         revealed = !sentBy.isEmpty();
         for (Player p : onlinePlayers()) {
@@ -913,11 +919,12 @@ public final class Disasters implements Arena {
 
     DisPerks perks() { return perks; }
     DisLoot loot() { return loot; }
+    DisNav nav() { return nav; }
 
     /** How high water, lava or gas may rise, at most to {@code limit}: always some floor stays free. */
     int dryLevel(int limit) {
         DisNav n = nav;
-        return n == null ? limit : n.dry(limit, 40);
+        return n == null ? limit : n.dry(limit, 24);
     }
 
     private boolean sick(Player p) {
