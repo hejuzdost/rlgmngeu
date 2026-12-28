@@ -242,6 +242,8 @@ public final class DecorModels {
         m.forEach((id, model) -> out.put(id, json(model)));
         // the Party Games stadium and arenas
         out.putAll(PartyModels.all());
+        // the statues of the lobby
+        out.putAll(HubModels.all());
         return out;
     }
 

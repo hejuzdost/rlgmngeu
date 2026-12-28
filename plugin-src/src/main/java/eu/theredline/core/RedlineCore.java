@@ -281,6 +281,7 @@ public final class RedlineCore extends JavaPlugin {
         names.start();
         npcs.start();
         SeasonCleanup.run(this);
+        new HubStatues(this).start();
         parkourWeekly.start();
         lobbyDecor.start();
         oldPvp.start();

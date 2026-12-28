@@ -20,7 +20,7 @@ final class PartyModels {
             PINK = "pink_concrete", ORANGE = "orange_concrete", CYAN = "light_blue_concrete", PURPLE = "purple_concrete", MAGENTA = "magenta_concrete", GRAY = "gray_concrete", SILVER = "light_gray_concrete",
             GOLD = "gold_block", LIGHT = "glowstone", WOOD = "spruce_planks", BROWN = "brown_wool", IRON = "iron_block";
 
-    private static final class Model {
+    static final class Model {
         final List<Box> boxes = new ArrayList<>();
 
         Model box(double x1, double y1, double z1, double x2, double y2, double z2, String tex) {
@@ -69,7 +69,7 @@ final class PartyModels {
         }
     }
 
-    private static final double[][] ROUND = {{1, 0.3}, {0.9, 0.52}, {0.72, 0.72}, {0.52, 0.9}, {0.3, 1}};
+    static final double[][] ROUND = {{1, 0.3}, {0.9, 0.52}, {0.72, 0.72}, {0.52, 0.9}, {0.3, 1}};
 
     /** One balloon with its knot, a shine and the string down to (sx, 0, 8). */
     private static void balloon(Model m, double x, double y, double z, double r, String tex, double sx) {
@@ -306,7 +306,7 @@ final class PartyModels {
         return d == Math.floor(d) ? String.valueOf((long) d) : String.format(Locale.ROOT, "%.2f", d);
     }
 
-    private static String json(Model model) {
+    static String json(Model model) {
         Map<String, Integer> ids = new LinkedHashMap<>();
         for (Box b : model.boxes) ids.putIfAbsent(b.tex, ids.size());
         StringBuilder sb = new StringBuilder("{\"textures\":{");
