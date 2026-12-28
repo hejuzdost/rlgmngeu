@@ -239,7 +239,12 @@ public final class DuelsHall implements Listener {
                 d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(scale, scale, scale), new AxisAngle4f()));
             });
             plugin.lobby().addLangHolo(l, td);
-            if (refresh) live.add(() -> { if (td.isValid()) td.text(Text.mm(text.apply(l))); });
+            String[] last = {null};
+            if (refresh) live.add(() -> {
+                if (!td.isValid()) return;
+                String s = text.apply(l);
+                if (!s.equals(last[0])) td.text(Text.mm(last[0] = s));
+            });
         }
     }
 

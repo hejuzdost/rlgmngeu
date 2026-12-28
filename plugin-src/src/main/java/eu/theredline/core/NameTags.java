@@ -63,8 +63,14 @@ public final class NameTags implements Listener {
         return String.format("%03d", 999 - Rank.shown(target).level) + target.getName();
     }
 
+    /** How each name looks on a viewer's scoreboard now (by account name): what hasn't changed isn't sent again. */
+    private record Seen(Scoreboard board, java.util.Map<String, String> looks) {}
+    private final java.util.Map<UUID, Seen> seen = new java.util.HashMap<>();
+
     private void apply(Player viewer, Player target) {
         Scoreboard sb = Sidebar.board(viewer);
+        Seen known = seen.get(viewer.getUniqueId());
+        if (known == null || known.board != sb) seen.put(viewer.getUniqueId(), known = new Seen(sb, new java.util.HashMap<>()));
         String name = teamName(target);
         Team old = sb.getEntryTeam(target.getName());
         if (old != null && !old.getName().equals(name)) {
@@ -72,16 +78,26 @@ public final class NameTags implements Listener {
             if (old.getEntries().isEmpty()) old.unregister();
         }
         Team t = sb.getTeam(name);
-        if (t == null) t = sb.registerNewTeam(name);
-        t.prefix(Text.mm(gamePrefix.containsKey(target.getUniqueId()) ? gamePrefix.get(target.getUniqueId()) : prefix(viewer, target)));
+        boolean fresh = t == null;
+        if (fresh) t = sb.registerNewTeam(name);
+        String team = gamePrefix.get(target.getUniqueId());
+        String front = team != null ? team : prefix(viewer, target);
         String badge = NameBadges.in(viewer, target);
-        t.suffix(Text.mm(" " + Levels.tag(viewer, target) + (badge.isEmpty() ? "" : " " + badge)));
+        String back = " " + Levels.tag(viewer, target) + (badge.isEmpty() ? "" : " " + badge);
         var own = Vip.nameColor(target);
-        t.color(gameColor.getOrDefault(target.getUniqueId(), own != null ? own : Rank.shown(target).color));
+        var color = gameColor.getOrDefault(target.getUniqueId(), own != null ? own : Rank.shown(target).color);
         // a disguised player's real name stays hidden; Disguise draws the nick instead
-        t.setOption(Team.Option.NAME_TAG_VISIBILITY, hidden.contains(target.getUniqueId()) || plugin.disguise().nicked(target) ? Team.OptionStatus.NEVER : Team.OptionStatus.ALWAYS);
+        boolean hide = hidden.contains(target.getUniqueId()) || plugin.disguise().nicked(target);
         // nobody pushes anybody around in the lobby (the spawn gets crowded); in the games bodies collide as usual
-        t.setOption(Team.Option.COLLISION_RULE, plugin.lobby().isLobby(target.getWorld()) ? Team.OptionStatus.NEVER : Team.OptionStatus.ALWAYS);
+        boolean through = plugin.lobby().isLobby(target.getWorld());
+        String look = String.join("\n", name, front, back, String.valueOf(color), String.valueOf(hide), String.valueOf(through));
+        String before = known.looks.put(target.getName(), look);
+        if (!fresh && look.equals(before) && t.hasEntry(target.getName())) return;
+        t.prefix(Text.mm(front));
+        t.suffix(Text.mm(back));
+        t.color(color);
+        t.setOption(Team.Option.NAME_TAG_VISIBILITY, hide ? Team.OptionStatus.NEVER : Team.OptionStatus.ALWAYS);
+        t.setOption(Team.Option.COLLISION_RULE, through ? Team.OptionStatus.NEVER : Team.OptionStatus.ALWAYS);
         if (!t.hasEntry(target.getName())) t.addEntry(target.getName());
     }
 
@@ -164,6 +180,8 @@ public final class NameTags implements Listener {
         hidden.remove(p.getUniqueId());
         gamePrefix.remove(p.getUniqueId());
         gameColor.remove(p.getUniqueId());
+        seen.remove(p.getUniqueId());
+        for (Seen s : seen.values()) s.looks.remove(p.getName());
         String name = teamName(p);
         for (Player v : Bukkit.getOnlinePlayers()) {
             if (v.equals(p)) continue;

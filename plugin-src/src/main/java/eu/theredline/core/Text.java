@@ -16,8 +16,19 @@ public final class Text {
 
     private Text() {}
 
+    /**
+     * The texts read lately, ready made: the boards, labels and name tags ask for the same ones over and over, and reading
+     * the tags again each time was the most expensive thing the plugin did. (A Component never changes, so it can be shared.)
+     */
+    private static final int KEPT = 4000;
+    private static final java.util.Map<String, Component> READ = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(1024, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, Component> e) { return size() > KEPT; }
+    });
+
     public static Component mm(String s) {
-        return MM.deserialize(glyphs(s));
+        Component c = READ.get(s);
+        if (c == null) READ.put(s, c = MM.deserialize(glyphs(s)));
+        return c;
     }
 
     /** :coin:, :logo: and :emblem: become the pictures from the resource pack (white, so they keep their colours). */
@@ -29,7 +40,7 @@ public final class Text {
 
     /** Item names and lore: same as mm() but not italic by default. */
     public static Component item(String s) {
-        return MM.deserialize(glyphs(s)).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
+        return mm(s).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
     }
 
     public static void msg(CommandSender to, String s) {

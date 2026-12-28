@@ -12,7 +12,6 @@ import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
-import org.bukkit.Chunk;
 import org.bukkit.Difficulty;
 import org.bukkit.GameMode;
 import org.bukkit.GameRules;
@@ -103,7 +102,10 @@ public final class Disasters implements Arena {
     private Iterator<Map.Entry<Long, BlockData>> placing;
     private int clearX;
     private boolean built;
-    private final List<Chunk> kept = new ArrayList<>();
+    /** Counts the maps prepared, so that one finished late doesn't land in another round. */
+    private int preparing;
+    /** The chunks of the map and the lobby being loaded after the first one came. */
+    private java.util.concurrent.CompletableFuture<?> ground = java.util.concurrent.CompletableFuture.completedFuture(null);
     private final Map<Lang.Language, BossBar> bars = new EnumMap<>(Lang.Language.class);
     private final Map<Lang.Language, TextDisplay> boards = new EnumMap<>(Lang.Language.class), scores = new EnumMap<>(Lang.Language.class);
     private final List<String> lastSurvivors = new ArrayList<>();
@@ -293,11 +295,11 @@ public final class Disasters implements Arena {
         return map < DisMaps.COUNT ? Lang.t(l, DisMaps.key(map)) : customMap == null ? "-" : store.name(customMap);
     }
 
-    /** The blocks of map number n: what the team saved, else built by code. */
+    /** The blocks of map number n: what the team saved; null = it is built by code (DisMaps.build). */
     private Map<Long, BlockData> planOf(int n) {
         if (n < DisMaps.COUNT) {
             customMap = null;
-            return store.has(String.valueOf(n)) ? store.plan(String.valueOf(n)) : DisMaps.build(n);
+            return store.has(String.valueOf(n)) ? store.plan(String.valueOf(n)) : null;
         }
         List<String> live = store.liveIds();
         if (n - DisMaps.COUNT >= live.size()) {
@@ -663,14 +665,14 @@ public final class Disasters implements Arena {
     /** Someone came to an empty game. */
     private void wake() {
         round = 0;
+        prepare();
         int cMin = -CLEAR >> 4, cMax = CLEAR >> 4;
         int lobbyMax = DisStore.LOBBY_Z + DisStore.LOBBY_R >> 4;
-        for (int cx = cMin; cx <= cMax; cx++) for (int cz = cMin; cz <= lobbyMax; cz++) {
-            Chunk c = world.getChunkAt(cx, cz);
-            c.addPluginChunkTicket(plugin);
-            kept.add(c);
-        }
-        prepare();
+        // read beside the main thread (the server used to stand still for a second here); the building waits for them
+        List<java.util.concurrent.CompletableFuture<Void>> all = new ArrayList<>();
+        for (int cx = cMin; cx <= cMax; cx++) for (int cz = cMin; cz <= lobbyMax; cz++)
+            all.add(eu.theredline.core.Worlds.hold(plugin, world, cx, cz, () -> phase != Phase.IDLE));
+        ground = java.util.concurrent.CompletableFuture.allOf(all.toArray(new java.util.concurrent.CompletableFuture[0]));
         plugin.discord().gameLog("🌪️ **Katastrofy**: hra se rozběhla");
     }
 
@@ -692,8 +694,7 @@ public final class Disasters implements Arena {
         loot.clear();
         removeBoards();
         for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(TAG) || e instanceof Item || e instanceof FallingBlock) e.remove();
-        kept.forEach(c -> c.removePluginChunkTicket(plugin));
-        kept.clear();
+        world.removePluginChunkTickets(plugin);
         plugin.discord().gameLog("💤 **Katastrofy**: nikdo nehraje, hra spí");
     }
 
@@ -766,12 +767,27 @@ public final class Disasters implements Arena {
         for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(TAG) || e instanceof Item) e.remove();
         loot.clear();
         map = nextMap();
-        plan = planOf(map);
+        plan = null;
         nav = null;
-        Map<Long, BlockData> blocks = plan;
+        // worked out beside the main thread (a third of a second and more); the old map is being cleared meanwhile
+        Map<Long, BlockData> saved = planOf(map);
+        int number = map, turn = ++preparing;
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            DisNav n = new DisNav(blocks);
-            if (plan == blocks) nav = n;
+            Map<Long, BlockData> blocks = saved;
+            DisNav n = null;
+            try {
+                if (blocks == null) blocks = DisMaps.build(number);
+                n = new DisNav(blocks);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().log(java.util.logging.Level.WARNING, "Katastrofy map " + number + " could not be prepared aside", ex);
+            }
+            Map<Long, BlockData> done = blocks;
+            DisNav walk = n;
+            if (plugin.isEnabled()) Bukkit.getScheduler().runTask(plugin, () -> {
+                if (preparing != turn || phase != Phase.PREPARE) return;
+                plan = done != null ? done : DisMaps.build(number);
+                nav = walk;
+            });
         });
         if (lobbyDirty) {
             lobbyDirty = false;
@@ -787,7 +803,7 @@ public final class Disasters implements Arena {
 
     /** A bit of the map per tick: first clearing what the last round left, then the blocks. */
     private void rebuild() {
-        if (built) return;
+        if (built || !ground.isDone()) return;
         if (clearX <= CLEAR) {
             int done = 0;
             while (clearX <= CLEAR && done < COLUMNS_PER_TICK / (CLEAR * 2 + 1) + 1) {
@@ -800,6 +816,7 @@ public final class Disasters implements Arena {
             }
             return;
         }
+        if (plan == null) return;
         if (placing == null) placing = plan.entrySet().iterator();
         int n = 0;
         while (placing.hasNext() && n++ < BLOCKS_PER_TICK) {

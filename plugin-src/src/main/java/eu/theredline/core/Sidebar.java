@@ -48,6 +48,21 @@ public final class Sidebar {
         return "<gradient:#ff1f1f:#ffd0d0:#ff1f1f:" + String.format(Locale.ROOT, "%.2f", phase) + ">" + PackIcons.title("RLGMNG") + "</gradient><gray>.eu";
     }
 
+    /** Titles with the shine at each of its 50 places (worked out once, then only shown). */
+    private static final java.util.Map<String, String[]> SHINES = new java.util.HashMap<>();
+
+    private static String shined(String title) {
+        if (SHINES.size() > 200) SHINES.clear();
+        String[] at = SHINES.computeIfAbsent(title, k -> new String[50]);
+        int i = (int) (tick % 50);
+        if (at[i] == null) at[i] = shine(title);
+        return at[i];
+    }
+
+    /** The lines a player has on the board now: only those that differ are sent again. */
+    private record Shown(Scoreboard board, List<String> lines) {}
+    private static final java.util.Map<UUID, Shown> shown = new java.util.HashMap<>();
+
     /** The colour a title starts with (a named colour, a #hex, or the first colour of a gradient); null = none. */
     private static String colourOf(String title) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("<(?:gradient:|color:)?(#[0-9a-fA-F]{6}|[a-z_]+)[:>]").matcher(title);
@@ -86,21 +101,28 @@ public final class Sidebar {
             animated.remove(p.getUniqueId());
             titles.put(p.getUniqueId(), title);
         }
-        String t = anim ? frame() : shine(title);
+        String t = anim ? frame() : shined(title);
         Scoreboard sb = board(p);
+        Shown before = shown.get(p.getUniqueId());
+        if (before != null && before.board != sb) before = null;
         Objective o = sb.getObjective("rl");
         if (o == null) {
             o = sb.registerNewObjective("rl", Criteria.DUMMY, Text.mm(t));
             o.setDisplaySlot(DisplaySlot.SIDEBAR);
             o.numberFormat(NumberFormat.blank());
+            before = null;
         } else {
             o.displayName(Text.mm(t));
         }
+        boolean same = before != null && before.lines.size() == lines.size();
         for (int i = 0; i < lines.size(); i++) {
+            if (same && lines.get(i).equals(before.lines.get(i))) continue;
             Score s = o.getScore("l" + i);
             s.setScore(lines.size() - i);
             s.customName(Text.mm(lines.get(i)));
         }
+        shown.put(p.getUniqueId(), new Shown(sb, new java.util.ArrayList<>(lines)));
+        if (before != null && before.lines.size() <= lines.size()) return;
         // clear every line the previous board had beyond this one (boards differ in length)
         for (String e : new java.util.ArrayList<>(sb.getEntries()))
             if (e.startsWith("l") && e.length() <= 3 && e.substring(1).chars().allMatch(Character::isDigit) && Integer.parseInt(e.substring(1)) >= lines.size()) sb.resetScores(e);
@@ -113,16 +135,21 @@ public final class Sidebar {
             Player p = Bukkit.getPlayer(en.getKey());
             if (p == null) {
                 titles.remove(en.getKey());
+                shown.remove(en.getKey());
                 continue;
             }
+            String s = shined(en.getValue());
+            // nothing moves on this one
+            if (s.equals(en.getValue())) continue;
             Objective o = p.getScoreboard().getObjective("rl");
-            if (o != null) o.displayName(Text.mm(shine(en.getValue())));
+            if (o != null) o.displayName(Text.mm(s));
         }
         String t = frame();
         for (UUID u : animated) {
             Player p = Bukkit.getPlayer(u);
             if (p == null) {
                 animated.remove(u);
+                shown.remove(u);
                 continue;
             }
             Objective o = p.getScoreboard().getObjective("rl");

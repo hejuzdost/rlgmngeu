@@ -221,6 +221,8 @@ public final class SpeedBuilders implements Arena {
         Bukkit.getScheduler().runTaskTimer(plugin, () -> { if (guardian != null) guardian.tick(); }, 20L, SbGuardian.STEP);
         Bukkit.getScheduler().runTaskTimer(plugin, () -> { if (!open()) music.tick(online()); }, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::editorFrame, 40L, 10L);
+        // the server may have gone down in the middle of a game
+        Bukkit.getScheduler().runTaskLater(plugin, () -> { if (open()) tidyUp(); }, 200L);
     }
 
     // ---------------------------------------------------------------- the map
@@ -297,23 +299,60 @@ public final class SpeedBuilders implements Arena {
         put(w, cx, Y - 2, cz, "sea_lantern");
     }
 
+    /** True when the islands are as they must be for the next game. */
+    private boolean tidy;
+    /** Counts the clean-ups, so that a game starting in the middle of one stops it. */
+    private int tidying;
+
+    /** Lays the islands afresh a little every tick (all at once it stood the server still for a third of a second). */
+    private void tidyUp() {
+        tidy = false;
+        int turn = ++tidying;
+        sweepOut(world);
+        List<Runnable> jobs = new ArrayList<>();
+        for (Runnable job : islands(world)) jobs.add(() -> { if (tidying == turn) job.run(); });
+        eu.theredline.core.Worlds.spread(plugin, jobs, false, () -> { if (tidying == turn) tidy = true; });
+    }
+
     private void build(World w) {
-        Random r = new Random(9);
+        sweepOut(w);
+        islands(w).forEach(Runnable::run);
+    }
+
+    /** What a game left standing about. */
+    private void sweepOut(World w) {
         for (Entity e : w.getEntities()) {
             Set<String> t = e.getScoreboardTags();
             if ((t.contains(MOB) && !t.contains(EDIT_MOB)) || t.contains(HOLO) || t.contains(GHOST) || t.contains(HEN) || t.contains(SbButton.TAG) || t.contains(SbDoom.DEBRIS)) e.remove();
         }
+    }
+
+    private List<Runnable> islands(World w) {
+        Random r = new Random(9);
+        List<Runnable> jobs = new ArrayList<>();
         // only the islands change in a game (their builds, styles, one crumbles every round): each one laid afresh
         for (int i = 0; i < PLOTS; i++) {
             int[] c = center(i);
-            for (int dx = -ISLAND - 1; dx <= ISLAND + 1; dx++) for (int dz = -ISLAND - 1; dz <= ISLAND + 1; dz++) for (int y = Y - 14; y <= Y + 20; y++) {
-                Block b = w.getBlockAt(c[0] + dx, y, c[1] + dz);
-                if (!b.getType().isAir()) b.setType(Material.AIR, false);
+            for (int x = -ISLAND - 1; x <= ISLAND + 1; x++) {
+                int dx = x;
+                jobs.add(() -> {
+                    for (int dz = -ISLAND - 1; dz <= ISLAND + 1; dz++) for (int y = Y - 14; y <= Y + 20; y++) {
+                        Block b = w.getBlockAt(c[0] + dx, y, c[1] + dz);
+                        if (!b.getType().isAir()) b.setType(Material.AIR, false);
+                    }
+                });
             }
             double len = Math.hypot(c[0], c[1]);
-            SbStyle.CLASSIC.paint(w, c[0], Y, c[1], ISLAND, H, c[0] / len * 6, c[1] / len * 6, r);
+            jobs.add(() -> SbStyle.CLASSIC.paint(w, c[0], Y, c[1], ISLAND, H, c[0] / len * 6, c[1] / len * 6, r));
         }
-        // the Guardian's pedestal in the middle
+        jobs.add(() -> pedestal(w));
+        // the editor island
+        jobs.add(() -> island(w, EDIT_X, EDIT_Z, r));
+        return jobs;
+    }
+
+    /** The Guardian's pedestal in the middle. */
+    private static void pedestal(World w) {
         for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
             double d = Math.hypot(dx, dz);
             if (d > 4.3) continue;
@@ -323,8 +362,6 @@ public final class SpeedBuilders implements Arena {
                 put(w, dx, y, dz, top ? (d < 1.5 ? "sea_lantern" : "prismarine_bricks") : (y + dx + dz) % 5 == 0 ? "sea_lantern" : "dark_prismarine");
             }
         }
-        // the editor island
-        island(w, EDIT_X, EDIT_Z, r);
     }
 
     /** Where island i's builder stands: on the outer side, looking at the build. */
@@ -686,7 +723,11 @@ public final class SpeedBuilders implements Arena {
         // few players: a second chance, so that the game isn't over after a single round
         hearts = ps.size() <= plugin.getConfig().getInt("speedbuilders.two-lives-up-to", 3) ? 2 : 1;
         rounds = Math.max(1, ps.size() * hearts - 1);
-        build(world);
+        // laid afresh after the last game already; only when that isn't done yet, all at once now
+        tidying++;
+        if (tidy) sweepOut(world);
+        else build(world);
+        tidy = false;
         if (guardian != null) guardian.remove();
         guardian = new SbGuardian(plugin, world);
         // spread the islands out when only a few play
@@ -2034,10 +2075,10 @@ public final class SpeedBuilders implements Arena {
         music.stop();
         clearRound();
         twist = null;
-        build(world);
         if (guardian != null) guardian.remove();
         guardian = null;
         phase = Phase.IDLE;
+        tidyUp();
     }
 
     public void leaveGame(Player p) {

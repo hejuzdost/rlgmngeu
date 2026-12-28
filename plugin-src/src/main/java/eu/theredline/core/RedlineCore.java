@@ -234,6 +234,7 @@ public final class RedlineCore extends JavaPlugin {
         autoRestart.start();
         afk.start();
         health.start();
+        pm.registerEvents(new LagWatch(this), this);
         weekly.start();
         staffActivity.start();
         watch.start();

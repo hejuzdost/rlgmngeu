@@ -207,7 +207,8 @@ public final class Disguise implements Listener {
         updateTab(p);
         plugin.names().forget(oldName);
         plugin.names().refreshTarget(p);
-        for (Player v : Bukkit.getOnlinePlayers()) plugin.names().refreshViewer(v);
+        // (their own view too; what the others see of each other hasn't changed)
+        plugin.names().refreshViewer(p);
     }
 
     /** Applies the saved skin (or the player's own Mojang skin when they have none, e.g. warez accounts). */

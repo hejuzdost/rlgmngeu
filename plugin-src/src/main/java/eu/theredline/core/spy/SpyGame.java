@@ -1993,10 +1993,11 @@ public final class SpyGame implements Arena {
     }
 
     private void tickets(boolean on) {
+        World w = world;
         for (int cx = -CHUNKS; cx < CHUNKS; cx++)
             for (int cz = -CHUNKS; cz < CHUNKS; cz++) {
-                if (on) world.addPluginChunkTicket(cx, cz, plugin);
-                else world.removePluginChunkTicket(cx, cz, plugin);
+                if (on) eu.theredline.core.Worlds.hold(plugin, w, cx, cz, () -> !open() && world == w);
+                else w.removePluginChunkTicket(cx, cz, plugin);
             }
     }
 

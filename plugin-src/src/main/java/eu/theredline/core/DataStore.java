@@ -15,7 +15,7 @@ public final class DataStore {
     private final File file;
     private final Logger log;
     private final Map<UUID, PlayerData> players = new java.util.concurrent.ConcurrentHashMap<>();
-    private boolean dirty;
+    private volatile boolean dirty;
 
     public DataStore(File file, Logger log) {
         this.file = file;
@@ -286,15 +286,46 @@ public final class DataStore {
         dirty = true;
     }
 
+    /** Every minute: put together here, written beside the main thread (turning it into text is what takes the time). */
     public void saveIfDirty() {
-        if (dirty) save();
+        if (!dirty || loadFailed) return;
+        dirty = false;
+        YamlConfiguration y = snapshot();
+        long turn = ++saves;
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            if (!write(y, turn)) dirty = true;
+        });
     }
 
+    /** Counts the saves: an older one finishing late never replaces a newer one. */
+    private long saves, written;
+
+    private synchronized boolean write(YamlConfiguration y, long turn) {
+        if (turn < written) return true;
+        try {
+            file.getParentFile().mkdirs();
+            // into a file beside it first: a crash in the middle must not leave half of everybody's data
+            File part = new File(file.getParentFile(), file.getName() + ".part");
+            java.nio.file.Files.writeString(part.toPath(), y.saveToString());
+            java.nio.file.Files.move(part.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            written = turn;
+            return true;
+        } catch (IOException | RuntimeException e) {
+            log.severe("Could not save players.yml: " + e);
+            return false;
+        }
+    }
+
+    /** Now, and it is on the disk when this returns. */
     public void save() {
         if (loadFailed) {
             log.severe("Not saving players.yml: it couldn't be read at startup, saving now would replace everyone's data");
             return;
         }
+        if (write(snapshot(), ++saves)) dirty = false;
+    }
+
+    private YamlConfiguration snapshot() {
         YamlConfiguration y = new YamlConfiguration();
         players.forEach((id, d) -> {
             ConfigurationSection s = y.createSection(id.toString());
@@ -443,13 +474,7 @@ public final class DataStore {
             s.set("lobby.parkour3.easy-best", d.pkEasyBest);
             s.set("lobby.parkour3.hard-best", d.pkHardBest);
         });
-        try {
-            file.getParentFile().mkdirs();
-            y.save(file);
-            dirty = false;
-        } catch (IOException e) {
-            log.severe("Could not save players.yml: " + e.getMessage());
-        }
+        return y;
     }
 
     /** name -> number, as kept under this path. */

@@ -1021,14 +1021,30 @@ public final class Tycoon implements Listener {
      */
     void wake(int d) {
         if (awake.put(d, System.currentTimeMillis()) != null) return;
-        int x0 = d * DISTRICT;
-        for (int cx = (x0 - 232) >> 4; cx <= (x0 + 231) >> 4; cx++) {
-            int x = cx;
-            work.add(() -> {
-                if (awake.containsKey(d)) for (int cz = -216 >> 4; cz <= 80 >> 4; cz++) world.addPluginChunkTicket(x, cz, plugin);
-            });
+        int turn = ++wakes;
+        waking.put(d, turn);
+        load(d, turn, (d * DISTRICT - 232) >> 4);
+    }
+
+    /** Which waking of a district is the current one (it may fall asleep and wake again while the town is still loading). */
+    private final Map<Integer, Integer> waking = new HashMap<>();
+    private int wakes;
+
+    private boolean waking(int d, int turn) {
+        return awake.containsKey(d) && waking.getOrDefault(d, 0) == turn;
+    }
+
+    /** The town's chunks a column after another, read beside the main thread; its signs and people once all are there. */
+    private void load(int d, int turn, int cx) {
+        if (!waking(d, turn)) return;
+        if (cx > (d * DISTRICT + 231) >> 4) {
+            work.add(() -> { if (waking(d, turn)) districtDisplays(d); });
+            return;
         }
-        work.add(() -> { if (awake.containsKey(d)) districtDisplays(d); });
+        List<java.util.concurrent.CompletableFuture<Void>> column = new ArrayList<>();
+        for (int cz = -216 >> 4; cz <= 80 >> 4; cz++) column.add(Worlds.hold(plugin, world, cx, cz, () -> awake.containsKey(d)));
+        java.util.concurrent.CompletableFuture.allOf(column.toArray(new java.util.concurrent.CompletableFuture[0]))
+                .whenComplete((v, ex) -> { if (plugin.isEnabled()) Bukkit.getScheduler().runTask(plugin, () -> load(d, turn, cx + 1)); });
     }
 
     boolean awake(int d) {

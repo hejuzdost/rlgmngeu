@@ -58,6 +58,16 @@ public final class Worlds {
         }, 1L, 1L);
     }
 
+    /**
+     * Keeps a chunk loaded, reading it from the disk beside the main thread: World.addPluginChunkTicket alone waits for it,
+     * and a map of a few hundred chunks stood the whole server still. The ticket is only taken when {@code still} holds.
+     */
+    public static java.util.concurrent.CompletableFuture<Void> hold(Plugin plugin, World w, int cx, int cz, java.util.function.BooleanSupplier still) {
+        return w.getChunkAtAsync(cx, cz).thenAccept(c -> {
+            if (c != null && plugin.isEnabled() && still.getAsBoolean()) w.addPluginChunkTicket(cx, cz, plugin);
+        });
+    }
+
     /** True (and remembers it) when the world still needs building for {@code version}. */
     public static boolean needsBuild(Plugin plugin, World w, String key, int version) {
         NamespacedKey k = new NamespacedKey(plugin, key);

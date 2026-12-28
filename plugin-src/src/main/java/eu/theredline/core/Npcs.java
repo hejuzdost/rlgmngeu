@@ -289,7 +289,12 @@ public final class Npcs implements Listener {
                 d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(scale, scale, scale), new AxisAngle4f()));
             });
             plugin.lobby().addLangHolo(l, td);
-            liveLabels.add(() -> td.text(Text.mm(text.apply(l))));
+            String[] last = {null};
+            liveLabels.add(() -> {
+                String s = text.apply(l);
+                if (s.equals(last[0])) return;
+                td.text(Text.mm(last[0] = s));
+            });
         }
     }
 
