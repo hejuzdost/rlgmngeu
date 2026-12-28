@@ -655,8 +655,24 @@ public final class Menu implements InventoryHolder {
             }
             Consumer<InventoryClickEvent> a = m.actions.get(e.getSlot());
             if (a == null) return;
+            if (e.getWhoClicked() instanceof org.bukkit.entity.Player p && locked(p)) {
+                p.closeInventory();
+                return;
+            }
             if (e.getWhoClicked() instanceof org.bukkit.entity.Player p) Sfx.play(p, Sfx.CLICK, 0.35f, 1f);
             a.accept(e);
+        }
+
+        /** The last 5 seconds before a round: no menu opens any more, whatever it is opened with. */
+        @EventHandler(ignoreCancelled = true)
+        public void onOpen(org.bukkit.event.inventory.InventoryOpenEvent e) {
+            if (e.getInventory().getHolder() instanceof Menu && e.getPlayer() instanceof org.bukkit.entity.Player p && locked(p)) e.setCancelled(true);
+        }
+
+        private static boolean locked(org.bukkit.entity.Player p) {
+            if (!RedlineCore.get().gameLobby().picksLocked(p)) return false;
+            p.sendActionBar(Text.mm(Lang.t(p, "start.locked")));
+            return true;
         }
 
         @EventHandler

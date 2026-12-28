@@ -304,6 +304,8 @@ public final class GameLobby implements Listener {
 
     /** Whether this player should see the helper: game helpers only for that game's queue. */
     private boolean seesHelper(Player p, String kind, String zone) {
+        // the last 5 seconds: those who let you choose something are gone
+        if (startingSoon(p) && !List.of("back", "stats", "top").contains(kind)) return false;
         return switch (kind) {
             case "back" -> inside(p.getLocation());
             case "stats", "top" -> inside(p.getLocation()) && STATS.containsKey(zone);
@@ -384,11 +386,19 @@ public final class GameLobby implements Listener {
         return in >= 0 && in <= 5;
     }
 
-    /** 5 s before the round starts the cosmetics and the wardrobe go; if the start is called off they come back. */
+    /** Nothing can be chosen any more (map, team, kit, mode, cosmetics...): the round starts in 5 seconds or less. */
+    public boolean picksLocked(Player p) {
+        if (startingSoon(p)) return true;
+        var dis = plugin.disasters().of(p);
+        return dis != null && dis.isPlaying(p) && dis.picksOver();
+    }
+
+    /** 5 s before the round starts the cosmetics and everything to choose with go; if the start is called off they come back. */
     private void cosmeticsBeforeStart(Player p) {
         boolean soon = startingSoon(p);
         if (soon && !plugin.cosmetics().isOff(p)) {
             plugin.cosmetics().turnOff(p);
+            plugin.lobby().giveLobbyItems(p); // only the way back stays
             p.sendActionBar(Text.mm(Lang.t(p, "cos.off.start")));
         } else if (!soon && plugin.cosmetics().isOff(p)) {
             plugin.cosmetics().turnOn(p);

@@ -1005,6 +1005,26 @@ public final class Disasters implements Arena {
         p.getInventory().setItem(4, Items.tag(Items.make(Material.TNT, Lang.t(p, "dis.order.item"), Lang.lines(p, "dis.order.item.lore")), "dis_order"));
     }
 
+    /** The last 5 seconds before a round: no more skills, shop or orders. */
+    public boolean picksOver() {
+        return phase == Phase.PREPARE && ticks <= 5 * 20;
+    }
+
+    private void takePicks() {
+        for (Player p : onlinePlayers()) {
+            var inv = p.getInventory();
+            boolean had = false;
+            for (int i = 0; i < 9; i++) {
+                String t = Items.tag(inv.getItem(i));
+                if (t == null || !List.of("dis_skills", "dis_shop", "dis_missions", "dis_order").contains(t)) continue;
+                inv.setItem(i, null);
+                had = true;
+            }
+            if (p.getOpenInventory().getTopInventory().getHolder() instanceof eu.theredline.core.Menu) p.closeInventory();
+            if (had) p.sendActionBar(Text.mm(Lang.t(p, "start.locked")));
+        }
+    }
+
     /** Dead: up to the viewing room, to watch. */
     void eliminate(Player p) {
         if (!alive.remove(p.getUniqueId())) return;
@@ -1101,6 +1121,7 @@ public final class Disasters implements Arena {
                 rebuild();
                 if (--ticks <= 0 && built) startRound();
                 else if (ticks < 0) ticks = 0;
+                if (picksOver() && ticks % 20 == 0) takePicks();
                 if (ticks % 20 == 0) showBars(Lang.Language.values(), "dis.bar.prepare", 1f - ticks / (float) (PREPARE_SECONDS * 20), ticks / 20);
             }
             case GRACE -> {

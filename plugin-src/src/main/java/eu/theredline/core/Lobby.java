@@ -393,6 +393,12 @@ public final class Lobby implements Listener {
         inv.clear();
         plugin.cosmetics().heal(p);
         if (plugin.gameLobby().inside(p.getLocation())) {
+            // the round starts in a few seconds: nothing to choose any more, just the way back
+            if (plugin.gameLobby().startingSoon(p)) {
+                plugin.cosmetics().turnOff(p); // so everything comes back if the start is called off
+                inv.setItem(8, Items.tag(PackIcons.model(Items.make(Material.RED_DYE, Lang.t(p, "item.tolobby.name")), "duels_lobby"), "to_lobby"));
+                return;
+            }
             inv.setItem(6, boostItem(p));
             // the game lobby: no compass, just the way back and the game's own extras
             if (plugin.spy().inQueue(p)) inv.setItem(0, Items.tag(PackIcons.model(Items.make(Material.SPYGLASS, Lang.t(p, "item.spyrole.name"), Lang.lines(p, "item.spyrole.lore")), "gl_spy"), "spy_role"));
