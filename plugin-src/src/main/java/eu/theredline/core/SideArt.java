@@ -6,13 +6,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * What the board on the right is painted with: its panel (a head per place, a body per number of lines), its letters and
- * the pieces of lines and bars - all glyphs of four fonts of the resource pack. {@link Sidebar} lays them out.
+ * What the board on the right is painted with: its panel, its letters and the pieces of lines and bars - all glyphs of two
+ * fonts of the resource pack, one for the head and one for the lines. {@link Sidebar} lays them out.
  *
- * <p>How the game draws a board (Hud.displayScoreboardSidebar): two dark see-through boxes, the title over them, then
- * line after line, each one over the last thing it touches. The whole panel is therefore part of the title: one glyph
- * for the head, one for the coloured edge, one for the body, next to each other and never over each other, because
- * inside one text the game may draw glyphs in any order. The words on the head belong to the first line.</p>
+ * <p>The game draws the title and then line after line, but other clients (Lunar) draw the lines first and the title last.
+ * So nothing may lie over or under another text: the title brings the head, and every line its own strip of the panel.
+ * Inside one text the glyphs are drawn one after another only if they are on the same page (256 x 256) of the same font:
+ * each font has to fit on one page, tools/side-check watches that.</p>
  */
 final class SideArt {
     private SideArt() {}
@@ -25,10 +25,11 @@ final class SideArt {
     static final int HEAD = 28, GAP = 3, FOOT = 3;
     static final int LINES = 15;
 
-    /** Fonts: words, labels (small capitals), and the two raised ones for the head's name and the line under it. */
-    static final String WORDS = "rlgmng:side", LABELS = "rlgmng:side_label", TITLE = "rlgmng:side_title", UNDER = "rlgmng:side_under";
+    /** The fonts of the lines and of the head. */
+    static final String WORDS = "rlgmng:side", TOP = "rlgmng:side_head";
 
-    private static final char BACK = 0xE400, HEADS = 0xE410, BODIES = 0xE440, EDGES = 0xE450, LINE = 0xE460, BAR = 0xE468, RULE = 0xE470, ICONS = 0xE480;
+    private static final char BACK = 0xE400, HEAD_BACK = 0xE410, HEAD_LIGHT = 0xE411, HEAD_GAP = 0xE412, PICTURES = 0xE420, STRIP = 0xE440, EDGE = 0xE441, FOOT_STRIP = 0xE442, FOOT_EDGE = 0xE443,
+            LINE = 0xE460, BAR = 0xE468, RULE = 0xE470, ICONS = 0xE480, SMALL = 0xE500;
 
     // ---------------------------------------------------------------- letters
 
@@ -108,6 +109,12 @@ final class SideArt {
                 ". ### ..... #.# ...#. .#... ## .... .#. .###. .###.",
                 ". ... ..... ... ..#.. ..#.. #. .... #.. ..#.. #...#",
                 ". ... #.#.# ... ..... ..... .. .... ### ..... .....");
+        // a line has nine rows for everything on it, or the next line's strip would cover the rest: tails are one row long
+        LETTERS.put('g', new String[]{"....", "....", ".###", "#..#", "#..#", ".###", "...#", "##.."});
+        LETTERS.put('j', new String[]{"..#", "...", "..#", "..#", "..#", "..#", "..#", "##."});
+        LETTERS.put('p', new String[]{"....", "....", "###.", "#..#", "#..#", "#..#", "###.", "#..."});
+        LETTERS.put('q', new String[]{"....", "....", ".###", "#..#", "#..#", "#..#", ".###", "...#"});
+        LETTERS.put('y', new String[]{"....", "....", "#..#", "#..#", "#..#", ".###", "...#", "##.."});
         // letters with a mark: the plain letter and ' v o : ^ , . /
         for (String m : ("Áa' Čcv Ďdv Éé' Ěev Íi' Ňnv Óo' Řrv Šsv Ťtv Úu' Ůuo Ýy' Žzv Ľl' Ĺl' Ŕr' Ôo^ Äa: Öo: Üu: Ąa, Ćc' Ęe, Łl/ Ńn' Śs' Źz' Żz. "
                 + "áa' čcv ďdr ée' ěev íi' ňnv óo' řrv šsv ťtr úu' ůuo ýy' žzv ľlr ĺl' ŕr' ôo^ äa: öo: üu: ąa, ćc' ęe, łl/ ńn' śs' źz' żz.").split(" ")) {
@@ -124,12 +131,14 @@ final class SideArt {
         int w = plain[0].length() + (mark == 'r' ? 2 : 0);
         boolean[][] px = new boolean[11][w];
         for (int y = 0; y < plain.length; y++) for (int x = 0; x < plain[y].length(); x++) if (plain[y].charAt(x) == '#') {
-            // a capital gives up its second row so that the mark has room above it
+            // a capital gives up its second row for the mark
             int to = capital ? y == 0 ? 3 : y == 1 ? -1 : y + 2 : y + 2;
+            // under a caron a flat top would melt into it: those give up one more
+            if (capital && mark == 'v' && plain[0].contains("###")) to = y == 0 ? 4 : y == 1 || y == 5 ? -1 : y == 6 ? 8 : y + 3;
             if (to >= 0) px[to][x] = true;
         }
         if (plain == LETTERS.get('i')) px[2][0] = false;
-        int mid = (w - 1) / 2, top = capital ? 0 : 1;
+        int mid = (w - 1) / 2, top = 1;
         if (mark != 'r' && mark != ',' && mark != '/' && w < 3) {
             // an i is too narrow for a mark
             boolean[][] wide = new boolean[11][3];
@@ -161,8 +170,8 @@ final class SideArt {
     }
 
     private static final int CELL = 6;
-    /** How high over the first line the two texts of the head stand. The game wants a glyph at least as high as that, so theirs are tall and empty below. */
-    private static final int TITLE_UP = 7 + GAP + HEAD - 6, UNDER_UP = 7 + GAP + HEAD - 14;
+    /** How high over the title's line the parts of the head stand. The game wants a glyph at least as high as that, so some are tall and empty below. */
+    private static final int HEAD_UP = 7 + GAP + HEAD - 9, TITLE_UP = HEAD_UP - 6, UNDER_UP = HEAD_UP - 14, PICTURE_UP = HEAD_UP - 5;
 
     private static BufferedImage clear(int w, int h) {
         return new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
@@ -180,7 +189,7 @@ final class SideArt {
         return i;
     }
 
-    /** The small capitals are those of the menus ({@link CompassArt}); small letters look the same. */
+    /** The small capitals are those of the menus ({@link CompassArt}). They have letters of their own from {@link #SMALL} on, see {@link #small}. */
     private static String labelChars() {
         StringBuilder s = new StringBuilder();
         for (char c : CompassArt.FONT.keySet()) if (c != '¤' && c != '◆') s.append(c);
@@ -222,7 +231,7 @@ final class SideArt {
 
     // ---------------------------------------------------------------- the panel
 
-    private static final int DARK = 0xFF17151C, DEEP = 0xFF0F0D13;
+    private static final int DARK = 0xFF15131A;
     /** How much of the world the panel hides, and how much of it the game's own box under it already does. */
     private static final double COVER = 0.80, BOX = 0.30, TITLE_BOX = 0.40;
 
@@ -233,66 +242,75 @@ final class SideArt {
         return a << 24 | r << 16 | g << 8 | b;
     }
 
-    /** The body under {@code n} lines. The coloured edge on its left is a glyph of its own. */
-    private static BufferedImage body(int n) {
-        int w = LEFT - 2 + WIDTH + RIGHT, h = GAP + 9 * n + FOOT;
-        BufferedImage i = clear(w, h);
-        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-            double box = x < LEFT - 4 || x >= w - 1 || y >= h - FOOT ? 0 : y < GAP - 1 ? TITLE_BOX : BOX;
-            int c = CompassArt.mix(DARK, DEEP, y / (double) h);
-            // a shade right under the head, a lighter hairline along the right side
-            if (y == 0) c = 0xFF08070A;
-            else if (y == h - 1) c = 0xFF2A2731;
-            i.setRGB(x, y, glass(c, box));
+    /** The panel without its coloured edge: as wide as this. */
+    private static final int BODY = LEFT - 2 + WIDTH + RIGHT;
+
+    /** A strip of the panel: under one line (kind 0), under the last one (1) or between the head and the first (2). */
+    private static BufferedImage strip(int kind) {
+        int h = kind == 0 ? 9 : kind == 1 ? FOOT + 1 : GAP - 1;
+        BufferedImage i = clear(BODY, h);
+        for (int y = 0; y < h; y++) for (int x = 0; x < BODY; x++) {
+            double box = x < LEFT - 4 || x >= BODY - 1 || kind == 1 && y > 0 ? 0 : kind == 2 ? TITLE_BOX : BOX;
+            i.setRGB(x, y, glass(kind == 1 && y == h - 1 ? 0xFF2A2731 : DARK, box));
         }
         return i;
     }
 
-    private static BufferedImage edge(int n) {
-        int h = GAP + 9 * n + FOOT;
+    private static int grey(double v) {
+        int g = (int) Math.round(255 * v);
+        return 0xFF000000 | g << 16 | g << 8 | g;
+    }
+
+    /** The coloured edge on the left, white: it gets the game's colour as text. */
+    private static BufferedImage edge(int h, boolean end) {
         BufferedImage i = clear(2, h);
         for (int y = 0; y < h; y++) {
-            int v = (int) Math.round(255 - 150.0 * y / h);
-            i.setRGB(0, y, y == h - 1 ? 0x01000000 : 0xFF000000 | v << 16 | v << 8 | v);
-            v = v * 6 / 10;
-            i.setRGB(1, y, 0xFF000000 | v << 16 | v << 8 | v);
+            if (!end || y < h - 1) i.setRGB(0, y, grey(1));
+            i.setRGB(1, y, grey(0.6));
         }
         return i;
     }
 
-    /** The head: the game's colour with fast stripes, its picture on the left in a darker field. */
-    static BufferedImage head(SideLook look, Map<String, BufferedImage> icons) {
-        int w = LEFT + WIDTH + RIGHT, h = HEAD, c = 0xFF000000 | look.colour, black = 0xFF0C0A10;
-        // (empty rows under it, see TITLE_UP)
-        BufferedImage i = clear(w, h + GAP);
-        for (int y = 0; y < h - 1; y++) for (int x = 0; x < w; x++) {
-            double t = Math.floor(y / 4.0) * 4 / h;
-            int p = CompassArt.mix(CompassArt.mix(c, black, 0.40), CompassArt.mix(c, black, 0.74), t);
+    /** The head in shades of grey (it gets the game's colour as text): a darker field for the picture, fast stripes on the right. */
+    private static BufferedImage headBack() {
+        int w = LEFT + WIDTH + RIGHT, h = HEAD;
+        BufferedImage i = clear(w, HEAD_UP);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            double v = 0.60 - 0.34 * Math.floor(y / 4.0) * 4 / h;
             // stripes leaning to the right, stronger towards the right side
-            int s = Math.floorMod(x + y, 14);
-            if (x > 58 && s < 6) p = CompassArt.mix(p, c, 0.05 + 0.13 * (x - 58) / (w - 58.0));
-            if (x < 26) p = CompassArt.mix(p, black, 0.42);
-            if (x == 26) p = CompassArt.mix(c, black, 0.62);
-            i.setRGB(x, y, p);
+            if (x > 58 && Math.floorMod(x + y, 14) < 6) v += (1 - v) * (0.05 + 0.13 * (x - 58) / (w - 58.0));
+            if (x < 26) v *= 0.58;
+            if (x == 26) v = 0.38;
+            if (y == 0 || y == h - 3) v = 1;
+            if (y == h - 2) v = 0.55;
+            if (y == h - 1) v = 0.06;
+            if (x == 0) v = 1;
+            if (x == 1 && y > 0) v = 0.6;
+            if (x > 0 || y > 0) i.setRGB(x, y, grey(v));
         }
-        // light along the top, the line under the head with a shine in it, the edge on the left
-        for (int x = 1; x < w; x++) i.setRGB(x, 0, CompassArt.mix(c, 0xFFFFFFFF, x < 26 ? 0.1 : 0.35));
-        for (int x = 0; x < w; x++) {
-            i.setRGB(x, h - 3, CompassArt.mix(0xFFFFFFFF, c, 0.25 + Math.min(0.75, Math.abs(x - w * 0.55) / 50)));
-            i.setRGB(x, h - 2, CompassArt.mix(c, black, 0.45));
-            i.setRGB(x, h - 1, 0xFF08070A);
+        return i;
+    }
+
+    /** The light on the head: along the top and in the middle of the line under it. */
+    private static BufferedImage headLight() {
+        int w = LEFT + WIDTH + RIGHT;
+        BufferedImage i = clear(w, HEAD_UP);
+        for (int x = 1; x < w; x++) {
+            i.setRGB(x, 0, (x < 26 ? 40 : 90) << 24 | 0xFFFFFF);
+            i.setRGB(x, HEAD - 3, (int) (255 * Math.max(0.01, 0.75 - Math.abs(x - w * 0.55) / 50)) << 24 | 0xFFFFFF);
         }
-        for (int y = 1; y < h; y++) {
-            i.setRGB(0, y, c);
-            i.setRGB(1, y, CompassArt.mix(c, black, 0.4));
-        }
-        i.setRGB(0, 0, 0);
-        i.setRGB(1, 0, c);
-        BufferedImage pic = look == SideLook.BUBBLE ? bubble() : icons.get(look.icon);
+        return i;
+    }
+
+    /** The game's picture with a dark shadow. */
+    private static BufferedImage picture(SideLook look, Map<String, BufferedImage> icons) {
+        BufferedImage i = clear(17, PICTURE_UP), pic = look == SideLook.BUBBLE ? bubble() : icons.get(look.icon);
         if (pic != null) for (int pass = 0; pass < 2; pass++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
             int p = pic.getRGB(x * pic.getWidth() / 16, y * pic.getHeight() / 16);
-            if ((p >>> 24) > 127) CompassArt.px(i, 6 + x + 1 - pass, 5 + y + 1 - pass, pass == 0 ? 0xFF08070A : 0xFF000000 | p);
+            if ((p >>> 24) > 127) i.setRGB(x + 1 - pass, y + 1 - pass, pass == 0 ? 0xFF08070A : 0xFF000000 | p);
         }
+        // every one takes the same room
+        if ((i.getRGB(16, PICTURE_UP - 1) >>> 24) == 0) i.setRGB(16, PICTURE_UP - 1, 0x01000000);
         return i;
     }
 
@@ -318,11 +336,13 @@ final class SideArt {
     /** Pictures of the fonts by file name (under textures/side/). */
     static Map<String, BufferedImage> textures(Map<String, BufferedImage> icons) {
         Map<String, BufferedImage> m = new LinkedHashMap<>(plain());
-        for (SideLook l : SideLook.values()) m.put("head_" + l.name().toLowerCase(), head(l, icons));
-        for (int n = 1; n <= LINES; n++) {
-            m.put("body_" + n, body(n));
-            m.put("edge_" + n, edge(n));
-        }
+        for (SideLook l : SideLook.values()) m.put("pic_" + l.name().toLowerCase(), picture(l, icons));
+        m.put("head", headBack());
+        m.put("light", headLight());
+        for (int k = 0; k < 3; k++) m.put("strip_" + k, strip(k));
+        m.put("edge", edge(9, false));
+        m.put("edge_end", edge(FOOT + 1, true));
+        m.put("edge_gap", edge(GAP - 1, false));
         return m;
     }
 
@@ -335,62 +355,68 @@ final class SideArt {
         m.put("title", titleSheet());
         m.put("icons", SideIcons.sheet());
         // (empty rows under them: the game wants a glyph at least as high as it stands over the line)
-        BufferedImage line = clear(64, 7 * 3), bar = clear(64, 7 * 5), rule = clear(WIDTH - 4, 3);
-        for (int k = 0; k < 7; k++) for (int x = 0; x < 1 << k; x++) {
-            line.setRGB(x, 3 * k, 0xFFFFFFFF);
-            for (int y = 0; y < 3; y++) bar.setRGB(x, 5 * k + y, y == 0 ? 0xFFFFFFFF : y == 1 ? 0xFFD8D8D8 : 0xFFA0A0A0);
+        for (int k = 0; k < 7; k++) {
+            BufferedImage line = clear(1 << k, 3), bar = clear(1 << k, 5);
+            for (int x = 0; x < 1 << k; x++) {
+                line.setRGB(x, 0, 0xFFFFFFFF);
+                for (int y = 0; y < 3; y++) bar.setRGB(x, y, y == 0 ? 0xFFFFFFFF : y == 1 ? 0xFFD8D8D8 : 0xFFA0A0A0);
+            }
+            m.put("line_" + k, line);
+            m.put("bar_" + k, bar);
         }
+        BufferedImage rule = clear(WIDTH - 4, 3);
         for (int x = 0; x < WIDTH - 4; x++) rule.setRGB(x, 0, Math.max(28, 130 - x) << 24 | 0xB4AEC0);
-        m.put("line", line);
-        m.put("bar", bar);
         m.put("rule", rule);
         return m;
     }
 
-    /** The four fonts by name. */
+    /** The two fonts by name. */
     static Map<String, String> fonts() {
         Map<String, String> m = new LinkedHashMap<>();
         StringBuilder s = start(3);
         StringBuilder all = new StringBuilder();
         for (char c : LETTERS.keySet()) all.append(c);
         provider(s, "words", 9, 11, all.toString());
-        for (SideLook l : SideLook.values()) provider(s, "head_" + l.name().toLowerCase(), 7 - (9 - GAP - HEAD), HEAD + GAP, String.valueOf((char) (HEADS + l.ordinal())));
-        for (int n = 1; n <= LINES; n++) {
-            provider(s, "body_" + n, 7 - (9 - GAP), GAP + 9 * n + FOOT, String.valueOf((char) (BODIES + n)));
-            provider(s, "edge_" + n, 7 - (9 - GAP), GAP + 9 * n + FOOT, String.valueOf((char) (EDGES + n)));
-        }
-        String[] lines = new String[7], bars = new String[7];
-        for (int k = 0; k < 7; k++) {
-            lines[k] = String.valueOf((char) (LINE + k));
-            bars[k] = String.valueOf((char) (BAR + k));
-        }
-        provider(s, "line", 3, 3, lines);
-        provider(s, "bar", 5, 5, bars);
-        provider(s, "rule", 3, 3, String.valueOf(RULE));
+        provider(s, "labels", 8, 9, smallChars());
         StringBuilder icons = new StringBuilder();
         for (int k = 0; k < SideIcons.NAMES.size(); k++) icons.append((char) (ICONS + k));
         provider(s, "icons", 7, 8, icons.toString());
-        m.put("side", end(s, "minecraft:default"));
-        String labels = labelChars();
-        s = start(3);
-        provider(s, "labels", 8, 9, labels);
-        provider(s, "labels", 8, 9, small(labels));
-        m.put("side_label", end(s, WORDS));
-        // the head's words belong to the first line, which starts GAP under the head
-        s = start(3);
-        provider(s, "under", UNDER_UP, UNDER_UP, labels);
-        provider(s, "under", UNDER_UP, UNDER_UP, small(labels));
-        m.put("side_under", end(s, WORDS));
+        // (the strip of a line starts one row over it, where the marks of its letters are)
+        provider(s, "strip_0", 8, 9, String.valueOf(STRIP));
+        provider(s, "edge", 8, 9, String.valueOf(EDGE));
+        provider(s, "strip_1", -1, FOOT + 1, String.valueOf(FOOT_STRIP));
+        provider(s, "edge_end", -1, FOOT + 1, String.valueOf(FOOT_EDGE));
+        for (int k = 0; k < 7; k++) {
+            provider(s, "line_" + k, 3, 3, String.valueOf((char) (LINE + k)));
+            provider(s, "bar_" + k, 5, 5, String.valueOf((char) (BAR + k)));
+        }
+        provider(s, "rule", 3, 3, String.valueOf(RULE));
+        // what is missing (rank badges, letters of other alphabets) comes from the game's own font
+        m.put("side", s.append(",{\"type\":\"reference\",\"id\":\"minecraft:default\"}]}").toString());
         s = start(4);
+        provider(s, "head", HEAD_UP, HEAD_UP, String.valueOf(HEAD_BACK));
+        provider(s, "light", HEAD_UP, HEAD_UP, String.valueOf(HEAD_LIGHT));
+        provider(s, "strip_2", 7 - (9 - GAP), GAP - 1, String.valueOf(HEAD_GAP));
+        provider(s, "edge_gap", 7 - (9 - GAP), GAP - 1, String.valueOf(EDGE));
+        for (SideLook l : SideLook.values()) provider(s, "pic_" + l.name().toLowerCase(), PICTURE_UP, PICTURE_UP, String.valueOf((char) (PICTURES + l.ordinal())));
         provider(s, "title", TITLE_UP, TITLE_UP, PackIcons.TITLE_CHARS);
-        m.put("side_title", end(s, WORDS));
+        provider(s, "under", UNDER_UP, UNDER_UP, smallChars());
+        m.put("side_head", s.append("]}").toString());
         return m;
     }
 
-    /** The same letters small, "\0" (nothing) for those that have none. */
-    private static String small(String all) {
+    private static String smallChars() {
         StringBuilder s = new StringBuilder();
-        for (char c : all.toCharArray()) s.append(Character.toLowerCase(c) == c ? '\0' : Character.toLowerCase(c));
+        for (int k = 0; k < labelChars().length(); k++) s.append((char) (SMALL + k));
+        return s.toString();
+    }
+
+    private static final Map<Character, Character> TO_SMALL = new HashMap<>();
+
+    /** The same text in the small capitals; what they don't have stays as it is. */
+    static String small(String text) {
+        StringBuilder s = new StringBuilder();
+        for (char c : text.toCharArray()) s.append(TO_SMALL.getOrDefault(Character.toUpperCase(c), c));
         return s.toString();
     }
 
@@ -398,11 +424,6 @@ final class SideArt {
         StringBuilder s = new StringBuilder("{\"providers\":[{\"type\":\"space\",\"advances\":{\" \":").append(space).append(",\"\\u00A0\":").append(space).append(",\"\\u202F\":").append(space);
         for (int k = 0; k < 8; k++) s.append(',').append(q((char) (BACK + k))).append(':').append(-(1 << k)).append(',').append(q((char) (BACK + 8 + k))).append(':').append(1 << k);
         return s.append("}}");
-    }
-
-    /** What a font doesn't have comes from another: the labels' from the words', theirs (badges, other alphabets) from the game's own. */
-    private static String end(StringBuilder s, String other) {
-        return s.append(",{\"type\":\"reference\",\"id\":\"").append(other).append("\"}]}").toString();
     }
 
     private static String q(char c) {
@@ -426,39 +447,44 @@ final class SideArt {
 
     static {
         Map<String, BufferedImage> p = plain();
-        Map<Character, Integer> words = new HashMap<>(), labels = new HashMap<>(), title = new HashMap<>();
-        for (int k = 0; k < 8; k++) for (Map<Character, Integer> m : java.util.List.of(words, labels, title)) {
+        Map<Character, Integer> words = new HashMap<>(), top = new HashMap<>();
+        for (int k = 0; k < 8; k++) for (Map<Character, Integer> m : java.util.List.of(words, top)) {
             m.put((char) (BACK + k), -(1 << k));
             m.put((char) (BACK + 8 + k), 1 << k);
         }
         // (numbers may be divided by one of the other two spaces, depending on the server's language)
         for (char c : new char[]{' ', (char) 0xA0, (char) 0x202F}) {
             words.put(c, 3);
-            labels.put(c, 3);
-            title.put(c, 4);
+            top.put(c, 4);
         }
         int k = 0;
         for (char c : LETTERS.keySet()) words.put(c, ink(p.get("words"), k++) + 1);
         String all = labelChars();
         for (k = 0; k < all.length(); k++) {
             int w = ink(p.get("labels"), k) + 1;
-            labels.put(all.charAt(k), w);
-            labels.put(Character.toLowerCase(all.charAt(k)), w);
+            TO_SMALL.put(all.charAt(k), (char) (SMALL + k));
+            words.put((char) (SMALL + k), w);
+            top.put((char) (SMALL + k), w);
         }
-        for (k = 0; k < PackIcons.TITLE_CHARS.length(); k++) title.put(PackIcons.TITLE_CHARS.charAt(k), ink(p.get("title"), k) + 1);
+        for (k = 0; k < PackIcons.TITLE_CHARS.length(); k++) top.put(PackIcons.TITLE_CHARS.charAt(k), ink(p.get("title"), k) + 1);
         for (k = 0; k < SideIcons.NAMES.size(); k++) words.put((char) (ICONS + k), 9);
         for (k = 0; k < 7; k++) {
             words.put((char) (LINE + k), (1 << k) + 1);
             words.put((char) (BAR + k), (1 << k) + 1);
         }
         words.put(RULE, WIDTH - 4 + 1);
+        for (char c : new char[]{STRIP, FOOT_STRIP}) words.put(c, BODY + 1);
+        for (char c : new char[]{EDGE, FOOT_EDGE}) words.put(c, 3);
+        top.put(HEAD_BACK, LEFT + WIDTH + RIGHT + 1);
+        top.put(HEAD_LIGHT, LEFT + WIDTH + RIGHT + 1);
+        top.put(HEAD_GAP, BODY + 1);
+        top.put(EDGE, 3);
+        for (SideLook l : SideLook.values()) top.put((char) (PICTURES + l.ordinal()), 18);
         // the badges of the default font
         for (Rank r : Rank.values()) if (PackArt.hasBadge(r)) words.put((char) (PackArt.BADGE + r.ordinal()), PackArt.badge(r).getWidth() + 1);
-        for (char c : new char[]{PackArt.COIN}) words.put(c, 9);
+        words.put(PackArt.COIN, 9);
         WIDTHS.put(WORDS, words);
-        WIDTHS.put(LABELS, labels);
-        WIDTHS.put(UNDER, labels);
-        WIDTHS.put(TITLE, title);
+        WIDTHS.put(TOP, top);
     }
 
     private static int ink(BufferedImage sheet, int cell) {
@@ -470,7 +496,6 @@ final class SideArt {
     static int width(String font, int letter) {
         Map<Character, Integer> m = WIDTHS.get(font);
         Integer w = m == null || letter > 0xFFFF ? null : m.get((char) letter);
-        if (w == null && !WORDS.equals(font) && letter <= 0xFFFF) w = WIDTHS.get(WORDS).get((char) letter);
         return w == null ? 9 : w;
     }
 
@@ -521,20 +546,30 @@ final class SideArt {
         return k < 0 ? null : String.valueOf((char) (ICONS + k));
     }
 
-    /** What the small text of the head can be written with: its letters have no marks but the Czech ones. */
+    /** What the small text of the head is written with: its letters have no marks but the Czech ones. */
     static String under(String s) {
         StringBuilder out = new StringBuilder();
-        for (char c : s.toCharArray()) {
-            if (c != ' ' && !WIDTHS.get(LABELS).containsKey(c)) c = java.text.Normalizer.normalize(String.valueOf(c), java.text.Normalizer.Form.NFD).charAt(0);
-            if (c == ' ' || WIDTHS.get(LABELS).containsKey(c)) out.append(c);
+        for (char c : s.toUpperCase().toCharArray()) {
+            if (!TO_SMALL.containsKey(c)) c = c == ' ' ? c : java.text.Normalizer.normalize(String.valueOf(c), java.text.Normalizer.Form.NFD).charAt(0);
+            if (c == ' ') out.append(move(3));
+            else if (TO_SMALL.containsKey(c)) out.append(TO_SMALL.get(c));
         }
         return out.toString();
     }
 
-    /** The whole panel as the board's title: exactly as wide as the words, so it stays where the lines are. */
-    static String panel(SideLook look, int lines) {
-        int n = Math.max(1, Math.min(LINES, lines));
-        return "<white><font:" + WORDS + ">" + move(-LEFT) + (char) (HEADS + look.ordinal()) + move(-(LEFT + WIDTH + RIGHT + 1))
-                + look.tag() + (char) (EDGES + n) + move(-1) + "<white>" + (char) (BODIES + n) + move(-(WIDTH + RIGHT + LEFT - 2 + 1) - 2 + LEFT + WIDTH);
+    /** The strip of the panel under line {@code i} of {@code n}, in front of the line's words; takes no room. */
+    static String strip(SideLook look, int i, int n) {
+        // the edge fades towards the end
+        String colour = String.format("<#%06x>", CompassArt.mix(look.colour, 0x15131A, 0.55 * i / Math.max(1, n)) & 0xFFFFFF);
+        String s = move(-LEFT) + colour + EDGE + move(-1) + "<white>" + STRIP + move(-(BODY + 1) + LEFT - 2);
+        if (i == n - 1) s += move(-LEFT) + colour + FOOT_EDGE + move(-1) + "<white>" + FOOT_STRIP + move(-(BODY + 1) + LEFT - 2);
+        return "<font:" + WORDS + ">" + s;
+    }
+
+    /** The head without its words; takes no room. */
+    static String head(SideLook look) {
+        int all = LEFT + WIDTH + RIGHT + 1;
+        return "<font:" + TOP + ">" + look.tag() + move(-LEFT) + HEAD_BACK + move(-all) + EDGE + move(-1) + "<white>" + HEAD_GAP + move(-(BODY + 1) - 2) + HEAD_LIGHT + move(6 - all)
+                + (char) (PICTURES + look.ordinal()) + move(-18 - 6 + LEFT);
     }
 }
