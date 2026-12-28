@@ -1,25 +1,17 @@
 package eu.theredline.core.spb;
 
-import org.bukkit.Material;
-
-/** Mischief done to a builder: by whoever finishes first, or by the red button. */
+/** Mischief the red button does to whoever pressed it. */
 enum SbTrick {
     /** Ink in the eyes for three seconds. */
-    INK(Material.INK_SAC),
+    INK,
     /** Hens land on the island and get in the way. */
-    HENS(Material.EGG),
+    HENS,
     /** Turned round. */
-    SPIN(Material.ENDER_PEARL),
+    SPIN,
     /** The hotbar mixed. */
-    MIX(Material.SLIME_BALL),
-    /** Thrown up in the air (the button only). */
-    HOP(Material.RABBIT_FOOT);
-
-    final Material icon;
-
-    SbTrick(Material icon) {
-        this.icon = icon;
-    }
+    MIX,
+    /** Thrown up in the air. */
+    HOP;
 
     String key() {
         return "spb.trick." + name().toLowerCase();
