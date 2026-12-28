@@ -130,28 +130,31 @@ public final class Sfx {
             if (Sfx.class.getClassLoader().getResource("sounds/" + cs + ".ogg") != null) FILES.put("voice.tower." + i, List.of(cs));
             if (Sfx.class.getClassLoader().getResource("sounds/" + en + ".ogg") != null) FILES.put("voice.tower.en." + i, List.of(en));
         }
-        // win music (cosmetics ws_*): ten seconds of each track, cut so that the first beat is the start of the show.
-        // CC BY and CC0 only, credited in sounds/credits.txt; NCS music may not be used in games
-        win("fanfare", "victory", 128);
-        win("levelup", "hardstyler", 140);
-        win("8bit", "vengeance", 128);
-        win("kazoo", "diamond", 143);
-        win("boing", "bouncer", 128);
-        win("bell", "ndim", 137);
-        win("totem", "movement", 126);
-        win("jingle", "thrust", 127);
-        win("airhorn", "raving", 134);
-        win("crowd", "fighting", 130);
-        win("goat", "party", 117);
-        win("raid", "colossus", 82);
-        win("angelic", "pixelland", 115);
-        win("chiptune", "underclocked", 89.42);
-        win("drop", "placeonfire", 140);
-        win("dragon", "rockthing", 114);
-        win("wither", "dizzy", 101.2);
-        win("funk", "nightowl", 129);
-        win("hit", "sneaky", 87);
-        win("melody", "monkeys", 144);
+        // win music (cosmetics ws_*): ten seconds of each track, cut so that the drop is the start of the show.
+        // Only tracks their artist or label released under CC BY (or gave us), credited in sounds/credits.txt
+        win("fanfare", "dreamchaser", 128);
+        win("levelup", "calm", 128);
+        win("8bit", "helios", 90);
+        win("kazoo", "smile", 174);
+        win("boing", "soryntheria", 150);
+        win("bell", "skystrike", 127.68);
+        win("totem", "explorers", 110);
+        win("jingle", "realms", 174);
+        win("airhorn", "spark", 117);
+        win("crowd", "lostwithin", 90);
+        win("goat", "life", 128);
+        win("raid", "roots", 128);
+        win("angelic", "mesmerize", 128);
+        win("chiptune", "sphere", 100);
+        win("drop", "dimension", 115);
+        win("dragon", "timeleaper", 175);
+        win("wither", "frontier", 124);
+        win("funk", "adventures", 174);
+        win("hit", "infectious", 128);
+        win("melody", "hope", 128);
+        // the team only (Cosmetics.TEAM), used with the author's permission
+        win("depozit", "depozit", 130);
+        win("rvo", "rvo", 128);
         FILES.put("tour.boing", List.of("ws_boing"));
     }
 

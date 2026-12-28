@@ -248,26 +248,28 @@ public final class Cosmetics {
             new Cosmetic("music_rainy_streets", Kind.MUSIC, Rarity.EPIC, Material.BLUE_ICE, "rlgmng:music.rainy_streets|96"),
             new Cosmetic("music_airship", Kind.MUSIC, Rarity.EPIC, Material.FEATHER, "rlgmng:music.airship|92"),
             // the ids are those of the sounds these tracks replaced, so whoever had one keeps a track of the same rarity (see Sfx.FILES)
-            simple("ws_fanfare", Kind.WIN_SOUND, Rarity.COMMON, Material.FIREWORK_STAR),
-            simple("ws_levelup", Kind.WIN_SOUND, Rarity.COMMON, Material.MUSIC_DISC_MELLOHI),
-            simple("ws_bell", Kind.WIN_SOUND, Rarity.RARE, Material.ENDER_EYE),
-            simple("ws_totem", Kind.WIN_SOUND, Rarity.RARE, Material.PISTON),
-            simple("ws_goat", Kind.WIN_SOUND, Rarity.EPIC, Material.CAKE),
-            simple("ws_raid", Kind.WIN_SOUND, Rarity.EPIC, Material.NETHER_STAR),
-            simple("ws_dragon", Kind.WIN_SOUND, Rarity.LEGENDARY, Material.MUSIC_DISC_PIGSTEP),
-            simple("ws_wither", Kind.WIN_SOUND, Rarity.LEGENDARY, Material.SUSPICIOUS_STEW),
+            simple("ws_fanfare", Kind.WIN_SOUND, Rarity.COMMON, Material.FEATHER),
+            simple("ws_levelup", Kind.WIN_SOUND, Rarity.COMMON, Material.AMETHYST_SHARD),
+            simple("ws_bell", Kind.WIN_SOUND, Rarity.RARE, Material.LIGHTNING_ROD),
+            simple("ws_totem", Kind.WIN_SOUND, Rarity.RARE, Material.SPYGLASS),
+            simple("ws_goat", Kind.WIN_SOUND, Rarity.EPIC, Material.OAK_SAPLING),
+            simple("ws_raid", Kind.WIN_SOUND, Rarity.EPIC, Material.MANGROVE_ROOTS),
+            simple("ws_dragon", Kind.WIN_SOUND, Rarity.LEGENDARY, Material.CLOCK),
+            simple("ws_wither", Kind.WIN_SOUND, Rarity.LEGENDARY, Material.NETHER_STAR),
             simple("ws_melody", Kind.WIN_SOUND, Rarity.RELIC, Material.JUKEBOX),
-            simple("ws_8bit", Kind.WIN_SOUND, Rarity.COMMON, Material.MUSIC_DISC_STAL),
-            simple("ws_kazoo", Kind.WIN_SOUND, Rarity.COMMON, Material.COAL_BLOCK),
-            simple("ws_boing", Kind.WIN_SOUND, Rarity.COMMON, Material.SLIME_BALL),
-            simple("ws_jingle", Kind.WIN_SOUND, Rarity.RARE, Material.FIREWORK_ROCKET),
-            simple("ws_airhorn", Kind.WIN_SOUND, Rarity.RARE, Material.REDSTONE_TORCH),
-            simple("ws_crowd", Kind.WIN_SOUND, Rarity.RARE, Material.IRON_SWORD),
-            simple("ws_angelic", Kind.WIN_SOUND, Rarity.EPIC, Material.REPEATER),
-            simple("ws_chiptune", Kind.WIN_SOUND, Rarity.EPIC, Material.CLOCK),
-            simple("ws_drop", Kind.WIN_SOUND, Rarity.EPIC, Material.BLAZE_POWDER),
-            simple("ws_funk", Kind.WIN_SOUND, Rarity.LEGENDARY, Material.FEATHER),
-            simple("ws_hit", Kind.WIN_SOUND, Rarity.LEGENDARY, Material.LEATHER_BOOTS),
+            simple("ws_depozit", Kind.WIN_SOUND, Rarity.RELIC, Material.GOLD_INGOT),
+            simple("ws_rvo", Kind.WIN_SOUND, Rarity.RELIC, Material.REDSTONE),
+            simple("ws_8bit", Kind.WIN_SOUND, Rarity.COMMON, Material.SUNFLOWER),
+            simple("ws_kazoo", Kind.WIN_SOUND, Rarity.COMMON, Material.YELLOW_DYE),
+            simple("ws_boing", Kind.WIN_SOUND, Rarity.COMMON, Material.ENDER_PEARL),
+            simple("ws_jingle", Kind.WIN_SOUND, Rarity.RARE, Material.ENDER_EYE),
+            simple("ws_airhorn", Kind.WIN_SOUND, Rarity.RARE, Material.BLAZE_POWDER),
+            simple("ws_crowd", Kind.WIN_SOUND, Rarity.RARE, Material.ECHO_SHARD),
+            simple("ws_angelic", Kind.WIN_SOUND, Rarity.EPIC, Material.PRISMARINE_CRYSTALS),
+            simple("ws_chiptune", Kind.WIN_SOUND, Rarity.EPIC, Material.HEART_OF_THE_SEA),
+            simple("ws_drop", Kind.WIN_SOUND, Rarity.EPIC, Material.CRYING_OBSIDIAN),
+            simple("ws_funk", Kind.WIN_SOUND, Rarity.LEGENDARY, Material.FILLED_MAP),
+            simple("ws_hit", Kind.WIN_SOUND, Rarity.LEGENDARY, Material.MUSIC_DISC_PIGSTEP),
             simple("wa_dance", Kind.WIN_ANIM, Rarity.COMMON, Material.MUSIC_DISC_CAT),
             simple("wa_hearts", Kind.WIN_ANIM, Rarity.COMMON, Material.POPPY),
             simple("wa_fireworks", Kind.WIN_ANIM, Rarity.RARE, Material.FIREWORK_ROCKET),
@@ -306,12 +308,20 @@ public final class Cosmetics {
 
     /** Things you can own (vouchers are used up, so they never count towards a collection). */
     public static List<Cosmetic> collectible() {
-        return ALL.stream().filter(c -> c.kind() != Kind.VOUCHER && c.kind() != Kind.BADGE).toList();
+        return ALL.stream().filter(c -> c.kind() != Kind.VOUCHER && c.kind() != Kind.BADGE && !TEAM.contains(c.id())).toList();
     }
 
     /** Christmas 2026: their crate is gone and they never drop from the others; whoever has them keeps them. */
     public static final java.util.Set<String> CHRISTMAS = java.util.Set.of("elf_hat", "santa_boots", "jingle_bells", "santa_hat", "xmas_lights",
             "candy_cane_boots", "reindeer_antlers", "candy_swirl", "polar_bear", "present_cannon", "star_topper", "aurora");
+
+    /** Only for the team (Vip.owns): no crate, shop, collection or gift has them, and nobody else sees them in the wardrobe. */
+    public static final java.util.Set<String> TEAM = java.util.Set.of("ws_depozit", "ws_rvo");
+
+    /** The team's own ones of a kind; the win sounds only once their recording is in the jar. */
+    static List<Cosmetic> ofTeam(Kind k) {
+        return ALL.stream().filter(c -> c.kind() == k && TEAM.contains(c.id()) && (k != Kind.WIN_SOUND || Sfx.has("win." + c.id().substring(3)))).toList();
+    }
 
     public static boolean christmas(Cosmetic c) {
         return CHRISTMAS.contains(c.id());
@@ -326,7 +336,7 @@ public final class Cosmetics {
     }
 
     public static List<Cosmetic> ofKind(Kind k) {
-        return ALL.stream().filter(c -> c.kind() == k).toList();
+        return ALL.stream().filter(c -> c.kind() == k && !TEAM.contains(c.id())).toList();
     }
 
     /** Chances in % (common, rare, epic, legendary, relic). The Relic crate has 4x the epic, legendary and relic chance. */
@@ -353,7 +363,7 @@ public final class Cosmetics {
         }
         Rarity pick = rarity;
         // the badges are retired (the ranked emblem is shown after the name instead)
-        List<Cosmetic> pool = ALL.stream().filter(c -> c.rarity() == pick && !christmas(c) && c.kind() != Kind.BADGE
+        List<Cosmetic> pool = ALL.stream().filter(c -> c.rarity() == pick && !christmas(c) && !TEAM.contains(c.id()) && c.kind() != Kind.BADGE
                 && !c.id().equals("vip_90d") && !c.id().equals("vipplus_30d")).toList();
         return pool.get(r.nextInt(pool.size()));
     }

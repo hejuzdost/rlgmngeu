@@ -1242,15 +1242,18 @@ kind.win_sound: "Vítězný zvuk"
 kind.win_anim: "Vítězná animace"
 wardrobe.win_sound: "<gold><bold>Vítězné zvuky"
 wardrobe.win_anim: "<gold><bold>Vítězné animace"
-cosmetic.ws_fanfare: "Victory Party|Of Far Different Nature - oslava na 128 BPM"
-cosmetic.ws_levelup: "Hardstyler|Of Far Different Nature - hardstyle na 140 BPM"
-cosmetic.ws_bell: "n-Dimensions|Matthew Pablo - vesmírné techno"
-cosmetic.ws_totem: "Movement Proposition|Kevin MacLeod - honička z akčního filmu"
-cosmetic.ws_goat: "Who Likes to Party|Kevin MacLeod - párty hit z tisíce videí"
-cosmetic.ws_raid: "Orbital Colossus|Matthew Pablo - souboj s vesmírným bossem"
-cosmetic.ws_dragon: "Rock Thing|Creo - elektro s rockovou silou"
-cosmetic.ws_wither: "A Night of Dizzy Spells|Eric Skiff - legenda herního chiptunu"
-cosmetic.ws_melody: "Monkeys Spinning Monkeys|Kevin MacLeod - hit z TikToku, zná ho celý svět"
+cosmetic.ws_fanfare: "Dream Chaser|Mike Chino - melodický house"
+cosmetic.ws_levelup: "Calm and Harmony|Mike Chino - house plný klidu a energie"
+cosmetic.ws_bell: "Skystrike|Hinkik - electro house, známý z Geometry Dash"
+cosmetic.ws_totem: "Explorers|Hinkik - glitch hop, známý z Geometry Dash"
+cosmetic.ws_goat: "Life|Tobu - veselý melodický house"
+cosmetic.ws_raid: "Roots|Tobu - house, který tě zvedne ze židle"
+cosmetic.ws_dragon: "Time Leaper|Hinkik - drumstep, který zná každý z Geometry Dash"
+cosmetic.ws_wither: "Frontier|DOCTOR VOX - legenda herních videí"
+cosmetic.ws_melody: "Hope|Tobu - outro, které zná celý YouTube"
+cosmetic.ws_depozit: "Marku, Dej Ten Depozit|dejví-"
+cosmetic.ws_rvo: "RVO|dejví-"
+wardrobe.team.only: "<red>Jen pro tým serveru"
 cosmetic.wa_dance: "Tanec|Věže reproduktorů, ekvalizér za zády a taneční kreace přesně do rytmu hudby"
 cosmetic.wa_hearts: "Srdíčka|Za sochou tluče obří srdce, socha poklekne s růží, vznese se a srdce se rozprskne"
 cosmetic.wa_fireworks: "Ohňostroj|Socha diriguje pět moždířů: hvězdy, srdce, prstence a nakonec salva úplně všeho"
@@ -3969,27 +3972,27 @@ pg.late: "<gold>Party Games už běží. <gray>Tuhle mikrohru sleduješ z tribun
 
 pg.late.other: "<gray>{0} se přidal do hry, hraje od další mikrohry."
 
-cosmetic.ws_8bit: "Vengeance Electro|Of Far Different Nature - tvrdé elektro"
+cosmetic.ws_8bit: "Helios|Romos - glitch hop pro vítěze"
 
-cosmetic.ws_kazoo: "Black Diamond|Joth - drum and bass"
+cosmetic.ws_kazoo: "Smile|A Himitsu - drum and bass s úsměvem"
 
-cosmetic.ws_boing: "Bouncer|Of Far Different Nature - taneční elektro"
+cosmetic.ws_boing: "Soryntheria VIP|From The Dust - melodický dubstep"
 
-cosmetic.ws_jingle: "Thrust Sequence|Matthew Pablo - trance na start rakety"
+cosmetic.ws_jingle: "Realms|Hinkik a A Himitsu - drum and bass"
 
-cosmetic.ws_airhorn: "Raving Energy|Kevin MacLeod - rave plný energie"
+cosmetic.ws_airhorn: "Spark|Vexento - electro z tisíce videí"
 
-cosmetic.ws_crowd: "Fighting Back|SplitDish Media - elektro s dubstepem"
+cosmetic.ws_crowd: "Lost Within|A Himitsu - melodický drum and bass"
 
-cosmetic.ws_angelic: "Pixelland|Kevin MacLeod - 8bitový dixieland"
+cosmetic.ws_angelic: "Mesmerize|Tobu - letní melodický house"
 
-cosmetic.ws_chiptune: "Underclocked|Eric Skiff - chiptune klasika"
+cosmetic.ws_chiptune: "Sphere|Creo - známá z Geometry Dash"
 
-cosmetic.ws_drop: "Place on Fire|Creo - elektro na 140 BPM"
+cosmetic.ws_drop: "Dimension|Creo - electro, známé z Geometry Dash"
 
-cosmetic.ws_funk: "Night Owl|Broke For Free - známá z videí po celém YouTube"
+cosmetic.ws_funk: "Adventures|A Himitsu - hudba z tisíců YouTube videí"
 
-cosmetic.ws_hit: "Sneaky Snitch|Kevin MacLeod - plížení, které zná každý"
+cosmetic.ws_hit: "Infectious|Tobu - klasika všech outro videí"
 
 skin.reset.hint: "<gray>Svůj původní skin si vrátíš kdykoli přes <white>/skin reset</white>."
 
@@ -6329,7 +6332,7 @@ vip.perk.rename.lore: "<gray>Bublinu přejmenuješ kdykoli bez placení\n<gray>(
 vip.perk.freecrates: "Bedny zdarma"
 vip.perk.freecrates.lore: "<gray>Obyčejné bedny zdarma každý měsíc\n<gray>(uvidíš je nad Mystery Crate a v jejím menu)"
 vip.perk.pluscosmetics: "Exkluzivní kosmetika"
-vip.perk.pluscosmetics.lore: "<gray>Zlatá koruna, fénixí křídla, výherní\n<gray>animace Redline a hudba Monkeys, v šatníku"
+vip.perk.pluscosmetics.lore: "<gray>Zlatá koruna, fénixí křídla, výherní\n<gray>animace Redline a hudba Hope, v šatníku"
 vip.perk.gradient: "Zlaté jméno v chatu"
 vip.perk.gradient.lore: "<gray>Tvoje jméno v chatu zlatým přechodem"
 vip.perk.joinmsg: "Vlastní uvítání"

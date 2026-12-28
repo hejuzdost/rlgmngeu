@@ -478,6 +478,7 @@ public final class Menus {
         PlayerData d = pl.data(p);
         // the same rarity side by side, from common up to relic
         List<Cosmetic> list = new java.util.ArrayList<>(Cosmetics.ofKind(kind));
+        if (Vip.team(p)) list.addAll(Cosmetics.ofTeam(kind));
         boolean sound = kind == Kind.WIN_SOUND || kind == Kind.MUSIC, many = list.size() > 27;
         MenuLook look = sound ? many ? MenuLook.COSMETICS_SOUND_MANY : MenuLook.COSMETICS_SOUND : many ? MenuLook.COSMETICS_MANY : MenuLook.COSMETICS;
         Menu m = Menu.look(p, look, Lang.t(p, "wardrobe.title") + " <dark_gray>- " + Lang.t(p, "wardrobe." + kind.name().toLowerCase()).replaceAll("<[^>]+>", ""));
@@ -510,6 +511,7 @@ public final class Menus {
         Language l = Lang.of(p);
         List<String> lore = new ArrayList<>(List.of(c.rarity().tag(l) + " " + c.kindLabel(l), "<dark_gray>" + c.desc(l)));
         if (Cosmetics.christmas(c)) lore.add(Lang.t(p, "crate.xmas.only"));
+        if (Cosmetics.TEAM.contains(c.id())) lore.add(Lang.t(p, "wardrobe.team.only"));
         if (Vip.PLUS_COSMETICS.contains(c.id()) && !d.owned.contains(c.id())) lore.add(Lang.t(p, Vip.owns(p, d, c.id()) ? "vip.cosmetic.plus" : "vip.cosmetic.plus.locked"));
         if (!Vip.owns(p, d, c.id())) {
             lore.addAll(Lang.lines(p, "wardrobe.locked.lore"));

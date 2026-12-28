@@ -1242,15 +1242,18 @@ kind.win_sound: "Win sound"
 kind.win_anim: "Win animation"
 wardrobe.win_sound: "<gold><bold>Win sounds"
 wardrobe.win_anim: "<gold><bold>Win animations"
-cosmetic.ws_fanfare: "Victory Party|Of Far Different Nature - a party at 128 BPM"
-cosmetic.ws_levelup: "Hardstyler|Of Far Different Nature - hardstyle at 140 BPM"
-cosmetic.ws_bell: "n-Dimensions|Matthew Pablo - space techno"
-cosmetic.ws_totem: "Movement Proposition|Kevin MacLeod - a chase from an action movie"
-cosmetic.ws_goat: "Who Likes to Party|Kevin MacLeod - the party tune from a thousand videos"
-cosmetic.ws_raid: "Orbital Colossus|Matthew Pablo - a space boss battle"
-cosmetic.ws_dragon: "Rock Thing|Creo - electro with the punch of rock"
-cosmetic.ws_wither: "A Night of Dizzy Spells|Eric Skiff - a legend of game chiptune"
-cosmetic.ws_melody: "Monkeys Spinning Monkeys|Kevin MacLeod - the TikTok hit the whole world knows"
+cosmetic.ws_fanfare: "Dream Chaser|Mike Chino - melodic house"
+cosmetic.ws_levelup: "Calm and Harmony|Mike Chino - calm and energy in one house track"
+cosmetic.ws_bell: "Skystrike|Hinkik - electro house known from Geometry Dash"
+cosmetic.ws_totem: "Explorers|Hinkik - glitch hop known from Geometry Dash"
+cosmetic.ws_goat: "Life|Tobu - happy melodic house"
+cosmetic.ws_raid: "Roots|Tobu - house that gets you off your chair"
+cosmetic.ws_dragon: "Time Leaper|Hinkik - the drumstep everyone knows from Geometry Dash"
+cosmetic.ws_wither: "Frontier|DOCTOR VOX - a legend of gaming videos"
+cosmetic.ws_melody: "Hope|Tobu - the outro all of YouTube knows"
+cosmetic.ws_depozit: "Marku, Dej Ten Depozit|dejví-"
+cosmetic.ws_rvo: "RVO|dejví-"
+wardrobe.team.only: "<red>Only for the server team"
 cosmetic.wa_dance: "Dance|Towers of speakers, an equalizer behind and dance moves right on the beat"
 cosmetic.wa_hearts: "Hearts|A giant heart beats behind the statue, it kneels with a rose, floats up and the heart bursts"
 cosmetic.wa_fireworks: "Fireworks|The statue conducts five mortars: stars, hearts, rings and a salvo of everything at the end"
@@ -3969,27 +3972,27 @@ pg.late: "<gold>Party Games is already running, <gray>watch this microgame from 
 
 pg.late.other: "<gray>{0} joined the game, they play from the next microgame."
 
-cosmetic.ws_8bit: "Vengeance Electro|Of Far Different Nature - hard electro"
+cosmetic.ws_8bit: "Helios|Romos - glitch hop for winners"
 
-cosmetic.ws_kazoo: "Black Diamond|Joth - drum and bass"
+cosmetic.ws_kazoo: "Smile|A Himitsu - drum and bass with a smile"
 
-cosmetic.ws_boing: "Bouncer|Of Far Different Nature - dance electro"
+cosmetic.ws_boing: "Soryntheria VIP|From The Dust - melodic dubstep"
 
-cosmetic.ws_jingle: "Thrust Sequence|Matthew Pablo - trance for a rocket launch"
+cosmetic.ws_jingle: "Realms|Hinkik and A Himitsu - drum and bass"
 
-cosmetic.ws_airhorn: "Raving Energy|Kevin MacLeod - a rave full of energy"
+cosmetic.ws_airhorn: "Spark|Vexento - electro from a thousand videos"
 
-cosmetic.ws_crowd: "Fighting Back|SplitDish Media - electro with dubstep"
+cosmetic.ws_crowd: "Lost Within|A Himitsu - melodic drum and bass"
 
-cosmetic.ws_angelic: "Pixelland|Kevin MacLeod - 8-bit dixieland"
+cosmetic.ws_angelic: "Mesmerize|Tobu - melodic house for the summer"
 
-cosmetic.ws_chiptune: "Underclocked|Eric Skiff - a chiptune classic"
+cosmetic.ws_chiptune: "Sphere|Creo - known from Geometry Dash"
 
-cosmetic.ws_drop: "Place on Fire|Creo - electro at 140 BPM"
+cosmetic.ws_drop: "Dimension|Creo - electro known from Geometry Dash"
 
-cosmetic.ws_funk: "Night Owl|Broke For Free - known from videos all over YouTube"
+cosmetic.ws_funk: "Adventures|A Himitsu - the music of thousands of YouTube videos"
 
-cosmetic.ws_hit: "Sneaky Snitch|Kevin MacLeod - the sneaking tune everyone knows"
+cosmetic.ws_hit: "Infectious|Tobu - a classic of video outros"
 
 skin.reset.hint: "<gray>You can get your own skin back any time with <white>/skin reset</white>."
 
@@ -6329,7 +6332,7 @@ vip.perk.rename.lore: "<gray>Rename Bublina any time for free\n<gray>(others: th
 vip.perk.freecrates: "Free crates"
 vip.perk.freecrates.lore: "<gray>Free regular crates every month\n<gray>(shown over the Mystery Crate and in its menu)"
 vip.perk.pluscosmetics: "Exclusive cosmetics"
-vip.perk.pluscosmetics.lore: "<gray>Golden crown, phoenix wings, the Redline\n<gray>win animation and the Monkeys music, in the wardrobe"
+vip.perk.pluscosmetics.lore: "<gray>Golden crown, phoenix wings, the Redline\n<gray>win animation and the Hope music, in the wardrobe"
 vip.perk.gradient: "Golden name in chat"
 vip.perk.gradient.lore: "<gray>Your name in chat in a golden gradient"
 vip.perk.joinmsg: "Your own greeting"

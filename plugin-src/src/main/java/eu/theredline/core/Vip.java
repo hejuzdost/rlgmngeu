@@ -75,9 +75,15 @@ public final class Vip implements Listener {
     /** Free regular crates a month: nothing, VIP, VIP+. */
     private static final int[] FREE_CRATES = {0, 1, 3};
 
-    /** Owns the cosmetic, or may wear it as VIP+. */
+    /** Owns the cosmetic, or may wear it as VIP+ or as the team. */
     public static boolean owns(Player p, PlayerData d, String id) {
+        if (Cosmetics.TEAM.contains(id)) return team(p);
         return d.owned.contains(id) || PLUS_COSMETICS.contains(id) && tier(p) == 2;
+    }
+
+    /** Builder or higher. */
+    static boolean team(Player p) {
+        return p.isOp() || Rank.of(p).level >= Rank.BUILDER.level;
     }
 
     public static int tier(Player p) {
