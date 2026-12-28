@@ -85,13 +85,16 @@ public final class LobbyDecor implements Listener {
         return ((long) x << 32) ^ (z & 0xffffffffL);
     }
 
+    /** Clearings (x, z, radius) that stay without furniture. */
+    private static final int[][] CLEAR = {{-12, -12, 4}, {12, -12, 4}, {12, 4, 2}, {-12, 4, 2}};
+
     /** Things that must stay free: NPC spots, the spawn point and the area in front of the logo board. */
     private void reserveFixed() {
         for (double[] s : LobbyBuilder.SPOTS.values()) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
             used.add(key((int) Math.floor(s[0]) + dx, (int) Math.floor(s[1]) + dz));
         for (int dx = -2; dx <= 2; dx++) for (int dz = 4; dz <= 9; dz++) used.add(key(dx, dz));
         for (int dx = -8; dx <= 8; dx++) for (int dz = -16; dz <= -9; dz++) used.add(key(dx, dz));
-        for (int[] s : Christmas.SPOTS) for (int dx = -s[2]; dx <= s[2]; dx++) for (int dz = -s[2]; dz <= s[2]; dz++) used.add(key(s[0] + dx, s[1] + dz));
+        for (int[] s : CLEAR) for (int dx = -s[2]; dx <= s[2]; dx++) for (int dz = -s[2]; dz <= s[2]; dz++) used.add(key(s[0] + dx, s[1] + dz));
     }
 
     /** Top of the ground (a layer of snow on it does not count). */

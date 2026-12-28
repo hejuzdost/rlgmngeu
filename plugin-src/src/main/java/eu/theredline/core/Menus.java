@@ -506,20 +506,6 @@ public final class Menus {
         p.openInventory(m.getInventory());
     }
 
-    /** A list of cosmetics in one menu (the Christmas collection preview). */
-    public static void collection(Player p, List<Cosmetic> list, String title, Runnable back) {
-        RedlineCore pl = RedlineCore.get();
-        PlayerData d = pl.data(p);
-        Menu m = Menu.look(p, MenuLook.CHRISTMAS, title.replaceAll("<[^>]+>", ""));
-        for (int i = 0; i < Math.min(list.size(), 18); i++) {
-            Cosmetic c = list.get(i);
-            m.set(i, icon(p, d, c), e -> { if (Vip.owns(p, d, c.id())) toggle(p, d, c); });
-        }
-        m.back(p, back);
-        m.fill(Material.RED_STAINED_GLASS_PANE);
-        p.openInventory(m.getInventory());
-    }
-
     private static ItemStack icon(Player p, PlayerData d, Cosmetic c) {
         Language l = Lang.of(p);
         List<String> lore = new ArrayList<>(List.of(c.rarity().tag(l) + " " + c.kindLabel(l), "<dark_gray>" + c.desc(l)));

@@ -197,7 +197,7 @@ public final class Cosmetics {
             simple("disco_ball", Kind.GADGET, Rarity.EPIC, Material.AMETHYST_CLUSTER),
             simple("rocket_ride", Kind.GADGET, Rarity.LEGENDARY, Material.END_ROD),
             simple("black_hole", Kind.GADGET, Rarity.LEGENDARY, Material.CRYING_OBSIDIAN),
-            // Christmas 2026 - only from the Christmas Crate
+            // Christmas 2026 - from the Christmas Crate, no longer obtainable
             hat("elf_hat", Rarity.COMMON, Material.LIME_WOOL),
             boots("santa_boots", Rarity.COMMON, "B3001B", "SNOWFLAKE"),
             simple("jingle_bells", Kind.GADGET, Rarity.COMMON, Material.BELL),
@@ -309,32 +309,12 @@ public final class Cosmetics {
         return ALL.stream().filter(c -> c.kind() != Kind.VOUCHER && c.kind() != Kind.BADGE).toList();
     }
 
-    /** Christmas 2026: these never drop from the Mystery or Relic crate. */
+    /** Christmas 2026: their crate is gone and they never drop from the others; whoever has them keeps them. */
     public static final java.util.Set<String> CHRISTMAS = java.util.Set.of("elf_hat", "santa_boots", "jingle_bells", "santa_hat", "xmas_lights",
             "candy_cane_boots", "reindeer_antlers", "candy_swirl", "polar_bear", "present_cannon", "star_topper", "aurora");
 
     public static boolean christmas(Cosmetic c) {
         return CHRISTMAS.contains(c.id());
-    }
-
-    public static List<Cosmetic> christmasAll() {
-        return ALL.stream().filter(Cosmetics::christmas).toList();
-    }
-
-    /** Chances in % for the Christmas Crate (common, rare, epic, legendary). */
-    public static final int[] CHRISTMAS_WEIGHTS = {40, 32, 20, 8};
-
-    /** A Christmas cosmetic: rarity by weight, then one of that rarity. */
-    public static Cosmetic rollChristmas(Random r) {
-        int n = r.nextInt(100);
-        Rarity rarity = Rarity.COMMON;
-        for (int i = 0; i < CHRISTMAS_WEIGHTS.length; i++) {
-            if (n < CHRISTMAS_WEIGHTS[i]) { rarity = Rarity.values()[i]; break; }
-            n -= CHRISTMAS_WEIGHTS[i];
-        }
-        Rarity pick = rarity;
-        List<Cosmetic> pool = christmasAll().stream().filter(c -> c.rarity() == pick).toList();
-        return pool.get(r.nextInt(pool.size()));
     }
 
     private Cosmetics() {}

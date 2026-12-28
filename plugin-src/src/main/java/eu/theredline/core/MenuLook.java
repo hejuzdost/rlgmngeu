@@ -36,11 +36,8 @@ public enum MenuLook {
     COSMETICS_MANY(6, P.slots(P.PURPLE, 0, 45), P.back(45)),
     COSMETICS_SOUND(4, P.slots(P.PURPLE, 0, 27), P.back(27), P.chip(31, 5, P.RED, "VYPNOUT UKÁZKU", "STOP THE PREVIEW")),
     COSMETICS_SOUND_MANY(6, P.slots(P.PURPLE, 0, 45), P.back(45), P.chip(49, 5, P.RED, "VYPNOUT UKÁZKU", "STOP THE PREVIEW")),
-    CHRISTMAS(3, P.slots(P.RED, 0, 9), P.slots(P.GREEN, 9, 9), P.back(18)),
 
     CRATES(3, P.card(0, 4, 2, "m_crate", P.GOLD, "TAJEMNÁ BEDNA", "MYSTERY CRATE"), P.card(5, 4, 2, "m_relic", P.PURPLE, "RELIKVIOVÁ", "RELIC CRATE"),
-            P.back(18), P.chip(20, 4, P.BLUE, "CO V NICH JE", "WHAT IS INSIDE"), P.chip(24, 3, P.PINK, "ŠATNÍK", "WARDROBE")),
-    CRATES_XMAS(3, P.card(0, 3, 2, "m_crate", P.GOLD, "TAJEMNÁ", "MYSTERY"), P.card(3, 3, 2, "lobby_daily_ready", P.RED, "VÁNOČNÍ", "CHRISTMAS"), P.card(6, 3, 2, "m_relic", P.PURPLE, "RELIKVIOVÁ", "RELIC"),
             P.back(18), P.chip(20, 4, P.BLUE, "CO V NICH JE", "WHAT IS INSIDE"), P.chip(24, 3, P.PINK, "ŠATNÍK", "WARDROBE")),
     CRATE_COUNT(2, P.tag(0, P.GOLD, "KOLIK?", "COUNT"), P.slots(P.GOLD, 2, 5), P.back(9)),
     DAILY_SHOP(3, P.tag(0, P.GOLD, "JEN DNES", "TODAY"), P.slots(P.GOLD, 2, 6), P.slots(P.GREY, 8, 1), P.chip(9, 3, P.GOLD, "TVOJE|COINY", "YOUR|COINS"), P.chip(12, 3, P.PINK, "ŠATNÍK", "WARDROBE"),

@@ -54,8 +54,8 @@ public final class Crates implements Listener {
     private final Map<UUID, Session> sessions = new HashMap<>();
     private final boolean[] slotUsed = new boolean[SLOTS];
 
-    /** Mystery (chest), Relic (ender chest, more epic/legendary) and Christmas 2026 (only the Christmas cosmetics). */
-    public enum Type { REGULAR, RELIC, CHRISTMAS }
+    /** Mystery (chest) and Relic (ender chest, more epic/legendary). */
+    public enum Type { REGULAR, RELIC }
 
     private static final class Session {
         final Player player;
@@ -108,17 +108,11 @@ public final class Crates implements Listener {
         return switch (t) {
             case REGULAR -> plugin.getConfig().getInt("crate.regular-price", 500);
             case RELIC -> plugin.getConfig().getInt("crate.relic-price", 2000);
-            case CHRISTMAS -> plugin.getConfig().getInt("crate.christmas-price", 3500);
         };
     }
 
-    /** The Christmas Crate can be switched off after the season (crate.christmas-enabled). */
-    public boolean christmasOn() {
-        return plugin.getConfig().getBoolean("crate.christmas-enabled", true);
-    }
-
     private Cosmetic roll(Type t) {
-        return t == Type.CHRISTMAS ? Cosmetics.rollChristmas(rnd) : Cosmetics.roll(rnd, t == Type.RELIC);
+        return Cosmetics.roll(rnd, t == Type.RELIC);
     }
 
     public boolean inSession(Player p) {
@@ -141,9 +135,8 @@ public final class Crates implements Listener {
         }
         PlayerData d = plugin.data(p);
         Lang.Language l = Lang.of(p);
-        // the crates side by side (three at Christmas), under them what they are and where to wear what comes out
-        boolean three = christmasOn();
-        Menu m = Menu.look(p, three ? MenuLook.CRATES_XMAS : MenuLook.CRATES, Lang.t(p, "crate.title")).icons();
+        // the crates side by side, under them what they are and where to wear what comes out
+        Menu m = Menu.look(p, MenuLook.CRATES, Lang.t(p, "crate.title")).icons();
         m.chip(20, 4, Items.make(Material.NETHER_STAR, Lang.t(p, "crate.info.name"), Lang.lines(p, "crate.info.lore")), null);
         m.chip(24, 3, Items.make(Material.ARMOR_STAND, Lang.t(p, "menu.wardrobe.name"), Lang.lines(p, "menu.wardrobe.lore")), e -> Menus.wardrobe(p));
         m.back(p, back);
@@ -164,29 +157,11 @@ public final class Crates implements Listener {
             // how many are free is written in the corner
             if (freeN > 1) it.setAmount(Math.min(64, freeN));
             Type t = relic ? Type.RELIC : Type.REGULAR;
-            m.card(relic ? three ? 6 : 5 : 0, three ? 3 : 4, 2, it, e -> {
+            m.card(relic ? 5 : 0, 4, 2, it, e -> {
                 // shift: all the free ones at once, or a few bought at once
                 if (!e.isShiftClick()) buy(p, t);
                 else if (t == Type.REGULAR && freeLeft(p) > 0) openMany(p, t, FREE_AT_ONCE, true);
                 else countMenu(p, t, back);
-            });
-        }
-        if (three) {
-            int[] w = Cosmetics.CHRISTMAS_WEIGHTS;
-            List<Cosmetic> xmas = Cosmetics.christmasAll();
-            long owned = xmas.stream().filter(c -> d.owned.contains(c.id())).count();
-            List<String> lore = new ArrayList<>(Lang.lines(p, "crate.xmas.lore", owned, xmas.size()));
-            lore.add("");
-            lore.add(Rarity.COMMON.tag(l) + " <dark_gray>" + w[0] + "%  " + Rarity.RARE.tag(l) + " <dark_gray>" + w[1] + "%");
-            lore.add(Rarity.EPIC.tag(l) + " <dark_gray>" + w[2] + "%  " + Rarity.LEGENDARY.tag(l) + " <dark_gray>" + w[3] + "%");
-            lore.add("");
-            boolean afford = d.coins >= price(p, Type.CHRISTMAS);
-            lore.addAll(Lang.lines(p, afford ? "crate.buy" : "crate.poor.lore", Text.fmt(price(p, Type.CHRISTMAS)), Text.fmt(d.coins)));
-            lore.add(Lang.t(p, "crate.xmas.preview"));
-            m.card(3, 3, 2, Items.make(Material.RED_SHULKER_BOX, Lang.t(p, "crate.xmas.name"), lore), e -> {
-                if (e.isShiftClick()) countMenu(p, Type.CHRISTMAS, back);
-                else if (e.isRightClick()) Menus.collection(p, xmas, Lang.t(p, "crate.xmas.name"), () -> openPreview(p, back));
-                else buy(p, Type.CHRISTMAS);
             });
         }
         m.fill(Material.BLACK_STAINED_GLASS_PANE);
@@ -227,7 +202,6 @@ public final class Crates implements Listener {
 
     public void buy(Player p, Type type) {
         if (plugin.busy(p) || inSession(p)) return;
-        if (type == Type.CHRISTMAS && !christmasOn()) return;
         int slot = freeSlot();
         if (slot < 0) {
             Lang.msg(p, "crate.busy");
@@ -354,7 +328,7 @@ public final class Crates implements Listener {
         for (int n = 1; n <= BUY_AT_ONCE; n++) {
             int count = n;
             long total = (long) price * n;
-            ItemStack it = Items.make(type == Type.RELIC ? Material.ENDER_CHEST : type == Type.CHRISTMAS ? Material.RED_SHULKER_BOX : Material.CHEST,
+            ItemStack it = Items.make(type == Type.RELIC ? Material.ENDER_CHEST : Material.CHEST,
                     Lang.t(p, "crate.many.n", n), Lang.lines(p, coins >= total ? "crate.many.lore" : "crate.many.poor", Text.fmt(total), Text.fmt(coins)));
             it.setAmount(n);
             m.set(2 + n - 1, it, e -> {
@@ -373,7 +347,6 @@ public final class Crates implements Listener {
      */
     public void openMany(Player p, Type type, int count, boolean free) {
         if (plugin.busy(p) || inSession(p)) return;
-        if (type == Type.CHRISTMAS && !christmasOn()) return;
         int slot = freeSlot();
         if (slot < 0) {
             Lang.msg(p, "crate.busy");
@@ -432,11 +405,7 @@ public final class Crates implements Listener {
                 double d = Math.sqrt(dx * dx + dz * dz);
                 for (int y = oy - 5; y <= oy + 5; y++) w.getBlockAt(ox + dx, y, oz + dz).setType(Material.AIR, false);
                 if (d <= 5.5) {
-                    boolean xmas = s.type == Type.CHRISTMAS;
-                    String top = xmas
-                            ? (d < 1 ? "sea_lantern" : d < 2 ? "packed_ice" : d < 4 ? ((dx + dz) % 2 == 0 ? "snow_block" : "white_concrete")
-                                    : d < 4.8 ? ((Math.abs(dx) + Math.abs(dz)) % 2 == 0 ? "red_concrete" : "white_concrete") : "green_concrete")
-                            : d < 1 ? "lodestone" : d < 2 ? "polished_blackstone_bricks" : d < 4 ? "polished_blackstone"
+                    String top = d < 1 ? "lodestone" : d < 2 ? "polished_blackstone_bricks" : d < 4 ? "polished_blackstone"
                             : d < 4.8 ? "red_nether_bricks" : "polished_blackstone_bricks";
                     set(w, ox + dx, oy, oz + dz, top);
                     if (d <= 5) set(w, ox + dx, oy - 1, oz + dz, "blackstone");
@@ -451,24 +420,17 @@ public final class Crates implements Listener {
         for (int k = 0; k < 8; k++) {
             double a = Math.PI / 8 + k * Math.PI / 4;
             int px = (int) Math.round(5 * Math.cos(a)), pz = (int) Math.round(5 * Math.sin(a));
-            if (s.type == Type.CHRISTMAS) {
-                // little fir trees with a light on top
-                set(w, ox + px, oy + 1, oz + pz, "spruce_leaves[persistent=true]");
-                set(w, ox + px, oy + 2, oz + pz, "spruce_leaves[persistent=true]");
-                set(w, ox + px, oy + 3, oz + pz, k % 2 == 0 ? "red_stained_glass" : "yellow_stained_glass");
-            } else {
-                set(w, ox + px, oy + 1, oz + pz, "polished_blackstone_wall");
-                set(w, ox + px, oy + 2, oz + pz, "lantern");
-            }
+            set(w, ox + px, oy + 1, oz + pz, "polished_blackstone_wall");
+            set(w, ox + px, oy + 2, oz + pz, "lantern");
         }
         for (int[] c : CHESTS) {
             String facing = Math.abs(c[0]) > Math.abs(c[1]) ? (c[0] > 0 ? "west" : "east") : (c[1] > 0 ? "north" : "south");
-            set(w, ox + c[0], oy, oz + c[1], s.type == Type.CHRISTMAS ? "red_concrete" : "gilded_blackstone");
+            set(w, ox + c[0], oy, oz + c[1], "gilded_blackstone");
             set(w, ox + c[0], oy + 1, oz + c[1], s.type == Type.RELIC ? "ender_chest[facing=" + facing + "]" : "chest[facing=" + facing + ",type=single]");
             s.chests.add(w.getBlockAt(ox + c[0], oy + 1, oz + c[1]));
         }
         s.entities.add(w.spawn(s.center.clone().add(.5, 3.4, .5), TextDisplay.class, t -> {
-            t.text(Text.mm(Lang.t(s.player, s.type == Type.CHRISTMAS ? "crate.xmas.platform" : s.prizes.size() > 1 ? "crate.platform.many" : "crate.platform", s.prizes.size())));
+            t.text(Text.mm(Lang.t(s.player, s.prizes.size() > 1 ? "crate.platform.many" : "crate.platform", s.prizes.size())));
             t.setBillboard(Display.Billboard.CENTER);
             t.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             t.setShadowed(true);
@@ -522,10 +484,6 @@ public final class Crates implements Listener {
         Location top = chosen.getLocation().add(.5, 1, .5);
         World w = chosen.getWorld();
         lid(chosen, true);
-        if (s.type == Type.CHRISTMAS) {
-            w.spawnParticle(Particle.SNOWFLAKE, top, 40, .6, .6, .6, .03);
-            w.playSound(top, Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 1.2f);
-        }
         w.playSound(top, Sound.BLOCK_CHEST_OPEN, 1f, 0.9f);
         Sfx.play(p, Sfx.CRATE_PICK);
 

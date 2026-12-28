@@ -83,7 +83,6 @@ public final class RedlineCore extends JavaPlugin {
     private BlockLog blockLog;
     private Pregen pregen;
     private Perms perms;
-    private Christmas christmas;
     private ParkourWeekly parkourWeekly;
     private LobbyDecor lobbyDecor;
     private Ambience ambience;
@@ -217,7 +216,6 @@ public final class RedlineCore extends JavaPlugin {
         blockLog = new BlockLog(this);
         pregen = new Pregen(this);
         perms = new Perms(this);
-        christmas = new Christmas(this);
         parkourWeekly = new ParkourWeekly(this);
         lobbyDecor = new LobbyDecor(this);
         ambience = new Ambience(this);
@@ -282,7 +280,7 @@ public final class RedlineCore extends JavaPlugin {
         skyblock.start();
         names.start();
         npcs.start();
-        christmas.start();
+        SeasonCleanup.run(this);
         parkourWeekly.start();
         lobbyDecor.start();
         oldPvp.start();
@@ -357,7 +355,6 @@ public final class RedlineCore extends JavaPlugin {
         safely("staffActivity", staffActivity, () -> staffActivity.save());
         safely("health", health, () -> health.cleanStop());
         safely("cosmetics", cosmetics, () -> cosmetics.removeAllMorphs());
-        safely("christmas", christmas, () -> christmas.stop());
         safely("devMode", devMode, () -> devMode.endAll());
         safely("mapEdits", mapEdits, () -> mapEdits.endAll());
         safely("buildMode", buildMode, () -> buildMode.endAll());
@@ -890,11 +887,6 @@ public final class RedlineCore extends JavaPlugin {
                         Lang.msg(sender, "backup.list");
                         for (String b : backups.list()) Text.msg(sender, "<gray>- <white>" + b);
                     } else backups.run(sender);
-                    return true;
-                }
-                if (args.length >= 1 && args[0].equalsIgnoreCase("christmas")) {
-                    if (sender instanceof Player pp && Rank.level(pp) < Rank.ADMINISTRATOR) return noPerm(sender);
-                    christmas.command(sender, args);
                     return true;
                 }
                 if (args.length >= 1 && args[0].equalsIgnoreCase("giveboost")) {
