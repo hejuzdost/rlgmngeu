@@ -70,20 +70,19 @@ public final class DataStore {
             d.swearAt = s.getLong("swear-at");
             d.owned.addAll(s.getStringList("owned"));
             d.owned.removeIf(id -> id.startsWith("badge_")); // the wardrobe badges are gone
-            // the Minecraft discs in the wardrobe became CC0 tracks: an owner gets one of the same rarity
+            // the Minecraft discs in the wardrobe became CC0 tracks and some gadgets were replaced: an owner gets one of the same rarity
             for (String old : new java.util.ArrayList<>(d.owned)) {
-                String now = Cosmetics.RETIRED_MUSIC.get(old);
-                if (now != null) {
+                String now = Cosmetics.today(old);
+                if (!now.equals(old)) {
                     d.owned.remove(old);
                     d.owned.add(now);
                 }
             }
-            if (d.music != null) d.music = Cosmetics.RETIRED_MUSIC.getOrDefault(d.music, d.music);
             d.hat = s.getString("hat");
             d.nameColor = s.getString("name-color");
             d.hatBlock = s.getString("hat-block");
             d.trail = s.getString("trail");
-            d.gadget = s.getString("gadget");
+            d.gadget = Cosmetics.today(s.getString("gadget"));
             d.boots = s.getString("boots");
             d.cape = s.getString("cape");
             d.freeCrates = s.getInt("free-crates");
@@ -91,7 +90,7 @@ public final class DataStore {
             d.cage = s.getString("cage");
             d.badge = null;
             d.winSound = s.getString("win-sound");
-            d.music = s.getString("music");
+            d.music = Cosmetics.today(s.getString("music"));
             d.bwNpc = s.getString("bw-npc");
             d.bwDrive = s.getString("bw-drive");
             d.winAnim = s.getString("win-anim");

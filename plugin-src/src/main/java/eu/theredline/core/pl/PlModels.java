@@ -21,7 +21,7 @@ public final class PlModels {
 
     // ================================================================ the kit
 
-    public enum Stuff { WOOD, METAL, STONE, GEM, CLOTH, LEATHER, BONE, GLASS, GLOW }
+    public enum Stuff { WOOD, METAL, STONE, GEM, CLOTH, LEATHER, BONE, GLASS, GLOW, VEIL }
 
     public record Mat(Stuff stuff, int rgb) {}
 
@@ -142,6 +142,8 @@ public final class PlModels {
     public static Mat cloth(int rgb) { return new Mat(Stuff.CLOTH, rgb); }
     public static Mat glass(int rgb) { return new Mat(Stuff.GLASS, rgb); }
     public static Mat light(int rgb) { return new Mat(Stuff.GLOW, rgb); }
+    /** See-through: a dome, a beam of light. */
+    public static Mat veil(int rgb) { return new Mat(Stuff.VEIL, rgb); }
 
     private static final Mat OAK = wood(0xa87a45), DARK = wood(0x553620), IRON = metal(0xc0c6d0), STEEL = metal(0x5c6270), BLACK = metal(0x2b2e38), GOLD = metal(0xf2bd3e),
             BRASS = metal(0xc98d3a), LEATHER = new Mat(Stuff.LEATHER, 0x7a4a2a), RED = metal(0xd12a34), ROCK = stone(0x6d7078), BONE = new Mat(Stuff.BONE, 0xe8e0c8);
@@ -244,7 +246,7 @@ public final class PlModels {
                     if (big && x == 1 && y >= 1 && y <= h / 2) g = 1.75;
                     yield g;
                 }
-                case GLASS -> (big && (hi || lo) ? 1.35 : 0.95) + ((x + y + seam) % 13 < 2 ? 0.35 : 0);
+                case GLASS, VEIL -> (big && (hi || lo) ? 1.35 : 0.95) + ((x + y + seam) % 13 < 2 ? 0.35 : 0);
                 case CLOTH -> (0.92 + ((x + y) % 2 == 0 ? 0.07 : 0)) * (lo ? 0.78 : 1);
                 case LEATHER -> ((x + y) % 4 == 0 ? 0.76 : 1) * (0.94 + r.nextDouble() * 0.1);
                 case BONE -> (lo ? 0.76 : hi ? 1.05 : 0.95) + r.nextDouble() * 0.05;
@@ -253,7 +255,9 @@ public final class PlModels {
                     yield 1.55 - 1.1 * Math.max(cx, cy);
                 }
             };
-            img.setRGB(p[0] + x, p[1] + y, shade(b.mat.rgb, k));
+            int c = shade(b.mat.rgb, k);
+            if (b.mat.stuff == Stuff.VEIL) c = c & 0xffffff | (big && (hi || lo) ? 150 : 84) << 24;
+            img.setRGB(p[0] + x, p[1] + y, c);
         }
         String[] art = b.art.get(f);
         if (art == null) return;

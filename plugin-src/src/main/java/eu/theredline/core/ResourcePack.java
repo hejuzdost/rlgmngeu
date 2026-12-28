@@ -437,6 +437,9 @@ public final class ResourcePack implements Listener {
             // BedWars: the Core, engines, crystals over the generators, gadgets
             for (var f : eu.theredline.core.bw.BwModels.files().entrySet())
                 put(z, f.getKey(), f.getValue() instanceof BufferedImage img ? png(img) : f.getValue().toString().getBytes(StandardCharsets.UTF_8));
+            // the gadgets of the lobby: what they look like in the hand and what they put into the world
+            for (var f : GadgetModels.files().entrySet())
+                put(z, f.getKey(), f.getValue() instanceof BufferedImage img ? png(img) : f.getValue().toString().getBytes(StandardCharsets.UTF_8));
             // Find the Spy: police uniform, prisoner jumpsuit, handcuffs
             for (var f : eu.theredline.core.spy.SpyArt.files().entrySet())
                 put(z, f.getKey(), f.getValue() instanceof BufferedImage img ? png(img) : f.getValue().toString().getBytes(StandardCharsets.UTF_8));

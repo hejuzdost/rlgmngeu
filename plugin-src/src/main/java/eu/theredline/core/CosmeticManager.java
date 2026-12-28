@@ -52,14 +52,18 @@ public final class CosmeticManager implements Listener {
     private final Map<UUID, LivingEntity> morphs = new HashMap<>();
     private final Map<UUID, Location> lastPos = new HashMap<>();
     private long tick;
+    /** The gadgets that put something into the world. */
+    final Gadgets gadgets;
 
     public CosmeticManager(RedlineCore plugin) {
         this.plugin = plugin;
+        gadgets = new Gadgets(plugin);
     }
 
     public void start() {
         Bukkit.getScheduler().runTaskTimer(plugin, this::trails, 2L, 2L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::followMorphs, 1L, 1L);
+        gadgets.start();
     }
 
     private static Color hue(double h) {
@@ -77,6 +81,10 @@ public final class CosmeticManager implements Listener {
         if ((c.hasModel() || WearArt.has(c.id())) && plugin.pack().hasPack(viewer)) {
             it = it.withType(Material.PAPER);
             model(it, c.id());
+        }
+        if (c.kind() == Kind.GADGET && GadgetModels.has(c.id()) && plugin.pack().hasPack(viewer)) {
+            it = it.withType(Material.PAPER);
+            model(it, "gd_" + c.id());
         }
         if (c.kind() == Kind.BOOTS) dye(it, c, 0);
         if (c.kind() == Kind.BADGE && plugin.pack().hasPack(viewer)) {
@@ -115,11 +123,20 @@ public final class CosmeticManager implements Listener {
 
     public ItemStack gadgetItem(Player p, Cosmetic c) {
         Lang.Language l = Lang.of(p);
-        return Items.tag(Items.make(c.icon(), c.coloredName(l) + " " + Lang.t(p, "word.rightclick"), "<gray>" + c.desc(l)), "gadget");
+        // its own thing to hold; without the pack the plain item
+        boolean own = GadgetModels.has(c.id()) && plugin.pack().hasPack(p);
+        ItemStack it = Items.make(own ? Material.PAPER : c.icon(), c.coloredName(l) + " " + Lang.t(p, "word.rightclick"), "<gray>" + c.desc(l));
+        if (own) model(it, "gd_" + c.id());
+        return Items.tag(it, "gadget");
     }
 
     /** Players whose cosmetics are off because their game is about to start (or running). Their choice stays saved. */
     private final java.util.Set<java.util.UUID> off = new java.util.HashSet<>();
+
+    /** The animal a player is turned into, null = none. */
+    LivingEntity morphOf(Player p) {
+        return morphs.get(p.getUniqueId());
+    }
 
     /** Turned into a mob right now (the cape stays off then). */
     public boolean morphed(Player p) {
@@ -133,6 +150,7 @@ public final class CosmeticManager implements Listener {
     /** Takes everything off (hat, boots, morph, the wardrobe item) without forgetting what was chosen. */
     public void turnOff(Player p) {
         if (!off.add(p.getUniqueId())) return;
+        gadgets.stop(p);
         var inv = p.getInventory();
         if ("hat".equals(Items.tag(inv.getHelmet()))) inv.setHelmet(null);
         if ("boots".equals(Items.tag(inv.getBoots()))) inv.setBoots(null);
@@ -275,7 +293,15 @@ public final class CosmeticManager implements Listener {
         for (Player v : Bukkit.getOnlinePlayers()) noPush(v, mob);
     }
 
-    private static void noPush(Player viewer, LivingEntity mob) {
+    /** An entity that was not to push anybody is gone: its entry goes too. */
+    static void canPush(World w, LivingEntity mob) {
+        for (Player v : w.getPlayers()) {
+            org.bukkit.scoreboard.Team t = Sidebar.board(v).getTeam(NO_PUSH);
+            if (t != null) t.removeEntry(mob.getUniqueId().toString());
+        }
+    }
+
+    static void noPush(Player viewer, LivingEntity mob) {
         org.bukkit.scoreboard.Scoreboard sb = Sidebar.board(viewer);
         org.bukkit.scoreboard.Team t = sb.getTeam(NO_PUSH);
         if (t == null) {
@@ -359,6 +385,7 @@ public final class CosmeticManager implements Listener {
     public void removeAllMorphs() {
         for (LivingEntity m : morphs.values()) m.remove();
         morphs.clear();
+        gadgets.stopAll();
     }
 
     // ---------------------------------------------------------------- trails & boots
@@ -629,9 +656,6 @@ public final class CosmeticManager implements Listener {
 
     private static long cooldownOf(String id) {
         return switch (id) {
-            case "thunder_wand" -> 8000;
-            case "disco_ball", "black_hole" -> 20000;
-            case "smoke_bomb", "rocket_ride", "boombox" -> 10000;
             case "kitty_cannon" -> 5000;
             default -> 3000;
         };
@@ -645,10 +669,22 @@ public final class CosmeticManager implements Listener {
             p.sendActionBar(Text.mm(Lang.t(p, "gadget.noparkour")));
             return;
         }
+        boolean big = Gadgets.has(g.id());
+        // the next ball, the other portal...: the click belongs to what is already out
+        if (big && gadgets.again(p, g.id())) return;
         long now = System.currentTimeMillis();
         long ready = cooldowns.getOrDefault(p.getUniqueId(), 0L);
         if (now < ready) {
             p.sendActionBar(Text.mm(Lang.t(p, "gadget.recharging", String.format("%.1f", (ready - now) / 1000.0))));
+            return;
+        }
+        if (big) {
+            String no = gadgets.use(p, g.id());
+            if (no == null) cooldowns.put(p.getUniqueId(), now + Vip.gadgetCooldown(p, Gadgets.cooldown(g.id())));
+            else {
+                p.sendActionBar(Text.mm(Lang.t(p, no)));
+                Sfx.play(p, Sfx.ERROR, 0.4f, 1f);
+            }
             return;
         }
         cooldowns.put(p.getUniqueId(), now + Vip.gadgetCooldown(p, cooldownOf(g.id())));
@@ -656,25 +692,6 @@ public final class CosmeticManager implements Listener {
         Vector dir = p.getLocation().getDirection();
         ThreadLocalRandom r = ThreadLocalRandom.current();
         switch (g.id()) {
-            case "leap_feather" -> {
-                p.setVelocity(dir.clone().multiply(1.3).setY(0.75));
-                w.spawnParticle(Particle.CLOUD, p.getLocation(), 15, .3, .1, .3, .02);
-                w.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_FLAP, 0.6f, 1.6f);
-            }
-            case "party_popper" -> {
-                Location at = p.getEyeLocation().add(dir.clone().multiply(1.2));
-                w.spawnParticle(Particle.NOTE, at, 12, .6, .6, .6, 1);
-                w.spawnParticle(Particle.FIREWORK, at, 30, .2, .2, .2, .15);
-                w.playSound(at, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 1f, 1.2f);
-                w.playSound(at, Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 1.6f);
-            }
-            case "snowball_blaster" -> {
-                for (int i = 0; i < 3; i++) {
-                    Snowball s = p.launchProjectile(Snowball.class);
-                    s.setVelocity(dir.clone().add(new Vector(r.nextDouble(-.08, .08), r.nextDouble(-.05, .08), r.nextDouble(-.08, .08))).multiply(1.6));
-                }
-                w.playSound(p.getLocation(), Sound.ENTITY_SNOWBALL_THROW, 1f, 0.8f);
-            }
             case "paint_blaster" -> {
                 Snowball s = p.launchProjectile(Snowball.class);
                 s.setVelocity(dir.clone().multiply(2));
@@ -682,15 +699,6 @@ public final class CosmeticManager implements Listener {
                 s.setItem(new ItemStack(PAINT[r.nextInt(PAINT.length)]));
                 w.playSound(p.getLocation(), Sound.ENTITY_SLIME_JUMP, 1f, 1.4f);
             }
-            case "firework_launcher" -> w.spawn(p.getLocation().add(0, 1, 0), Firework.class, fw -> {
-                FireworkMeta m = fw.getFireworkMeta();
-                m.addEffect(FireworkEffect.builder()
-                        .with(FireworkEffect.Type.values()[r.nextInt(FireworkEffect.Type.values().length)])
-                        .withColor(PARTY.get(r.nextInt(PARTY.size())), PARTY.get(r.nextInt(PARTY.size())))
-                        .withFade(Color.WHITE).trail(true).flicker(r.nextBoolean()).build());
-                m.setPower(1);
-                fw.setFireworkMeta(m);
-            });
             case "jingle_bells" -> {
                 // the first line of Jingle Bells on the bell
                 float[] tune = {0.84f, 0.84f, 0.84f, 0, 0.84f, 0.84f, 0.84f, 0, 0.84f, 1.0f, 0.67f, 0.75f, 0.84f};
@@ -712,55 +720,6 @@ public final class CosmeticManager implements Listener {
                 s.setItem(new ItemStack(boxes[r.nextInt(boxes.length)]));
                 w.playSound(p.getLocation(), Sound.ENTITY_CHICKEN_EGG, 1f, 0.6f);
             }
-            case "thunder_wand" -> {
-                Block b = p.getTargetBlockExact(40);
-                Location at = b != null ? b.getLocation().add(.5, 1, .5) : p.getLocation().add(dir.clone().multiply(20));
-                w.strikeLightningEffect(at);
-                w.spawnParticle(Particle.ELECTRIC_SPARK, at, 40, .6, 1, .6, .2);
-            }
-            case "grappling_hook" -> {
-                Block b = p.getTargetBlockExact(30);
-                Location from = p.getEyeLocation();
-                Vector pull = b != null ? b.getLocation().add(.5, 1, .5).toVector().subtract(p.getLocation().toVector()) : dir.clone().multiply(6);
-                double len = pull.length();
-                for (double t = 0; t < Math.min(len, 30); t += 0.5)
-                    w.spawnParticle(Particle.CRIT, from.clone().add(pull.clone().normalize().multiply(t)), 1, 0, 0, 0, 0);
-                p.setVelocity(pull.normalize().multiply(Math.min(2.4, 0.7 + len * 0.1)).add(new Vector(0, 0.35, 0)));
-                w.playSound(p.getLocation(), Sound.ITEM_CROSSBOW_SHOOT, 1f, 1.4f);
-                w.playSound(p.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 1f, 0.8f);
-            }
-            case "confetti_cannon" -> {
-                Location at = p.getEyeLocation();
-                for (int i = 0; i < 70; i++) {
-                    Vector v = dir.clone().multiply(r.nextDouble(0.5, 4)).add(new Vector(r.nextDouble(-.6, .6), r.nextDouble(-.3, .8), r.nextDouble(-.6, .6)));
-                    w.spawnParticle(Particle.DUST, at.clone().add(v), 1, 0, 0, 0, 0, new Particle.DustOptions(hue(r.nextDouble()), 1.1f));
-                }
-                w.playSound(at, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1f, 1.3f);
-                w.playSound(at, Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 2f);
-            }
-            case "boombox" -> {
-                // a short groove: bass + pling, notes flying from the speaker
-                float[] bass = {0.6f, 0, 0.6f, 0.8f, 0.6f, 0, 0.9f, 0.8f, 0.6f, 0, 0.6f, 0.8f, 0.6f, 0, 1.2f, 1.0f};
-                float[] lead = {1.0f, 1.2f, 1.33f, 0, 1.5f, 1.33f, 1.2f, 0, 1.0f, 1.2f, 1.33f, 0, 1.78f, 1.5f, 1.33f, 1.2f};
-                for (int i = 0; i < bass.length; i++) {
-                    int k = i;
-                    Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                        if (!p.isOnline()) return;
-                        Location at = p.getLocation().add(0, 1.2, 0);
-                        if (bass[k] > 0) w.playSound(at, Sound.BLOCK_NOTE_BLOCK_BASS, 1f, bass[k]);
-                        if (lead[k] > 0) w.playSound(at, Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, lead[k]);
-                        w.spawnParticle(Particle.NOTE, at.add(0, 1.1, 0), 2, .6, .3, .6, 1);
-                    }, i * 3L);
-                }
-            }
-            case "smoke_bomb" -> {
-                Location at = p.getLocation().add(0, 1, 0);
-                w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, at, 40, .8, .6, .8, .02);
-                w.spawnParticle(Particle.LARGE_SMOKE, at, 40, .9, .7, .9, .05);
-                w.playSound(at, Sound.ENTITY_GENERIC_EXTINGUISH_FIRE, 1f, 0.6f);
-                p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 60, 0, false, false));
-                p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 60, 1, false, false));
-            }
             case "kitty_cannon" -> {
                 Location at = p.getEyeLocation().add(dir.clone().multiply(0.8));
                 org.bukkit.entity.Cat cat = w.spawn(at, org.bukkit.entity.Cat.class, c -> {
@@ -780,80 +739,6 @@ public final class CosmeticManager implements Listener {
                     w.playSound(boom, Sound.ENTITY_GENERIC_EXPLODE, 0.4f, 1.6f);
                     cat.remove();
                 }, 22L);
-            }
-            case "disco_ball" -> {
-                Location at = p.getLocation().add(0, 3.2, 0);
-                org.bukkit.entity.ItemDisplay ball = w.spawn(at, org.bukkit.entity.ItemDisplay.class, d -> {
-                    d.setItemStack(new ItemStack(Material.TINTED_GLASS));
-                    d.setPersistent(false);
-                    d.setInterpolationDuration(2);
-                    d.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
-                });
-                int[] t = {0};
-                Bukkit.getScheduler().runTaskTimer(plugin, task -> {
-                    if (t[0]++ >= 80 || !ball.isValid()) {
-                        ball.remove();
-                        task.cancel();
-                        return;
-                    }
-                    float a = t[0] * 0.2f;
-                    ball.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.AxisAngle4f(a, 0, 1, 0),
-                            new org.joml.Vector3f(0.8f, 0.8f, 0.8f), new org.joml.AxisAngle4f()));
-                    for (int i = 0; i < 4; i++) {
-                        double ang = t[0] * 0.25 + i * Math.PI / 2, rad = 1.5 + Math.sin(t[0] * 0.1) * 0.5;
-                        w.spawnParticle(Particle.DUST, at.clone().add(Math.cos(ang) * rad, -2.5 + (t[0] % 10) * 0.25, Math.sin(ang) * rad), 1, 0, 0, 0, 0,
-                                new Particle.DustOptions(hue(t[0] * 0.03 + i * 0.25), 1.3f));
-                    }
-                    if (t[0] % 5 == 0) {
-                        float[] chord = {1.0f, 1.26f, 1.5f, 1.26f};
-                        w.playSound(at, Sound.BLOCK_NOTE_BLOCK_BIT, 0.6f, chord[(t[0] / 5) % chord.length]);
-                        w.spawnParticle(Particle.NOTE, at, 1, .4, .2, .4, 1);
-                    }
-                }, 1L, 1L);
-            }
-            case "rocket_ride" -> {
-                p.setVelocity(new Vector(0, 1.6, 0));
-                w.playSound(p.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 1f, 0.8f);
-                int[] t = {0};
-                Bukkit.getScheduler().runTaskTimer(plugin, task -> {
-                    if (!p.isOnline() || t[0]++ >= 18) {
-                        task.cancel();
-                        if (p.isOnline()) {
-                            Location top = p.getLocation().add(0, 1, 0);
-                            w.spawnParticle(Particle.FIREWORK, top, 60, .3, .3, .3, .25);
-                            w.playSound(top, Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 1f, 1f);
-                            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 80, 0, false, false));
-                        }
-                        return;
-                    }
-                    Location feet = p.getLocation();
-                    w.spawnParticle(Particle.FLAME, feet, 6, .15, .05, .15, .02);
-                    w.spawnParticle(Particle.FIREWORK, feet, 3, .1, .05, .1, .05);
-                }, 1L, 1L);
-            }
-            case "black_hole" -> {
-                Block b = p.getTargetBlockExact(15);
-                Location at = b != null ? b.getLocation().add(.5, 2, .5) : p.getEyeLocation().add(dir.clone().multiply(6));
-                w.playSound(at, Sound.BLOCK_PORTAL_TRIGGER, 0.5f, 1.6f);
-                int[] t = {0};
-                Bukkit.getScheduler().runTaskTimer(plugin, task -> {
-                    if (t[0]++ >= 100) {
-                        task.cancel();
-                        w.spawnParticle(Particle.REVERSE_PORTAL, at, 80, .2, .2, .2, .6);
-                        w.playSound(at, Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 0.5f);
-                        return;
-                    }
-                    w.spawnParticle(Particle.SQUID_INK, at, 3, .15, .15, .15, 0);
-                    for (int i = 0; i < 3; i++) {
-                        double ang = t[0] * 0.4 + i * 2.1, rad = 2.2 - (t[0] % 20) * 0.1;
-                        w.spawnParticle(Particle.PORTAL, at.clone().add(Math.cos(ang) * rad, Math.sin(t[0] * 0.2 + i) * 0.4, Math.sin(ang) * rad), 2, 0, 0, 0, 0);
-                    }
-                    // a gentle pull on players nearby (not the owner)
-                    if (t[0] % 4 == 0) for (Player o : w.getPlayers()) {
-                        if (o.equals(p) || o.getLocation().distanceSquared(at) > 25) continue;
-                        o.setVelocity(o.getVelocity().add(at.toVector().subtract(o.getLocation().toVector()).normalize().multiply(0.12)));
-                    }
-                }, 1L, 1L);
             }
             default -> {}
         }

@@ -53,6 +53,22 @@ public final class Cosmetics {
             Map.entry("music_tears", "music_bass_future"),
             Map.entry("music_lava_chicken", "music_anti_matter"));
 
+    /** Gadgets that were taken out -> the new one of the same rarity their owners have instead. */
+    static final Map<String, String> RETIRED_GADGETS = Map.of(
+            "leap_feather", "trampoline",
+            "party_popper", "bubbles",
+            "snowball_blaster", "pie",
+            "smoke_bomb", "rain_cloud",
+            "boombox", "piano",
+            "firework_launcher", "pinata",
+            "thunder_wand", "ufo",
+            "rocket_ride", "toilet");
+
+    /** The id a saved cosmetic has today (the same one unless it was taken out). */
+    static String today(String id) {
+        return id == null ? null : RETIRED_GADGETS.getOrDefault(id, RETIRED_MUSIC.getOrDefault(id, id));
+    }
+
     public enum Kind { HAT, TRAIL, BOOTS, CAPE, MORPH, GADGET, CAGE, BADGE, WIN_SOUND, WIN_ANIM, VOUCHER, MUSIC }
 
     /**
@@ -183,20 +199,30 @@ public final class Cosmetics {
             morph("enderman", Rarity.LEGENDARY, Material.ENDER_PEARL, "ENDERMAN"),
             morph("iron_golem", Rarity.LEGENDARY, Material.IRON_BLOCK, "IRON_GOLEM"),
             // gadgets
-            simple("leap_feather", Kind.GADGET, Rarity.COMMON, Material.FEATHER),
-            simple("party_popper", Kind.GADGET, Rarity.COMMON, Material.AMETHYST_SHARD),
-            simple("snowball_blaster", Kind.GADGET, Rarity.RARE, Material.SNOWBALL),
-            simple("paint_blaster", Kind.GADGET, Rarity.EPIC, Material.BRUSH),
-            simple("firework_launcher", Kind.GADGET, Rarity.EPIC, Material.FIREWORK_ROCKET),
-            simple("thunder_wand", Kind.GADGET, Rarity.LEGENDARY, Material.BLAZE_ROD),
+            simple("trampoline", Kind.GADGET, Rarity.COMMON, Material.SLIME_BLOCK),
+            simple("banana", Kind.GADGET, Rarity.COMMON, Material.YELLOW_DYE),
+            simple("bubbles", Kind.GADGET, Rarity.COMMON, Material.GLASS_BOTTLE),
             simple("grappling_hook", Kind.GADGET, Rarity.COMMON, Material.TRIPWIRE_HOOK),
             simple("confetti_cannon", Kind.GADGET, Rarity.COMMON, Material.PINK_DYE),
-            simple("boombox", Kind.GADGET, Rarity.RARE, Material.JUKEBOX),
-            simple("smoke_bomb", Kind.GADGET, Rarity.RARE, Material.GUNPOWDER),
+            simple("pie", Kind.GADGET, Rarity.RARE, Material.PUMPKIN_PIE),
+            simple("ducklings", Kind.GADGET, Rarity.RARE, Material.EGG),
+            simple("spray", Kind.GADGET, Rarity.RARE, Material.RED_DYE),
+            simple("beach_ball", Kind.GADGET, Rarity.RARE, Material.SNOWBALL),
+            simple("rain_cloud", Kind.GADGET, Rarity.RARE, Material.WATER_BUCKET),
+            simple("piano", Kind.GADGET, Rarity.RARE, Material.NOTE_BLOCK),
+            simple("paint_blaster", Kind.GADGET, Rarity.EPIC, Material.BRUSH),
             simple("kitty_cannon", Kind.GADGET, Rarity.EPIC, Material.CAT_SPAWN_EGG),
             simple("disco_ball", Kind.GADGET, Rarity.EPIC, Material.AMETHYST_CLUSTER),
-            simple("rocket_ride", Kind.GADGET, Rarity.LEGENDARY, Material.END_ROD),
+            simple("pinata", Kind.GADGET, Rarity.EPIC, Material.PINK_WOOL),
+            simple("bowling", Kind.GADGET, Rarity.EPIC, Material.HEAVY_CORE),
+            simple("rewind", Kind.GADGET, Rarity.EPIC, Material.CLOCK),
+            simple("mushroom", Kind.GADGET, Rarity.EPIC, Material.RED_MUSHROOM),
             simple("black_hole", Kind.GADGET, Rarity.LEGENDARY, Material.CRYING_OBSIDIAN),
+            simple("ufo", Kind.GADGET, Rarity.LEGENDARY, Material.BEACON),
+            simple("toilet", Kind.GADGET, Rarity.LEGENDARY, Material.QUARTZ_STAIRS),
+            simple("portal_gun", Kind.GADGET, Rarity.LEGENDARY, Material.ENDER_EYE),
+            simple("paper_plane", Kind.GADGET, Rarity.LEGENDARY, Material.PAPER),
+            simple("mirror", Kind.GADGET, Rarity.LEGENDARY, Material.GLASS_PANE),
             // Christmas 2026 - from the Christmas Crate, no longer obtainable
             hat("elf_hat", Rarity.COMMON, Material.LIME_WOOL),
             boots("santa_boots", Rarity.COMMON, "B3001B", "SNOWFLAKE"),
