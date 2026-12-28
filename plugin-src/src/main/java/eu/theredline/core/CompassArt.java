@@ -38,9 +38,9 @@ final class CompassArt {
 
     // ---------------------------------------------------------------- the letters
 
-    private static final Map<Character, String[]> FONT = new HashMap<>();
+    static final Map<Character, String[]> FONT = new HashMap<>();
     /** Letters with a mark over them: the plain letter and the mark (', v or o). */
-    private static final Map<Character, String> MARKED = new HashMap<>();
+    static final Map<Character, String> MARKED = new HashMap<>();
 
     static {
         String[][] g = {
@@ -64,7 +64,7 @@ final class CompassArt {
         for (String[] row : g) FONT.put(row[0].charAt(0), java.util.Arrays.copyOfRange(row, 1, 6));
     }
 
-    private static String[] letter(char c) {
+    static String[] letter(char c) {
         String m = MARKED.get(c);
         return FONT.get(m == null ? c : m.charAt(0));
     }

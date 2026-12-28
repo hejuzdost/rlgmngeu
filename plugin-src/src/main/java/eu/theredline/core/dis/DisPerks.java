@@ -161,6 +161,13 @@ final class DisPerks {
         return l >= MAX_LEVEL ? l + " <gold>MAX" : l + " <dark_gray>(" + into(d) + "/" + need(l) + ")";
     }
 
+    /** The level with a bar to the next one, for the board on the right. */
+    String bar(Player p) {
+        PlayerData d = plugin.data(p);
+        int l = level(d);
+        return l >= MAX_LEVEL ? l + " <gold>MAX" : "{bar:" + Math.round(into(d) * 100.0 / Math.max(1, need(l))) + ":#4fe3d8}" + l;
+    }
+
     private static String bar(double share) {
         int n = (int) Math.round(Math.max(0, Math.min(1, share)) * 20);
         return "<green>" + "|".repeat(n) + "<dark_gray>" + "|".repeat(20 - n);

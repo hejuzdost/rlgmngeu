@@ -1199,34 +1199,37 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         String next = "bw.ev.end";
         int at = EVENT_AT[EVENT_AT.length - 1];
         for (int i = 0; i < EVENT_AT.length; i++) if (elapsed < EVENT_AT[i]) { next = EVENT_KEY[i]; at = EVENT_AT[i]; break; }
-        lines.add("<white>" + Lang.t(p, next) + " <green>" + Text.mmss(at - elapsed));
+        String sign = next.contains("diamond") ? "diamond" : next.contains("emerald") ? "emerald" : next.endsWith("beds") ? "bed" : next.endsWith("line") ? "warn" : "flag";
+        lines.add("@" + sign + " " + Lang.t(p, next) + "\t<yellow>" + Text.mmss(at - elapsed));
         lines.add(redline.coreLine(p));
-        // the board has room for ten lines: eight teams go two to a line
+        lines.add("");
+        // four teams have a line each; more of them stand in rows of four: the team's stone and how it is doing
         boolean many = layout.teams() > 4;
+        StringBuilder row = new StringBuilder();
         for (BwTeam t : BwTeam.values()) {
             if (t.ordinal() >= layout.teams()) break;
-            String status;
-            if (!teams.containsKey(t)) status = "<dark_gray>-";
-            else if (state(t).bed) status = "<green>✔" + (state(t).armour > 0 ? "<gold>+" + state(t).armour : "");
-            else {
-                boolean any = team.entrySet().stream().anyMatch(e -> e.getValue() == t && alive.contains(e.getKey()));
-                status = any ? "<yellow>●" : "<red>✘";
-            }
+            boolean in = teams.containsKey(t), my = teamOf(p) == t;
+            long left = !in ? 0 : team.entrySet().stream().filter(e -> e.getValue() == t && alive.contains(e.getKey())).count();
+            String stone = "{i:tile:" + (t == BwTeam.GRAY ? "#7a7a7a" : t.color.asHexString()) + "}";
+            String status = !in ? "{i:none}" : state(t).bed ? "{i:check}" : left > 0 ? "<yellow>" + left : "{i:cross}";
             if (many) {
-                String one = t.letter() + " " + status + (teamOf(p) == t ? " <gray>" + Lang.t(p, "bw.you") : "");
-                if (t.ordinal() % 2 == 0) lines.add(one);
-                else lines.add(lines.removeLast() + "   <dark_gray>|</dark_gray>   " + one);
+                row.append(stone).append(' ').append(status);
+                if (t.ordinal() % 4 == 3 || t.ordinal() == layout.teams() - 1) {
+                    lines.add(row.toString());
+                    row.setLength(0);
+                } else row.append("  ");
                 continue;
             }
-            lines.add(t.letter() + " <white>" + Lang.t(p, t.key()) + ": " + status + (teamOf(p) == t ? " <gray>" + Lang.t(p, "bw.you") : ""));
+            lines.add("~" + stone + " " + (my ? "<green>" : in ? "<white>" : "<gray>") + Lang.t(p, t.key()) + (my ? eu.theredline.core.Boards.DIM + " " + Lang.t(p, "bw.you").toLowerCase() : "") + "\t"
+                    + (in && state(t).bed && state(t).armour > 0 ? "<gold>+" + state(t).armour + " " : "") + status);
         }
-        if (many) lines.add("  ");
+        lines.add("");
         BwTeam mine = teamOf(p);
         lines.add(Lang.t(p, "bw.sb.kills", kills.getOrDefault(p.getUniqueId(), 0)));
         lines.add(Lang.t(p, "bw.sb.finals", finals.getOrDefault(p.getUniqueId(), 0)));
         lines.add(Lang.t(p, "bw.sb.beds", beds.getOrDefault(p.getUniqueId(), 0)));
         if (!many && mine != null) lines.add(Lang.t(p, "bw.sb.traps", state(mine).traps.size(), BwExtras.MAX_TRAPS));
-        eu.theredline.core.Boards.gameBoard(p, layout.name + (id > 1 ? " #" + id : ""), "<yellow><bold>⚑ BEDWARS", lines);
+        eu.theredline.core.Boards.gameBoard(p, eu.theredline.core.SideLook.BEDWARS, layout.name + (id > 1 ? " #" + id : ""), lines);
     }
 
     // ---------------------------------------------------------------- block rules

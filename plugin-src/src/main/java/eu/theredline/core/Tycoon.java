@@ -3300,18 +3300,17 @@ public final class Tycoon implements Listener {
         l.add(Lang.t(p, "rf.sb.vault", money(o.vault)));
         l.add(Lang.t(p, "rf.sb.progress", o.bought.size(), items.size()));
         l.add(Lang.t(p, "rf.sb.rebirths", o.rebirths, (int) ((1 + 0.5 * o.rebirths) * 100)));
-        if (o.likesNow() > 0) l.add(Lang.t(p, "rf.sb.likes", o.likesNow()));
-        l.addAll(logistics.board(p, o));
+        l.add("");
+        // the board has room for thirteen lines: what needs the player now comes first, what can wait is what falls off the end
+        if (s != null && System.currentTimeMillis() - s.lastMove > AFK_MS) l.add(Lang.t(p, "rf.sb.afk"));
+        for (String now : new String[]{s == null ? null : events.line(s, p), s == null ? null : raiders.line(s, p)}) if (now != null) l.add(now);
         l.addAll(police.board(p, o));
+        l.addAll(logistics.board(p, o));
+        for (String more : new String[]{s == null ? null : orders.line(s, p), deliveries.line(p), story.line(p, o)}) if (more != null) l.add(more);
         l.addAll(gangs.board(p));
-        String chapter = story.line(p, o);
-        if (chapter != null) l.add(chapter);
         String sky = weather.line(p);
         if (sky != null) l.add(sky);
-        String ev = s == null ? null : events.line(s, p);
-        if (ev != null) l.add(ev);
-        for (String extra : new String[]{s == null ? null : raiders.line(s, p), s == null ? null : orders.line(s, p), deliveries.line(p)}) if (extra != null) l.add(extra);
-        if (s != null && System.currentTimeMillis() - s.lastMove > AFK_MS) l.add(Lang.t(p, "rf.sb.afk"));
+        if (o.likesNow() > 0) l.add(Lang.t(p, "rf.sb.likes", o.likesNow()));
         return l;
     }
 

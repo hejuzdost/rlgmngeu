@@ -245,7 +245,8 @@ final class FactoryStory {
         if (c == null) return null;
         for (Goal g : c.goals()) {
             long have = Math.min(g.target(), g.progress().applyAsLong(o));
-            if (have < g.target()) return Lang.t(p, "rf.sb.story", o.story, Lang.t(p, "rf.goal." + g.key(), g.target()), have, g.target());
+            if (have < g.target()) return g.target() == 1 ? "@book " + Lang.t(p, "rf.goal." + g.key(), 1) + "\t"
+                    : Lang.t(p, "rf.sb.story", o.story, Lang.t(p, "rf.goal." + g.key(), g.target()), have, g.target());
         }
         return null;
     }

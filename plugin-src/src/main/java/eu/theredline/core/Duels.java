@@ -1483,9 +1483,13 @@ public final class Duels implements Listener {
             if (o != null) l.add(Lang.t(p, "duels.sb.ping", p.getPing(), o.getPing()));
             l.add(Lang.t(p, "duels.sb.time", Text.mmss((int) ((System.currentTimeMillis() - m.started) / 1000))));
             if (m.mode == Mode.BOXING) l.add(Lang.t(p, "duels.sb.hits", m.hits.getOrDefault(p.getUniqueId(), 0), m.hits.getOrDefault(m.other(p.getUniqueId()), 0)));
-            if (m.ranked) l.add(Lang.t(p, "duels.mode.elo", rankText(p, plugin.data(p))));
+            if (m.ranked) {
+                PlayerData d = plugin.data(p);
+                l.add(Lang.t(p, "duels.sb.rank", DuelRank.placed(d) ? DuelRank.label(p, d) : Lang.t(p, "duels.sb.unranked", d.rankedGames, DuelRank.PLACEMENT)));
+                if (DuelRank.placed(d)) l.add(Lang.t(p, "duels.sb.elo", d.rankedElo));
+            };
         }
-        Boards.gameBoard(p, "Duels", "<red><bold>⚔ DUELS", l);
+        Boards.gameBoard(p, SideLook.DUELS, m == null ? "1v1" : m.ranked ? "Ranked" : m.mode.name, l);
     }
 
     // ---------------------------------------------------------------- separation of matches

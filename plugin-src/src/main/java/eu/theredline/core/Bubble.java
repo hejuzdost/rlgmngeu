@@ -2071,20 +2071,16 @@ public final class Bubble implements Listener {
                 && (result == org.bukkit.event.player.PlayerBedEnterEvent.BedEnterResult.OK || result == org.bukkit.event.player.PlayerBedEnterEvent.BedEnterResult.NOT_POSSIBLE_NOW)) story.slept(e.getPlayer());
     }
 
-    public String moodLine(Player p) {
-        return mood.sidebar(p);
-    }
-
-    /** For the sidebar: what her story wants next. */
-    public String goal(Player p) {
-        return story.goal(p);
-    }
-
-    /** For the sidebar: her energy and what she's doing. */
-    public String status(Player p) {
+    /** For the board on the right: her level, energy, mood, what she's doing and what her story wants next. */
+    public List<String> board(Player p) {
+        List<String> l = new ArrayList<>();
         Buddy b = buddies.get(p.getUniqueId());
-        if (b == null) return Lang.t(p, "bub.status.none");
-        return Lang.t(p, "bub.status", b.energy, maxEnergy(p), Lang.t(p, "bub.doing." + doing(p, b)), BubbleLevels.level(plugin.data(p)));
+        l.add(Lang.t(p, "bub.sb.level", BubbleLevels.level(plugin.data(p))));
+        if (b != null) l.add(Lang.t(p, "bub.sb.energy", b.energy, maxEnergy(p), Math.round(b.energy * 100.0 / Math.max(1, maxEnergy(p)))));
+        l.add(mood.sidebar(p));
+        l.add(b == null ? Lang.t(p, "bub.sb.away") : Lang.t(p, "bub.sb.doing", Lang.t(p, "bub.doing." + doing(p, b))));
+        l.add(Lang.t(p, "bub.sb.goal", story.goal(p)));
+        return l;
     }
 
     private String doing(Player p, Buddy b) {

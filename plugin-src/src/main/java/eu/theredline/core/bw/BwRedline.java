@@ -450,11 +450,11 @@ final class BwRedline implements Listener {
 
     /** One line for the sidebar. */
     String coreLine(Player p) {
-        if (bw.elapsed() >= LINE_AT) return t(p, "<red><bold>ČERVENÁ ČÁRA</bold> <white>se svírá", "<red><bold>RED LINE</bold> <white>closing in");
-        if (!coreOut) return t(p, "<red>⚡ <white>Jádro za <red>", "<red>⚡ <white>Core in <red>") + Text.mmss(Math.max(0, coreIn));
+        if (bw.elapsed() >= LINE_AT) return t(p, "@warn Červená čára\t<red>svírá se", "@warn Red Line\t<red>closing in");
+        if (!coreOut) return t(p, "@core Jádro\t<red>", "@core The Core\t<red>") + Text.mmss(Math.max(0, coreIn));
         Player c = carrier == null ? null : Bukkit.getPlayer(carrier);
-        if (c != null) return t(p, "<red>⚡ <white>Jádro nese ", "<red>⚡ <white>Core with ") + bw.teamOf(c).tag + Lang.t(p, bw.teamOf(c).key());
-        return coreAt.distanceSquared(coreHome) < 1 ? t(p, "<red>⚡ <white>Jádro <red>uprostřed", "<red>⚡ <white>Core <red>in the middle") : t(p, "<red>⚡ <white>Jádro <red>leží na zemi", "<red>⚡ <white>Core <red>on the ground");
+        if (c != null) return t(p, "@core Jádro mají\t", "@core Core with\t") + bw.teamOf(c).tag + Lang.t(p, bw.teamOf(c).key());
+        return coreAt.distanceSquared(coreHome) < 1 ? t(p, "@core Jádro\t<red>uprostřed", "@core The Core\t<red>in the middle") : t(p, "@core Jádro\t<red>leží na zemi", "@core The Core\t<red>on the ground");
     }
 
     // ---------------------------------------------------------------- what stands on the map

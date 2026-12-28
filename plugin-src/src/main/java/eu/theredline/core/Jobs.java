@@ -157,6 +157,12 @@ public final class Jobs implements Listener {
         return "<green>" + "▮".repeat(full) + "<dark_gray>" + "▮".repeat(10 - full);
     }
 
+    /** How far to the next level, 0-100. */
+    public int percent(Player p, Job j) {
+        int[] v = plugin.data(p).jobs.get(j.id());
+        return v == null ? 0 : v[0] >= MAX_LEVEL ? 100 : (int) Math.round(v[1] * 100.0 / xpForNext(v[0]));
+    }
+
     public List<Job> jobsOf(Player p) {
         List<Job> out = new ArrayList<>();
         for (String id : plugin.data(p).jobs.keySet()) out.add(Job.valueOf(id.toUpperCase()));

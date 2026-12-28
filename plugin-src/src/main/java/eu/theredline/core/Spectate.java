@@ -23,7 +23,7 @@ import java.util.function.Predicate;
  */
 public final class Spectate {
     /** A game as the menu sees it. */
-    private record Game(String name, Material icon, Predicate<Player> queued, Predicate<Player> playing, java.util.function.Consumer<Player> join) {}
+    private record Game(SideLook look, String name, Material icon, Predicate<Player> queued, Predicate<Player> playing, java.util.function.Consumer<Player> join) {}
 
     /** Watcher -> the game they watch. */
     private static final Map<UUID, Game> watching = new ConcurrentHashMap<>();
@@ -33,13 +33,13 @@ public final class Spectate {
     private static Game game(String key) {
         RedlineCore pl = RedlineCore.get();
         return switch (key) {
-            case "bw" -> new Game("<yellow><bold>BedWars", Material.RED_BED, pl.bedwars()::inQueue, pl.bedwars()::isPlaying, Menus::bwMaps);
-            case "pl" -> new Game("<light_purple><bold>Pillars", Material.BEDROCK, pl.pillars()::inQueue, pl.pillars()::isPlaying, p -> pl.pillars().join(p));
-            case "spb" -> new Game("<aqua><bold>Speed Builders", Material.SEA_LANTERN, pl.speedBuilders()::inQueue, pl.speedBuilders()::isPlaying, p -> pl.speedBuilders().join(p));
-            case "bb" -> new Game("<light_purple><bold>Build Battle", Material.BRICKS, pl.buildBattle()::inQueue, pl.buildBattle()::isPlaying, p -> pl.buildBattle().join(p));
-            case "pg" -> new Game("<gradient:#ff5fd2:#ffd36a><bold>Party Games", Material.CAKE, pl.partyGames()::inQueue, pl.partyGames()::isPlaying, p -> pl.partyGames().join(p));
-            case "dis" -> new Game("<dark_red><bold>Katastrofy", Material.TNT, pl.disasters()::inQueue, pl.disasters()::isPlaying, p -> pl.disasters().join(p));
-            default -> new Game("<aqua><bold>Find the Spy", Material.SPYGLASS, pl.spy()::inQueue, pl.spy()::isPlaying, p -> pl.spy().join(p));
+            case "bw" -> new Game(SideLook.BEDWARS, "<yellow><bold>BedWars", Material.RED_BED, pl.bedwars()::inQueue, pl.bedwars()::isPlaying, Menus::bwMaps);
+            case "pl" -> new Game(SideLook.PILLARS, "<light_purple><bold>Pillars", Material.BEDROCK, pl.pillars()::inQueue, pl.pillars()::isPlaying, p -> pl.pillars().join(p));
+            case "spb" -> new Game(SideLook.SPEED, "<aqua><bold>Speed Builders", Material.SEA_LANTERN, pl.speedBuilders()::inQueue, pl.speedBuilders()::isPlaying, p -> pl.speedBuilders().join(p));
+            case "bb" -> new Game(SideLook.BUILD, "<light_purple><bold>Build Battle", Material.BRICKS, pl.buildBattle()::inQueue, pl.buildBattle()::isPlaying, p -> pl.buildBattle().join(p));
+            case "pg" -> new Game(SideLook.PARTY, "<gradient:#ff5fd2:#ffd36a><bold>Party Games", Material.CAKE, pl.partyGames()::inQueue, pl.partyGames()::isPlaying, p -> pl.partyGames().join(p));
+            case "dis" -> new Game(SideLook.DISASTERS, "<dark_red><bold>Katastrofy", Material.TNT, pl.disasters()::inQueue, pl.disasters()::isPlaying, p -> pl.disasters().join(p));
+            default -> new Game(SideLook.SPY, "<aqua><bold>Find the Spy", Material.SPYGLASS, pl.spy()::inQueue, pl.spy()::isPlaying, p -> pl.spy().join(p));
         };
     }
 
@@ -216,15 +216,15 @@ public final class Spectate {
         if (g == null) return;
         List<String> l = new ArrayList<>();
         l.add(Lang.t(p, "play.sb.you"));
+        String map = "";
         RedlineCore pl = RedlineCore.get();
         for (Games<?> all : List.of(pl.bedwars(), pl.pillars(), pl.speedBuilders(), pl.buildBattle(), pl.partyGames(), pl.spy(), pl.disasters()))
             for (Arena a : all.all()) if (p.getWorld().equals(a.world())) {
-                l.add(Lang.t(p, "play.sb.map", a.mapName()));
-                l.add("<gray>" + a.statusLine(p));
+                map = a.mapName();
+                l.add("@hourglass <gray>" + a.statusLine(p));
             }
-        l.add(" ");
         l.add(Lang.t(p, "play.sb.back"));
-        Boards.gameBoard(p, g.name().replaceAll("<[^>]+>", ""), g.name(), l);
+        Boards.gameBoard(p, g.look(), map, l);
     }
 
     /** Every 2 s: watchers whose round ended (or who left the game's world) go back to the lobby. */

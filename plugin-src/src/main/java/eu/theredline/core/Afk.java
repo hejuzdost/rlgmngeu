@@ -89,7 +89,7 @@ public final class Afk implements Listener {
     public List<String> board(Player p) {
         Cell c = jailed.get(p.getUniqueId());
         long minutes = c == null ? 60 : minutesLeft(c);
-        return List.of(Lang.t(p, "afk.sb.title"), Lang.t(p, "afk.sb.back"), " ", Lang.t(p, "afk.sb.kick", minutes));
+        return List.of(Lang.t(p, "afk.sb.title"), Lang.t(p, "afk.sb.back"), Lang.t(p, "afk.sb.kick", minutes));
     }
 
     private static long minutesLeft(Cell c) {

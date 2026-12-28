@@ -1783,20 +1783,20 @@ public final class Pillars implements eu.theredline.core.Arena {
     private void sidebar(Player p) {
         Fighter f = fighter(p);
         List<String> lines = new ArrayList<>();
-        if (phase == Phase.CAGE) lines.add("<white>" + Lang.t(p, "mg.sb.start") + " <green>" + countdown + "s");
-        else if (elapsed < collapseAt()) lines.add("<white>" + Lang.t(p, "pl.sb.border") + " <green>" + Text.mmss(collapseAt() - elapsed));
-        else lines.add("<white>" + Lang.t(p, "mg.ev.end") + " <red>" + Text.mmss(collapseAt() + OVERTIME - elapsed));
+        if (phase == Phase.CAGE) lines.add("@lock " + Lang.t(p, "mg.sb.start") + "\t<yellow>" + countdown + " s");
+        else if (elapsed < collapseAt()) lines.add("@hourglass " + Lang.t(p, "pl.sb.border") + "\t<yellow>" + Text.mmss(collapseAt() - elapsed));
+        else lines.add("@hourglass " + Lang.t(p, "mg.ev.end") + "\t<red>" + Text.mmss(collapseAt() + OVERTIME - elapsed));
         lines.add(" ");
         lines.add(Lang.t(p, "mg.sb.alive", aliveCount()));
         if (f != null) {
-            lines.add("<white>" + t(p, "Shození: ", "Knocked off: ") + "<green>" + (f.kills + f.knocks));
+            lines.add("@boot " + t(p, "Shození", "Knocked off") + "\t<green>" + (f.kills + f.knocks));
             if (f.alive) {
-                lines.add("<white>" + t(p, "Jiskry: ", "Sparks: ") + "<yellow>" + f.sparks + " ✦" + (f.heart && f.level < 5 ? "<gray>/" + COST[f.level - 1] : ""));
-                lines.add("<white>" + t(p, "Srdce: ", "Heart: ") + (f.broken ? "<dark_gray>" + t(p, "rozbité", "broken") : !f.heart ? "<gray>" + t(p, "zhaslé", "gone out") : "<red>" + "★".repeat(f.level) + "<dark_gray>" + "☆".repeat(5 - f.level)));
+                lines.add("@spark " + t(p, "Jiskry", "Sparks") + "\t<yellow>" + f.sparks + (f.heart && f.level < 5 ? eu.theredline.core.Boards.DIM + "/" + COST[f.level - 1] : ""));
+                lines.add("@heart " + t(p, "Srdce", "Heart") + "\t" + (f.broken ? "<gray>" + t(p, "rozbité", "broken") : !f.heart ? "<gray>" + t(p, "zhaslé", "gone out") : "{i:heart}".repeat(f.level) + "{i:heart0}".repeat(5 - f.level)));
             }
         }
         if (modifier != PlModifier.NONE) lines.add(Lang.t(p, "pl.sb.modifier", modifier.name(p)));
-        eu.theredline.core.Boards.gameBoard(p, theme.name + (id > 1 ? " #" + id : ""), "<light_purple><bold>▲ PILLARS", lines);
+        eu.theredline.core.Boards.gameBoard(p, eu.theredline.core.SideLook.PILLARS, theme.name + (id > 1 ? " #" + id : ""), lines);
     }
 
     // ---------------------------------------------------------------- hits

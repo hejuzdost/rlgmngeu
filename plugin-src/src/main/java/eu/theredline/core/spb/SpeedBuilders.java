@@ -2122,12 +2122,12 @@ public final class SpeedBuilders implements Arena {
         if (alive.contains(p.getUniqueId())) {
             lines.add(Lang.t(p, "spb.sb.acc", accuracy.getOrDefault(p.getUniqueId(), 0)));
             int left = lives.getOrDefault(p.getUniqueId(), 1);
-            if (hearts > 1 || left > 1) lines.add(Lang.t(p, "spb.sb.lives", "<red>" + "❤".repeat(left) + "<dark_gray>" + "❤".repeat(Math.max(0, 2 - left))));
+            if (hearts > 1 || left > 1) lines.add(Lang.t(p, "spb.sb.lives", "{i:heart}".repeat(left) + "{i:heart0}".repeat(Math.max(0, 2 - left))));
         }
         if (agreed.contains(p.getUniqueId())) lines.add(Lang.t(p, "spb.sb.deal", Lang.t(p, offers.get(p.getUniqueId()).key())));
         lines.add(Lang.t(p, "spb.sb.mode", Lang.t(p, mode.key())));
         if (twist != null) lines.add(Lang.t(p, "spb.sb.whim", Lang.t(p, twist.key())));
-        eu.theredline.core.Boards.gameBoard(p, NAME + (id > 1 ? " #" + id : ""), "<aqua><bold>⌂ SPEED BUILDERS", lines);
+        eu.theredline.core.Boards.gameBoard(p, eu.theredline.core.SideLook.SPEED, NAME + (id > 1 ? " #" + id : ""), lines);
     }
 
     // ---------------------------------------------------------------- the build editor (admins)

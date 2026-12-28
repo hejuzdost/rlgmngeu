@@ -456,7 +456,7 @@ public final class Parkour implements Listener {
             long best = best(d, r.kind);
             l.add(Lang.t(p, "sb.pk.best", best > 0 ? time(best) : "-"));
             long wait = cooldown(d, r.kind);
-            l.add(Lang.t(p, "sb.pk.reward", wait == 0 ? Lang.t(p, "pk.reward.ready") : hm(wait)));
+            l.add(Lang.t(p, "sb.pk.reward", wait == 0 ? Lang.t(p, "sb.pk.ready") : hm(wait)));
         } else {
             l.add(Lang.t(p, "sb.pk.none"));
         }

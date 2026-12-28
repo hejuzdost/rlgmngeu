@@ -3956,20 +3956,22 @@ public final class TowerGame implements Listener {
         Run r = byPlayer.get(p.getUniqueId());
         if (r == null || r.room == null) return l;
         Hero h = r.heroes.get(p.getUniqueId());
-        Theme t = r.theme();
-        String a = "<dark_gray>▸ ";
-        l.add(t.color + "<bold>" + t.name(Lang.of(p)));
-        l.add(a + tr(p, "<gray>Patro: <white>", "<gray>Floor: <white>") + r.floor + (r.floor <= TOP ? "<dark_gray>/" + TOP : " <light_purple>✦" + r.ascension()));
-        l.add(a + "<gray>" + kindName(p, r.room.spec));
-        if (r.state == State.PLAY && !r.room.foes.isEmpty()) l.add(a + tr(p, "<gray>Nepřátel: <red>", "<gray>Enemies: <red>") + r.room.foes.size());
-        else if (r.state == State.READY || r.state == State.CHOOSE) l.add(a + tr(p, "<green>Brána otevřena ▲", "<green>Gate open ▲"));
+        l.add("@tower " + tr(p, "Patro\t", "Floor\t") + r.floor + (r.floor <= TOP ? Boards.DIM + "/" + TOP : " <light_purple>+" + r.ascension()));
+        l.add("@flag " + kindName(p, r.room.spec));
+        if (r.state == State.PLAY && !r.room.foes.isEmpty()) l.add("@skull " + tr(p, "Nepřátel\t<#ff9096>", "Enemies\t<#ff9096>") + r.room.foes.size());
+        else if (r.state == State.READY || r.state == State.CHOOSE) l.add("@gate " + tr(p, "<green>Brána je otevřená", "<green>The gate is open"));
         l.add("");
-        l.add(a + tr(p, "<gray>Coiny: <gold>", "<gray>Coins: <gold>") + Math.round(h.pot) + " ⛁");
-        l.add(a + tr(p, "<gray>Střepy: <aqua>", "<gray>Shards: <aqua>") + Math.round(h.shards) + " ⬢");
-        l.add(a + tr(p, "<gray>Vylepšení: <white>", "<gray>Upgrades: <white>") + h.ups.values().stream().mapToInt(Integer::intValue).sum());
-        l.add(a + tr(p, "<gray>Čas: <white>", "<gray>Time: <white>") + Text.mmss((int) ((System.currentTimeMillis() - r.startMs) / 1000))
-                + (r.mode == Mode.DAILY ? (r.ranked ? " <yellow>★" : " <dark_gray>✗") : ""));
+        l.add("@coin " + tr(p, "Coiny\t<gold>", "Coins\t<gold>") + Math.round(h.pot));
+        l.add("@shard " + tr(p, "Střepy\t<aqua>", "Shards\t<aqua>") + Math.round(h.shards));
+        l.add("@up " + tr(p, "Vylepšení\t", "Upgrades\t") + h.ups.values().stream().mapToInt(Integer::intValue).sum());
+        l.add("@clock " + tr(p, "Čas\t", "Time\t") + (r.mode == Mode.DAILY ? (r.ranked ? "{i:star} " : "{i:cross} ") : "") + "<yellow>" + Text.mmss((int) ((System.currentTimeMillis() - r.startMs) / 1000)));
         return l;
+    }
+
+    /** The small text on the head of the board: the part of the tower. */
+    public String place(Player p) {
+        Run r = byPlayer.get(p.getUniqueId());
+        return r == null || r.room == null ? "" : r.theme().name(Lang.of(p));
     }
 
     /** The sidebar at the spawn: your shards, your records, today's place. */
@@ -3977,10 +3979,10 @@ public final class TowerGame implements Listener {
         List<String> l = new ArrayList<>();
         TowerData.Stats st = data.of(p);
         Long ds = data.dailyScore(p.getUniqueId());
-        l.add(tr(p, "Střepy: <aqua>", "Shards: <aqua>") + Text.fmt(st.shards) + " ⬢");
-        l.add(tr(p, "Rekord: <white>patro ", "Best: <white>floor ") + Math.max(st.bestFree, st.bestDaily));
-        l.add(tr(p, "Dnes: ", "Today: ") + (ds == null ? "<dark_gray>-" : "<white>" + tr(p, "patro ", "floor ") + TowerData.floorOf(ds) + " <gold>#" + data.dailyPlace(p.getUniqueId())));
-        l.add(tr(p, "Ve věži: <green>", "Climbing: <green>") + byPlayer.size());
+        l.add("@shard " + tr(p, "Střepy\t<aqua>", "Shards\t<aqua>") + Text.fmt(st.shards));
+        l.add("@trophy " + tr(p, "Rekord\tpatro ", "Best\tfloor ") + Math.max(st.bestFree, st.bestDaily));
+        l.add("@flag " + tr(p, "Dnešní výzva\t", "Daily run\t") + (ds == null ? Boards.DIM + "-" : tr(p, "patro ", "floor ") + TowerData.floorOf(ds) + " <gold>#" + data.dailyPlace(p.getUniqueId())));
+        l.add("@people " + tr(p, "Ve věži\t<green>", "Climbing\t<green>") + byPlayer.size());
         return l;
     }
 

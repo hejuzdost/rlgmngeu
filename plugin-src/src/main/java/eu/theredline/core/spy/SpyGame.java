@@ -476,9 +476,10 @@ public final class SpyGame implements Arena {
             l.add(Lang.t(p, "spy.sb.mission", mission, missionGoal()));
         }
         String event = life.status(p);
-        if (event != null) l.add(event);
-        l.add("");
-        l.add(Lang.t(p, "spy.sb.map", map().def.name()));
+        if (event != null) {
+            l.add("");
+            l.add(event);
+        }
         return l;
     }
 

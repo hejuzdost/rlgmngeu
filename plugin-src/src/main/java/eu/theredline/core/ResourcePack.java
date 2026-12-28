@@ -316,6 +316,9 @@ public final class ResourcePack implements Listener {
             // the compass menu's own background, with the names of the games in it
             for (Lang.Language l : Lang.Language.values()) put(z, "assets/redline/textures/font/" + CompassArt.file(l) + ".png", png(CompassArt.image(l, flat)));
             for (MenuLook look : MenuLook.values()) for (Lang.Language l : Lang.Language.values()) put(z, "assets/redline/textures/font/" + look.file(l) + ".png", png(look.image(l, flat)));
+            // the board on the right: its panels, letters and little pictures
+            for (var font : SideArt.fonts().entrySet()) put(z, "assets/rlgmng/font/" + font.getKey() + ".json", font.getValue());
+            for (var piece : SideArt.textures(flat).entrySet()) put(z, "assets/rlgmng/textures/side/" + piece.getKey() + ".png", png(piece.getValue()));
             // the pieces every other menu is painted from while it opens
             put(z, "assets/rlgmng/font/menu.json", MenuPaint.font());
             var pictures = new java.util.HashMap<>(flat);

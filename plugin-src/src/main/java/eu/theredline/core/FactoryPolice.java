@@ -286,7 +286,7 @@ final class FactoryPolice implements Listener {
     List<String> board(Player p, Tycoon.Profile o) {
         List<String> l = new ArrayList<>();
         if (wanted(o)) l.add(Lang.t(p, "rf.sb.wanted", Tycoon.money(o.bounty)));
-        else if (o.heat > 0) l.add(Lang.t(p, "rf.sb.heat", "🔥".repeat(o.heat), WANTED_HEAT));
+        else if (o.heat > 0) l.add(Lang.t(p, "rf.sb.heat", "{i:fire}".repeat(o.heat), WANTED_HEAT));
         if (o.heat > 0) l.add(seen(p) ? Lang.t(p, "rf.sb.seen") : Lang.t(p, "rf.sb.cool", Text.mmss(Math.max(0, Math.min(COOL, o.heatCool)))));
         return l;
     }

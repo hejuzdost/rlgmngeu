@@ -114,15 +114,19 @@ public final class Skyblock implements Listener {
         return w.equals(world);
     }
 
+    /** The small text on the head of the board: whose island this is. */
+    public String place(Player p) {
+        Island here = islandAt(p.getLocation());
+        return here == null ? Lang.t(p, "sb.sky.place") : Lang.t(p, "sb.sky.at", here.ownerName);
+    }
+
     public List<String> board(Player p) {
         List<String> l = new ArrayList<>();
         Island mine = islandOf(p.getUniqueId()), here = islandAt(p.getLocation());
         if (mine != null) {
-            l.add(Lang.t(p, "sb.sky.island", mine.ownerName));
-            l.add(Lang.t(p, "sb.sky.members", mine.members.size() + 1));
             l.add(Lang.t(p, "sb.sky.level", mine.level));
+            l.add(Lang.t(p, "sb.sky.members", mine.members.size() + 1));
         }
-        if (here != null && here != mine) l.add(Lang.t(p, "sb.sky.visiting", here.ownerName));
         l.add(Lang.t(p, "sb.sky.help"));
         return l;
     }

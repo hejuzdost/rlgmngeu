@@ -642,19 +642,21 @@ public final class Disasters implements Arena {
         return alive.stream().map(Bukkit::getPlayer).filter(Objects::nonNull).toList();
     }
 
+    /** The small text on the head of the board: the map. */
+    public String place(Player p) {
+        return mapTitle(Lang.of(p));
+    }
+
     public List<String> board(Player p) {
         PlayerData d = plugin.data(p);
         List<String> l = new ArrayList<>();
-        l.add(Lang.t(p, "dis.sb.h.game"));
         l.add(Lang.t(p, "dis.sb.round", round));
-        l.add(Lang.t(p, "dis.sb.map", mapTitle(Lang.of(p))));
         if ((phase == Phase.RUN || phase == Phase.GRACE) && kind != null) l.add(Lang.t(p, "dis.sb.kind", knows(p) ? Lang.t(p, kind.key()) + (extra.isEmpty() ? "" : " +" + extra.size()) : "???"));
         else if (!queue.isEmpty()) l.add(Lang.t(p, "dis.sb.queue", queue.size()));
         l.add(Lang.t(p, "dis.sb.alive", alive.size(), players.size()));
-        l.add(" ");
         l.add(Lang.t(p, "dis.sb.h.you"));
         l.add(Lang.t(p, alive.contains(p.getUniqueId()) ? "dis.sb.you.alive" : "dis.sb.you.watching"));
-        l.add(Lang.t(p, "dis.sb.level", perks.progress(p)));
+        l.add(Lang.t(p, "dis.sb.level", perks.bar(p)));
         l.add(Lang.t(p, "dis.sb.survived", d.disSurvived));
         l.add(Lang.t(p, "dis.sb.streak", d.disStreak, d.disBestStreak));
         return l;

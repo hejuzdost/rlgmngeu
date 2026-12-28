@@ -8,67 +8,111 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The sidebar contents for the lobby and survival (minigames draw their own). */
+/** What the board on the right says in the lobby, the worlds and the games (how a line is written: {@link Sidebar}). */
 public final class Boards {
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d. M. yyyy");
+    /** The quiet colour of the second number: 5/12, best times, notes. */
+    public static final String DIM = "<#8a8496>";
 
     private Boards() {}
 
-    private static String arrow() {
-        return "<dark_gray>▸ ";
+    private static String today() {
+        return LocalDate.now().format(DATE);
     }
 
-    private static String ping(Player p) {
-        int ms = p.getPing();
-        return (ms < 80 ? "<green>" : ms < 150 ? "<yellow>" : "<red>") + ms + "ms";
+    private static String online(Player p) {
+        int online = Bukkit.getOnlinePlayers().size();
+        return Lang.t(p, "sb.server", online, Motd.maxShown(online));
     }
 
-    private static String server(Player p) {
-        return Lang.t(p, "sb.server", Bukkit.getOnlinePlayers().size(), Motd.maxShown(Bukkit.getOnlinePlayers().size()), ping(p));
+    /** The last line: the address (now and then the date or the way to Discord instead) and the connection. */
+    private static String foot(Player p) {
+        int ms = p.getPing(), bars = ms < 80 ? 4 : ms < 150 ? 3 : ms < 250 ? 2 : 1;
+        long turn = System.currentTimeMillis() / 5000 % 6;
+        String left = turn == 2 ? "<gray>" + today() : turn == 5 ? Lang.t(p, "sb.discord") : "<#ff5a62>" + Text.SITE;
+        return "~" + left + "\t{i:ping" + bars + "} " + (ms < 150 ? "<gray>" : ms < 250 ? "<yellow>" : "<red>") + ms;
     }
 
-    /** Minigame boards show no player counts, just the ping. */
-    private static String pingLine(Player p) {
-        return Lang.t(p, "sb.ping", ping(p));
-    }
-
-    /** "Boost: coins x3 · XP x2" when anything multiplies the player's rewards right now. */
-    private static void boostLine(RedlineCore pl, Player p, List<String> l) {
-        double c = pl.coinMultiplier(p), x = pl.xpMultiplier(p);
-        if (c <= 1 && x <= 1) return;
-        l.add(arrow() + Lang.t(p, "sb.boost", Boosts.times(c), Boosts.times(x)));
-    }
-
-    public static void waiting(RedlineCore pl, Player p) {
-        PlayerData d = pl.data(p);
-        boolean bw = pl.bedwars().inQueue(p), bb = pl.buildBattle().inQueue(p), pi = pl.pillars().inQueue(p), sp = pl.speedBuilders().inQueue(p), pg = pl.partyGames().inQueue(p);
+    /** Puts the board together: no two dividers in a row, none at the ends, the foot always fits. */
+    private static void show(Player p, SideLook look, String under, List<String> lines) {
         List<String> l = new ArrayList<>();
-        l.add("<gray>" + LocalDate.now().format(DATE) + " <dark_gray>" + Lang.t(p, "sb.gamelobby"));
+        for (String s : lines) {
+            boolean divider = s.isBlank();
+            if (divider && (l.isEmpty() || l.getLast().isBlank())) continue;
+            // the name of a group has a line of its own
+            if (s.startsWith("#") && !l.isEmpty() && l.getLast().isBlank()) l.removeLast();
+            l.add(s);
+        }
+        while (l.size() > SideArt.LINES - 2) l.removeLast();
+        if (!l.isEmpty() && (l.getLast().isBlank() || l.getLast().startsWith("#"))) l.removeLast();
         l.add("");
-        l.add(Lang.t(p, "sb.h.profile"));
-        l.add(arrow() + Lang.t(p, "sb.rank", Rank.of(p).display(p)));
-        l.add(arrow() + Lang.t(p, "sb.coins", Text.fmt(d.coins)));
-        l.add(arrow() + Lang.t(p, "sb.level", Levels.label(d), Math.round(Levels.progress(d) * 100)));
-        boostLine(pl, p, l);
-        l.add(" ");
-        l.add(Lang.t(p, "sb.h.game"));
-        l.add(arrow() + Lang.t(p, "sb.game", bw ? "<yellow>BedWars" : bb ? "<light_purple>Build Battle" : pi ? "<light_purple>Pillars" : sp ? "<aqua>Speed Builders" : pg ? "<gold>Party Games" : "<aqua>Find the Spy"));
-        l.add(arrow() + Lang.t(p, "sb.map", bw ? pl.bedwars().mapName(p) : bb ? eu.theredline.core.bb.BbMap.NAME : pi ? pl.pillars().mapName(p) : sp ? eu.theredline.core.spb.SpeedBuilders.NAME : pg ? "Party Arena" : pl.spy().mapName(p)));
-        l.add(arrow() + Lang.t(p, "sb.status", bw ? pl.bedwars().lobbyStatus(p) : bb ? pl.buildBattle().lobbyStatus(p) : pi ? pl.pillars().lobbyStatus(p) : sp ? pl.speedBuilders().lobbyStatus(p) : pg ? pl.partyGames().lobbyStatus(p) : pl.spy().lobbyStatus(p)));
-        boolean sy = pl.spy().inQueue(p);
-        if (sy) {
-            var game = pl.spy().of(p);
-            if (game != null) {
-                int police = game.policeChance(p);
-                l.add(arrow() + Lang.t(p, "sb.spy.police", police));
-                l.add(arrow() + Lang.t(p, "sb.spy.spy", 100 - police));
+        l.add(foot(p));
+        Sidebar.show(p, look, under.replaceAll("<[^>]+>", ""), l);
+    }
+
+    // ---------------------------------------------------------------- the player
+
+    private static String rank(RedlineCore pl, Player p) {
+        Rank r = Rank.of(p);
+        boolean badge = PackArt.hasBadge(r) && Sidebar.painted(p);
+        return Lang.t(p, "sb.rank", badge ? "<white>" + (char) (PackArt.BADGE + r.ordinal()) + "</white>" : r.display(p));
+    }
+
+    /** Coins, the level with a bar to the next one, and a boost when one runs. */
+    private static void purse(RedlineCore pl, Player p, List<String> l) {
+        PlayerData d = pl.data(p);
+        l.add(Lang.t(p, "sb.coins", Text.fmt(d.coins)));
+        l.add(Lang.t(p, "sb.level", Levels.label(d), Math.round(Levels.progress(d) * 100)));
+        double c = pl.coinMultiplier(p), x = pl.xpMultiplier(p);
+        if (c > 1 || x > 1) l.add(Lang.t(p, "sb.boost", Boosts.times(c), Boosts.times(x)));
+    }
+
+    // ---------------------------------------------------------------- the places
+
+    /** Waiting in the game lobby: already in the colours of the game that is about to start. */
+    public static void waiting(RedlineCore pl, Player p) {
+        Object game;
+        String map, status;
+        if (pl.bedwars().inQueue(p)) {
+            game = pl.bedwars().first();
+            map = pl.bedwars().mapName(p);
+            status = pl.bedwars().lobbyStatus(p);
+        } else if (pl.buildBattle().inQueue(p)) {
+            game = pl.buildBattle().first();
+            map = eu.theredline.core.bb.BbMap.NAME;
+            status = pl.buildBattle().lobbyStatus(p);
+        } else if (pl.pillars().inQueue(p)) {
+            game = pl.pillars().first();
+            map = pl.pillars().mapName(p);
+            status = pl.pillars().lobbyStatus(p);
+        } else if (pl.speedBuilders().inQueue(p)) {
+            game = pl.speedBuilders().first();
+            map = eu.theredline.core.spb.SpeedBuilders.NAME;
+            status = pl.speedBuilders().lobbyStatus(p);
+        } else if (pl.partyGames().inQueue(p)) {
+            game = pl.partyGames().first();
+            map = "Party Arena";
+            status = pl.partyGames().lobbyStatus(p);
+        } else {
+            game = pl.spy().first();
+            map = pl.spy().mapName(p);
+            status = pl.spy().lobbyStatus(p);
+        }
+        List<String> l = new ArrayList<>();
+        l.add(Lang.t(p, "sb.status", status));
+        l.add(Lang.t(p, "sb.map", map));
+        if (pl.spy().inQueue(p)) {
+            var spy = pl.spy().of(p);
+            if (spy != null) {
+                int police = spy.policeChance(p);
+                l.add(Lang.t(p, "sb.spy.police", police));
+                l.add(Lang.t(p, "sb.spy.spy", 100 - police));
             }
         }
-        if (!(sy && l.size() >= 13)) l.add("  ");
-        else if (l.size() >= 14) l.remove(" ");
-        l.add(pingLine(p));
-        l.add("<red>" + Text.SITE);
-        Sidebar.show(p, Sidebar.ANIMATED, l);
+        l.add("");
+        l.add(rank(pl, p));
+        purse(pl, p, l);
+        show(p, SideLook.of(game), Lang.t(p, "sb.gamelobby"), l);
     }
 
     /** The right sidebar for wherever the player is (BedWars and the others draw their own). */
@@ -82,23 +126,20 @@ public final class Boards {
         if (eu.theredline.core.bw.BwMap.isWorld(n) || n.startsWith("bb_") || eu.theredline.core.pl.Pillars.isWorld(n) || eu.theredline.core.spb.SpeedBuilders.isWorld(n) || n.equals(Duels.WORLD)) return;
         if (pl.bedwars().isPlaying(p) || pl.buildBattle().isPlaying(p) || pl.pillars().isPlaying(p) || pl.speedBuilders().isPlaying(p)) return;
         if (pl.survival().isSurvival(w)) survival(pl, p);
-        else if (pl.skyblock().isSkyblock(w)) section(pl, p, "Skyblock", "<aqua><bold>☁ SKYBLOCK", pl.skyblock().board(p));
-        else if (pl.tycoon().isTycoon(w)) section(pl, p, "Factory", "<red><bold>⚙ REDLINE FACTORY", pl.tycoon().board(p));
-        else if (pl.parkour().isCourseWorld(w)) section(pl, p, "Parkour", "<green><bold>⛰ PARKOUR", pl.parkour().board(p));
-        else if (PartyGames.isWorld(w.getName())) {
-            for (PartyGames a : pl.partyGames().all()) if (a.isArena(w)) game(p, "Party Games", "<gold><bold>★ PARTY GAMES", a.board(p));
+        else if (pl.skyblock().isSkyblock(w)) world(pl, p, SideLook.SKYBLOCK, pl.skyblock().place(p), pl.skyblock().board(p));
+        else if (pl.tycoon().isTycoon(w)) show(p, SideLook.FACTORY, Lang.t(p, "rf.sb.place"), pl.tycoon().board(p));
+        else if (pl.parkour().isCourseWorld(w)) world(pl, p, SideLook.PARKOUR, today(), pl.parkour().board(p));
+        else if (PartyGames.isWorld(n)) {
+            for (PartyGames a : pl.partyGames().all()) if (a.isArena(w)) show(p, SideLook.PARTY, "Party Arena", a.board(p));
         }
-        else if (eu.theredline.core.spy.SpyGame.isWorld(w.getName())) {
-            for (eu.theredline.core.spy.SpyGame a : pl.spy().all()) if (a.isArena(w)) game(p, "Find the Spy", "<aqua><bold>✦ FIND THE SPY", a.board(p));
+        else if (eu.theredline.core.spy.SpyGame.isWorld(n)) {
+            for (eu.theredline.core.spy.SpyGame a : pl.spy().all()) if (a.isArena(w)) show(p, SideLook.SPY, a.mapName(), a.board(p));
         }
-        else if (eu.theredline.core.dis.Disasters.isWorld(w.getName())) {
-            game(p, "Katastrofy", "<dark_red><bold>☄ KATASTROFY", pl.disasters().first().board(p));
-        }
-        else if (pl.afk().isJail(w)) game(p, "AFK", "<gray><bold>⛓ AFK", pl.afk().board(p));
+        else if (eu.theredline.core.dis.Disasters.isWorld(n)) show(p, SideLook.DISASTERS, pl.disasters().first().place(p), pl.disasters().first().board(p));
+        else if (pl.afk().isJail(w)) show(p, SideLook.AFK, Lang.t(p, "afk.sb.place"), pl.afk().board(p));
         else if (pl.tower() != null && pl.tower().isTower(w)) {
-            String title = "<gradient:#ff3b3b:#ffb03b><bold>⚔ ROGUELIKE TOWER";
-            if (pl.tower().inRun(p)) game(p, "Roguelike Tower", title, pl.tower().runBoard(p));
-            else section(pl, p, "Roguelike Tower", title, pl.tower().spawnBoard(p));
+            if (pl.tower().inRun(p)) show(p, SideLook.TOWER, pl.tower().place(p), pl.tower().runBoard(p));
+            else world(pl, p, SideLook.TOWER, today(), pl.tower().spawnBoard(p));
         }
         else if (pl.lobby().isLobby(w)) {
             if (pl.gameLobby().inside(p.getLocation())) waiting(pl, p);
@@ -106,100 +147,53 @@ public final class Boards {
         }
     }
 
-    /**
-     * The one look of every game's sidebar, the same in all of them: the date and the place, the game's own lines
-     * (at most ten), the ping and the address; the title is the game's name in its colour with its sign.
-     */
-    public static void gameBoard(Player p, String place, String title, List<String> lines) {
-        game(p, place, title, lines);
+    /** A game's own board: its look, the map (or whatever the small text on the head says) and its lines, at most 13. */
+    public static void gameBoard(Player p, SideLook look, String place, List<String> lines) {
+        show(p, look, place, lines);
     }
 
-    /** A game's own sidebar (no profile, so the standings fit): the game's lines, the ping and the address. */
-    private static void game(Player p, String place, String title, List<String> lines) {
-        List<String> l = new ArrayList<>();
-        l.add("<gray>" + LocalDate.now().format(DATE) + " <dark_gray>" + place);
+    /** A world to stay in: its lines, then the player's coins and level. */
+    private static void world(RedlineCore pl, Player p, SideLook look, String place, List<String> lines) {
+        List<String> l = new ArrayList<>(lines.size() > 9 ? lines.subList(0, 9) : lines);
         l.add("");
-        for (String s : lines) if (l.size() < 12) l.add(s);
-        l.add("  ");
-        l.add(pingLine(p));
-        l.add("<red>" + Text.SITE);
-        Sidebar.show(p, title, l);
-    }
-
-    /** Profile on top, then a section of lines for the current place, then the ping. */
-    private static void section(RedlineCore pl, Player p, String place, String header, List<String> lines) {
-        PlayerData d = pl.data(p);
-        List<String> l = new ArrayList<>();
-        l.add("<gray>" + LocalDate.now().format(DATE) + " <dark_gray>" + place);
-        l.add("");
-        l.add(Lang.t(p, "sb.h.profile"));
-        l.add(arrow() + Lang.t(p, "sb.rank", Rank.of(p).display(p)));
-        l.add(arrow() + Lang.t(p, "sb.coins", Text.fmt(d.coins)));
-        l.add(arrow() + Lang.t(p, "sb.level", Levels.label(d), Math.round(Levels.progress(d) * 100)));
-        boostLine(pl, p, l);
-        l.add(" ");
-        l.add(header);
-        for (String s : lines) if (l.size() < 12) l.add(arrow() + s);
-        l.add("  ");
-        l.add(pingLine(p));
-        l.add("<red>" + Text.SITE);
-        Sidebar.show(p, Sidebar.ANIMATED, l);
+        purse(pl, p, l);
+        show(p, look, place, l);
     }
 
     public static void lobby(RedlineCore pl, Player p) {
-        PlayerData d = pl.data(p);
         List<String> l = new ArrayList<>();
-        l.add("<gray>" + LocalDate.now().format(DATE) + " <dark_gray>" + Lang.t(p, "sb.lobby"));
-        l.add("");
-        l.add(Lang.t(p, "sb.h.profile"));
-        l.add(arrow() + Lang.t(p, "sb.rank", Rank.of(p).display(p)));
-        l.add(arrow() + Lang.t(p, "sb.coins", Text.fmt(d.coins)));
-        l.add(arrow() + Lang.t(p, "sb.level", Levels.label(d), Math.round(Levels.progress(d) * 100)));
-        boostLine(pl, p, l);
-        l.add(" ");
+        l.add(rank(pl, p));
+        purse(pl, p, l);
         l.add(Lang.t(p, "sb.h.games"));
-        // a compact summary (a sidebar shows at most 15 lines); the compass and the NPCs have the details
+        // a compact summary; the compass and the NPCs have the details
         int inGames = pl.bedwars().playingCount() + pl.buildBattle().playingCount()
                 + pl.pillars().playingCount() + pl.speedBuilders().playingCount()
                 + pl.partyGames().playingCount() + pl.disasters().playingCount() + pl.spy().playingCount();
-        l.add(arrow() + Lang.t(p, "sb.games.playing", inGames));
-        l.add(arrow() + Lang.t(p, "sb.games.survival", pl.survival().playingCount() + pl.skyblock().playingCount()));
-        l.add("  ");
-        l.add(server(p));
-        l.add("<red>" + Text.SITE);
-        Sidebar.show(p, Sidebar.ANIMATED, l);
+        l.add(online(p));
+        l.add(Lang.t(p, "sb.games.playing", inGames));
+        l.add(Lang.t(p, "sb.games.survival", pl.survival().playingCount() + pl.skyblock().playingCount()));
+        show(p, SideLook.LOBBY, Lang.t(p, "sb.lobby"), l);
     }
 
     public static void survival(RedlineCore pl, Player p) {
         PlayerData d = pl.data(p);
         List<String> l = new ArrayList<>();
         boolean bubble = pl.survival().isBubble(p.getWorld());
-        l.add("<gray>" + LocalDate.now().format(DATE) + " <dark_gray>" + (bubble ? Lang.t(p, "bub.surv.plain") : "Survival #1"));
-        l.add("");
-        l.add(Lang.t(p, "sb.h.profile"));
-        l.add(arrow() + Lang.t(p, "sb.rank", Rank.of(p).display(p)));
-        l.add(arrow() + Lang.t(p, "sb.coins", Text.fmt(d.coins)));
-        l.add(arrow() + Lang.t(p, "sb.level", Levels.label(d), Math.round(Levels.progress(d) * 100)));
-        boostLine(pl, p, l);
-        l.add(" ");
+        purse(pl, p, l);
         if (bubble) {
             l.add(Lang.t(p, "sb.h.bubble"));
-            l.add(arrow() + pl.bubble().status(p));
-            l.add(arrow() + pl.bubble().moodLine(p));
-            l.add(arrow() + "<gray>" + pl.bubble().goal(p));
+            l.addAll(pl.bubble().board(p));
         } else {
-        l.add(Lang.t(p, "sb.h.jobs"));
-        List<Jobs.Job> jobs = pl.jobs().jobsOf(p);
-        if (jobs.isEmpty()) l.add(arrow() + Lang.t(p, "sb.nojob"));
-        for (Jobs.Job j : jobs) l.add(arrow() + j.display(Lang.of(p)) + " <white>" + pl.jobs().level(p, j) + " " + pl.jobs().bar(p, j));
+            l.add(Lang.t(p, "sb.h.jobs"));
+            List<Jobs.Job> jobs = pl.jobs().jobsOf(p);
+            if (jobs.isEmpty()) l.add(Lang.t(p, "sb.nojob"));
+            for (Jobs.Job j : jobs) if (l.size() < 8) l.add("@pick " + j.display(Lang.of(p)) + "\t{bar:" + pl.jobs().percent(p, j) + ":#3ccb5a}" + pl.jobs().level(p, j));
         }
-        l.add("  ");
+        l.add("");
         Claims.Claim c = pl.claims().at(p.getLocation());
-        l.add(arrow() + (c == null ? Lang.t(p, "claim.leave") : "<green>" + c.name() + " <dark_gray>(" + c.ownerName() + ")"));
-        l.add(arrow() + Lang.t(p, "sb.stats", d.survMobKills + d.survPlayerKills, d.survDeaths, (d.survMinutes / 60) + "h " + (d.survMinutes % 60) + "m"));
-        l.add("   ");
-        l.add(pingLine(p));
-        l.add("<red>" + Text.SITE);
-        Sidebar.show(p, Sidebar.ANIMATED, l);
+        l.add(c == null ? Lang.t(p, "sb.wild") : Lang.t(p, "sb.claim", c.name(), c.name().length() + c.ownerName().length() > 19 ? "" : c.ownerName()));
+        l.add(Lang.t(p, "sb.stats", d.survMobKills + d.survPlayerKills, d.survDeaths));
+        l.add(Lang.t(p, "sb.played", (d.survMinutes / 60) + " h " + (d.survMinutes % 60) + " m"));
+        show(p, bubble ? SideLook.BUBBLE : SideLook.SURVIVAL, bubble ? Lang.t(p, "bub.surv.plain") : "Survival #1", l);
     }
 }

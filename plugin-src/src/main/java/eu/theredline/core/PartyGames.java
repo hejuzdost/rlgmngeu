@@ -358,22 +358,19 @@ public final class PartyGames implements Arena {
         List<String> l = new ArrayList<>();
         int rounds = Math.max(1, plan.size());
         l.add(Lang.t(p, "pg.sb.round", Math.min(roundIndex + 1, rounds), rounds));
-        if (micro != null) l.add(Lang.t(p, "pg.sb.micro", Lang.t(p, micro.key())));
         l.add(Lang.t(p, "pg.sb.points", points.getOrDefault(p.getUniqueId(), 0)));
-        l.add("");
+        if (micro != null) l.add(Lang.t(p, "pg.sb.micro", Lang.t(p, micro.key())));
         l.add(Lang.t(p, "pg.sb.top"));
         List<UUID> top = new ArrayList<>(playing);
         top.sort((a, b) -> points.getOrDefault(b, 0) - points.getOrDefault(a, 0));
-        String[] medal = {"<gold><bold>1.</bold>", "<gray><bold>2.</bold>", "<#cd7f32><bold>3.</bold>"};
-        for (int i = 0; i < 3; i++) {
-            if (i >= top.size()) {
-                l.add(medal[i] + " <dark_gray>-");
-                continue;
-            }
+        for (int i = 0; i < 3 && i < top.size(); i++) {
             Player o = Bukkit.getPlayer(top.get(i));
             boolean me = top.get(i).equals(p.getUniqueId());
-            l.add(medal[i] + " " + (me ? "<green>" : "<white>") + (o == null ? "?" : Disguise.shown(o)) + " <yellow>" + points.getOrDefault(top.get(i), 0));
+            l.add("@top" + (i + 1) + " ~" + (me ? "<green>" : "<white>") + (o == null ? "?" : Disguise.shown(o)) + "\t<yellow>" + points.getOrDefault(top.get(i), 0));
         }
+        // who isn't among the best three sees their own place under them
+        int mine = top.indexOf(p.getUniqueId());
+        if (mine > 2) l.add("@dot ~<green>" + (mine + 1) + ". " + Disguise.shown(p) + "\t<yellow>" + points.getOrDefault(p.getUniqueId(), 0));
         return l;
     }
 

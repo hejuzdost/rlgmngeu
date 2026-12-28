@@ -748,7 +748,7 @@ public final class BuildBattle implements Listener, eu.theredline.core.Arena {
         l.add(Lang.t(p, "bb.sb.players", players.size()));
         if (phase == Phase.BUILD) l.add(Lang.t(p, "bb.sb.done", readyCount(), players.size()));
         if (phase == Phase.JUDGE) l.add(Lang.t(p, "bb.sb.left", judgeOrder.size() + 1));
-        eu.theredline.core.Boards.gameBoard(p, BbMap.NAME, "<light_purple><bold>✎ BUILD BATTLE", l);
+        eu.theredline.core.Boards.gameBoard(p, eu.theredline.core.SideLook.BUILD, BbMap.NAME, l);
     }
 
     // ---------------------------------------------------------------- rules
