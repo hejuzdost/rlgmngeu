@@ -532,6 +532,10 @@ final class DiscordAdmin {
                 .addField("Discord", d.discordId == null ? "nepropojený" : "<@" + d.discordId + ">", true);
         if (ban != null) eb.addField("🚫 Ban", entry(ban), false);
         if (mute != null) eb.addField("🔇 Mute", entry(mute), false);
+        if (!d.chatProof.isEmpty()) {
+            String said = MarkdownSanitizer.escape(DiscordBot.plain(String.join("\n", ChatProof.lines(Language.CS, List.copyOf(d.chatProof)))));
+            eb.addField("💬 Co zachytil AutoMod", said.length() > 1000 ? said.substring(0, 1000) + "…" : said, false);
+        }
         return eb.build();
     }
 

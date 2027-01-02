@@ -68,6 +68,7 @@ public final class DataStore {
             d.chatStrikeAt = s.getLong("chat-strike-at");
             d.swears = s.getInt("swears");
             d.swearAt = s.getLong("swear-at");
+            d.chatProof.addAll(s.getStringList("chat-proof"));
             d.owned.addAll(s.getStringList("owned"));
             d.owned.removeIf(id -> id.startsWith("badge_")); // the wardrobe badges are gone
             // the Minecraft discs in the wardrobe became CC0 tracks and some gadgets were replaced: an owner gets one of the same rarity
@@ -366,6 +367,7 @@ public final class DataStore {
             s.set("chat-strike-at", d.chatStrikeAt == 0 ? null : d.chatStrikeAt);
             s.set("swears", d.swears == 0 ? null : d.swears);
             s.set("swear-at", d.swearAt == 0 ? null : d.swearAt);
+            s.set("chat-proof", d.chatProof.isEmpty() ? null : java.util.List.copyOf(d.chatProof));
             s.set("owned", d.owned.stream().toList());
             s.set("hat", d.hat);
             s.set("name-color", d.nameColor);

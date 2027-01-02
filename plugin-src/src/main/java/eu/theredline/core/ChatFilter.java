@@ -342,13 +342,19 @@ public final class ChatFilter implements Listener {
         long now = System.currentTimeMillis();
         Long last = lastStrike.get(p.getUniqueId());
         // a burst of messages counts once
+        PlayerData d = plugin.data(p);
         if (last != null && now - last < STRIKE_GAP) {
+            ChatProof.add(d, ChatProof.SWEAR, where, text);
+            plugin.dataStore().markDirty();
             Lang.msg(p, "automod.swear.again");
             return;
         }
         lastStrike.put(p.getUniqueId(), now);
-        PlayerData d = plugin.data(p);
-        if (d.swearAt > 0 && now - d.swearAt > SWEAR_FORGET) d.swears = 0;
+        if (d.swearAt > 0 && now - d.swearAt > SWEAR_FORGET) {
+            d.swears = 0;
+            ChatProof.forget(d, ChatProof.SWEAR);
+        }
+        ChatProof.add(d, ChatProof.SWEAR, where, text);
         d.swears++;
         d.swearAt = now;
         plugin.dataStore().markDirty();
@@ -357,13 +363,16 @@ public final class ChatFilter implements Listener {
         plugin.punishments().staff("staff.automod.swear", l -> new Object[]{p.getName(), where, shown, Math.min(n, SWEARS_TO_MUTE), SWEARS_TO_MUTE});
         if (n < SWEARS_TO_MUTE) {
             Lang.msg(p, "automod.swear.warn", n, SWEARS_TO_MUTE);
+            plugin.punishments().showProof(p, ChatProof.of(d, ChatProof.SWEAR));
             p.showTitle(net.kyori.adventure.title.Title.title(Text.mm(Lang.t(p, "automod.swear.title")), Text.mm(Lang.t(p, "automod.swear.sub", n, SWEARS_TO_MUTE)),
                     net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(200), java.time.Duration.ofSeconds(2), java.time.Duration.ofMillis(500))));
             return;
         }
+        List<String> proof = ChatProof.of(d, ChatProof.SWEAR);
         d.swears = 0;
+        ChatProof.forget(d, ChatProof.SWEAR);
         plugin.dataStore().markDirty();
-        plugin.punishments().mute(BY, p, "key:toxicity", Punishments.Dur.H1);
+        plugin.punishments().mute(BY, p, "key:toxicity", Punishments.Dur.H1, proof);
     }
 
     private void strike(Player p, Level lv, String text, String where) {
@@ -373,14 +382,20 @@ public final class ChatFilter implements Listener {
         long now = System.currentTimeMillis();
         Long last = lastStrike.get(p.getUniqueId());
         // several bad messages in a row count once (the first one already blocked and punished)
+        PlayerData d = plugin.data(p);
         if (last != null && now - last < STRIKE_GAP) {
+            ChatProof.add(d, ChatProof.STRIKE, where, text);
+            plugin.dataStore().markDirty();
             Lang.msg(p, "automod.blocked");
             plugin.punishments().staff("staff.automod.again", l -> new Object[]{p.getName(), where, shown});
             return;
         }
         lastStrike.put(p.getUniqueId(), now);
-        PlayerData d = plugin.data(p);
-        if (d.chatStrikeAt > 0 && now - d.chatStrikeAt > FORGET) d.chatStrikes = 0;
+        if (d.chatStrikeAt > 0 && now - d.chatStrikeAt > FORGET) {
+            d.chatStrikes = 0;
+            ChatProof.forget(d, ChatProof.STRIKE);
+        }
+        ChatProof.add(d, ChatProof.STRIKE, where, text);
         d.chatStrikes += lv == Level.HATE ? 2 : 1;
         d.chatStrikeAt = now;
         plugin.dataStore().markDirty();
@@ -389,12 +404,14 @@ public final class ChatFilter implements Listener {
         plugin.punishments().staff("staff.automod", l -> new Object[]{p.getName(), Lang.t(l, "automod.level." + lv.name().toLowerCase()), where, shown, s});
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
         Punishments pun = plugin.punishments();
-        if (s <= 1) pun.warn(BY, p, reason);
-        else if (s == 2) pun.mute(BY, p, reason, Punishments.Dur.H1);
-        else if (s == 3) pun.mute(BY, p, reason, Punishments.Dur.D1);
-        else if (s == 4) pun.ban(BY, p, reason, Punishments.Dur.D1);
-        else if (s == 5) pun.ban(BY, p, reason, Punishments.Dur.D7);
-        else pun.ban(BY, p, reason, Punishments.Dur.D30);
+        // everything that is being counted, not only the last message
+        List<String> proof = ChatProof.of(d, ChatProof.STRIKE);
+        if (s <= 1) pun.warn(BY, p, reason, proof);
+        else if (s == 2) pun.mute(BY, p, reason, Punishments.Dur.H1, proof);
+        else if (s == 3) pun.mute(BY, p, reason, Punishments.Dur.D1, proof);
+        else if (s == 4) pun.ban(BY, p, reason, Punishments.Dur.D1, proof);
+        else if (s == 5) pun.ban(BY, p, reason, Punishments.Dur.D7, proof);
+        else pun.ban(BY, p, reason, Punishments.Dur.D30, proof);
         if (s >= 1 && s < 4 && p.isOnline()) Lang.msg(p, "automod.next", s);
     }
 

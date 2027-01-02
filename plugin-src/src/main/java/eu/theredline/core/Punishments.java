@@ -31,7 +31,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Warnings, mutes, kicks, bans, freezing and maintenance mode. Stored in punishments.yml. */
 public final class Punishments implements Listener {
-    public record Entry(String type, UUID target, String name, String reason, String by, long created, long until) {
+    /** proof: the messages it is for, when the chat moderation gave it ({@link ChatProof}). */
+    public record Entry(String type, UUID target, String name, String reason, String by, long created, long until, List<String> proof) {
         boolean expired() {
             return until > 0 && System.currentTimeMillis() > until;
         }
@@ -127,7 +128,7 @@ public final class Punishments implements Listener {
             if (e == null) continue;
             UUID u = UUID.fromString(k);
             into.put(u, new Entry(e.getString("type"), u, e.getString("name"), e.getString("reason"), e.getString("by"),
-                    e.getLong("created"), e.getLong("until")));
+                    e.getLong("created"), e.getLong("until"), e.getStringList("proof")));
         }
     }
 
@@ -151,6 +152,7 @@ public final class Punishments implements Listener {
             y.set(p + ".by", e.by());
             y.set(p + ".created", e.created());
             y.set(p + ".until", e.until());
+            if (!e.proof().isEmpty()) y.set(p + ".proof", e.proof());
         });
     }
 
@@ -158,7 +160,7 @@ public final class Punishments implements Listener {
     public void migrate(UUID from, UUID to) {
         for (Map<UUID, Entry> map : List.of(bans, mutes)) {
             Entry e = map.remove(from);
-            if (e != null) map.put(to, new Entry(e.type(), to, e.name(), e.reason(), e.by(), e.created(), e.until()));
+            if (e != null) map.put(to, new Entry(e.type(), to, e.name(), e.reason(), e.by(), e.created(), e.until(), e.proof()));
         }
         if (frozen.remove(from)) frozen.add(to);
         save();
@@ -233,13 +235,27 @@ public final class Punishments implements Listener {
 
     /** Tell every online staff member (and the console), each in their own language. */
     public void staff(String key, java.util.function.Function<Language, Object[]> args) {
+        staff(key, args, List.of());
+    }
+
+    /** The same with the messages it is about under it. */
+    private void staff(String key, java.util.function.Function<Language, Object[]> args, List<String> proof) {
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (Rank.level(p) < Rank.STAFF) continue;
             Language l = Lang.of(p);
             p.sendMessage(Text.mm(Lang.t(l, "staff.prefix") + Lang.t(l, key, args.apply(l))));
+            for (String line : ChatProof.withTitle(l, proof)) p.sendMessage(Text.mm(line));
         }
         Bukkit.getConsoleSender().sendMessage(Text.mm(Lang.t(Language.EN, "staff.prefix") + Lang.t(Language.EN, key, args.apply(Language.EN))));
-        plugin.discord().staffLog(key, Lang.t(Language.CS, key, args.apply(Language.CS)));
+        for (String line : ChatProof.withTitle(Language.EN, proof)) Bukkit.getConsoleSender().sendMessage(Text.mm(line));
+        StringBuilder text = new StringBuilder(Lang.t(Language.CS, key, args.apply(Language.CS)));
+        for (String line : ChatProof.withTitle(Language.CS, proof)) text.append('\n').append(line);
+        plugin.discord().staffLog(key, text.toString());
+    }
+
+    /** Tells the punished player which messages it was for. */
+    void showProof(Player p, List<String> proof) {
+        for (String line : ChatProof.withTitle(Lang.of(p), proof)) p.sendMessage(Text.mm(line));
     }
 
     // ---------------------------------------------------------------- actions
@@ -250,6 +266,10 @@ public final class Punishments implements Listener {
 
     /** By name: also for the chat moderation ("AutoMod"). */
     public void warn(String by, Player target, String reason) {
+        warn(by, target, reason, List.of());
+    }
+
+    public void warn(String by, Player target, String reason, List<String> proof) {
         plugin.weekly().punished("warn", by);
         PlayerData d = plugin.data(target);
         d.warnings++;
@@ -258,8 +278,9 @@ public final class Punishments implements Listener {
         target.showTitle(Title.title(Text.mm(Lang.t(l, "pun.warn.title")), Text.mm("<white>" + reasonText(l, reason)),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(4), Duration.ofMillis(800))));
         Lang.msg(target, "pun.warn.chat", by, reasonText(l, reason));
+        showProof(target, proof);
         target.playSound(target.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
-        staff("staff.warn", lang -> new Object[]{by, target.getName(), reasonText(lang, reason)});
+        staff("staff.warn", lang -> new Object[]{by, target.getName(), reasonText(lang, reason)}, proof);
     }
 
     public void mute(Player staff, OfflinePlayer target, String reason, Dur dur) {
@@ -267,17 +288,22 @@ public final class Punishments implements Listener {
     }
 
     public void mute(String by, OfflinePlayer target, String reason, Dur dur) {
+        mute(by, target, reason, dur, List.of());
+    }
+
+    public void mute(String by, OfflinePlayer target, String reason, Dur dur, List<String> proof) {
         count(target.getUniqueId(), reason);
         plugin.weekly().punished("mute", by);
-        Entry e = new Entry("mute", target.getUniqueId(), target.getName(), reason, by, System.currentTimeMillis(), until(dur));
+        Entry e = new Entry("mute", target.getUniqueId(), target.getName(), reason, by, System.currentTimeMillis(), until(dur), proof);
         mutes.put(target.getUniqueId(), e);
         save();
         Player online = target.getPlayer();
         if (online != null) {
             Language l = Lang.of(online);
             Lang.msg(online, "pun.mute.you", dur.label(l), reasonText(l, reason));
+            showProof(online, proof);
         }
-        staff("staff.mute", lang -> new Object[]{by, target.getName(), reasonText(lang, reason), dur.label(lang)});
+        staff("staff.mute", lang -> new Object[]{by, target.getName(), reasonText(lang, reason), dur.label(lang)}, proof);
     }
 
     public void unmute(Player staff, UUID target, String name) {
@@ -304,14 +330,19 @@ public final class Punishments implements Listener {
     }
 
     public void ban(String by, OfflinePlayer target, String reason, Dur dur) {
+        ban(by, target, reason, dur, List.of());
+    }
+
+    /** The messages are for the banned player and the team only, never for the public ban notices. */
+    public void ban(String by, OfflinePlayer target, String reason, Dur dur, List<String> proof) {
         count(target.getUniqueId(), reason);
         plugin.weekly().punished("ban", by);
-        Entry e = new Entry("ban", target.getUniqueId(), target.getName(), reason, by, System.currentTimeMillis(), until(dur));
+        Entry e = new Entry("ban", target.getUniqueId(), target.getName(), reason, by, System.currentTimeMillis(), until(dur), proof);
         bans.put(target.getUniqueId(), e);
         save();
         Player online = target.getPlayer();
         if (online != null) online.kick(Text.mm(banScreen(Lang.of(online), e)));
-        staff("staff.ban", lang -> new Object[]{by, target.getName(), reasonText(lang, reason), dur.label(lang)});
+        staff("staff.ban", lang -> new Object[]{by, target.getName(), reasonText(lang, reason), dur.label(lang)}, proof);
         plugin.discord().banned(target.getName(), reasonText(Language.CS, reason), dur.label(Language.CS), by);
         // the whole server hears the thunder and reads who got banned, by whom, why and for how long
         for (Player o : Bukkit.getOnlinePlayers()) {
@@ -409,7 +440,8 @@ public final class Punishments implements Listener {
     }
 
     private String banScreen(Language l, Entry e) {
-        return Lang.t(l, "pun.screen.ban", reasonText(l, e.reason()), expires(l, e), e.by());
+        String s = Lang.t(l, "pun.screen.ban", reasonText(l, e.reason()), expires(l, e), e.by());
+        return e.proof().isEmpty() ? s : s + "\n\n" + String.join("\n", ChatProof.withTitle(l, e.proof()));
     }
 
     // ---------------------------------------------------------------- enforcement

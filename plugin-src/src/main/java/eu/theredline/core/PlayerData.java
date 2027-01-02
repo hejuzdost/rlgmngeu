@@ -27,6 +27,8 @@ public final class PlayerData {
     /** Plain swearing in chat (not aimed at anyone): two warnings, the third a mute. */
     public int swears;
     public long swearAt;
+    /** The messages it stopped, see {@link ChatProof}. */
+    public final java.util.List<String> chatProof = new java.util.ArrayList<>();
     public final Set<String> owned = new LinkedHashSet<>();
     /** Bublina: what she wears, what was bought for her ("skin:pink", "hat:top_hat", "trail:hearts"), what she remembers. */
     public String bubbleSkin, bubbleHat, bubbleTrail;

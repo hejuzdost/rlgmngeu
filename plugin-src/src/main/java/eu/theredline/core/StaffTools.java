@@ -182,10 +182,16 @@ public final class StaffTools implements Listener {
         Rank rank = Rank.of(d.rank) == Rank.DEFAULT ? Rank.timedVip(d) : Rank.of(d.rank);
         Punishments.Entry ban = plugin.punishments().ban(u), mute = plugin.punishments().mute(u);
         Menu m = Menu.paint(p, PackArt.Theme.ADMIN, 5, Lang.t(p, "staff.profile.title", name));
-        m.set(4, head(u, "<" + rank.color + ">" + name, Lang.lines(p, "staff.profile.lore", rank == Rank.DEFAULT ? "-" : rank.display(p),
+        List<String> about = new ArrayList<>(Lang.lines(p, "staff.profile.lore", rank == Rank.DEFAULT ? "-" : rank.display(p),
                 Text.fmt(d.coins), d.level, DuelRank.label(p, d), d.playMinutes / 60 + "h " + d.playMinutes % 60 + "m", seen(p, u, d),
                 d.warnings, ban == null ? Lang.t(p, "word.no") : "<red>" + Punishments.remaining(Lang.of(p), ban),
-                mute == null ? Lang.t(p, "word.no") : "<red>" + Punishments.remaining(Lang.of(p), mute))));
+                mute == null ? Lang.t(p, "word.no") : "<red>" + Punishments.remaining(Lang.of(p), mute)));
+        if (!d.chatProof.isEmpty()) {
+            about.add("");
+            about.add(Lang.t(p, "automod.proof.profile"));
+            about.addAll(ChatProof.lines(Lang.of(p), d.chatProof));
+        }
+        m.set(4, head(u, "<" + rank.color + ">" + name, about));
         m.set(19, Items.make(Material.BOOK, Lang.t(p, "staff.stats.name"), Lang.lines(p, "staff.stats.lore",
                 d.bwWins, d.bwGames, d.bwFinalKills, d.bwBeds,
                 d.plWins, d.plGames, d.bbWins, d.bbGames, d.sbWins, d.sbGames, d.duelWins, d.duelLosses,

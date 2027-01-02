@@ -132,6 +132,23 @@ final class DiscordGuard extends ListenerAdapter {
         return (int) strikes.compute(user, (k, v) -> v == null || now - v[1] > 24 * 3600_000L ? new long[]{1, now} : new long[]{v[0] + 1, now})[0];
     }
 
+    /** What was deleted from whom, as long as it counts: a timeout is for all of it, not only for the last message. */
+    private final Map<Long, List<String>> deleted = new ConcurrentHashMap<>();
+
+    /** Remembers one more deleted message and gives the ones before it, ready for the log. */
+    private String earlier(long user, int count, String why, String snippet) {
+        StringBuilder out = new StringBuilder();
+        deleted.compute(user, (k, v) -> {
+            List<String> l = v == null || count <= 1 ? new java.util.ArrayList<>() : v;
+            if (!l.isEmpty()) out.append("\nPředtím:");
+            for (String s : l) out.append("\n> ").append(s);
+            l.add("**" + why + "**: " + (snippet.length() > 150 ? snippet.substring(0, 150) + "…" : snippet).replace('\n', ' '));
+            if (l.size() > 5) l.remove(0);
+            return l;
+        });
+        return out.toString();
+    }
+
     /** The same alert again within this time is dropped. */
     private static final long ALERT_REPEAT_MS = 30 * 60_000L;
     private final Map<String, Long> lastAlert = new ConcurrentHashMap<>();
@@ -214,10 +231,12 @@ final class DiscordGuard extends ListenerAdapter {
     private void punish(Message msg, Member m, String why, boolean serious) {
         String text = msg.getContentRaw();
         msg.delete().queue(null, err -> {});
-        boolean timeout = strike(msg.getAuthor().getIdLong()) >= 2 || serious;
+        int count = strike(msg.getAuthor().getIdLong());
+        boolean timeout = count >= 2 || serious;
         if (timeout && m != null && bot.guild.getSelfMember().canInteract(m)) m.timeoutFor(Duration.ofMinutes(serious ? 60 : 10)).reason("Automod: " + why).queue(null, err -> {});
         String snippet = MarkdownSanitizer.escape(text.length() > 300 ? text.substring(0, 300) + "…" : text).replace("@", "@​");
-        bot.logs.log("log-security", "🛡 " + msg.getAuthor().getAsMention() + " v <#" + msg.getChannel().getId() + ">: **" + why + "**" + (timeout ? ", timeout" : ", smazáno") + "\n> " + snippet);
+        bot.logs.log("log-security", "🛡 " + msg.getAuthor().getAsMention() + " v <#" + msg.getChannel().getId() + ">: **" + why + "**" + (timeout ? ", timeout" : ", smazáno") + "\n> " + snippet
+                + earlier(msg.getAuthor().getIdLong(), count, why, snippet));
     }
 
     /** People edit a message into something worse too. */
@@ -253,11 +272,13 @@ final class DiscordGuard extends ListenerAdapter {
         if (lv != ChatFilter.Level.INSULT && lv != ChatFilter.Level.HATE) return;
         boolean hate = lv == ChatFilter.Level.HATE;
         msg.delete().queue(null, err -> {});
-        boolean timeout = strike(u) >= 2 || hate;
+        int count = strike(u);
+        boolean timeout = count >= 2 || hate;
         if (timeout && m != null && bot.guild.getSelfMember().canInteract(m)) m.timeoutFor(Duration.ofMinutes(hate ? 60 : 10)).reason("Automod: " + (hate ? "nenávist" : "urážka")).queue(null, err -> {});
         msg.getChannel().sendMessage("<@" + u + "> tvoje zpráva šla pryč, urážky a nenávist tu nemají místo." + (timeout ? " Máš na chvíli stopku." : " Příště dostaneš stopku."))
                 .setAllowedMentions(EnumSet.of(Message.MentionType.USER)).queue(w -> w.delete().queueAfter(8, java.util.concurrent.TimeUnit.SECONDS, null, err -> {}), err -> {});
-        bot.logs.log("log-security", "🛡 <@" + u + "> v <#" + msg.getChannel().getId() + ">: **" + (hate ? "nenávist" : "urážka") + "**" + (timeout ? ", timeout" : ", smazáno") + "\n> " + snippet);
+        bot.logs.log("log-security", "🛡 <@" + u + "> v <#" + msg.getChannel().getId() + ">: **" + (hate ? "nenávist" : "urážka") + "**" + (timeout ? ", timeout" : ", smazáno") + "\n> " + snippet
+                + earlier(u, count, hate ? "nenávist" : "urážka", snippet));
     }
 
     /** Invites to other Discords go. Discord itself says where a code leads: members may share the ones to here. */
