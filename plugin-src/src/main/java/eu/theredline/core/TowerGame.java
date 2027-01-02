@@ -358,6 +358,26 @@ public final class TowerGame implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 1L);
         // anything left from a crash
         for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(TowerFoe.TAG)) e.remove();
+        Bukkit.getScheduler().runTaskLaterAsynchronously(plugin, this::warmUp, 20L * 90);
+    }
+
+    /**
+     * Draws every room once aside and throws it away: the first climb after a start stopped the server for half a second,
+     * because Java was only then getting to know the code.
+     */
+    private void warmUp() {
+        try {
+            for (Theme t : Theme.values()) {
+                List<Layout> all = new ArrayList<>(List.of(TowerBuild.designs(t)));
+                all.addAll(List.of(TowerBuild.bossArena(t), Layout.GAUNTLET, Layout.PARKOUR, Layout.CRYSTALS, Layout.RUNES, Layout.MIRRORS, Layout.SHRINE));
+                for (Layout l : all) {
+                    if (!plugin.isEnabled()) return;
+                    TowerBuild.world(TowerBuild.plan(t, l, l.ordinal()), 0, ROOM_Y, 0);
+                }
+            }
+        } catch (RuntimeException ex) {
+            plugin.getLogger().log(java.util.logging.Level.WARNING, "A tower room could not be drawn", ex);
+        }
     }
 
     public void shutdown() {
@@ -724,19 +744,19 @@ public final class TowerGame implements Listener {
             data.of(p).runs++;
         }
         data.markDirty();
-        for (int c = 0; c < 2; c++) ticket(r, c, true);
         plugin.discord().gameLog("🗼 **" + leader.getName() + "** `[Roguelike Tower]` " + (mode == Mode.DAILY ? "Denní výzva" : "Volný výstup")
                 + (team.size() > 1 ? " s party (" + team.size() + ")" : "") + (startFloor > 1 ? ", od patra " + startFloor : ""));
-        buildFloor(r, true);
+        // the chunks are read beside the main thread first (the building used to wait for them, and everybody with it)
+        java.util.concurrent.CompletableFuture.allOf(ticket(r, 0, true), ticket(r, 1, true)).whenComplete((v, ex) -> {
+            if (plugin.isEnabled()) Bukkit.getScheduler().runTask(plugin, () -> { if (r.state != State.ENDED) buildFloor(r, true); });
+        });
     }
 
-    private void ticket(Run r, int cell, boolean on) {
+    private java.util.concurrent.CompletableFuture<Void> ticket(Run r, int cell, boolean on) {
         int x0 = r.cellX() - 2 >> 4, x1 = r.cellX() + TowerBuild.SIZE + 2 >> 4, z0 = r.cellZ(cell) - 10 >> 4, z1 = r.cellZ(cell) + TowerBuild.SIZE + 2 >> 4;
-        for (int x = x0; x <= x1; x++)
-            for (int z = z0; z <= z1; z++) {
-                if (on) world.addPluginChunkTicket(x, z, plugin);
-                else world.removePluginChunkTicket(x, z, plugin);
-            }
+        if (on) return Worlds.holdAll(plugin, world, x0, x1, z0, z1, () -> r.state != State.ENDED);
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) world.removePluginChunkTicket(x, z, plugin);
+        return java.util.concurrent.CompletableFuture.completedFuture(null);
     }
 
     // ================================================================ the floors
@@ -3903,12 +3923,14 @@ public final class TowerGame implements Listener {
         }
         for (Map<Long, BlockData> b : r.placed.values()) queue.add(TowerBuild.clear(b), null);
         r.placed.clear();
+        runs.remove(r);
+        // (the server is stopping: nothing can be planned any more, and the chunks are let go by themselves)
+        if (!plugin.isEnabled()) return;
         int slot = r.slot;
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             for (int c = 0; c < 2; c++) ticket(r, c, false);
             slots[slot] = false;
         }, 100L);
-        runs.remove(r);
     }
 
     @EventHandler

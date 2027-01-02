@@ -100,10 +100,8 @@ public final class Chat implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onCommandLog(org.bukkit.event.player.PlayerCommandPreprocessEvent e) {
-        String cmd = e.getMessage();
-        // never keep passwords
-        String low = cmd.toLowerCase();
-        if (low.startsWith("/l ") || low.startsWith("/login") || low.startsWith("/reg") || low.startsWith("/changepassword") || low.startsWith("/log ")) cmd = cmd.split(" ")[0] + " ***";
+        // never keep passwords (all the names AuthMe has for its commands, also as /authme:cp)
+        String cmd = DiscordFiles.mask(e.getMessage());
         remember(e.getPlayer().getUniqueId(), "<gray>" + MiniMessage.miniMessage().escapeTags(cmd));
     }
 

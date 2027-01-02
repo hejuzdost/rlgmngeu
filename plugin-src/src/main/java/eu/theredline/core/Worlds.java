@@ -68,6 +68,32 @@ public final class Worlds {
         });
     }
 
+    /**
+     * {@link #hold} for a whole map: a few chunks a tick, because asking for a hundred at once is a stutter by itself.
+     * Done when all of them are there, or as soon as nobody needs them any more.
+     */
+    public static java.util.concurrent.CompletableFuture<Void> holdAll(Plugin plugin, World w, int cx0, int cx1, int cz0, int cz1, java.util.function.BooleanSupplier still) {
+        java.util.ArrayDeque<int[]> ask = new java.util.ArrayDeque<>();
+        for (int cx = cx0; cx <= cx1; cx++) for (int cz = cz0; cz <= cz1; cz++) ask.add(new int[]{cx, cz});
+        java.util.List<java.util.concurrent.CompletableFuture<Void>> asked = new java.util.ArrayList<>();
+        java.util.concurrent.CompletableFuture<Void> done = new java.util.concurrent.CompletableFuture<>();
+        org.bukkit.Bukkit.getScheduler().runTaskTimer(plugin, task -> {
+            if (!still.getAsBoolean()) {
+                task.cancel();
+                done.complete(null);
+                return;
+            }
+            for (int i = 0; i < 12 && !ask.isEmpty(); i++) {
+                int[] c = ask.poll();
+                asked.add(hold(plugin, w, c[0], c[1], still));
+            }
+            if (!ask.isEmpty()) return;
+            task.cancel();
+            java.util.concurrent.CompletableFuture.allOf(asked.toArray(new java.util.concurrent.CompletableFuture[0])).whenComplete((v, ex) -> done.complete(null));
+        }, 0L, 1L);
+        return done;
+    }
+
     /** True (and remembers it) when the world still needs building for {@code version}. */
     public static boolean needsBuild(Plugin plugin, World w, String key, int version) {
         NamespacedKey k = new NamespacedKey(plugin, key);

@@ -146,7 +146,7 @@ public final class DevMode implements Listener {
         p.setFireTicks(0);
         // seen by everyone again: no invisibility left behind, and the lobby works out again who sees whom
         CosmeticManager.clearMorphInvisibility(p);
-        Bukkit.getScheduler().runTask(plugin, () -> plugin.gameLobby().refreshVisibility());
+        if (plugin.isEnabled()) Bukkit.getScheduler().runTask(plugin, () -> plugin.gameLobby().refreshVisibility());
         Lang.msg(p, "dev.off");
     }
 

@@ -238,6 +238,9 @@ public final class Parkour implements Listener {
         refreshBoards();
     }
 
+    /** What each board says now: writing the same text again is work for the server and for everybody who sees it. */
+    private final Map<TextDisplay, String> written = new java.util.WeakHashMap<>();
+
     private void refreshBoards() {
         boards.forEach((k, per) -> {
             List<Map.Entry<UUID, PlayerData>> top = plugin.dataStore().all().entrySet().stream()
@@ -250,7 +253,8 @@ public final class Parkour implements Listener {
                     var e = top.get(i);
                     sb.append("\n<yellow>").append(i + 1).append(". <white>").append(e.getValue().name).append(" <gray>").append(time(best(e.getValue(), k)));
                 }
-                if (d.isValid()) d.text(Text.mm(sb.toString()));
+                String s = sb.toString();
+                if (d.isValid() && !s.equals(written.put(d, s))) d.text(Text.mm(s));
             });
         });
     }

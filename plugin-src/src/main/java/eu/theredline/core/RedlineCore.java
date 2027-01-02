@@ -346,7 +346,16 @@ public final class RedlineCore extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        // first of all: nothing below (a save that fails, say) may keep the players from their message
+        // what needs the players still here: once they are kicked nobody tells a disabled plugin that they left, so after a
+        // "stop" from the console the tower paid nothing and who was in the dev mode lost what they had put aside
+        safely("devMode", devMode, () -> devMode.endAll());
+        safely("mapEdits", mapEdits, () -> mapEdits.endAll());
+        safely("buildMode", buildMode, () -> buildMode.endAll());
+        safely("duty", duty, () -> duty.endAll());
+        safely("survival", survival, () -> survival.saveAll());
+        safely("skyblock", skyblock, () -> skyblock.saveAll());
+        safely("tower", tower, () -> tower.shutdown());
+        // then their message, before everything that can take long
         try {
             kickForRestart();
         } catch (Throwable t) {
@@ -357,19 +366,12 @@ public final class RedlineCore extends JavaPlugin {
         safely("staffActivity", staffActivity, () -> staffActivity.save());
         safely("health", health, () -> health.cleanStop());
         safely("cosmetics", cosmetics, () -> cosmetics.removeAllMorphs());
-        safely("devMode", devMode, () -> devMode.endAll());
-        safely("mapEdits", mapEdits, () -> mapEdits.endAll());
-        safely("buildMode", buildMode, () -> buildMode.endAll());
-        safely("duty", duty, () -> duty.endAll());
-        safely("survival", survival, () -> survival.saveAll());
         safely("bubble", bubble, () -> bubble.stop());
-        safely("skyblock", skyblock, () -> skyblock.saveAll());
         safely("tycoon", tycoon, () -> tycoon.save());
         safely("jobs", jobs, () -> jobs.save());
         safely("claims", claims, () -> claims.save());
         safely("discord", discord, () -> discord.shutdown());
         safely("jumpRun", jumpRun, () -> jumpRun.shutdown());
-        safely("tower", tower, () -> tower.shutdown());
         safely("bedwars", bedwars, () -> bedwars.shutdown());
         safely("buildBattle", buildBattle, () -> buildBattle.shutdown());
         safely("pillars", pillars, () -> pillars.shutdown());
@@ -941,7 +943,7 @@ public final class RedlineCore extends JavaPlugin {
                     // /redline schem <file in plugins/RedlineCore> <world> [groundY]: pastes a schematic into a (new, empty) world
                     if (sender instanceof Player pp && Rank.level(pp) < Rank.ADMINISTRATOR) return noPerm(sender);
                     File f = new File(getDataFolder(), args[1]);
-                    int ground = args.length > 3 ? Integer.parseInt(args[3]) : 100;
+                    int ground = args.length > 3 && args[3].matches("-?\\d{1,4}") ? Integer.parseInt(args[3]) : 100;
                     org.bukkit.World w = Bukkit.getWorld(args[2]);
                     if (w == null) w = new org.bukkit.WorldCreator(args[2]).generator(new VoidGenerator()).generateStructures(false).createWorld();
                     org.bukkit.World world = w;

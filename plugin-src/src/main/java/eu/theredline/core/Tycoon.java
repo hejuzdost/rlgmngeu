@@ -1123,10 +1123,11 @@ public final class Tycoon implements Listener {
     }
 
     private void clearAbove(Site s) {
-        for (int x0 = 0; x0 < PLOT; x0 += 4) {
-            int from = x0;
+        // a row at a time: the time limit of the work is only looked at between two of them
+        for (int row = 0; row < PLOT; row++) {
+            int x = row;
             work.add(() -> {
-                for (int x = from; x < from + 4; x++) for (int z = 0; z < PLOT; z++) for (int dy = 1; dy <= 56; dy++) {
+                for (int z = 0; z < PLOT; z++) for (int dy = 1; dy <= 56; dy++) {
                     org.bukkit.block.Block bl = world.getBlockAt(s.ox() + x, Y + dy, s.oz() + z);
                     if (!bl.getType().isAir()) bl.setType(Material.AIR, false);
                 }

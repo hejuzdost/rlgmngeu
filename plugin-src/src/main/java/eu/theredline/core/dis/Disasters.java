@@ -671,10 +671,7 @@ public final class Disasters implements Arena {
         int cMin = -CLEAR >> 4, cMax = CLEAR >> 4;
         int lobbyMax = DisStore.LOBBY_Z + DisStore.LOBBY_R >> 4;
         // read beside the main thread (the server used to stand still for a second here); the building waits for them
-        List<java.util.concurrent.CompletableFuture<Void>> all = new ArrayList<>();
-        for (int cx = cMin; cx <= cMax; cx++) for (int cz = cMin; cz <= lobbyMax; cz++)
-            all.add(eu.theredline.core.Worlds.hold(plugin, world, cx, cz, () -> phase != Phase.IDLE));
-        ground = java.util.concurrent.CompletableFuture.allOf(all.toArray(new java.util.concurrent.CompletableFuture[0]));
+        ground = eu.theredline.core.Worlds.holdAll(plugin, world, cMin, cMax, cMin, lobbyMax, () -> phase != Phase.IDLE);
         plugin.discord().gameLog("🌪️ **Katastrofy**: hra se rozběhla");
     }
 

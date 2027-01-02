@@ -245,6 +245,17 @@ public final class Pillars implements eu.theredline.core.Arena {
 
     public World world() { return world; }
 
+    /** The map kept in the memory from the end of the countdown until it is whole again after the round. */
+    private World held;
+
+    private void hold(World w) {
+        if (w == held) return;
+        if (held != null) held.removePluginChunkTickets(plugin);
+        held = w;
+        int r = PlMaps.R >> 4;
+        if (w != null) eu.theredline.core.Worlds.holdAll(plugin, w, -r - 1, r, -r - 1, r, () -> held == w);
+    }
+
     // ---------------------------------------------------------------- the maps
 
     private World load(Theme t) {
@@ -334,6 +345,25 @@ public final class Pillars implements eu.theredline.core.Arena {
             this.w = w;
             this.t = t;
         }
+
+        /** The row's chunks are in the memory; the missing ones are asked for and the sweep waits for them. */
+        boolean ready() {
+            if (x > PlMaps.R) return true;
+            boolean all = true;
+            for (int cz = -PlMaps.R >> 4; cz <= PlMaps.R >> 4; cz++) {
+                if (w.isChunkLoaded(x >> 4, cz)) continue;
+                all = false;
+                if (asked != x >> 4) w.getChunkAtAsync(x >> 4, cz);
+            }
+            // a chunk let go again before the others came is asked for once more after a while
+            if (all || ++waited > 100) {
+                asked = Integer.MIN_VALUE;
+                waited = 0;
+            } else asked = x >> 4;
+            return all;
+        }
+
+        private int asked = Integer.MIN_VALUE, waited;
 
         boolean step() {
             if (x > PlMaps.R) return false;
@@ -565,6 +595,8 @@ public final class Pillars implements eu.theredline.core.Arena {
                         for (Player p : queued()) Lang.msg(p, "queue.full", countdown);
                     }
                     countdown--;
+                    // the map that leads the vote is read aside now, so that the start has nothing to wait for
+                    if (countdown <= 8) hold(worlds.get(Theme.values()[votes.leader(Theme.values().length, mapIndex + 1, queue)]));
                     if (countdown <= 5 && countdown > 0) for (Player p : queued()) {
                         title(p, "<light_purple>" + countdown, Lang.t(p, "pl.starting"), 0, 1100, 0);
                         Sfx.play(p, Sfx.TICK, 1f, countdown == 1 ? 1.3f : 1f);
@@ -633,7 +665,8 @@ public final class Pillars implements eu.theredline.core.Arena {
     }
 
     private void tick() {
-        if (!sweeps.isEmpty() && !sweeps.peek().step()) sweeps.poll();
+        if (!sweeps.isEmpty() && sweeps.peek().ready() && !sweeps.peek().step()) sweeps.poll();
+        if (held != null && phase == Phase.IDLE && sweeps.isEmpty()) hold(null);
         if (phase != Phase.PLAYING) return;
         now++;
         powers.tick();
@@ -1411,6 +1444,7 @@ public final class Pillars implements eu.theredline.core.Arena {
         newOffer();
         useMap(votes.winner(Theme.values().length, mapIndex + 1, queue));
         votes.clear();
+        hold(world);
         sweepNow(world);
         clearRound();
         Collections.shuffle(ps);
