@@ -795,6 +795,13 @@ public final class RedlineCore extends JavaPlugin {
         return u == null ? null : Bukkit.getOfflinePlayer(u);
     }
 
+    /** A game's command typed in the lobby does what its NPC does: the menu to play or watch. False anywhere else. */
+    private boolean gameMenu(Player p, String key) {
+        if (!lobby.isLobby(p.getWorld()) || busy(p)) return false;
+        Spectate.choose(p, key);
+        return true;
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         String name = cmd.getName().toLowerCase();
@@ -1005,7 +1012,7 @@ public final class RedlineCore extends JavaPlugin {
                 String sub = args.length > 0 ? args[0].toLowerCase() : "join";
                 boolean mod = !(sender instanceof Player pp) || Rank.level(pp) >= Rank.MODERATOR;
                 switch (sub) {
-                    case "join" -> { if (sender instanceof Player p) bedwars.join(p, args.length > 1 ? parseMode(args[1], 2) : -1); }
+                    case "join" -> { if (sender instanceof Player p && (args.length > 1 || !gameMenu(p, "bw"))) bedwars.join(p, args.length > 1 ? parseMode(args[1], 2) : -1); }
                     case "npc", "obchodnik" -> { if (sender instanceof Player p) eu.theredline.core.bw.BwNpcs.menu(p); }
                     case "leave" -> {
                         if (sender instanceof Player p) {
@@ -1024,7 +1031,7 @@ public final class RedlineCore extends JavaPlugin {
             case "speedbuilders" -> {
                 String sub = args.length > 0 ? args[0].toLowerCase() : "join";
                 switch (sub) {
-                    case "join" -> { if (sender instanceof Player p) speedBuilders.join(p); }
+                    case "join" -> { if (sender instanceof Player p && !gameMenu(p, "spb")) speedBuilders.join(p); }
                     case "leave" -> {
                         if (sender instanceof Player p) {
                             if (speedBuilders.isPlaying(p)) speedBuilders.leaveGame(p);
@@ -1039,7 +1046,7 @@ public final class RedlineCore extends JavaPlugin {
                 String sub = args.length > 0 ? args[0].toLowerCase() : "join";
                 boolean mod = !(sender instanceof Player pp) || Rank.level(pp) >= Rank.MODERATOR;
                 switch (sub) {
-                    case "join" -> { if (sender instanceof Player p) pillars.join(p); }
+                    case "join" -> { if (sender instanceof Player p && !gameMenu(p, "pl")) pillars.join(p); }
                     case "leave" -> {
                         if (sender instanceof Player p) {
                             if (pillars.isPlaying(p)) pillars.leaveGame(p);
@@ -1059,7 +1066,7 @@ public final class RedlineCore extends JavaPlugin {
                 String sub = args.length > 0 ? args[0].toLowerCase() : "join";
                 boolean mod = !(sender instanceof Player pp) || Rank.level(pp) >= Rank.MODERATOR;
                 switch (sub) {
-                    case "join" -> { if (sender instanceof Player p) buildBattle.join(p); }
+                    case "join" -> { if (sender instanceof Player p && !gameMenu(p, "bb")) buildBattle.join(p); }
                     case "leave" -> {
                         if (sender instanceof Player p) {
                             if (buildBattle.isPlaying(p)) buildBattle.leaveGame(p);
@@ -1095,7 +1102,7 @@ public final class RedlineCore extends JavaPlugin {
                     partyGames.first().forceNext(sender, Arrays.asList(args).subList(1, args.length));
                     return true;
                 }
-                if (sender instanceof Player p) {
+                if (sender instanceof Player p && !gameMenu(p, "pg")) {
                     if (partyGames.inQueue(p)) partyGames.leaveQueue(p);
                     else partyGames.join(p);
                 }
@@ -1148,7 +1155,7 @@ public final class RedlineCore extends JavaPlugin {
                 return true;
             }
             case "spy" -> {
-                if (sender instanceof Player p) {
+                if (sender instanceof Player p && !gameMenu(p, "spy")) {
                     if (spy.isPlaying(p)) spy.leaveGame(p);
                     else if (spy.inQueue(p)) spy.leaveQueue(p);
                     else spy.join(p);
