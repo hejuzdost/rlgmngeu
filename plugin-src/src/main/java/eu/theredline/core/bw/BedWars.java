@@ -1005,8 +1005,8 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         Player killer = killerId == null ? null : Bukkit.getPlayer(killerId);
         boolean fin = !state(t).bed;
         redline.died(p);
-        // the killer takes your resources
-        for (Material m : CURRENCY) {
+        // the killer takes your resources; what falls into the void is gone with you
+        if (!voidDeath) for (Material m : CURRENCY) {
             int n = 0;
             for (ItemStack it : p.getInventory().getStorageContents()) if (it != null && it.getType() == m) n += it.getAmount();
             if (n > 0 && killer != null && isPlaying(killer)) {
@@ -1436,7 +1436,7 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
         e.setCancelled(false);
         if (p.getHealth() - e.getFinalDamage() <= 0) {
             e.setCancelled(true);
-            die(p, false);
+            die(p, e.getCause() == EntityDamageEvent.DamageCause.VOID);
         }
     }
 
