@@ -1010,7 +1010,8 @@ public final class BedWars implements Listener, eu.theredline.core.Arena {
             int n = 0;
             for (ItemStack it : p.getInventory().getStorageContents()) if (it != null && it.getType() == m) n += it.getAmount();
             if (n > 0 && killer != null && isPlaying(killer)) {
-                killer.getInventory().addItem(new ItemStack(m, n));
+                // what doesn't fit lies at the killer's feet
+                killer.getInventory().addItem(new ItemStack(m, n)).values().forEach(x -> killer.getWorld().dropItem(killer.getLocation(), x));
                 killer.sendMessage(Text.mm("<gray>+" + BwShop.currency(killer, m, n)));
             }
         }

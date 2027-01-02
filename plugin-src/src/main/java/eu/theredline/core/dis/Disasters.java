@@ -622,7 +622,11 @@ public final class Disasters implements Arena {
     private boolean remove(Player p) {
         UUID u = p.getUniqueId();
         if (!players.remove(u)) return false;
-        alive.remove(u);
+        // walking out of a disaster is no survival: the row of survived rounds (and its bonus) ends like with a death
+        if (alive.remove(u) && phase == Phase.RUN) {
+            plugin.data(p).disStreak = 0;
+            plugin.dataStore().markDirty();
+        }
         bars.values().forEach(p::hideBossBar);
         perks.leave(p);
         perks.quit(u);
