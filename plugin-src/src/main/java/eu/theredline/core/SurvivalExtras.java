@@ -143,6 +143,14 @@ public final class SurvivalExtras implements Listener {
         if (m != null || b != null) save();
     }
 
+    /** Every home and warp in this world, the very ones that are kept here (see Survival#resetEnd). */
+    List<Location> placesIn(World w) {
+        List<Location> out = new ArrayList<>();
+        for (var all : List.of(homes, bubbleHomes)) for (var m : all.values()) for (Location l : m.values()) if (w.equals(l.getWorld())) out.add(l);
+        for (Location l : warps.values()) if (w.equals(l.getWorld())) out.add(l);
+        return out;
+    }
+
     // ---------------------------------------------------------------- teleporting
 
     private boolean inSurvival(Player p) {
@@ -188,11 +196,16 @@ public final class SurvivalExtras implements Listener {
         to.getWorld().getChunkAtAsync(to).thenAccept(chunk -> {
             // and once more: far land takes a while to load, long enough for a /lobby. Teleported from there, they
             // would come with the lobby's things and those would be saved over their survival ones
-            if (!p.isOnline() || p.isDead() || !plugin.survival().sameRealm(p.getWorld(), to.getWorld()) || !p.teleport(to)) return;
+            if (!p.isOnline() || p.isDead() || !plugin.survival().sameRealm(p.getWorld(), to.getWorld()) || !p.teleport(standing(to))) return;
             p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 0.7f, 1.2f);
             p.getWorld().spawnParticle(Particle.PORTAL, p.getLocation().add(0, 1, 0), 40, .4, .8, .4, .3);
             if (doneKey != null) Lang.msg(p, doneKey, args);
         });
+    }
+
+    /** A home in an End that has been reset since may hang in the void: then the arrival platform. */
+    private Location standing(Location to) {
+        return to.getWorld().getEnvironment() == World.Environment.THE_END && !Survival.groundBelow(to) ? plugin.survival().endPlatform(to.getWorld()) : to;
     }
 
     // ---------------------------------------------------------------- tpa

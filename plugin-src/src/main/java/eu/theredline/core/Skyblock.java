@@ -392,7 +392,9 @@ public final class Skyblock implements Listener {
     public void menu(Player p) {
         Island is = islandOf(p.getUniqueId());
         if (is == null) {
-            enter(p);
+            // in skyblock without an island of their own: enter() would only come back here, for ever
+            if (isSkyblock(p.getWorld())) leave(p);
+            else enter(p);
             return;
         }
         Menu m = Menu.paint(p, 3, Lang.t(p, "sb.menu.title", is.ownerName));
@@ -549,7 +551,9 @@ public final class Skyblock implements Listener {
 
     private static int count(Player p, Material m) {
         int n = 0;
-        for (ItemStack it : p.getInventory().getStorageContents()) if (it != null && it.getType() == m) n += it.getAmount();
+        // only plain ones: a renamed stack would count but couldn't be taken
+        ItemStack plain = new ItemStack(m);
+        for (ItemStack it : p.getInventory().getStorageContents()) if (it != null && it.isSimilar(plain)) n += it.getAmount();
         return n;
     }
 
@@ -717,6 +721,15 @@ public final class Skyblock implements Listener {
         byPlayer.remove(u);
         save();
         Lang.msg(p, "sb.kicked", name);
+        sendAway(u);
+    }
+
+    /** Lost their island while standing in skyblock: to the lobby with everything saved, the next visit makes them a new one. */
+    private void sendAway(UUID u) {
+        Player t = Bukkit.getPlayer(u);
+        if (t == null || !isSkyblock(t.getWorld())) return;
+        t.closeInventory();
+        leave(t);
     }
 
     private void leaveIsland(Player p, Island is) {
@@ -735,7 +748,10 @@ public final class Skyblock implements Listener {
             p.closeInventory();
             // the old island is abandoned; a fresh one is made at a new spot
             islands.remove(is.id);
-            for (UUID u : is.members) byPlayer.remove(u);
+            for (UUID u : is.members) {
+                byPlayer.remove(u);
+                sendAway(u);
+            }
             byPlayer.remove(p.getUniqueId());
             p.getInventory().clear();
             p.getEnderChest().clear();
@@ -782,8 +798,21 @@ public final class Skyblock implements Listener {
     }
 
     @EventHandler(priority = EventPriority.LOW)
+    public void onBucketFill(org.bukkit.event.player.PlayerBucketFillEvent e) {
+        if (denied(e.getPlayer(), e.getBlock().getLocation())) e.setCancelled(true);
+    }
+
+    /** Boats and minecarts are hurt by an event of their own. */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onVehicle(org.bukkit.event.vehicle.VehicleDamageEvent e) {
+        Player p = e.getAttacker() instanceof Player a ? a : e.getAttacker() instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Player s ? s : null;
+        if (p != null && denied(p, e.getVehicle().getLocation())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
     public void onUse(PlayerInteractEvent e) {
-        if (e.getClickedBlock() != null && e.getAction().isRightClick() && denied(e.getPlayer(), e.getClickedBlock().getLocation())) e.setCancelled(true);
+        // stepping counts too: visitors would trample the fields
+        if (e.getClickedBlock() != null && (e.getAction().isRightClick() || e.getAction() == org.bukkit.event.block.Action.PHYSICAL) && denied(e.getPlayer(), e.getClickedBlock().getLocation())) e.setCancelled(true);
     }
 
     @EventHandler

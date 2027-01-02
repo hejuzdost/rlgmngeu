@@ -37,7 +37,7 @@ public final class DeathMessages {
         if (killer != null && !killer.equals(dead)) by = "<red>" + Disguise.shown(killer) + "</red>";
         else if (damager != null && !damager.equals(dead)) {
             Component custom = damager.customName();
-            by = "<red>" + (custom != null ? PlainTextComponentSerializer.plainText().serialize(custom) : "<lang:" + damager.getType().translationKey() + ">") + "</red>";
+            by = "<red>" + (custom != null ? named(custom) : "<lang:" + damager.getType().translationKey() + ">") + "</red>";
         }
         String key = switch (cause) {
             case FALL -> by != null ? "fall.by" : "fall";
@@ -66,6 +66,14 @@ public final class DeathMessages {
             default -> by != null ? "attack" : "generic";
         };
         return new Death(key, by, ThreadLocalRandom.current().nextInt(100));
+    }
+
+    /**
+     * The name a player gave the mob on an anvil, as plain text: a tag in it (a click that runs a command as whoever clicks)
+     * must not come alive in everybody's chat, and a | would be taken for the next wording.
+     */
+    private static String named(Component custom) {
+        return net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(PlainTextComponentSerializer.plainText().serialize(custom)).replace('|', '/');
     }
 
     /** The message for one reader: one of the wordings (separated by | in the language file). */

@@ -297,6 +297,11 @@ public final class Claims implements Listener {
             return;
         }
         plugin.chat().ask(p, "claim.ask.name", name -> {
+            // through a portal while typing: these corners belong to the other world
+            if (!sel[0].getWorld().equals(p.getWorld())) {
+                Lang.msg(p, "claim.noselection");
+                return;
+            }
             if (create(p, name.length() > 24 ? name.substring(0, 24) : name, sel[0].getBlockX(), sel[0].getBlockZ(), sel[1].getBlockX(), sel[1].getBlockZ())) useUpWand(p);
         });
     }
@@ -683,6 +688,13 @@ public final class Claims implements Listener {
             e.setCancelled(true);
             attacker.sendActionBar(Text.mm(Lang.t(attacker, "claim.denied", c.ownerName)));
         }
+    }
+
+    /** Boats and minecarts (a chest minecart drops everything in it) are hurt by an event of their own. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onVehicle(org.bukkit.event.vehicle.VehicleDamageEvent e) {
+        Player p = e.getAttacker() instanceof Player a ? a : e.getAttacker() instanceof Projectile pr && pr.getShooter() instanceof Player s ? s : null;
+        if (p != null && denied(p, e.getVehicle().getLocation())) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

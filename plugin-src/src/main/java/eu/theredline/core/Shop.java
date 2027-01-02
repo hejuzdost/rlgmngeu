@@ -58,7 +58,12 @@ public final class Shop implements Listener {
 
     /** Buyable; sells back for 30 %. */
     private static void b(Cat c, Material m, int amount, long buy) {
-        add(c, new Entry(m, amount, buy, Math.max(1, buy * 3 / 10)));
+        b(c, m, amount, buy, Math.max(1, buy * 3 / 10));
+    }
+
+    /** With a price of its own for selling back: for what can be crafted for less than the usual 30 %. */
+    private static void b(Cat c, Material m, int amount, long buy, long sell) {
+        add(c, new Entry(m, amount, buy, sell));
     }
 
     /** Sell only. */
@@ -151,7 +156,7 @@ public final class Shop implements Listener {
         b(c, Material.STICKY_PISTON, 2, 120);
         b(c, Material.OBSERVER, 2, 80);
         b(c, Material.HOPPER, 1, 120);
-        b(c, Material.LEVER, 4, 16);
+        b(c, Material.LEVER, 4, 16, 3);
         b(c, Material.RAIL, 16, 64);
         b(c, Material.POWERED_RAIL, 4, 120);
         b(c, Material.MINECART, 1, 80);
@@ -167,7 +172,8 @@ public final class Shop implements Listener {
         b(c, Material.ENDER_PEARL, 4, 200);
         b(c, Material.EXPERIENCE_BOTTLE, 8, 200);
         b(c, Material.BOOK, 4, 60);
-        b(c, Material.NAME_TAG, 1, 300);
+        // made of a nugget and a sheet of paper
+        b(c, Material.NAME_TAG, 1, 300, 1);
         b(c, Material.SADDLE, 1, 200);
         b(c, Material.LEAD, 1, 50);
         b(c, Material.ANVIL, 1, 400);

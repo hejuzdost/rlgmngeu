@@ -367,7 +367,7 @@ public final class Survival implements Listener {
         return null;
     }
 
-    private static boolean groundBelow(Location l) {
+    static boolean groundBelow(Location l) {
         for (int i = 0; i <= 6; i++) if (l.clone().add(0, -i, 0).getBlock().getType().isSolid()) return true;
         return false;
     }
@@ -465,9 +465,12 @@ public final class Survival implements Listener {
             plugin.getLogger().warning("End reset: unexpected folder " + folder + ", left alone");
             return false;
         }
+        List<Location> places = plugin.extras().placesIn(w);
         if (!Bukkit.unloadWorld(w, false)) return false;
         deleteFolder(folder);
         World fresh = create(name, World.Environment.THE_END);
+        // a place in a world that is gone can't even be saved: it would stop the saving of everybody's homes
+        for (Location l : places) l.setWorld(fresh);
         if (name.equals(END)) end = fresh;
         else bEnd = fresh;
         plugin.getLogger().info("The End " + name + " has been reset");

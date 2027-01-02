@@ -295,6 +295,7 @@ public final class Jobs implements Listener {
         if (m == Material.MELON || m == Material.PUMPKIN) {
             earn(p, new Pay(0.3, 3), Job.FARMER, 0);
         } else if (b.getBlockData() instanceof Ageable crop && crop.getAge() == crop.getMaximumAge()
+                && m != Material.MANGROVE_PROPAGULE // fully grown the moment it is planted
                 && m != Material.SUGAR_CANE && m != Material.CACTUS && m != Material.KELP && m != Material.BAMBOO) {
             earn(p, new Pay(0.2, 2), Job.FARMER, 0);
         }
