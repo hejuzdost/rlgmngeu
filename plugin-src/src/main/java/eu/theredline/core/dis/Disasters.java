@@ -763,7 +763,7 @@ public final class Disasters implements Arena {
         ticks = PREPARE_SECONDS * 20;
         kind = null;
         extra.clear();
-        for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(TAG) || e instanceof Item) e.remove();
+        for (Entity e : world.getEntities()) if (e.getScoreboardTags().contains(TAG) || e instanceof Item || e instanceof FallingBlock) e.remove();
         loot.clear();
         map = nextMap();
         plan = null;
@@ -796,8 +796,37 @@ public final class Disasters implements Arena {
         }
         placing = null;
         clearX = -CLEAR;
+        drained = 0;
         built = false;
         for (Player p : onlinePlayers()) Lang.msg(p, "dis.next.map", mapTitle(Lang.of(p)), PREPARE_SECONDS);
+    }
+
+    /** What is emptied for every round: the map with everything a disaster can reach. Water and lava stay inside it. */
+    static boolean onMap(int x, int y, int z) {
+        return Math.abs(x) <= CLEAR && Math.abs(z) <= CLEAR && y >= Y - 10 && y <= Y + 45;
+    }
+
+    /** The chunks round the map, a side of the square they make, and the next one to be drained. */
+    private static final int DRAIN = 8;
+    private int drained;
+
+    /**
+     * Water and lava that ran over the edge of the island fell down to the bottom of the world, far below what is cleared
+     * for a round, and hung there for ever. Every chunk is gone through from the bottom to the top, its empty parts skipped.
+     */
+    private void drain(int cx, int cz) {
+        org.bukkit.ChunkSnapshot s = world.getChunkAt(cx, cz).getChunkSnapshot(false, false, false);
+        int min = world.getMinHeight(), parts = world.getMaxHeight() - min >> 4;
+        for (int part = 0; part < parts; part++) {
+            if (s.isSectionEmpty(part)) continue;
+            for (int i = 0; i < 4096; i++) {
+                int lx = i & 15, lz = i >> 4 & 15, y = min + part * 16 + (i >> 8), x = cx * 16 + lx, z = cz * 16 + lz;
+                // (the map itself is emptied whole, the lobby keeps its pond)
+                if (onMap(x, y, z) || Math.abs(x) <= DisStore.LOBBY_R && z >= DisStore.LOBBY_Z - DisStore.LOBBY_R && y >= DisStore.LOBBY_Y0) continue;
+                Material m = s.getBlockType(lx, y, lz);
+                if (m == Material.WATER || m == Material.LAVA) world.getBlockAt(x, y, z).setType(Material.AIR, false);
+            }
+        }
     }
 
     /** A bit of the map per tick: first clearing what the last round left, then the blocks. */
@@ -813,6 +842,10 @@ public final class Disasters implements Arena {
                 clearX++;
                 done++;
             }
+            return;
+        }
+        if (drained < DRAIN * DRAIN) {
+            for (int n = 0; n < 4 && drained < DRAIN * DRAIN; n++, drained++) drain(drained % DRAIN - DRAIN / 2, drained / DRAIN - DRAIN / 2);
             return;
         }
         if (plan == null) return;
@@ -1262,6 +1295,16 @@ public final class Disasters implements Arena {
     @EventHandler
     public void onExplode(org.bukkit.event.block.BlockExplodeEvent e) {
         if (e.getBlock().getWorld().equals(world)) e.blockList().removeIf(b -> b.getZ() > CLEAR);
+    }
+
+    /**
+     * Water and lava run only during a round and only on the map: over its edge they would fall to the bottom of the world
+     * (or into the lobby), and while the map is being cleared they would run back to where it is clean already.
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onFlow(org.bukkit.event.block.BlockFromToEvent e) {
+        Block to = e.getToBlock();
+        if (to.getWorld().equals(world) && (phase != Phase.GRACE && phase != Phase.RUN || !onMap(to.getX(), to.getY(), to.getZ()))) e.setCancelled(true);
     }
 
     /** Zombies, skeletons and phantoms never catch fire in the sun here (fire and lava still burn them). */
