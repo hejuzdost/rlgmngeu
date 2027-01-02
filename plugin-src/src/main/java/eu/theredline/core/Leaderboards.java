@@ -303,8 +303,13 @@ public final class Leaderboards implements org.bukkit.event.Listener {
         statue.customName(Text.mm(HUB_PLACE[place] + "</bold> <white>" + name + " <dark_gray>· " + b.value().apply(row.data())));
         if (name.equals(hubShown[i][place])) return;
         hubShown[i][place] = name;
+        dress(statue, name, () -> name.equals(hubShown[i][place]));
+    }
+
+    /** Puts this player's skin on a statue once it is known, if the statue is still theirs by then. */
+    public void dress(Mannequin statue, String name, java.util.function.BooleanSupplier still) {
         skinOf(name).thenAccept(skin -> Bukkit.getScheduler().runTask(plugin, () -> {
-            if (!statue.isValid() || !name.equals(hubShown[i][place])) return;
+            if (!statue.isValid() || !still.getAsBoolean()) return;
             // no known skin: a Mojang lookup for an offline name is only refused (HTTP 429 in the console)
             if (skin == null) {
                 statue.setProfile(io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile().skinPatch(sp -> sp.body(net.kyori.adventure.key.Key.key("minecraft", "entity/player/wide/steve"))).build());
@@ -322,7 +327,8 @@ public final class Leaderboards implements org.bukkit.event.Listener {
      */
     java.util.concurrent.CompletableFuture<Disguise.Skin> skinOf(String name) {
         Player online = Bukkit.getPlayerExact(name);
-        if (online != null) for (ProfileProperty pp : online.getPlayerProfile().getProperties())
+        // (not while they go by another name: the statue says who it is)
+        if (online != null && plugin.data(online).nick == null) for (ProfileProperty pp : online.getPlayerProfile().getProperties())
             if (pp.getName().equals("textures") && pp.getSignature() != null)
                 return java.util.concurrent.CompletableFuture.completedFuture(new Disguise.Skin(pp.getValue(), pp.getSignature()));
         String skin = name;

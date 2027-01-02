@@ -48,7 +48,8 @@ final class DisStore {
 
     private File file(String id) {
         // the lobby and all built-in maps were built anew: what was saved for the old ones is left alone
-        if (id.equals(LOBBY) || id.matches("[0-9]{1,2}")) return new File(dir, id + "-v3.dat");
+        if (id.equals(LOBBY)) return new File(dir, id + "-v4.dat");
+        if (id.matches("[0-9]{1,2}")) return new File(dir, id + "-v3.dat");
         return new File(dir, id + ".dat");
     }
 
@@ -114,7 +115,7 @@ final class DisStore {
         cache.remove(id);
         file(id).delete();
         if (id.equals(LOBBY)) {
-            index.set("spots3", null);
+            index.set("spots4", null);
             saveIndex();
         }
     }
@@ -122,13 +123,13 @@ final class DisStore {
     // ---------------------------------------------------------------- places in the lobby
 
     void spot(String what, Location l) {
-        index.set("spots3." + what, List.of(l.getX(), l.getY(), l.getZ(), (double) l.getYaw()));
+        index.set("spots4." + what, List.of(l.getX(), l.getY(), l.getZ(), (double) l.getYaw()));
         saveIndex();
     }
 
     /** x, y, z, yaw; null when not set. */
     double[] spot(String what) {
-        List<Double> v = index.getDoubleList("spots3." + what);
+        List<Double> v = index.getDoubleList("spots4." + what);
         return v.size() == 4 ? new double[]{v.get(0), v.get(1), v.get(2), v.get(3)} : null;
     }
 
